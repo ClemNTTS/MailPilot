@@ -330,6 +330,10 @@ Chaque variable doit être mappée avant publication. Les syntaxes `if`, `each` 
 
 ## Sécurité
 
+## Assistant d’aide contextuel
+
+Un assistant accessible depuis le bouton flottant guide les utilisateurs sur les fonctionnalités de MailPilot, en tenant compte de la page et du rôle. Il est strictement en lecture seule et s’appuie sur une base de connaissance contrôlée, décrite dans [docs/help-assistant.md](docs/help-assistant.md). Sans fournisseur IA configuré, son mode déterministe reste disponible pour la démonstration et les tests.
+
 ## Exploitation et intégration des données
 
 La liste des dossiers propose un export CSV enrichi avec les champs métier configurés. L’API d’intégration fournit également un export CSV, XLSX ou JSON : `GET /api/v1/integrations/export?format=csv|xlsx|json`.

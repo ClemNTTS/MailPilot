@@ -4,6 +4,7 @@ import { AppSidebar } from "./app-sidebar";
 import { Providers } from "./providers";
 import { PageTransition } from "./page-transition";
 import { AppBackdrop } from "@/components/app-backdrop";
+import { HelpAssistant } from "@/components/help-assistant";
 
 const geist = Geist({ subsets: ["latin"], variable: "--font-geist-sans" });
 
@@ -25,6 +26,7 @@ export default function RootLayout({
             <AppBackdrop />
             <PageTransition>{children}</PageTransition>
           </main>
+          <HelpAssistant />
         </Providers>
       </body>
     </html>

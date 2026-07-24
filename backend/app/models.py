@@ -341,6 +341,18 @@ class IntegrationDelivery(Timestamped, Base):
     delivered_at: Mapped[datetime | None] = mapped_column(DateTime)
 
 
+class HelpAssistantLog(Timestamped, Base):
+    __tablename__ = "help_assistant_logs"
+    organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), index=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    page_context: Mapped[str] = mapped_column(String(300), default="/")
+    question_hash: Mapped[str] = mapped_column(String(64), index=True)
+    provider: Mapped[str] = mapped_column(String(30), default="deterministic")
+    topic_keys: Mapped[list] = mapped_column(JSON, default=list)
+    duration_ms: Mapped[float] = mapped_column(Float, default=0)
+    response_length: Mapped[int] = mapped_column(Integer, default=0)
+
+
 class AuditEvent(Timestamped, Base):
     __tablename__ = "audit_events"
     organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), index=True)
