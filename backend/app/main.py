@@ -23,6 +23,7 @@ from .config.router import router as config_router
 from .database import get_db, settings, utcnow
 from .emails.router import router as emails_router
 from .exceptions.router import router as exceptions_router
+from .help_assistant.router import router as help_assistant_router
 from .integrations.router import router as integrations_router
 from .mailboxes.router import router as mailboxes_router
 from .metrics.router import router as metrics_router
@@ -142,6 +143,7 @@ for router in (
     templates_router,
     emails_router,
     exceptions_router,
+    help_assistant_router,
     integrations_router,
     cases_router,
     sandbox_router,
