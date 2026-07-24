@@ -6,6 +6,7 @@ Revises: 0033
 
 from alembic import op
 import sqlalchemy as sa
+from sqlalchemy import inspect
 
 revision = "0034"
 down_revision = "0033"
@@ -14,6 +15,8 @@ depends_on = None
 
 
 def upgrade() -> None:
+    if inspect(op.get_bind()).has_table("help_assistant_logs"):
+        return
     op.create_table(
         "help_assistant_logs",
         sa.Column("organization_id", sa.String(), nullable=False),

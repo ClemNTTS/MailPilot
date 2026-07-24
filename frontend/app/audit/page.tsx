@@ -69,7 +69,7 @@ export default function AuditPage() {
                   <div className="z-10 flex size-10 shrink-0 items-center justify-center rounded-full border bg-background text-primary">
                     <History />
                   </div>
-                  <div className="flex-1 rounded-xl border p-4">
+                  <div className="min-w-0 flex-1 rounded-xl border p-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <Badge variant="outline">{item.event_type}</Badge>
                       <time className="text-xs text-muted-foreground">

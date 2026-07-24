@@ -12,7 +12,8 @@ jobs:
       - run: uv run --directory backend ruff check app tests
       - run: uv run --directory backend mypy app
       - run: uv run --directory backend pytest -q
-      - run: uv run --directory backend --with pip-audit pip-audit --strict
+      - run: uv export --directory backend --all-extras --no-emit-project --no-hashes --format requirements-txt --output-file requirements-audit.txt
+      - run: uv run --directory backend --with pip-audit pip-audit --strict -r requirements-audit.txt
 
   frontend:
     runs-on: ubuntu-latest

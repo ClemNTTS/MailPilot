@@ -6,6 +6,7 @@ Revises: 0028
 
 from alembic import op
 import sqlalchemy as sa
+from sqlalchemy import inspect
 
 revision = "0029"
 down_revision = "0028"
@@ -14,6 +15,8 @@ depends_on = None
 
 
 def upgrade() -> None:
+    if inspect(op.get_bind()).has_table("operational_exceptions"):
+        return
     op.create_table(
         "operational_exceptions",
         sa.Column("organization_id", sa.String(), nullable=False),
@@ -73,9 +76,7 @@ def upgrade() -> None:
         sa.ForeignKeyConstraint(["user_id"], ["users.id"]),
         sa.PrimaryKeyConstraint("id"),
     )
-    op.create_index(
-        "ix_exception_comments_exception_id", "exception_comments", ["exception_id"]
-    )
+    op.create_index("ix_exception_comments_exception_id", "exception_comments", ["exception_id"])
     op.create_index(
         "ix_exception_comments_organization_id", "exception_comments", ["organization_id"]
     )
@@ -100,9 +101,7 @@ def upgrade() -> None:
         "exception_saved_views",
         ["organization_id"],
     )
-    op.create_index(
-        "ix_exception_saved_views_user_id", "exception_saved_views", ["user_id"]
-    )
+    op.create_index("ix_exception_saved_views_user_id", "exception_saved_views", ["user_id"])
 
 
 def downgrade() -> None:

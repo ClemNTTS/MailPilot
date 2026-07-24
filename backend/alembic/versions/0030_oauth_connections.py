@@ -6,6 +6,7 @@ Revises: 0029
 
 from alembic import op
 import sqlalchemy as sa
+from sqlalchemy import inspect
 
 revision = "0030"
 down_revision = "0029"
@@ -14,6 +15,8 @@ depends_on = None
 
 
 def upgrade() -> None:
+    if inspect(op.get_bind()).has_table("oauth_connections"):
+        return
     op.add_column(
         "mailboxes",
         sa.Column(

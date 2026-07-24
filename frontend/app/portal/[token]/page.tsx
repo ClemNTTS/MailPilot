@@ -52,6 +52,11 @@ type Upload = {
   mime_type: string;
   content_base64: string;
 };
+type SubmissionPayload = {
+  values: Record<string, string>;
+  files: File[];
+  confirmed: boolean;
+};
 
 async function encodeFile(file: File): Promise<Upload> {
   const content = await new Promise<string>((resolve, reject) => {
@@ -85,17 +90,17 @@ export default function PublicPortalPage({
     retry: false,
   });
   const submission = useMutation({
-    mutationFn: async () => {
-      const attachments = await Promise.all(files.map(encodeFile));
+    mutationFn: async (payload: SubmissionPayload) => {
+      const attachments = await Promise.all(payload.files.map(encodeFile));
       return apiJson<{ reference: string; message: string }>(
         `/api/v1/public/portal/${encodeURIComponent(token)}/submit`,
         {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({
-            fields: values,
+            fields: payload.values,
             attachments,
-            confirmed,
+            confirmed: payload.confirmed,
           }),
         },
       );
@@ -269,7 +274,7 @@ export default function PublicPortalPage({
                 className="w-full"
                 size="lg"
                 disabled={!confirmed || submission.isPending}
-                onClick={() => submission.mutate()}
+                onClick={() => submission.mutate({ values, files, confirmed })}
               >
                 <Send className="size-4" />
                 {submission.isPending

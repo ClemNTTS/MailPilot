@@ -6,6 +6,7 @@ Revises: 0031
 
 from alembic import op
 import sqlalchemy as sa
+from sqlalchemy import inspect
 
 revision = "0032"
 down_revision = "0031"
@@ -14,6 +15,8 @@ depends_on = None
 
 
 def upgrade() -> None:
+    if inspect(op.get_bind()).has_table("public_portal_links"):
+        return
     op.alter_column("attachments", "email_message_id", nullable=True)
     op.create_table(
         "public_portal_links",
