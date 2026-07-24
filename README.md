@@ -1,0 +1,387 @@
+# MailPilot
+
+MailPilot transforme les e-mails entrants en dossiers métier structurés, contrôlés et auditables. Le scénario de référence est l’onboarding fournisseur : réception IMAP, extraction Mistral, contrôle d’IBAN, demande automatique de RIB, enrichissement du même dossier, revue humaine, analyse de procédures citée et génération Office.
+
+L’interface et les messages utilisateur sont en français. Le code, les modèles et les contrats API utilisent l’anglais.
+
+## Fonctionnalités
+
+- comptes locaux multi-tenant et rôles `admin`, `operator`, `reviewer`, `viewer` ;
+- cookies HTTP-only, rotation des refresh tokens, Argon2 et protection CSRF ;
+- boîtes IMAP/SMTP réelles avec diagnostic séparé et synchronisation Celery Beat toutes les cinq minutes ;
+- déduplication UID, `Message-ID`, hash du message et clé d’envoi automatique ;
+- rattachement strict des réponses au dossier existant ;
+- stockage S3/MinIO, contrôle MIME, taille, macro, chiffrement et antivirus ClamAV optionnel ;
+- extraction PDF, OCR, DOCX, PPTX, XLSX, TXT, CSV, images et messages joints ;
+- extraction Mistral à sortie JSON validée par Pydantic ;
+- validateurs déterministes et cohérences interchamps configurables ;
+- pipeline persistant, idempotent et relançable par étape ;
+- procédures versionnées, embeddings pgvector, recherche hybride et citations obligatoires ;
+- revue humaine avec affectation, verrouillage, décision et audit ;
+- templates DOCX, PPTX et XLSX versionnés avec variables simples ;
+- métriques techniques et IA, logs JSON, OpenTelemetry et Sentry configurables.
+
+## Architecture
+
+```text
+frontend Next.js ───────┐
+                       ├── FastAPI ── PostgreSQL + pgvector
+IMAP/SMTP ──────────────┘       │
+                               ├── Redis ── Celery worker / scheduler
+                               ├── MinIO ou stockage S3
+                               ├── Mistral
+                               └── ClamAV optionnel
+```
+
+Le backend reste un monolithe modulaire : l’API et les workers partagent les modèles et services métier, mais les opérations longues ne s’exécutent pas dans les requêtes HTTP. Consultez [l’architecture détaillée](docs/architecture.md).
+
+## Prérequis
+
+- Docker Desktop avec Docker Compose ;
+- Node.js 22 pour le développement frontend hors Docker ;
+- [`uv`](https://docs.astral.sh/uv/) pour toute commande Python hors Docker.
+
+Python doit toujours être lancé avec `uv run`. Aucun environnement `pip` manuel n’est nécessaire.
+
+## Démarrage local
+
+1. Copier `.env.example` vers `.env`.
+2. Générer des secrets forts :
+
+   ```powershell
+   uv run python -c "import secrets; print(secrets.token_urlsafe(48))"
+   uv run python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+   ```
+
+3. Renseigner `SECRET_KEY`, `FERNET_KEY` et, pour les appels IA réels, `MISTRAL_API_KEY`.
+4. Lancer :
+
+   ```powershell
+   docker compose up --build
+   ```
+
+5. Ouvrir :
+
+   - application : <http://localhost:3000/login> ;
+   - OpenAPI : <http://localhost:8000/docs> ;
+   - Mailpit : <http://localhost:8025> ;
+   - console MinIO : <http://localhost:9001>.
+
+Le compte de démonstration initial est `admin@demo.mailpilot.fr` / `ChangeMe123!`. Changez ce mot de passe avant tout environnement partagé.
+
+ClamAV est optionnel :
+
+```powershell
+docker compose --profile security up --build
+```
+
+## Configuration d’une boîte IMAP/SMTP
+
+Dans **Boîtes e-mail**, cliquez sur **Connecter une boîte**. L’assistant propose des
+préconfigurations pour Gmail, Google Workspace, Outlook.com, Microsoft 365,
+OVHcloud, Infomaniak, IONOS et Mailpit. Saisir l’adresse e-mail suffit à détecter
+automatiquement les fournisseurs connus ; **Serveur personnalisé** reste disponible
+pour tout autre hébergeur. Les boîtes créées avant cette évolution restent modifiables.
+
+Vérifiez ensuite :
+
+- adresse et nom d’affichage ;
+- hôte et port IMAP ;
+- hôte et port SMTP ;
+- sécurité SMTP : détection automatique, SSL/TLS 465, STARTTLS 587 ou mode local Mailpit ;
+- identifiant et mot de passe ou mot de passe d’application ;
+- type de dossier publié ;
+- activation éventuelle des réponses automatiques.
+
+Chaque fournisseur affiche une aide adaptée et un lien vers sa documentation
+officielle. Gmail et Google Workspace demandent généralement un mot de passe
+d’application lorsque la validation en deux étapes est active. Microsoft peut
+refuser l’authentification IMAP/SMTP classique selon la politique de l’organisation ;
+l’assistant le signale et permet alors de choisir directement OAuth, sans migration
+des boîtes IMAP/SMTP déjà enregistrées.
+
+## OAuth Gmail et Microsoft 365
+
+Dans **Boîtes e-mail**, choisissez Gmail, Google Workspace, Outlook ou
+Microsoft 365, puis la méthode **OAuth sécurisé**. Après l’enregistrement,
+MailPilot ouvre le consentement officiel du fournisseur et ne demande aucun mot
+de passe.
+
+Configuration développeur :
+
+```env
+GOOGLE_OAUTH_CLIENT_ID=
+GOOGLE_OAUTH_CLIENT_SECRET=
+GOOGLE_OAUTH_REDIRECT_URI=http://localhost:8000/api/v1/oauth/gmail/callback
+MICROSOFT_OAUTH_CLIENT_ID=
+MICROSOFT_OAUTH_CLIENT_SECRET=
+MICROSOFT_OAUTH_TENANT=common
+MICROSOFT_OAUTH_REDIRECT_URI=http://localhost:8000/api/v1/oauth/microsoft/callback
+```
+
+Autorisez exactement les URI de redirection ci-dessus dans Google Cloud et
+Microsoft Entra. Les permissions demandées sont limitées à la lecture de la
+boîte et à l’envoi. Les jetons sont chiffrés, rafraîchis avant expiration,
+révocables depuis la liste des boîtes et isolés par organisation.
+
+Le bouton **Connexion de démonstration** n’est disponible qu’hors production.
+Il utilise un double déterministe, porte clairement la mention « Aucun appel
+fournisseur » et ne nécessite aucun identifiant réel. La CI utilise uniquement
+ce double.
+
+## Portail externe sécurisé
+
+Depuis le détail d’un dossier, cliquez sur **Créer un lien sécurisé** :
+
+1. vérifiez l’adresse du correspondant ;
+2. sélectionnez uniquement les champs qu’il peut voir ou corriger ;
+3. indiquez les documents demandés ;
+4. générez puis copiez le lien.
+
+Par défaut, le lien expire après 72 heures et une utilisation. Il peut être
+révoqué immédiatement depuis le même dialogue. Le correspondant n’a pas besoin
+de compte MailPilot et ne voit ni les validations internes, ni l’audit, ni les
+autres données du dossier.
+
+Le jeton comporte 256 bits d’aléa, une expiration signée par HMAC et seul son
+hash est conservé durablement. Chaque dépôt
+est limité en fréquence puis passe par les contrôles de taille, nom, MIME réel,
+hash, antivirus optionnel et pipeline commun. L’utilisation, la révocation et
+les données effectivement reçues sont auditées sans journaliser le jeton,
+l’adresse IP brute ou l’agent utilisateur brut.
+
+Enregistrez, puis lancez le diagnostic. Il contrôle IMAP et SMTP séparément et
+propose une action précise pour chaque échec (hôte, port, SSL 465, STARTTLS 587,
+mot de passe d’application ou politique du fournisseur). Les secrets ne sont jamais
+réaffichés ni inclus dans le diagnostic. Le mode `plain` sans authentification est
+réservé à Mailpit local (`mailpit:1025`) et ne doit pas être utilisé avec une boîte
+externe.
+
+Le scheduler lance `sync_all_mailboxes` toutes les cinq minutes pour les boîtes dont la synchronisation automatique est activée. Le bouton **Synchroniser** déclenche une exécution immédiate. La durée, le nombre de messages, le dernier UID et l’erreur éventuelle sont visibles dans l’interface.
+
+## Tester sans effet réel avec le sandbox
+
+La page **Sandbox** permet aux administrateurs, opérateurs et relecteurs de choisir
+une version précise de type de dossier, saisir un e-mail ou importer un fichier
+`.eml`, puis observer l’extraction, les preuves, les validations, la complétude, la
+décision, le RAG et l’aperçu de réponse étape par étape.
+
+Le mode **Simulé** utilise le double déterministe des tests. Le mode **Mistral réel**
+utilise la clé configurée lorsqu’elle est disponible et revient explicitement au
+mode simulé sinon. Dans les deux cas :
+
+- aucun dossier, e-mail ou fichier de production n’est créé ou modifié ;
+- aucune réponse n’est envoyée ;
+- le contenu importé reste une donnée non fiable et les tentatives d’instruction
+  sont signalées puis ignorées ;
+- seul le scénario textuel et son diagnostic sont conservés dans un historique
+  tenant-isolé, comparable et supprimable.
+
+## Installer un parcours depuis le catalogue
+
+La page **Catalogue** fournit sept parcours prêts à adapter : onboarding fournisseur,
+factures, candidature RH, ouverture de compte client, sinistre, demande d’achat et
+réclamation client. L’aperçu présente avant installation les champs, documents,
+cohérences, seuils et scénarios inclus.
+
+Le bouton **Installer** crée une nouvelle famille de type de dossier en brouillon,
+ainsi qu’une procédure fictive indexée et un template DOCX. Il ne publie rien et
+n’écrase jamais un type existant. Après installation :
+
+1. ouvrir le brouillon ;
+2. adapter les champs, règles, réponses et seuils ;
+3. utiliser **Tester** ou le **Sandbox** ;
+4. publier uniquement lorsque les contrôles sont satisfaits.
+
+L’action **Créer une mise à jour** produit une version brouillon supplémentaire liée
+à la précédente. La version publiée et les dossiers qui l’utilisent restent
+inchangés jusqu’à une publication volontaire.
+
+## Traiter les exceptions opérationnelles
+
+Le **Centre des exceptions** rassemble automatiquement les faibles confiances,
+documents absents ou illisibles, incohérences, changements d’IBAN, doublons,
+instructions malveillantes, erreurs techniques, réponses bloquées et SLA dépassés.
+Le scheduler actualise cette détection toutes les 60 secondes ; le bouton
+**Actualiser les détections** permet de la relancer immédiatement.
+
+Pour traiter une exception :
+
+1. filtrer ou appliquer une vue enregistrée ;
+2. ouvrir **Examiner** pour lire la cause, le risque, les preuves et les actions
+   recommandées ;
+3. prendre en charge l’exception afin de la verrouiller ;
+4. l’assigner, ajuster sa priorité et ajouter les commentaires utiles ;
+5. documenter la résolution puis cliquer sur **Résoudre et recalculer**.
+
+La résolution recalcule les validations et la complétude du dossier lorsque
+nécessaire, libère le verrou et écrit un événement d’audit. Les cases à cocher
+permettent également l’assignation et la priorisation groupées.
+
+## Démonstration fournisseur
+
+Les six scénarios sont décrits dans [sample-data/onboarding-scenarios.md](sample-data/onboarding-scenarios.md). Ils couvrent :
+
+1. dossier complet ;
+2. RIB manquant ;
+3. réponse dans le même fil avec le RIB ;
+4. titulaire incohérent ;
+5. document illisible ;
+6. tentative de prompt injection.
+
+Exécuter le parcours complet contre l’environnement Docker :
+
+```powershell
+cd backend
+uv run python scripts/run_demo.py --run-id recette
+```
+
+Le script importe les EML via la même chaîne d’ingestion que l’IMAP, attend les exécutions Celery et vérifie le rattachement, la demande de complément, les revues, les citations et la génération DOCX.
+
+Pour une recette entièrement locale dont les réponses sont inspectées dans Mailpit :
+
+```powershell
+uv run python scripts/run_demo.py --local-mailpit --run-id recette-locale
+```
+
+Pour régénérer les fichiers de démonstration :
+
+```powershell
+cd backend
+uv run python scripts/build_demo_fixtures.py
+```
+
+## Migrations
+
+Depuis `backend` :
+
+```powershell
+uv run alembic upgrade head
+uv run alembic revision --autogenerate -m "description"
+uv run alembic downgrade -1
+```
+
+Le conteneur API applique `alembic upgrade head` au démarrage.
+
+## Qualité et tests
+
+Backend :
+
+```powershell
+cd backend
+uv run --extra dev pytest -q
+uv run --extra dev ruff check app tests
+uv run --extra dev mypy app
+```
+
+Frontend :
+
+```powershell
+cd frontend
+npm ci
+npm run lint
+npm test
+npm run build
+npm run test:e2e
+```
+
+Playwright attend l’application sur `http://localhost:3000`. La suite vérifie toutes les pages principales, les erreurs console, la création d’un type, l’ajout d’un champ, l’assistant mail, la recherche dossier et le RAG.
+
+## Pipeline
+
+Chaque exécution conserve statut, tentatives, durée, erreur, métriques et coût IA pour les étapes suivantes :
+
+```text
+ingestion → security → antivirus → text_extraction → classification
+→ structured_extraction → normalization → validation → completeness
+→ decision → automatic_response → rag → review → indexing
+```
+
+Une étape ou le pipeline complet peut être relancé depuis l’onglet **Pipeline** d’un dossier. Les clés d’idempotence empêchent la duplication des données et des e-mails.
+
+## Extraction et Mistral
+
+`MISTRAL_API_KEY` active l’adaptateur réel lorsque `EXTRACTION_PROVIDER=auto`. Les tests et la CI utilisent `EXTRACTION_PROVIDER=deterministic`, un double borné aux fixtures de démonstration qui n’effectue aucun appel réseau et ne doit pas être utilisé comme moteur d’extraction en production.
+
+Les contenus importés sont délimités comme données non fiables. La réponse Mistral doit être un JSON strict validé par Pydantic ; une seule tentative de réparation est autorisée. Modèle, tokens, durée, coût, confiance et citations sont conservés.
+
+## Procédures et RAG
+
+Importez une procédure depuis **Procédures**. Le worker :
+
+1. sécurise et extrait le fichier ;
+2. découpe le contenu ;
+3. calcule les embeddings ;
+4. écrit les vecteurs pgvector ;
+5. rend la version interrogeable.
+
+Chaque conclusion conserve ses chunks et extraits. En l’absence de passage pertinent, l’interface affiche explicitement **Source insuffisante**.
+
+## Templates Office
+
+Les fichiers `.docx`, `.pptx` et `.xlsx` acceptent :
+
+```text
+{{company_name}}
+{{case.reference}}
+```
+
+Chaque variable doit être mappée avant publication. Les syntaxes `if`, `each` et les variables inconnues sont refusées. Le rendu est généré par Celery, stocké dans MinIO et téléchargé via une URL signée.
+
+## Sécurité
+
+## Exploitation et intégration des données
+
+La liste des dossiers propose un export CSV enrichi avec les champs métier configurés. L’API d’intégration fournit également un export CSV, XLSX ou JSON : `GET /api/v1/integrations/export?format=csv|xlsx|json`.
+
+Pour exporter un dossier dans un modèle cible, utilisez `GET /api/v1/integrations/cases/{case_id}?mapping_id={mapping_id}`. Les mappings sont versionnés et publiés avant utilisation. Les administrateurs configurent ensuite des connecteurs HTTP génériques, ERP, CRM ou GED ; les événements `case.completed`, `case.approved`, `case.rejected` et `case.exception` sont livrés de façon asynchrone et historisés. Un secret optionnel est chiffré au repos et signe le corps de chaque webhook en HMAC SHA-256 (`x-mailpilot-signature`).
+
+- secrets de messagerie chiffrés avec Fernet ;
+- cookies d’accès et refresh HTTP-only ;
+- jeton CSRF double-submit ;
+- isolation par `organization_id` ;
+- permissions vérifiées sur chaque ressource ;
+- URLs de téléchargement temporaires ;
+- contrôle MIME réel et quarantaine ;
+- rejet des exécutables, archives suspectes, macros et PDF chiffrés ;
+- détection des messages automatiques et des instructions malveillantes ;
+- aucune valeur sensible dans les logs ou l’audit.
+
+En production, activez HTTPS, remplacez tous les secrets de démonstration, configurez Sentry/OTLP, ClamAV et un gestionnaire de secrets.
+
+## Observabilité
+
+- `/api/v1/health/live` : processus API ;
+- `/api/v1/health/ready` : PostgreSQL, Redis, stockage et fournisseurs ;
+- `/api/v1/metrics` : synchronisations, pipeline, latence, volumes, tokens et coûts ;
+- logs JSON avec `correlation_id` ;
+- `SENTRY_DSN` et `OTEL_EXPORTER_OTLP_ENDPOINT` optionnels.
+
+## Déploiement Azure
+
+Le dossier [infrastructure/azure](infrastructure/azure) contient une base Bicep pour Azure Container Apps. Elle prépare l’environnement, Log Analytics et les quatre applications `frontend`, `backend`, `worker` et `scheduler`. PostgreSQL, Redis, stockage objet, registre et secrets doivent être fournis comme services managés ou paramètres sécurisés.
+
+## Dépannage
+
+- **Authentification nécessaire alors que l’interface affiche l’utilisateur** : rechargez la page ; le client tente automatiquement une rotation du refresh token. Vérifiez aussi que les cookies ne sont pas bloqués.
+- **Connexion IMAP refusée** : vérifiez le port 993, TLS, l’activation IMAP et le mot de passe d’application.
+- **SMTP 465 échoue** : essayez la configuration STARTTLS 587 proposée par votre fournisseur.
+- **Mailpit ne reçoit rien** : utilisez `mailpit`, le port `1025` et le mode SMTP local sans TLS ni authentification.
+- **Un e-mail n’apparaît pas** : contrôlez l’état du scheduler, `last_sync_at`, `last_sync_error` et les logs du worker.
+- **Un PDF ne contient aucune donnée** : activez l’OCR, les langues nécessaires et vérifiez la revue `document_text_unreadable`.
+- **MinIO indisponible** : contrôlez `/api/v1/health/ready` et les identifiants S3.
+- **Mistral non configuré** : les opérations déterministes fonctionnent, mais l’extraction IA réelle nécessite `MISTRAL_API_KEY`.
+
+## Limites connues
+
+- seuls les placeholders Office simples sont pris en charge ;
+- le bootstrap fournit un compte de démonstration à remplacer ;
+- la préparation Azure ne crée pas automatiquement les services managés coûteux ;
+- l’OCR dépend de Tesseract et de ses packs de langues.
+
+## Roadmap
+
+- Azure Blob natif en plus de l’interface S3 ;
+- tableaux de bord OpenTelemetry prêts à importer ;
+- tests de charge et reprise après sinistre ;
+- composants de règles visuels plus avancés.

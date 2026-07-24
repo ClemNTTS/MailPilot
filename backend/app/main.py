@@ -1,0 +1,375 @@
+import logging
+import secrets
+import time
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from uuid import uuid4
+
+from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from redis import Redis
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from . import models
+from .audit.router import router as audit_router
+from .auth.router import router as auth_router
+from .case_types.router import router as case_types_router
+from .catalog.router import router as catalog_router
+from .cases.router import router as cases_router
+from .config.router import router as config_router
+from .database import get_db, settings, utcnow
+from .emails.router import router as emails_router
+from .exceptions.router import router as exceptions_router
+from .integrations.router import router as integrations_router
+from .mailboxes.router import router as mailboxes_router
+from .metrics.router import router as metrics_router
+from .observability import configure_observability
+from .organizations.router import router as organizations_router
+from .oauth.router import router as oauth_router
+from .procedures.router import router as procedures_router
+from .portal.router import router as portal_router
+from .rate_limit import FixedWindowRateLimiter, RedisCounterStore
+from .reviews.router import router as reviews_router
+from .sandbox.router import router as sandbox_router
+from .security import hash_password
+from .services import audit
+from .storage import client as storage_client
+from .templates.router import router as templates_router
+from .users.router import router as users_router
+
+
+def bootstrap() -> None:
+    db = next(get_db())
+    try:
+        if db.scalar(select(models.User).limit(1)):
+            return
+        organization = models.Organization(
+            name="MailPilot Démonstration",
+            slug="demo",
+        )
+        db.add(organization)
+        db.flush()
+        db.add(
+            models.User(
+                organization_id=organization.id,
+                email="admin@demo.mailpilot.fr",
+                full_name="Administrateur",
+                password_hash=hash_password("ChangeMe123!"),
+                role="admin",
+            )
+        )
+        case_type_id = str(uuid4())
+        case_type = models.CaseType(
+            id=case_type_id,
+            family_id=case_type_id,
+            organization_id=organization.id,
+            name="Onboarding fournisseur",
+            description="Collecte et contrôle des informations fournisseur",
+            status="published",
+            is_active=True,
+            published_at=utcnow(),
+        )
+        db.add(case_type)
+        db.flush()
+        fields = [
+            ("company_name", "Raison sociale", "text"),
+            ("registration_number", "Numéro d’immatriculation", "registration_number"),
+            ("iban", "IBAN", "iban"),
+            ("address", "Adresse", "address"),
+            ("contact_email", "E-mail du contact", "email"),
+        ]
+        for index, (key, label, field_type) in enumerate(fields):
+            db.add(
+                models.FieldDefinition(
+                    case_type_id=case_type.id,
+                    key=key,
+                    label=label,
+                    description=label,
+                    field_type=field_type,
+                    required=True,
+                    order_index=index,
+                )
+            )
+        audit(
+            db,
+            organization.id,
+            "bootstrap",
+            "organization",
+            organization.id,
+            "Organisation de démonstration créée",
+        )
+        db.commit()
+    finally:
+        db.close()
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    bootstrap()
+    yield
+
+
+app = FastAPI(
+    title="MailPilot API",
+    version="0.1.0",
+    openapi_url="/api/v1/openapi.json",
+    lifespan=lifespan,
+)
+configure_observability(app)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[settings.frontend_origin],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+for router in (
+    auth_router,
+    organizations_router,
+    users_router,
+    case_types_router,
+    catalog_router,
+    mailboxes_router,
+    config_router,
+    reviews_router,
+    audit_router,
+    metrics_router,
+    procedures_router,
+    templates_router,
+    emails_router,
+    exceptions_router,
+    integrations_router,
+    cases_router,
+    sandbox_router,
+    oauth_router,
+    portal_router,
+):
+    app.include_router(router)
+
+logger = logging.getLogger("mailpilot.api")
+CSRF_EXEMPT = {"/api/v1/auth/login", "/api/v1/auth/refresh"}
+rate_limiter = FixedWindowRateLimiter(RedisCounterStore(settings.redis_url))
+RATE_LIMITS = {
+    "/api/v1/auth/login": (10, 60),
+    "/api/v1/auth/refresh": (30, 60),
+    "/api/v1/emails/import": (20, 60),
+}
+
+
+def rate_limit_policy(path: str, method: str) -> tuple[str, int, int] | None:
+    if path.startswith("/api/v1/public/portal/"):
+        return "public-portal", 15 if method == "GET" else 5, 60
+    if path in RATE_LIMITS:
+        limit, window = RATE_LIMITS[path]
+        return path.rsplit("/", 1)[-1], limit, window
+    if method == "POST" and path.endswith("/test-email"):
+        return "case-type-email-test", 10, 60
+    if method == "POST" and "/generate/" in path:
+        return "document-generation", 30, 60
+    if method in {"POST", "PUT", "PATCH", "DELETE"}:
+        return "authenticated-mutations", 120, 60
+    return None
+
+
+@app.middleware("http")
+async def rate_limit_requests(request: Request, call_next):
+    policy = rate_limit_policy(request.url.path, request.method)
+    if not policy:
+        return await call_next(request)
+    scope, limit, window = policy
+    identity = request.cookies.get("access_token") or (
+        request.client.host if request.client else "unknown"
+    )
+    result = rate_limiter.check(
+        identity,
+        scope,
+        limit=limit,
+        window_seconds=window,
+    )
+    headers = {
+        "X-RateLimit-Limit": str(result.limit),
+        "X-RateLimit-Remaining": str(result.remaining),
+    }
+    if not result.allowed:
+        correlation_id = request.headers.get("x-correlation-id", str(uuid4()))
+        headers.update(
+            {
+                "Retry-After": str(result.retry_after),
+                "x-correlation-id": correlation_id,
+            }
+        )
+        return JSONResponse(
+            status_code=429,
+            content={
+                "code": "rate_limit_exceeded",
+                "message": "Trop de requêtes. Réessayez dans quelques instants.",
+                "detail": {"retry_after": result.retry_after},
+                "correlation_id": correlation_id,
+            },
+            headers=headers,
+        )
+    response = await call_next(request)
+    response.headers.update(headers)
+    return response
+
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+    response.headers["Content-Security-Policy"] = (
+        "default-src 'self'; frame-ancestors 'none'; base-uri 'self'; "
+        "form-action 'self'; object-src 'none'"
+    )
+    if settings.environment == "production":
+        response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+    return response
+
+
+@app.middleware("http")
+async def correlation(request: Request, call_next):
+    correlation_id = request.headers.get("x-correlation-id", str(uuid4()))
+    request.state.correlation_id = correlation_id
+    started = time.perf_counter()
+    response = await call_next(request)
+    response.headers["x-correlation-id"] = correlation_id
+    logger.info(
+        "request_completed",
+        extra={
+            "correlation_id": correlation_id,
+            "method": request.method,
+            "path": request.url.path,
+            "status_code": response.status_code,
+            "duration_ms": round((time.perf_counter() - started) * 1000, 2),
+        },
+    )
+    return response
+
+
+@app.middleware("http")
+async def csrf_protection(request: Request, call_next):
+    public_portal = request.url.path.startswith("/api/v1/public/portal/")
+    if (
+        request.method not in {"GET", "HEAD", "OPTIONS"}
+        and request.url.path not in CSRF_EXEMPT
+        and not public_portal
+    ):
+        cookie = request.cookies.get("csrf_token")
+        header = request.headers.get("x-csrf-token")
+        if not cookie or not header or not secrets.compare_digest(cookie, header):
+            correlation_id = request.headers.get("x-correlation-id", str(uuid4()))
+            return JSONResponse(
+                status_code=403,
+                content={
+                    "code": "csrf_failed",
+                    "message": "Jeton de sécurité absent ou invalide.",
+                    "correlation_id": correlation_id,
+                },
+                headers={"x-correlation-id": correlation_id},
+            )
+    return await call_next(request)
+
+
+@app.exception_handler(HTTPException)
+async def normalized_error(request: Request, exc: HTTPException):
+    detail = exc.detail if isinstance(exc.detail, dict) else {"message": str(exc.detail)}
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={
+            "code": detail.get("code", "http_error"),
+            "message": detail.get("message", "Erreur"),
+            "detail": detail.get("detail"),
+            "correlation_id": getattr(
+                request.state,
+                "correlation_id",
+                str(uuid4()),
+            ),
+        },
+    )
+
+
+@app.exception_handler(RequestValidationError)
+async def normalized_validation_error(
+    request: Request,
+    exc: RequestValidationError,
+):
+    return JSONResponse(
+        status_code=422,
+        content={
+            "code": "validation_error",
+            "message": "Les données envoyées sont invalides.",
+            "detail": exc.errors(),
+            "correlation_id": getattr(
+                request.state,
+                "correlation_id",
+                str(uuid4()),
+            ),
+        },
+    )
+
+
+@app.exception_handler(Exception)
+async def unexpected_error(request: Request, exc: Exception):
+    correlation_id = getattr(request.state, "correlation_id", str(uuid4()))
+    logger.exception(
+        "unexpected_error",
+        extra={
+            "correlation_id": correlation_id,
+            "method": request.method,
+            "path": request.url.path,
+        },
+    )
+    return JSONResponse(
+        status_code=500,
+        content={
+            "code": "internal_error",
+            "message": "Une erreur interne est survenue.",
+            "correlation_id": correlation_id,
+        },
+    )
+
+
+@app.get("/api/v1/health/live")
+def health_live():
+    return {"status": "ok", "service": "mailpilot-api"}
+
+
+@app.get("/api/v1/health/ready")
+def health_ready(db: Session = Depends(get_db)):
+    checks: dict[str, dict[str, object]] = {}
+    try:
+        db.execute(select(1))
+        checks["postgres"] = {"ok": True}
+    except Exception as exc:
+        checks["postgres"] = {"ok": False, "error": type(exc).__name__}
+    try:
+        checks["redis"] = {"ok": bool(Redis.from_url(settings.redis_url).ping())}
+    except Exception as exc:
+        checks["redis"] = {"ok": False, "error": type(exc).__name__}
+    try:
+        storage_client().list_buckets()
+        checks["storage"] = {"ok": True}
+    except Exception as exc:
+        checks["storage"] = {"ok": False, "error": type(exc).__name__}
+    checks["mistral"] = {
+        "ok": bool(settings.mistral_api_key),
+        "required": False,
+    }
+    checks["clamav"] = {
+        "ok": settings.clamav_enabled,
+        "required": False,
+    }
+    ready = all(bool(value["ok"]) for value in checks.values() if value.get("required", True))
+    if not ready:
+        return JSONResponse(
+            status_code=503,
+            content={"status": "degraded", "checks": checks},
+        )
+    return {"status": "ready", "checks": checks}

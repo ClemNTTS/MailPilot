@@ -1,0 +1,71 @@
+from datetime import UTC, datetime
+from uuid import uuid4
+from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy import DateTime, MetaData, create_engine
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
+
+
+class Settings(BaseSettings):
+    database_url: str = "sqlite:///./mailpilot.db"
+    secret_key: str = "development-only-change-me-at-least-32-bytes"
+    fernet_key: str = ""
+    mistral_api_key: str = ""
+    extraction_provider: str = "auto"
+    mistral_model: str = "mistral-small-latest"
+    embedding_model: str = "mistral-embed"
+    embedding_dimensions: int = 1024
+    redis_url: str = "redis://localhost:6379/0"
+    s3_endpoint: str = "http://minio:9000"
+    s3_public_endpoint: str = "http://localhost:9000"
+    s3_access_key: str = "minioadmin"
+    s3_secret_key: str = "change-me-minio"
+    s3_bucket: str = "mailpilot"
+    clamav_enabled: bool = False
+    clamav_host: str = "clamav"
+    clamav_port: int = 3310
+    sentry_dsn: str = ""
+    otel_exporter_otlp_endpoint: str = ""
+    environment: str = "development"
+    log_level: str = "INFO"
+    frontend_origin: str = "http://localhost:3000"
+    mistral_input_cost_per_million: float = 0.2
+    mistral_output_cost_per_million: float = 0.6
+    google_oauth_client_id: str = ""
+    google_oauth_client_secret: str = ""
+    google_oauth_redirect_uri: str = "http://localhost:8000/api/v1/oauth/gmail/callback"
+    microsoft_oauth_client_id: str = ""
+    microsoft_oauth_client_secret: str = ""
+    microsoft_oauth_tenant: str = "common"
+    microsoft_oauth_redirect_uri: str = "http://localhost:8000/api/v1/oauth/microsoft/callback"
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+
+settings = Settings()
+
+
+def utcnow() -> datetime:
+    return datetime.now(UTC).replace(tzinfo=None)
+
+
+engine = create_engine(settings.database_url, future=True)
+SessionLocal = sessionmaker(engine, expire_on_commit=False)
+
+
+class Base(DeclarativeBase):
+    metadata = MetaData(
+        naming_convention={"ix": "ix_%(column_0_label)s", "pk": "pk_%(table_name)s"}
+    )
+
+
+class Timestamped:
+    id: Mapped[str] = mapped_column(primary_key=True, default=lambda: str(uuid4()))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
+
+
+def get_db():
+    db = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()

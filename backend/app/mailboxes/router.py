@@ -1,0 +1,218 @@
+from fastapi import APIRouter, Depends
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from .. import models, schemas
+from ..api.dependencies import allow, error, paginated, tenant_item
+from ..database import get_db
+from ..mail import diagnose_connections
+from ..security import cipher
+from ..services import audit
+from ..workers import sync_one_mailbox
+from .providers import detect_provider, list_provider_presets
+
+router = APIRouter(prefix="/api/v1/mailboxes", tags=["mailboxes"])
+
+
+@router.get("/providers", response_model=list[schemas.MailProviderPreset])
+def list_mail_providers(
+    _: models.User = Depends(allow("admin")),
+) -> list[dict]:
+    return list_provider_presets()
+
+
+@router.get("/providers/detect", response_model=schemas.MailProviderDetection)
+def detect_mail_provider(
+    email: str,
+    _: models.User = Depends(allow("admin")),
+) -> dict:
+    return detect_provider(email)
+
+
+@router.get("", response_model=schemas.MailboxPage)
+def list_mailboxes(
+    page: int = 1,
+    page_size: int = 25,
+    user: models.User = Depends(allow("admin")),
+    db: Session = Depends(get_db),
+) -> dict:
+    items = db.scalars(
+        select(models.Mailbox)
+        .where(models.Mailbox.organization_id == user.organization_id)
+        .order_by(models.Mailbox.created_at.desc())
+    ).all()
+    return paginated(list(items), page, page_size)
+
+
+@router.post("", response_model=schemas.MailboxOut)
+def create_mailbox(
+    body: schemas.MailboxIn,
+    user: models.User = Depends(allow("admin")),
+    db: Session = Depends(get_db),
+) -> schemas.MailboxOut:
+    oauth_capable = body.provider in {
+        "gmail",
+        "google_workspace",
+        "outlook",
+        "microsoft365",
+    }
+    if body.provider != "mailpit" and not body.password and not (
+        oauth_capable and body.auth_mode == "oauth"
+    ):
+        error(
+            "mailbox_password_required",
+            "Un mot de passe ou mot de passe d’application est requis",
+            422,
+        )
+    try:
+        encrypted = cipher().encrypt((body.password or "").encode()).decode()
+    except RuntimeError:
+        error("configuration_error", "FERNET_KEY doit être configurée", 503)
+    data = body.model_dump(exclude={"password"})
+    item = models.Mailbox(
+        organization_id=user.organization_id,
+        encrypted_password=encrypted,
+        **data,
+    )
+    db.add(item)
+    db.flush()
+    audit(
+        db,
+        user.organization_id,
+        "mailbox_created",
+        "mailbox",
+        item.id,
+        "Boîte créée",
+        user_id=user.id,
+    )
+    db.commit()
+    return schemas.MailboxOut.model_validate(item)
+
+
+@router.get("/{mailbox_id}", response_model=schemas.MailboxOut)
+def get_mailbox(
+    mailbox_id: str,
+    user: models.User = Depends(allow("admin")),
+    db: Session = Depends(get_db),
+) -> models.Mailbox:
+    return tenant_item(db, models.Mailbox, mailbox_id, user)
+
+
+@router.patch("/{mailbox_id}", response_model=schemas.MailboxOut)
+def update_mailbox(
+    mailbox_id: str,
+    body: schemas.MailboxUpdate,
+    user: models.User = Depends(allow("admin")),
+    db: Session = Depends(get_db),
+) -> models.Mailbox:
+    item = tenant_item(db, models.Mailbox, mailbox_id, user)
+    changes = body.model_dump(exclude_unset=True)
+    if "password" in changes:
+        item.encrypted_password = cipher().encrypt(changes.pop("password").encode()).decode()
+    for key, value in changes.items():
+        setattr(item, key, value)
+    item.status = "pending"
+    audit(
+        db,
+        user.organization_id,
+        "mailbox_updated",
+        "mailbox",
+        item.id,
+        "Boîte mise à jour",
+        user_id=user.id,
+    )
+    db.commit()
+    return item
+
+
+@router.post("/{mailbox_id}/test")
+def test_mailbox(
+    mailbox_id: str,
+    user: models.User = Depends(allow("admin")),
+    db: Session = Depends(get_db),
+) -> dict:
+    item = tenant_item(db, models.Mailbox, mailbox_id, user)
+    if item.auth_mode == "oauth":
+        from ..oauth.providers import provider_for
+        from ..oauth.service import access_token
+
+        try:
+            token, connection = access_token(db, item.id)
+            check = provider_for(
+                connection.provider, deterministic=connection.is_simulated
+            ).diagnose(token)
+            result = {
+                "ok": bool(check["ok"]),
+                "message": "Connexion OAuth et permissions validées.",
+                "checks": [
+                    {
+                        "service": "OAuth",
+                        "ok": bool(check["ok"]),
+                        "message": "Lecture et envoi autorisés.",
+                    }
+                ],
+            }
+        except Exception:
+            result = {
+                "ok": False,
+                "message": "Connexion OAuth expirée. Reconnectez la boîte.",
+                "checks": [
+                    {
+                        "service": "OAuth",
+                        "ok": False,
+                        "message": "Jeton ou permissions invalides.",
+                        "suggestion": "Lancez une reconnexion OAuth.",
+                    }
+                ],
+            }
+    else:
+        result = diagnose_connections(
+            item.host,
+            item.port,
+            item.smtp_host,
+            item.smtp_port,
+            item.username,
+            cipher().decrypt(item.encrypted_password.encode()).decode(),
+            item.use_tls,
+            item.smtp_security,
+            item.provider,
+        )
+    item.status = "connected" if result["ok"] else "failed"
+    audit(
+        db,
+        user.organization_id,
+        "mailbox_tested",
+        "mailbox",
+        item.id,
+        str(result["message"]),
+        user_id=user.id,
+    )
+    db.commit()
+    return result
+
+
+@router.post("/{mailbox_id}/sync")
+def sync_mailbox_now(
+    mailbox_id: str,
+    user: models.User = Depends(allow("admin")),
+    db: Session = Depends(get_db),
+) -> dict[str, str]:
+    item = tenant_item(db, models.Mailbox, mailbox_id, user)
+    if item.status not in {"connected", "connected_simulated"}:
+        error(
+            "mailbox_not_connected",
+            "Terminez le diagnostic ou l’autorisation OAuth avant de synchroniser.",
+            409,
+        )
+    task = sync_one_mailbox.delay(item.id)
+    audit(
+        db,
+        user.organization_id,
+        "mailbox_sync_requested",
+        "mailbox",
+        item.id,
+        "Synchronisation demandée",
+        user_id=user.id,
+    )
+    db.commit()
+    return {"task_id": task.id, "status": "queued"}

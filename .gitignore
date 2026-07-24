@@ -1,0 +1,16 @@
+.env
+.venv/
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+node_modules/
+.next/
+dist/
+*.pyc
+minio-data/
+test-results/
+playwright-report/
+.build-slides/
+*.inspect.ndjson
+*.db
+*.egg-info/

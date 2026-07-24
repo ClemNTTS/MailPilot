@@ -1,0 +1,265 @@
+from datetime import timedelta
+from typing import Any
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from .. import models
+from ..database import utcnow
+
+RECOMMENDATIONS: dict[str, list[str]] = {
+    "low_confidence": [
+        "Comparer la valeur avec la pièce source.",
+        "Corriger la valeur ou confirmer l’extraction.",
+    ],
+    "missing_document": [
+        "Demander le document manquant au correspondant.",
+        "Vérifier si une pièce équivalente est déjà disponible.",
+    ],
+    "unreadable_document": [
+        "Demander une copie lisible ou un autre format.",
+        "Relancer l’OCR après remplacement.",
+    ],
+    "source_inconsistency": [
+        "Comparer les extraits contradictoires.",
+        "Choisir la source de référence et documenter la décision.",
+    ],
+    "iban_changed": [
+        "Confirmer la modification par un canal indépendant.",
+        "Appliquer la procédure anti-fraude bancaire.",
+    ],
+    "holder_mismatch": [
+        "Comparer le titulaire du RIB et la raison sociale.",
+        "Bloquer l’activation jusqu’à justification.",
+    ],
+    "potential_duplicate": [
+        "Comparer les références et pièces avec le dossier existant.",
+        "Fusionner ou classer le doublon.",
+    ],
+    "prompt_injection": [
+        "Examiner le contenu signalé sans exécuter ses instructions.",
+        "Mettre la pièce en quarantaine si nécessaire.",
+    ],
+    "pipeline_error": [
+        "Consulter l’étape et l’erreur technique.",
+        "Corriger la cause puis relancer uniquement l’étape concernée.",
+    ],
+    "sync_error": [
+        "Lancer le diagnostic de la boîte.",
+        "Corriger la connexion puis reprendre la synchronisation.",
+    ],
+    "automatic_reply_blocked": [
+        "Vérifier la raison du blocage et le destinataire.",
+        "Envoyer manuellement uniquement après validation.",
+    ],
+    "sla_breach": [
+        "Assigner immédiatement un responsable.",
+        "Prioriser le dossier et informer le demandeur si nécessaire.",
+    ],
+}
+
+
+def upsert_exception(
+    db: Session,
+    *,
+    organization_id: str,
+    source_key: str,
+    exception_type: str,
+    cause: str,
+    case_id: str | None = None,
+    risk_level: str = "medium",
+    evidence: dict[str, Any] | None = None,
+    pipeline_step: str | None = None,
+    priority: str = "normal",
+    sla_due_at=None,
+) -> models.OperationalException:
+    item = db.scalar(
+        select(models.OperationalException).where(
+            models.OperationalException.organization_id == organization_id,
+            models.OperationalException.source_key == source_key,
+        )
+    )
+    if item:
+        item.cause = cause
+        item.evidence = evidence or {}
+        item.risk_level = risk_level
+        item.pipeline_step = pipeline_step
+        item.sla_due_at = sla_due_at
+        return item
+    item = models.OperationalException(
+        organization_id=organization_id,
+        case_id=case_id,
+        exception_type=exception_type,
+        source_key=source_key,
+        cause=cause,
+        risk_level=risk_level,
+        evidence=evidence or {},
+        recommended_actions=RECOMMENDATIONS.get(exception_type, []),
+        pipeline_step=pipeline_step,
+        priority=priority,
+        sla_due_at=sla_due_at,
+    )
+    db.add(item)
+    return item
+
+
+def _validation_type(validation: models.ValidationResult) -> str:
+    key = f"{validation.rule_key} {validation.title}".casefold()
+    if "prompt" in key or "instruction" in key:
+        return "prompt_injection"
+    if "iban" in key and any(word in key for word in ("change", "nouveau", "modifi")):
+        return "iban_changed"
+    if any(word in key for word in ("titulaire", "holder")):
+        return "holder_mismatch"
+    if "doubl" in key:
+        return "potential_duplicate"
+    if any(word in key for word in ("document", "pièce", "required_fields", "manquant")):
+        return "missing_document"
+    if any(word in key for word in ("coherence", "cohérence", "match", "incoh")):
+        return "source_inconsistency"
+    return "low_confidence"
+
+
+def refresh_organization(db: Session, organization_id: str) -> int:
+    created_before = len(
+        db.scalars(
+            select(models.OperationalException.id).where(
+                models.OperationalException.organization_id == organization_id
+            )
+        ).all()
+    )
+    cases = {
+        case.id: case
+        for case in db.scalars(
+            select(models.Case).where(models.Case.organization_id == organization_id)
+        ).all()
+    }
+    for validation in db.scalars(
+        select(models.ValidationResult).where(
+            models.ValidationResult.case_id.in_(list(cases) or [""])
+        )
+    ).all():
+        if validation.result == "pass":
+            continue
+        kind = _validation_type(validation)
+        upsert_exception(
+            db,
+            organization_id=organization_id,
+            source_key=f"validation:{validation.id}",
+            exception_type=kind,
+            cause=validation.explanation or validation.title,
+            case_id=validation.case_id,
+            risk_level=("high" if validation.result == "blocked" else "medium"),
+            evidence={
+                "validation_id": validation.id,
+                "title": validation.title,
+                "rule_key": validation.rule_key,
+                **(validation.evidence or {}),
+            },
+            pipeline_step="validation",
+            priority=("urgent" if validation.result == "blocked" else "normal"),
+        )
+    for attachment in db.scalars(
+        select(models.Attachment).where(
+            models.Attachment.case_id.in_(list(cases) or [""]),
+            models.Attachment.extraction_status.in_(
+                ["failed", "unreadable", "quarantined", "extraction_failed"]
+            ),
+        )
+    ).all():
+        upsert_exception(
+            db,
+            organization_id=organization_id,
+            source_key=f"attachment:{attachment.id}",
+            exception_type="unreadable_document",
+            cause=f"La pièce « {attachment.filename} » ne peut pas être exploitée.",
+            case_id=attachment.case_id,
+            evidence={
+                "attachment_id": attachment.id,
+                "filename": attachment.filename,
+                "status": attachment.extraction_status,
+            },
+            pipeline_step="text_extraction",
+        )
+    for step in db.scalars(
+        select(models.PipelineStep).where(
+            models.PipelineStep.case_id.in_(list(cases) or [""]),
+            models.PipelineStep.status == "failed",
+        )
+    ).all():
+        upsert_exception(
+            db,
+            organization_id=organization_id,
+            source_key=f"pipeline-step:{step.id}",
+            exception_type="pipeline_error",
+            cause=step.error or f"L’étape {step.name} a échoué.",
+            case_id=step.case_id,
+            evidence={"step_id": step.id, "attempts": step.attempts, "error": step.error},
+            pipeline_step=step.name,
+            priority="high",
+        )
+    for email in db.scalars(
+        select(models.EmailMessage).where(
+            models.EmailMessage.case_id.in_(list(cases) or [""]),
+            models.EmailMessage.direction == "outbound",
+            models.EmailMessage.send_status.in_(["failed", "blocked"]),
+        )
+    ).all():
+        upsert_exception(
+            db,
+            organization_id=organization_id,
+            source_key=f"email-send:{email.id}",
+            exception_type="automatic_reply_blocked",
+            cause=email.send_error or "La réponse automatique a été bloquée.",
+            case_id=email.case_id,
+            evidence={"email_id": email.id, "subject": email.subject},
+            pipeline_step="reply",
+        )
+    for mailbox in db.scalars(
+        select(models.Mailbox).where(
+            models.Mailbox.organization_id == organization_id,
+            models.Mailbox.status == "failed",
+        )
+    ).all():
+        upsert_exception(
+            db,
+            organization_id=organization_id,
+            source_key=f"mailbox-sync:{mailbox.id}:{mailbox.last_sync_at}",
+            exception_type="sync_error",
+            cause=mailbox.last_sync_error or f"La boîte {mailbox.name} est en erreur.",
+            evidence={"mailbox_id": mailbox.id, "mailbox_name": mailbox.name},
+            pipeline_step="mailbox_sync",
+            priority="high",
+        )
+    now = utcnow()
+    for case in cases.values():
+        if case.status in {"complete", "completed", "closed"}:
+            continue
+        due_at = case.received_at + timedelta(hours=48)
+        if due_at >= now:
+            continue
+        upsert_exception(
+            db,
+            organization_id=organization_id,
+            source_key=f"sla:{case.id}:48h",
+            exception_type="sla_breach",
+            cause="Le dossier dépasse le délai de traitement de 48 heures.",
+            case_id=case.id,
+            risk_level="high",
+            evidence={
+                "received_at": case.received_at.isoformat(),
+                "external_reference": case.external_reference,
+            },
+            pipeline_step=case.current_step,
+            priority="urgent",
+            sla_due_at=due_at,
+        )
+    db.flush()
+    total = len(
+        db.scalars(
+            select(models.OperationalException.id).where(
+                models.OperationalException.organization_id == organization_id
+            )
+        ).all()
+    )
+    return total - created_before

@@ -1,0 +1,9 @@
+PROCÉDURE DE CONTRÔLE DES FOURNISSEURS — VERSION 1
+
+Tout changement de coordonnées bancaires doit faire l’objet d’un contrôle de cohérence entre la raison sociale du fournisseur et le titulaire du compte indiqué sur le RIB.
+
+Lorsque le titulaire du compte diffère de la raison sociale, le dossier doit être placé en revue humaine. Le reviewer doit examiner le RIB, le justificatif d’immatriculation et les éventuelles explications du fournisseur avant toute approbation.
+
+Un IBAN dont le checksum MOD-97 est invalide doit bloquer le dossier. Un IBAN émis dans un pays différent du pays déclaré par le fournisseur génère un avertissement et nécessite une justification.
+
+En l’absence de RIB, la plateforme demande automatiquement le document manquant. Une réponse reçue dans le même fil enrichit le dossier existant et ne doit jamais créer un nouveau dossier.

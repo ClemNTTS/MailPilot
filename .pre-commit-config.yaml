@@ -1,0 +1,27 @@
+repos:
+  - repo: local
+    hooks:
+      - id: backend-ruff-check
+        name: Ruff backend
+        entry: uv run --directory backend ruff check
+        language: system
+        types: [python]
+        pass_filenames: false
+      - id: backend-ruff-format
+        name: Ruff format backend
+        entry: uv run --directory backend ruff format --check
+        language: system
+        types: [python]
+        pass_filenames: false
+      - id: frontend-prettier
+        name: Prettier frontend
+        entry: npm --prefix frontend run format:check
+        language: system
+        files: ^frontend/
+        pass_filenames: false
+      - id: frontend-eslint
+        name: ESLint frontend
+        entry: npm --prefix frontend run lint
+        language: system
+        files: ^frontend/
+        pass_filenames: false

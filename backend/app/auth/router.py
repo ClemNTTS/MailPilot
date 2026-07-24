@@ -1,0 +1,174 @@
+import hashlib
+import secrets
+from datetime import timedelta
+
+from fastapi import APIRouter, Cookie, Depends, Response
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from .. import models, schemas
+from ..api.dependencies import current_user, error
+from ..database import get_db, settings, utcnow
+from ..security import claims, hash_password, token, verify_password
+from ..services import audit
+
+router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
+
+
+def issue_tokens(
+    response: Response,
+    user: models.User,
+    db: Session,
+    replaces: models.AuthSession | None = None,
+) -> None:
+    jti = secrets.token_urlsafe(32)
+    session = models.AuthSession(
+        user_id=user.id,
+        refresh_jti_hash=hashlib.sha256(jti.encode()).hexdigest(),
+        expires_at=utcnow() + timedelta(days=7),
+    )
+    db.add(session)
+    db.flush()
+    if replaces:
+        replaces.revoked_at = utcnow()
+        replaces.replaced_by_id = session.id
+        replaces.last_used_at = utcnow()
+    secure = settings.environment == "production"
+    response.set_cookie(
+        "access_token",
+        token(user.id, "access", 15),
+        httponly=True,
+        samesite="lax",
+        secure=secure,
+        max_age=900,
+    )
+    response.set_cookie(
+        "refresh_token",
+        token(user.id, "refresh", 10080, jti),
+        httponly=True,
+        samesite="lax",
+        secure=secure,
+        max_age=604800,
+    )
+    response.set_cookie(
+        "csrf_token",
+        secrets.token_urlsafe(32),
+        httponly=False,
+        samesite="lax",
+        secure=secure,
+        max_age=604800,
+    )
+
+
+@router.post("/login", response_model=schemas.UserOut)
+def login(
+    body: schemas.LoginIn,
+    response: Response,
+    db: Session = Depends(get_db),
+) -> models.User:
+    user = db.scalar(select(models.User).where(models.User.email == body.email))
+    if not user or not user.is_active or not verify_password(body.password, user.password_hash):
+        error("invalid_credentials", "Identifiants incorrects", 401)
+    issue_tokens(response, user, db)
+    audit(
+        db,
+        user.organization_id,
+        "login",
+        "user",
+        user.id,
+        "Connexion utilisateur",
+        user_id=user.id,
+    )
+    db.commit()
+    return user
+
+
+@router.post("/refresh")
+def refresh(
+    response: Response,
+    refresh_token: str | None = Cookie(None),
+    db: Session = Depends(get_db),
+) -> dict[str, bool]:
+    try:
+        payload = claims(refresh_token or "", "refresh")
+        jti = str(payload["jti"])
+        user = db.get(models.User, str(payload["sub"]))
+    except Exception:
+        error("unauthorized_action", "Session expirée", 401)
+    session = db.scalar(
+        select(models.AuthSession).where(
+            models.AuthSession.refresh_jti_hash == hashlib.sha256(jti.encode()).hexdigest()
+        )
+    )
+    if (
+        not user
+        or not user.is_active
+        or not session
+        or session.user_id != user.id
+        or session.revoked_at
+        or session.expires_at <= utcnow()
+    ):
+        error("unauthorized_action", "Session expirée ou révoquée", 401)
+    issue_tokens(response, user, db, session)
+    db.commit()
+    return {"ok": True}
+
+
+@router.post("/logout")
+def logout(
+    response: Response,
+    refresh_token: str | None = Cookie(None),
+    db: Session = Depends(get_db),
+) -> dict[str, bool]:
+    session = None
+    if refresh_token:
+        try:
+            jti = str(claims(refresh_token, "refresh")["jti"])
+            session = db.scalar(
+                select(models.AuthSession).where(
+                    models.AuthSession.refresh_jti_hash == hashlib.sha256(jti.encode()).hexdigest()
+                )
+            )
+        except Exception:
+            session = None
+        if session and not session.revoked_at:
+            session.revoked_at = utcnow()
+            db.commit()
+    response.delete_cookie("access_token")
+    response.delete_cookie("refresh_token")
+    response.delete_cookie("csrf_token")
+    return {"ok": True}
+
+
+@router.get("/me", response_model=schemas.UserOut)
+def me(user: models.User = Depends(current_user)) -> models.User:
+    return user
+
+
+@router.post("/password")
+def change_password(
+    body: schemas.PasswordChange,
+    user: models.User = Depends(current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, bool]:
+    if not verify_password(body.current_password, user.password_hash):
+        error("invalid_current_password", "Le mot de passe actuel est incorrect", 400)
+    if verify_password(body.new_password, user.password_hash):
+        error("password_unchanged", "Choisissez un nouveau mot de passe différent", 400)
+    user.password_hash = hash_password(body.new_password)
+    now = utcnow()
+    db.query(models.AuthSession).filter(
+        models.AuthSession.user_id == user.id,
+        models.AuthSession.revoked_at.is_(None),
+    ).update({"revoked_at": now}, synchronize_session=False)
+    audit(
+        db,
+        user.organization_id,
+        "password_changed",
+        "user",
+        user.id,
+        "Mot de passe modifié et sessions révoquées",
+        user_id=user.id,
+    )
+    db.commit()
+    return {"ok": True, "reauthentication_required": True}

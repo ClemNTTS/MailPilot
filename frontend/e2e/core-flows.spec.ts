@@ -1,0 +1,519 @@
+import { expect, type Page, test } from "@playwright/test";
+
+async function login(page: Page) {
+  await page.goto("/login");
+  await page.getByLabel("Adresse e-mail").fill("admin@demo.mailpilot.fr");
+  await page.getByLabel("Mot de passe").fill("ChangeMe123!");
+  await page.getByRole("button", { name: "Se connecter" }).click();
+  await expect(page).toHaveURL(/\/dashboard/);
+}
+
+function rejectConsoleErrors(page: Page) {
+  const errors: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(message.text());
+  });
+  page.on("pageerror", (error) => errors.push(error.message));
+  return () =>
+    expect(errors, `Erreurs console :\n${errors.join("\n")}`).toEqual([]);
+}
+
+async function expectNoPageOverflow(page: Page) {
+  const dimensions = await page.evaluate(() => ({
+    viewport: document.documentElement.clientWidth,
+    page: document.documentElement.scrollWidth,
+  }));
+  expect(
+    dimensions.page,
+    `Débordement horizontal sur ${page.url()} : ${dimensions.page}px pour ${dimensions.viewport}px`,
+  ).toBeLessThanOrEqual(dimensions.viewport);
+}
+
+test.beforeEach(async ({ page }) => {
+  await login(page);
+});
+
+test("all application routes render without client errors", async ({
+  page,
+}) => {
+  const assertNoErrors = rejectConsoleErrors(page);
+  const routes = [
+    ["/dashboard", "Tableau de bord"],
+    ["/cases", "Tous les dossiers"],
+    ["/reviews", "File de revue"],
+    ["/exceptions", "Centre des exceptions"],
+    ["/sandbox", "Sandbox de traitement"],
+    ["/case-types", "Types de dossier"],
+    ["/catalog", "Catalogue de types de dossiers"],
+    ["/mailboxes", "Boîtes e-mail"],
+    ["/procedures", "Procédures internes"],
+    ["/templates", "Templates Office"],
+    ["/users", "Utilisateurs et rôles"],
+    ["/audit", "Journal d’audit"],
+    ["/settings", "Paramètres"],
+  ] as const;
+
+  for (const [url, heading] of routes) {
+    await page.goto(url);
+    await expect(page.getByRole("heading", { name: heading })).toBeVisible();
+  }
+  assertNoErrors();
+});
+
+test("all pages remain responsive without horizontal overflow", async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  const assertNoErrors = rejectConsoleErrors(page);
+  const routes = [
+    "/dashboard",
+    "/cases",
+    "/reviews",
+    "/exceptions",
+    "/sandbox",
+    "/case-types",
+    "/catalog",
+    "/mailboxes",
+    "/procedures",
+    "/templates",
+    "/users",
+    "/audit",
+    "/settings",
+  ];
+
+  for (const viewport of [
+    { width: 1280, height: 800 },
+    { width: 800, height: 900 },
+    { width: 390, height: 844 },
+    { width: 320, height: 700 },
+  ]) {
+    await page.setViewportSize(viewport);
+    for (const route of routes) {
+      await page.goto(route);
+      await expectNoPageOverflow(page);
+    }
+  }
+
+  assertNoErrors();
+});
+
+test("mobile navigation keeps every workspace reachable", async ({ page }) => {
+  const assertNoErrors = rejectConsoleErrors(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/dashboard");
+
+  const menu = page.getByRole("button", { name: "Ouvrir la navigation" });
+  await expect(menu).toBeVisible();
+  await menu.click();
+  await expect(
+    page.getByRole("heading", { name: "Navigation MailPilot" }),
+  ).toBeVisible();
+  await page
+    .getByRole("navigation", { name: "Navigation mobile" })
+    .getByRole("link", { name: "Dossiers" })
+    .click();
+
+  await expect(page).toHaveURL(/\/cases/);
+  await expect(
+    page.getByRole("heading", { name: "Tous les dossiers" }),
+  ).toBeVisible();
+  assertNoErrors();
+});
+
+test("case type can be created, configured and tested", async ({ page }) => {
+  test.setTimeout(60_000);
+  const assertNoErrors = rejectConsoleErrors(page);
+  await page.goto("/case-types");
+  await page.getByRole("button", { name: "Créer un type" }).click();
+  const name = `Recette Playwright ${Date.now()}`;
+  await page.getByLabel("Nom").fill(name);
+  await page
+    .getByLabel("Description")
+    .fill(
+      "Configuration créée par la recette automatisée du parcours administrateur.",
+    );
+  await page.getByRole("button", { name: "Créer et configurer" }).click();
+  await expect(page.getByRole("heading", { name })).toBeVisible();
+
+  await page
+    .getByLabel("Objet Dossier incomplet")
+    .fill("[{{reference}}] Documents requis");
+  await page
+    .getByLabel("Règles de décision JSON")
+    .fill(
+      '{"minimum_completeness":90,"rule_outcomes":{"rib_holder_company_match":"human_review"}}',
+    );
+  await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        response.request().method() === "PATCH" &&
+        response.url().includes("/api/v1/case-types/") &&
+        response.ok(),
+    ),
+    page
+      .getByRole("button", { name: "Enregistrer toute la configuration" })
+      .click(),
+  ]);
+  await page.reload();
+  await expect(page.getByLabel("Objet Dossier incomplet")).toHaveValue(
+    "[{{reference}}] Documents requis",
+  );
+  await expect(page.getByLabel("Règles de décision JSON")).toHaveValue(
+    /"minimum_completeness": 90/,
+  );
+
+  await page.getByRole("button", { name: "Ajouter un champ" }).click();
+  await page.getByLabel("Libellé").fill("Raison sociale");
+  await page.getByLabel("Clé technique").fill("company_name");
+  await page
+    .getByLabel("Description métier")
+    .fill(
+      "Nom officiel de la société tel qu’il apparaît sur les documents légaux.",
+    );
+  await page
+    .getByRole("checkbox", { name: "Ce champ est obligatoire" })
+    .check();
+  await page.getByRole("button", { name: "Enregistrer le champ" }).click();
+  await expect(page.getByText("Champ ajouté.")).toBeVisible();
+
+  await page.getByRole("button", { name: "Tester" }).click();
+  await page.getByLabel("Valeurs JSON").fill('{"company_name":"Recette SA"}');
+  await page.getByRole("button", { name: "Exécuter le test" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Test terminé" }),
+  ).toBeVisible();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Fermer" })
+    .click();
+  await page.getByRole("button", { name: "Dupliquer" }).click();
+  await expect(
+    page.getByRole("heading", { name: `Copie de ${name}` }),
+  ).toBeVisible();
+  assertNoErrors();
+});
+
+test("mailbox assistant opens and existing configuration remains editable", async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  const assertNoErrors = rejectConsoleErrors(page);
+  await page.goto("/mailboxes");
+  await page.getByRole("button", { name: "Connecter une boîte" }).click();
+  await expect(
+    page.getByRole("dialog", { name: "Assistant de connexion" }),
+  ).toBeVisible();
+  await expect(page.getByPlaceholder("Ex. Facturation")).toBeVisible();
+  await expect(page.getByLabel("Sécurité SMTP")).toHaveValue("auto");
+  await page
+    .getByPlaceholder("facturation@entreprise.fr")
+    .fill("recette@gmail.com");
+  await expect(
+    page.getByRole("button", { name: "Choisir Gmail" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText("Gmail détecté automatiquement.")).toBeVisible();
+  await expect(
+    page
+      .getByRole("dialog", { name: "Assistant de connexion" })
+      .getByText(/IMAP imap\.gmail\.com:993/),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Choisir Mailpit local" }).click();
+  await expect(
+    page.getByText("Mailpit local ne demande ni identifiant ni mot de passe."),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Enregistrer et poursuivre" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("checkbox", { name: "Connexion IMAP sécurisée" }),
+  ).toBeChecked();
+  await page.getByRole("button", { name: "Fermer" }).click();
+  const editButtons = page.getByRole("button", { name: /Modifier / });
+  if (await editButtons.count()) {
+    await editButtons.first().click();
+    await expect(
+      page.getByRole("dialog", { name: "Modifier la boîte" }),
+    ).toBeVisible();
+  }
+  assertNoErrors();
+});
+
+test("Gmail OAuth demo connects without exposing a password", async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  const assertNoErrors = rejectConsoleErrors(page);
+  await page.goto("/mailboxes");
+  await page.getByRole("button", { name: "Connecter une boîte" }).click();
+  const suffix = Date.now();
+  await page.getByPlaceholder("Ex. Facturation").fill(`OAuth ${suffix}`);
+  await page
+    .getByPlaceholder("facturation@entreprise.fr")
+    .fill(`oauth-${suffix}@gmail.com`);
+  await expect(page.getByLabel("Méthode de connexion")).toHaveValue("oauth");
+  await expect(
+    page.getByText(
+      "OAuth ne demande aucun mot de passe. Le consentement officiel sera proposé après l’enregistrement.",
+    ),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Enregistrer et poursuivre" }).click();
+  await expect(
+    page.getByRole("dialog", { name: "Autoriser la boîte avec OAuth" }),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: "Connexion de démonstration" })
+    .click();
+  const row = page.getByRole("row").filter({
+    hasText: `oauth-${suffix}@gmail.com`,
+  });
+  await expect(row.getByText("OAuth de démonstration")).toBeVisible();
+  await expect(row.getByText("Aucun appel fournisseur")).toBeVisible();
+  assertNoErrors();
+});
+
+test("secure public portal accepts a controlled document once", async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  const assertNoErrors = rejectConsoleErrors(page);
+  await page.goto("/cases");
+  const firstCase = page.getByRole("link", { name: "Ouvrir" }).first();
+  await expect(firstCase).toBeVisible();
+  await firstCase.click();
+  await page.getByRole("button", { name: "Créer un lien sécurisé" }).click();
+  await expect(
+    page.getByRole("dialog", { name: "Créer un accès externe sécurisé" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Générer le lien" }).click();
+  const linkText = page.locator("span.break-all");
+  await expect(linkText).toBeVisible();
+  const publicUrl = (await linkText.textContent()) || "";
+  expect(publicUrl).toContain("/portal/");
+
+  await page.goto(publicUrl);
+  await page.setViewportSize({ width: 320, height: 700 });
+  await expect(page.getByText("Portail documentaire sécurisé")).toBeVisible();
+  await expectNoPageOverflow(page);
+  const fileInput = page.locator('input[type="file"]');
+  if (await fileInput.count()) {
+    await fileInput.setInputFiles({
+      name: "rib-recette.pdf",
+      mimeType: "application/pdf",
+      buffer: Buffer.from("%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF"),
+    });
+  }
+  const fields = page.locator('input[id^="field-"]');
+  for (let index = 0; index < (await fields.count()); index += 1) {
+    const field = fields.nth(index);
+    if (!(await field.inputValue())) await field.fill(`Valeur ${index + 1}`);
+  }
+  await page
+    .getByRole("checkbox", {
+      name: /Je confirme que ces informations sont exactes/,
+    })
+    .check();
+  await page.getByRole("button", { name: "Confirmer et envoyer" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Envoi confirmé" }),
+  ).toBeVisible();
+  await page.goto(publicUrl);
+  await expect(
+    page.getByRole("heading", { name: "Lien indisponible" }),
+  ).toBeVisible();
+  assertNoErrors();
+});
+
+test("catalog preset installs as a new editable draft", async ({ page }) => {
+  test.setTimeout(60_000);
+  const assertNoErrors = rejectConsoleErrors(page);
+  await page.goto("/catalog");
+  const preset = page.locator("div.rounded-xl").filter({
+    has: page.getByRole("heading", { name: "Traitement de factures" }),
+  });
+  const previewButton = preset.getByRole("button", { name: "Aperçu" });
+  await previewButton.click();
+  await expect(
+    page.getByRole("heading", { name: "Champs et validations" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Fermer l’aperçu" }).click();
+
+  const installButton = preset.getByRole("button", { name: "Installer" });
+  if (await installButton.isVisible()) {
+    await installButton.click();
+  } else {
+    await preset
+      .getByRole("button", {
+        name: "Créer une mise à jour de Traitement de factures",
+      })
+      .click();
+  }
+  await expect(
+    page.getByRole("heading", { name: "Le brouillon est prêt" }),
+  ).toBeVisible();
+  await page.getByRole("link", { name: "Ouvrir le brouillon" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Traitement de factures" }),
+  ).toBeVisible();
+  await expect(page.getByText("Brouillon", { exact: true })).toBeVisible();
+  assertNoErrors();
+});
+
+test("an operational exception can be locked, commented and resolved with audit", async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  const assertNoErrors = rejectConsoleErrors(page);
+  await page.goto("/exceptions");
+  await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        response.url().includes("/api/v1/exceptions/refresh") && response.ok(),
+    ),
+    page.getByRole("button", { name: "Actualiser les détections" }).click(),
+  ]);
+  const examiners = page.getByRole("button", { name: "Examiner" });
+  await expect(examiners.first()).toBeVisible();
+  await examiners.first().click();
+  const take = page.getByRole("button", { name: "Prendre en charge" });
+  if (await take.isVisible()) await take.click();
+  await page.getByRole("tab", { name: "Commentaires" }).click();
+  await page
+    .getByLabel("Ajouter un commentaire")
+    .fill("Vérification effectuée par la recette Playwright.");
+  await page.getByRole("button", { name: "Publier le commentaire" }).click();
+  await expect(
+    page.getByText("Vérification effectuée par la recette Playwright."),
+  ).toBeVisible();
+  await page.getByRole("tab", { name: "Résoudre" }).click();
+  await page
+    .getByLabel("Décision et justification")
+    .fill("Preuves contrôlées, anomalie traitée.");
+  await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        response.url().includes("/resolve") &&
+        response.request().method() === "POST" &&
+        response.ok(),
+    ),
+    page.getByRole("button", { name: "Résoudre et recalculer" }).click(),
+  ]);
+  await page.keyboard.press("Escape");
+  await page.goto("/audit");
+  await expect(
+    page.getByText("Exception résolue et dossier recalculé").first(),
+  ).toBeVisible();
+  assertNoErrors();
+});
+
+test("sandbox explains a simulated pipeline without production effects", async ({
+  page,
+}) => {
+  const assertNoErrors = rejectConsoleErrors(page);
+  await page.goto("/sandbox");
+  await page
+    .getByLabel("Type et version du dossier")
+    .selectOption({ label: "Onboarding fournisseur · v1 · published" });
+  await page.getByRole("button", { name: "Lancer la simulation" }).click();
+  await expect(page.getByText("Aucun", { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("heading", {
+      name: "Exécution simulée — aucun appel Mistral",
+    }),
+  ).toBeVisible();
+  await expect(page.getByText(/Fournisseur : deterministic/)).toBeVisible();
+  await expect(page.getByText(/Complétude calculée à \d+ %/)).toBeVisible();
+  await page.getByRole("tab", { name: "Données" }).click();
+  await expect(
+    page.getByText("FR7630006000011234567890189", { exact: true }),
+  ).toBeVisible();
+  await page.getByRole("tab", { name: "Réponse" }).click();
+  await expect(page.getByText("Aperçu uniquement — non envoyé")).toBeVisible();
+  assertNoErrors();
+});
+
+test("case search and procedure search remain usable", async ({ page }) => {
+  const assertNoErrors = rejectConsoleErrors(page);
+  await page.goto("/cases");
+  await page.getByLabel("Recherche").fill("SUP-2026");
+  await page.getByRole("button", { name: "Appliquer" }).click();
+  await expect(page.getByText(/\d+ résultat\(s\)/)).toBeVisible();
+
+  await page.goto("/procedures");
+  await page
+    .getByPlaceholder("Quelle règle s’applique ?")
+    .fill("titulaire du RIB différent de la raison sociale");
+  await page.getByRole("button", { name: "Rechercher" }).click();
+  await expect(
+    page.getByText(/Sources pertinentes|Source insuffisante/),
+  ).toBeVisible();
+  assertNoErrors();
+});
+
+test("supplier case supports correction, document generation and human review", async ({
+  page,
+}) => {
+  const assertNoErrors = rejectConsoleErrors(page);
+  const casesResponse = await page.request.get(
+    "/api/v1/cases?q=camille.bernard%40atlas-energies.example&page_size=20",
+  );
+  expect(casesResponse.ok()).toBeTruthy();
+  const casesPayload = (await casesResponse.json()) as {
+    items: Array<{ id: string; external_reference: string }>;
+  };
+  expect(casesPayload.items.length).toBeGreaterThan(0);
+
+  await page.goto(`/cases/${casesPayload.items[0].id}`);
+  await page.getByRole("tab", { name: "Données" }).click();
+  const correctionButton = page
+    .getByRole("button", { name: /Corriger|Renseigner/ })
+    .first();
+  await expect(correctionButton).toBeVisible();
+  await correctionButton.click();
+  const correctionDialog = page.getByRole("dialog");
+  const currentValue = await correctionDialog.locator("input").inputValue();
+  await correctionDialog
+    .locator("input")
+    .fill(currentValue || "Atlas Énergies SAS");
+  await correctionDialog
+    .locator("textarea")
+    .fill("Valeur vérifiée pendant la recette Playwright.");
+  await correctionDialog
+    .getByRole("button", { name: "Enregistrer et recalculer" })
+    .click();
+  await expect(page.getByText(/Valeur enregistrée/)).toBeVisible();
+
+  await page.getByRole("tab", { name: "Documents" }).click();
+  const templateSelect = page.getByLabel("Générer depuis un template");
+  await expect
+    .poll(() => templateSelect.locator("option").count())
+    .toBeGreaterThan(1);
+  const templateId = await templateSelect
+    .locator("option")
+    .nth(1)
+    .getAttribute("value");
+  expect(templateId).toBeTruthy();
+  await templateSelect.selectOption(templateId!);
+  await expect(page.getByText(/Génération mise en file/)).toBeVisible();
+  await page.waitForTimeout(1_000);
+  await page.getByRole("button", { name: "Actualiser" }).click();
+  await expect(
+    page.getByRole("link", { name: "Télécharger" }).first(),
+  ).toBeVisible();
+
+  await page.goto("/reviews");
+  const claimButton = page
+    .getByRole("button", { name: "Prendre en charge" })
+    .first();
+  await expect(claimButton).toBeVisible();
+  await claimButton.click();
+  await expect(page.getByText(/Revue verrouillée/)).toBeVisible();
+  const decideButton = page.getByRole("button", { name: "Décider" }).first();
+  await expect(decideButton).toBeEnabled();
+  await decideButton.click();
+  await page
+    .getByPlaceholder(/Expliquez les contrôles/)
+    .fill("Preuves consultées et incohérence traitée pendant la recette.");
+  await page.getByRole("button", { name: "Enregistrer la décision" }).click();
+  await expect(page.getByText(/Décision enregistrée/)).toBeVisible();
+  assertNoErrors();
+});

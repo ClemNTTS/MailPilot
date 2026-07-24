@@ -1,0 +1,1052 @@
+"use client";
+
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  CheckCircle2,
+  ChevronDown,
+  CircleAlert,
+  ExternalLink,
+  KeyRound,
+  Link2Off,
+  Mail,
+  Pencil,
+  Play,
+  Plus,
+  RefreshCw,
+  Server,
+  ShieldCheck,
+  XCircle,
+} from "lucide-react";
+import { useEffect, useState } from "react";
+import { useForm } from "react-hook-form";
+import { z } from "zod";
+
+import { apiJson, apiList } from "../api";
+import { PageHeader } from "@/components/page-header";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/select-native";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+
+type Mailbox = {
+  id: string;
+  name: string;
+  email_address: string;
+  provider: string;
+  host: string;
+  port: number;
+  smtp_host?: string;
+  smtp_port: number;
+  smtp_security: "auto" | "ssl" | "starttls" | "plain";
+  username: string;
+  use_tls: boolean;
+  sync_enabled: boolean;
+  auto_reply_enabled: boolean;
+  case_type_id?: string;
+  status: string;
+  last_uid_processed?: number;
+  last_sync_at?: string;
+  last_sync_duration_ms?: number;
+  last_sync_message_count?: number;
+  last_sync_error?: string;
+  auth_mode: "password" | "oauth";
+};
+type CaseType = { id: string; name: string; status?: string };
+type Diagnostic = {
+  service: string;
+  ok: boolean;
+  message: string;
+  suggestion?: string;
+};
+type ProviderPreset = {
+  id: string;
+  label: string;
+  description: string;
+  imap_host: string;
+  imap_port: number;
+  imap_tls: boolean;
+  smtp_host: string;
+  smtp_port: number;
+  smtp_security: "auto" | "ssl" | "starttls" | "plain";
+  username_hint: string;
+  credential_hint: string;
+  help_url?: string;
+  requires_app_password: boolean;
+  oauth_ready: boolean;
+  domains: string[];
+};
+
+const schema = z.object({
+  provider: z.string().min(2),
+  name: z
+    .string()
+    .trim()
+    .min(2, "Indiquez un nom pour reconnaître cette boîte."),
+  email_address: z.string().trim().email("L’adresse e-mail n’est pas valide."),
+  host: z.string().trim().min(3, "Indiquez le serveur IMAP."),
+  port: z.coerce.number().int().min(1).max(65535),
+  smtp_host: z.string().trim().min(3, "Indiquez le serveur SMTP."),
+  smtp_port: z.coerce.number().int().min(1).max(65535),
+  smtp_security: z.enum(["auto", "ssl", "starttls", "plain"]),
+  username: z.string().trim(),
+  password: z.string(),
+  use_tls: z.boolean(),
+  sync_enabled: z.boolean(),
+  auto_reply_enabled: z.boolean(),
+  case_type_id: z.string(),
+});
+type FormValues = z.infer<typeof schema>;
+
+const defaults: FormValues = {
+  provider: "custom",
+  name: "",
+  email_address: "",
+  host: "",
+  port: 993,
+  smtp_host: "",
+  smtp_port: 465,
+  smtp_security: "auto",
+  username: "",
+  password: "",
+  use_tls: true,
+  sync_enabled: true,
+  auto_reply_enabled: true,
+  case_type_id: "",
+};
+
+function statusLabel(status: string) {
+  if (status === "connected_simulated") return "OAuth de démonstration";
+  if (status === "connected") return "Connectée";
+  if (status === "failed") return "À corriger";
+  if (status === "syncing") return "Synchronisation";
+  return "À tester";
+}
+
+export default function MailboxesPage() {
+  const queryClient = useQueryClient();
+  const [editing, setEditing] = useState<Mailbox>();
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [showAdvanced, setShowAdvanced] = useState(false);
+  const [connectionMethod, setConnectionMethod] = useState<
+    "password" | "oauth"
+  >("password");
+  const [oauthMailbox, setOauthMailbox] = useState<Mailbox>();
+  const [detectionMessage, setDetectionMessage] = useState("");
+  const [diagnostic, setDiagnostic] = useState<{
+    mailbox: Mailbox;
+    checks: Diagnostic[];
+    message: string;
+  }>();
+  const form = useForm<FormValues>({
+    resolver: zodResolver(schema),
+    defaultValues: defaults,
+  });
+
+  const mailboxes = useQuery({
+    queryKey: ["mailboxes"],
+    queryFn: () => apiList<Mailbox>("/api/v1/mailboxes"),
+    refetchInterval: 30_000,
+  });
+  const caseTypes = useQuery({
+    queryKey: ["case-types"],
+    queryFn: () => apiList<CaseType>("/api/v1/case-types"),
+  });
+  const providers = useQuery({
+    queryKey: ["mail-providers"],
+    queryFn: () => apiJson<ProviderPreset[]>("/api/v1/mailboxes/providers"),
+  });
+  const emailAddress = form.watch("email_address");
+  const selectedProviderId = form.watch("provider");
+  const selectedProvider = providers.data?.find(
+    (provider) => provider.id === selectedProviderId,
+  );
+
+  useEffect(() => {
+    if (editing || !providers.data || !emailAddress.includes("@")) return;
+    const domain = emailAddress.split("@").pop()?.toLowerCase();
+    const detected = providers.data.find((provider) =>
+      provider.domains.includes(domain ?? ""),
+    );
+    if (!detected || form.getValues("provider") === detected.id) return;
+    form.setValue("provider", detected.id, { shouldDirty: true });
+    form.setValue("host", detected.imap_host, { shouldValidate: true });
+    form.setValue("port", detected.imap_port);
+    form.setValue("use_tls", detected.imap_tls);
+    form.setValue("smtp_host", detected.smtp_host, { shouldValidate: true });
+    form.setValue("smtp_port", detected.smtp_port);
+    form.setValue("smtp_security", detected.smtp_security);
+    form.setValue("username", emailAddress);
+    setDetectionMessage(`${detected.label} détecté automatiquement.`);
+    setShowAdvanced(false);
+    setConnectionMethod(detected.oauth_ready ? "oauth" : "password");
+  }, [editing, emailAddress, form, providers.data]);
+
+  const save = useMutation({
+    mutationFn: async (values: FormValues) => {
+      if (
+        !editing &&
+        values.provider !== "mailpit" &&
+        connectionMethod === "password" &&
+        !values.password
+      )
+        throw new Error("Le mot de passe est requis pour une nouvelle boîte.");
+      if (
+        values.provider !== "mailpit" &&
+        connectionMethod === "password" &&
+        !values.username
+      )
+        throw new Error("L’identifiant de connexion est requis.");
+      const payload: Record<string, unknown> = {
+        ...values,
+        case_type_id: values.case_type_id || null,
+        auth_mode: connectionMethod,
+      };
+      if (editing && !values.password) delete payload.password;
+      return apiJson<Mailbox>(
+        editing ? `/api/v1/mailboxes/${editing.id}` : "/api/v1/mailboxes",
+        {
+          method: editing ? "PATCH" : "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(payload),
+        },
+      );
+    },
+    onSuccess: async (mailbox) => {
+      await queryClient.invalidateQueries({ queryKey: ["mailboxes"] });
+      setDialogOpen(false);
+      form.reset(defaults);
+      setEditing(undefined);
+      if (mailbox.auth_mode === "oauth") {
+        setOauthMailbox(mailbox);
+        setDiagnostic(undefined);
+      } else {
+        setDiagnostic({
+          mailbox,
+          checks: [],
+          message:
+            "Boîte enregistrée. Lancez maintenant le diagnostic de connexion.",
+        });
+      }
+    },
+  });
+  const test = useMutation({
+    mutationFn: async (mailbox: Mailbox) => {
+      const result = await apiJson<{ message: string; checks: Diagnostic[] }>(
+        `/api/v1/mailboxes/${mailbox.id}/test`,
+        { method: "POST" },
+      );
+      return { mailbox, message: result.message, checks: result.checks ?? [] };
+    },
+    onSuccess: async (result) => {
+      setDiagnostic(result);
+      await queryClient.invalidateQueries({ queryKey: ["mailboxes"] });
+    },
+  });
+  const sync = useMutation({
+    mutationFn: (id: string) =>
+      apiJson(`/api/v1/mailboxes/${id}/sync`, { method: "POST" }),
+    onSuccess: async () =>
+      queryClient.invalidateQueries({ queryKey: ["mailboxes"] }),
+  });
+  const oauthStart = useMutation({
+    mutationFn: async ({
+      mailbox,
+      simulated,
+    }: {
+      mailbox: Mailbox;
+      simulated: boolean;
+    }) => {
+      const provider =
+        mailbox.provider === "gmail" || mailbox.provider === "google_workspace"
+          ? "gmail"
+          : "microsoft";
+      if (simulated) {
+        return apiJson<unknown>(
+          `/api/v1/oauth/${provider}/simulate/${mailbox.id}`,
+          { method: "POST" },
+        );
+      }
+      const result = await apiJson<{ authorization_url: string }>(
+        `/api/v1/oauth/${provider}/authorize/${mailbox.id}`,
+        { method: "POST" },
+      );
+      window.location.assign(result.authorization_url);
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["mailboxes"] });
+      setOauthMailbox(undefined);
+    },
+  });
+  const oauthDisconnect = useMutation({
+    mutationFn: (mailbox: Mailbox) =>
+      apiJson<void>(`/api/v1/oauth/${mailbox.id}`, { method: "DELETE" }),
+    onSuccess: async () =>
+      queryClient.invalidateQueries({ queryKey: ["mailboxes"] }),
+  });
+
+  function openCreate() {
+    setEditing(undefined);
+    save.reset();
+    form.clearErrors();
+    form.reset(defaults);
+    setShowAdvanced(false);
+    setDetectionMessage("");
+    setConnectionMethod("password");
+    setDialogOpen(true);
+  }
+
+  function openEdit(mailbox: Mailbox) {
+    setEditing(mailbox);
+    save.reset();
+    form.clearErrors();
+    form.reset({
+      provider: mailbox.provider || "custom",
+      name: mailbox.name,
+      email_address: mailbox.email_address,
+      host: mailbox.host,
+      port: mailbox.port,
+      smtp_host: mailbox.smtp_host || "",
+      smtp_port: mailbox.smtp_port,
+      smtp_security: mailbox.smtp_security || "auto",
+      username: mailbox.username,
+      password: "",
+      use_tls: mailbox.use_tls,
+      sync_enabled: mailbox.sync_enabled ?? true,
+      auto_reply_enabled: mailbox.auto_reply_enabled,
+      case_type_id: mailbox.case_type_id || "",
+    });
+    setShowAdvanced(
+      mailbox.provider === "custom" || mailbox.provider === "imap",
+    );
+    setDetectionMessage("");
+    setConnectionMethod(mailbox.auth_mode === "oauth" ? "oauth" : "password");
+    setDialogOpen(true);
+  }
+
+  function applyProvider(provider: ProviderPreset) {
+    form.setValue("provider", provider.id, { shouldDirty: true });
+    form.setValue("host", provider.imap_host, { shouldValidate: true });
+    form.setValue("port", provider.imap_port);
+    form.setValue("use_tls", provider.imap_tls);
+    form.setValue("smtp_host", provider.smtp_host, { shouldValidate: true });
+    form.setValue("smtp_port", provider.smtp_port);
+    form.setValue("smtp_security", provider.smtp_security);
+    const address = form.getValues("email_address");
+    if (address && provider.id !== "mailpit")
+      form.setValue("username", address);
+    if (provider.id === "mailpit") {
+      form.setValue("username", "");
+      form.setValue("password", "");
+    }
+    setShowAdvanced(provider.id === "custom");
+    setDetectionMessage("");
+    setConnectionMethod(provider.oauth_ready ? "oauth" : "password");
+  }
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        eyebrow="Connexions"
+        title="Boîtes e-mail"
+        description="Connectez une boîte IMAP/SMTP, vérifiez chaque service puis lancez la première synchronisation."
+        actions={
+          <Button onClick={openCreate}>
+            <Plus className="size-4" />
+            Connecter une boîte
+          </Button>
+        }
+      />
+
+      <div className="grid gap-4 md:grid-cols-3">
+        <Card>
+          <CardHeader className="pb-3">
+            <CardDescription>Boîtes configurées</CardDescription>
+            <CardTitle className="text-3xl">
+              {mailboxes.data?.length ?? "—"}
+            </CardTitle>
+          </CardHeader>
+        </Card>
+        <Card>
+          <CardHeader className="pb-3">
+            <CardDescription>Connexions opérationnelles</CardDescription>
+            <CardTitle className="text-3xl">
+              {mailboxes.data?.filter((item) =>
+                item.status.startsWith("connected"),
+              ).length ?? "—"}
+            </CardTitle>
+          </CardHeader>
+        </Card>
+        <Card>
+          <CardHeader className="pb-3">
+            <CardDescription>Fréquence automatique</CardDescription>
+            <CardTitle className="text-xl">Toutes les 5 minutes</CardTitle>
+          </CardHeader>
+        </Card>
+      </div>
+
+      {mailboxes.error && (
+        <Alert variant="destructive">
+          <AlertDescription>{mailboxes.error.message}</AlertDescription>
+        </Alert>
+      )}
+      {sync.isSuccess && (
+        <Alert>
+          <CheckCircle2 className="size-4" />
+          <AlertTitle>Synchronisation demandée</AlertTitle>
+          <AlertDescription>
+            Le worker va récupérer les nouveaux messages sans dupliquer ceux
+            déjà traités.
+          </AlertDescription>
+        </Alert>
+      )}
+      {sync.error && (
+        <Alert variant="destructive">
+          <AlertDescription>{sync.error.message}</AlertDescription>
+        </Alert>
+      )}
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Connexions configurées</CardTitle>
+          <CardDescription>
+            Les mots de passe sont chiffrés et ne sont jamais réaffichés.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {mailboxes.isPending ? (
+            <div className="space-y-3">
+              {[0, 1].map((item) => (
+                <Skeleton key={item} className="h-20 rounded-xl" />
+              ))}
+            </div>
+          ) : mailboxes.data?.length ? (
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Boîte</TableHead>
+                    <TableHead>Serveurs</TableHead>
+                    <TableHead>Type de dossier</TableHead>
+                    <TableHead>État</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {mailboxes.data.map((mailbox) => (
+                    <TableRow key={mailbox.id}>
+                      <TableCell>
+                        <div className="flex items-center gap-3">
+                          <div className="flex size-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                            <Mail className="size-4" />
+                          </div>
+                          <div>
+                            <p className="font-medium">{mailbox.name}</p>
+                            <p className="text-xs text-muted-foreground">
+                              {mailbox.email_address}
+                            </p>
+                          </div>
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-xs text-muted-foreground">
+                        <p>
+                          IMAP {mailbox.host}:{mailbox.port}
+                        </p>
+                        <p>
+                          SMTP {mailbox.smtp_host || mailbox.host}:
+                          {mailbox.smtp_port}
+                          {" · "}
+                          {mailbox.smtp_security === "plain"
+                            ? "local sans TLS"
+                            : mailbox.smtp_security === "starttls"
+                              ? "STARTTLS"
+                              : mailbox.smtp_security === "ssl"
+                                ? "SSL/TLS"
+                                : "automatique"}
+                        </p>
+                      </TableCell>
+                      <TableCell>
+                        {caseTypes.data?.find(
+                          (item) => item.id === mailbox.case_type_id,
+                        )?.name || "Non associé"}
+                      </TableCell>
+                      <TableCell>
+                        <div className="space-y-1.5">
+                          <Badge
+                            variant={
+                              mailbox.status.startsWith("connected")
+                                ? "default"
+                                : mailbox.status === "failed"
+                                  ? "destructive"
+                                  : "secondary"
+                            }
+                          >
+                            {statusLabel(mailbox.status)}
+                          </Badge>
+                          {!mailbox.sync_enabled && (
+                            <Badge variant="secondary">
+                              Synchronisation en pause
+                            </Badge>
+                          )}
+                          {mailbox.auth_mode === "oauth" && (
+                            <Badge variant="outline">
+                              {mailbox.status === "connected_simulated"
+                                ? "Aucun appel fournisseur"
+                                : "OAuth sécurisé"}
+                            </Badge>
+                          )}
+                          <p className="text-xs text-muted-foreground">
+                            {mailbox.last_sync_at
+                              ? new Date(mailbox.last_sync_at).toLocaleString(
+                                  "fr-FR",
+                                )
+                              : "Jamais synchronisée"}
+                            {" · UID "}
+                            {mailbox.last_uid_processed ?? "—"}
+                          </p>
+                          {mailbox.last_sync_duration_ms !== undefined && (
+                            <p className="text-xs text-muted-foreground">
+                              {mailbox.last_sync_message_count ?? 0} message(s)
+                              · {Math.round(mailbox.last_sync_duration_ms)} ms
+                            </p>
+                          )}
+                          {mailbox.last_sync_error && (
+                            <p className="max-w-xs text-xs text-destructive">
+                              {mailbox.last_sync_error}
+                            </p>
+                          )}
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex justify-end gap-2">
+                          {mailbox.auth_mode === "oauth" &&
+                            !mailbox.status.startsWith("connected") && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => setOauthMailbox(mailbox)}
+                              >
+                                <KeyRound className="size-4" />
+                                Reconnecter
+                              </Button>
+                            )}
+                          {mailbox.auth_mode === "oauth" &&
+                            mailbox.status.startsWith("connected") && (
+                              <Button
+                                size="icon"
+                                variant="ghost"
+                                aria-label={`Révoquer OAuth ${mailbox.name}`}
+                                disabled={oauthDisconnect.isPending}
+                                onClick={() => oauthDisconnect.mutate(mailbox)}
+                              >
+                                <Link2Off className="size-4" />
+                              </Button>
+                            )}
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            aria-label={`Modifier ${mailbox.name}`}
+                            onClick={() => openEdit(mailbox)}
+                            title="Modifier"
+                          >
+                            <Pencil className="size-4" />
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={test.isPending}
+                            onClick={() => test.mutate(mailbox)}
+                          >
+                            <ShieldCheck className="size-4" />
+                            Tester
+                          </Button>
+                          <Button
+                            size="sm"
+                            disabled={sync.isPending}
+                            onClick={() => sync.mutate(mailbox.id)}
+                          >
+                            <RefreshCw
+                              className={`size-4 ${sync.isPending ? "animate-spin" : ""}`}
+                            />
+                            Synchroniser
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          ) : (
+            <div className="flex flex-col items-center gap-4 py-12 text-center">
+              <div className="flex size-12 items-center justify-center rounded-2xl bg-muted">
+                <Server className="size-6 text-muted-foreground" />
+              </div>
+              <div>
+                <p className="font-medium">Aucune boîte configurée</p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  L’assistant vous guide sans jargon technique inutile.
+                </p>
+              </div>
+              <Button onClick={openCreate}>
+                <Plus className="size-4" />
+                Connecter la première boîte
+              </Button>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+        <DialogContent className="max-h-[calc(100dvh-2rem)] max-w-3xl overflow-y-auto">
+          <form
+            onSubmit={form.handleSubmit((values) => save.mutate(values))}
+            className="space-y-5"
+          >
+            <DialogHeader>
+              <DialogTitle>
+                {editing ? "Modifier la boîte" : "Assistant de connexion"}
+              </DialogTitle>
+              <DialogDescription>
+                Étape 1 sur 3 — renseignez les accès. Après l’enregistrement,
+                MailPilot testera séparément IMAP et SMTP.
+              </DialogDescription>
+            </DialogHeader>
+            <section className="space-y-3">
+              <div>
+                <Label>Quel service héberge cette boîte ?</Label>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Les réglages techniques seront remplis automatiquement.
+                </p>
+              </div>
+              {providers.isPending ? (
+                <div className="grid gap-2 sm:grid-cols-3">
+                  {[0, 1, 2].map((item) => (
+                    <Skeleton className="h-20 rounded-xl" key={item} />
+                  ))}
+                </div>
+              ) : (
+                <div className="grid gap-2 sm:grid-cols-3">
+                  {providers.data?.map((provider) => (
+                    <button
+                      type="button"
+                      key={provider.id}
+                      aria-label={`Choisir ${provider.label}`}
+                      aria-pressed={selectedProviderId === provider.id}
+                      onClick={() => applyProvider(provider)}
+                      className={`rounded-xl border p-3 text-left transition-all ${
+                        selectedProviderId === provider.id
+                          ? "border-primary bg-primary/8 ring-2 ring-primary/15"
+                          : "bg-background/70 hover:border-primary/40 hover:bg-accent/40"
+                      }`}
+                    >
+                      <span className="flex items-center justify-between gap-2">
+                        <span className="text-sm font-semibold">
+                          {provider.label}
+                        </span>
+                        {provider.oauth_ready && (
+                          <Badge variant="secondary">OAuth prêt</Badge>
+                        )}
+                      </span>
+                      <span className="mt-1 block text-xs leading-relaxed text-muted-foreground">
+                        {provider.description}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </section>
+            {detectionMessage && (
+              <Alert>
+                <CheckCircle2 className="size-4" />
+                <AlertTitle>Service reconnu</AlertTitle>
+                <AlertDescription>{detectionMessage}</AlertDescription>
+              </Alert>
+            )}
+            {selectedProvider && (
+              <Alert>
+                <CircleAlert className="size-4" />
+                <AlertTitle>{selectedProvider.label}</AlertTitle>
+                <AlertDescription>
+                  <span>{selectedProvider.credential_hint}</span>
+                  {selectedProvider.help_url && (
+                    <a
+                      href={selectedProvider.help_url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="mt-2 inline-flex items-center gap-1 font-medium text-primary hover:underline"
+                    >
+                      Ouvrir le guide officiel
+                      <ExternalLink className="size-3.5" />
+                    </a>
+                  )}
+                </AlertDescription>
+              </Alert>
+            )}
+            {selectedProvider?.oauth_ready && (
+              <div className="space-y-2 rounded-xl border bg-primary/5 p-4">
+                <Label htmlFor="connection-method">Méthode de connexion</Label>
+                <NativeSelect
+                  id="connection-method"
+                  value={connectionMethod}
+                  onChange={(event) =>
+                    setConnectionMethod(
+                      event.target.value as "password" | "oauth",
+                    )
+                  }
+                >
+                  <option value="oauth">
+                    OAuth sécurisé — recommandé, aucun mot de passe
+                  </option>
+                  <option value="password">
+                    Mot de passe d’application (IMAP/SMTP)
+                  </option>
+                </NativeSelect>
+                <p className="text-xs text-muted-foreground">
+                  OAuth ouvre la page officielle du fournisseur. MailPilot ne
+                  voit jamais votre mot de passe.
+                </p>
+              </div>
+            )}
+            {save.error && (
+              <Alert variant="destructive">
+                <AlertDescription>{save.error.message}</AlertDescription>
+              </Alert>
+            )}
+            <div className="grid gap-4 sm:grid-cols-2">
+              <input type="hidden" {...form.register("provider")} />
+              <Field
+                label="Nom affiché"
+                error={form.formState.errors.name?.message}
+              >
+                <Input
+                  placeholder="Ex. Facturation"
+                  {...form.register("name")}
+                />
+              </Field>
+              <Field
+                label="Adresse e-mail"
+                error={form.formState.errors.email_address?.message}
+              >
+                <Input
+                  type="email"
+                  placeholder="facturation@entreprise.fr"
+                  {...form.register("email_address")}
+                />
+              </Field>
+              {selectedProviderId !== "custom" && selectedProvider && (
+                <div className="flex items-center justify-between gap-3 rounded-xl border bg-muted/30 p-3 sm:col-span-2">
+                  <div className="text-xs text-muted-foreground">
+                    IMAP {selectedProvider.imap_host}:
+                    {selectedProvider.imap_port} · SMTP{" "}
+                    {selectedProvider.smtp_host}:{selectedProvider.smtp_port}
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => setShowAdvanced((value) => !value)}
+                  >
+                    Réglages avancés
+                    <ChevronDown
+                      className={`transition-transform ${showAdvanced ? "rotate-180" : ""}`}
+                    />
+                  </Button>
+                </div>
+              )}
+              {(!selectedProvider ||
+                selectedProviderId === "custom" ||
+                showAdvanced) && (
+                <>
+                  <Field
+                    label="Serveur IMAP"
+                    error={form.formState.errors.host?.message}
+                  >
+                    <Input {...form.register("host")} />
+                  </Field>
+                  <Field
+                    label="Port IMAP"
+                    error={form.formState.errors.port?.message}
+                  >
+                    <Input type="number" {...form.register("port")} />
+                  </Field>
+                  <Field
+                    label="Serveur SMTP"
+                    error={form.formState.errors.smtp_host?.message}
+                  >
+                    <Input {...form.register("smtp_host")} />
+                  </Field>
+                  <Field
+                    label="Port SMTP"
+                    error={form.formState.errors.smtp_port?.message}
+                  >
+                    <Input type="number" {...form.register("smtp_port")} />
+                  </Field>
+                  <div className="space-y-2 sm:col-span-2">
+                    <Label htmlFor="smtp-security">Sécurité SMTP</Label>
+                    <NativeSelect
+                      id="smtp-security"
+                      {...form.register("smtp_security")}
+                    >
+                      <option value="auto">Détection automatique</option>
+                      <option value="ssl">SSL/TLS direct — port 465</option>
+                      <option value="starttls">STARTTLS — port 587</option>
+                      <option value="plain">
+                        Sans TLS ni authentification — local uniquement
+                      </option>
+                    </NativeSelect>
+                  </div>
+                </>
+              )}
+              {selectedProviderId !== "mailpit" &&
+              connectionMethod === "password" ? (
+                <>
+                  <Field
+                    label="Identifiant"
+                    error={form.formState.errors.username?.message}
+                  >
+                    <Input
+                      autoComplete="username"
+                      placeholder={selectedProvider?.username_hint}
+                      {...form.register("username")}
+                    />
+                  </Field>
+                  <Field
+                    label={`${selectedProvider?.requires_app_password ? "Mot de passe d’application" : "Mot de passe"}${editing ? " (laisser vide pour conserver)" : ""}`}
+                  >
+                    <Input
+                      type="password"
+                      autoComplete="new-password"
+                      {...form.register("password")}
+                    />
+                  </Field>
+                </>
+              ) : (
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800 sm:col-span-2">
+                  {connectionMethod === "oauth"
+                    ? "OAuth ne demande aucun mot de passe. Le consentement officiel sera proposé après l’enregistrement."
+                    : "Mailpit local ne demande ni identifiant ni mot de passe."}
+                </div>
+              )}
+              <div className="space-y-2 sm:col-span-2">
+                <Label>Type de dossier associé</Label>
+                <NativeSelect {...form.register("case_type_id")}>
+                  <option value="">Non associé</option>
+                  {caseTypes.data?.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name}
+                    </option>
+                  ))}
+                </NativeSelect>
+              </div>
+            </div>
+            <div className="grid gap-3 rounded-xl border bg-muted/30 p-4 sm:grid-cols-3">
+              <label className="flex cursor-pointer items-center gap-3 text-sm">
+                <input
+                  type="checkbox"
+                  className="size-4 accent-primary"
+                  {...form.register("use_tls")}
+                />
+                Connexion IMAP sécurisée
+              </label>
+              <label className="flex cursor-pointer items-center gap-3 text-sm">
+                <input
+                  type="checkbox"
+                  className="size-4 accent-primary"
+                  {...form.register("sync_enabled")}
+                />
+                Synchronisation automatique
+              </label>
+              <label className="flex cursor-pointer items-center gap-3 text-sm">
+                <input
+                  type="checkbox"
+                  className="size-4 accent-primary"
+                  {...form.register("auto_reply_enabled")}
+                />
+                Réponses automatiques
+              </label>
+            </div>
+            <DialogFooter>
+              <Button type="submit" disabled={save.isPending}>
+                {save.isPending
+                  ? "Enregistrement…"
+                  : "Enregistrer et poursuivre"}
+                <Play className="size-4" />
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={Boolean(oauthMailbox)}
+        onOpenChange={(open) => !open && setOauthMailbox(undefined)}
+      >
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Autoriser la boîte avec OAuth</DialogTitle>
+            <DialogDescription>
+              {oauthMailbox?.email_address} — lecture des nouveaux messages et
+              envoi des réponses uniquement.
+            </DialogDescription>
+          </DialogHeader>
+          <Alert>
+            <ShieldCheck className="size-4" />
+            <AlertTitle>Consentement contrôlé</AlertTitle>
+            <AlertDescription>
+              Vous pourrez révoquer cet accès à tout moment. Les jetons sont
+              chiffrés et ne sont jamais affichés ni journalisés.
+            </AlertDescription>
+          </Alert>
+          {oauthStart.error && (
+            <Alert variant="destructive">
+              <AlertDescription>{oauthStart.error.message}</AlertDescription>
+            </Alert>
+          )}
+          <DialogFooter className="gap-2 sm:justify-between">
+            <Button
+              variant="outline"
+              disabled={oauthStart.isPending}
+              onClick={() =>
+                oauthMailbox &&
+                oauthStart.mutate({ mailbox: oauthMailbox, simulated: true })
+              }
+            >
+              Connexion de démonstration
+            </Button>
+            <Button
+              disabled={oauthStart.isPending}
+              onClick={() =>
+                oauthMailbox &&
+                oauthStart.mutate({ mailbox: oauthMailbox, simulated: false })
+              }
+            >
+              <KeyRound className="size-4" />
+              Continuer chez le fournisseur
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={Boolean(diagnostic)}
+        onOpenChange={(open) => !open && setDiagnostic(undefined)}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Diagnostic de connexion</DialogTitle>
+            <DialogDescription>
+              {diagnostic?.mailbox.name} — chaque service est contrôlé
+              séparément pour vous indiquer précisément quoi corriger.
+            </DialogDescription>
+          </DialogHeader>
+          {test.isPending ? (
+            <div className="space-y-3">
+              <Skeleton className="h-16 rounded-xl" />
+              <Skeleton className="h-16 rounded-xl" />
+            </div>
+          ) : diagnostic?.checks.length ? (
+            <div className="space-y-3">
+              {diagnostic.checks.map((check) => (
+                <div
+                  key={check.service}
+                  className="flex gap-3 rounded-xl border p-4"
+                >
+                  {check.ok ? (
+                    <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-emerald-600" />
+                  ) : (
+                    <XCircle className="mt-0.5 size-5 shrink-0 text-destructive" />
+                  )}
+                  <div>
+                    <p className="font-medium">{check.service}</p>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      {check.message}
+                    </p>
+                    {check.suggestion && (
+                      <p className="mt-2 rounded-lg bg-muted/60 px-3 py-2 text-xs text-foreground">
+                        <strong>À essayer :</strong> {check.suggestion}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <Alert>
+              <AlertDescription>{diagnostic?.message}</AlertDescription>
+            </Alert>
+          )}
+          {test.error && (
+            <Alert variant="destructive">
+              <AlertDescription>{test.error.message}</AlertDescription>
+            </Alert>
+          )}
+          <DialogFooter>
+            {diagnostic && (
+              <>
+                <Button
+                  variant="outline"
+                  onClick={() => openEdit(diagnostic.mailbox)}
+                >
+                  <Pencil className="size-4" />
+                  Modifier les réglages
+                </Button>
+                <Button
+                  disabled={test.isPending}
+                  onClick={() => test.mutate(diagnostic.mailbox)}
+                >
+                  <ShieldCheck className="size-4" />
+                  Lancer le diagnostic
+                </Button>
+              </>
+            )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+function Field({
+  label,
+  error,
+  children,
+}: {
+  label: string;
+  error?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="space-y-2">
+      <Label>{label}</Label>
+      {children}
+      {error && <p className="text-sm text-destructive">{error}</p>}
+    </div>
+  );
+}

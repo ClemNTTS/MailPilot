@@ -1,0 +1,386 @@
+from celery import Celery
+from .database import settings
+
+celery_app = Celery("mailpilot", broker=settings.redis_url, backend=settings.redis_url)
+celery_app.conf.beat_schedule = {
+    "sync-mailboxes": {"task": "app.workers.sync_mailboxes", "schedule": 300.0},
+    "refresh-exceptions": {
+        "task": "app.workers.refresh_operational_exceptions",
+        "schedule": 60.0,
+    },
+    "apply-retention": {"task": "app.workers.apply_retention_policy", "schedule": 86400.0},
+    "deliver-integration-events": {
+        "task": "app.workers.deliver_pending_integration_events", "schedule": 60.0
+    },
+}
+
+
+@celery_app.task
+def deliver_integration_event(delivery_id: str):
+    from .database import SessionLocal
+    from .integrations.service import deliver
+    from .models import IntegrationDelivery
+
+    db = SessionLocal()
+    try:
+        delivery = db.get(IntegrationDelivery, delivery_id)
+        if not delivery:
+            return {"status": "missing"}
+        deliver(db, delivery)
+        db.commit()
+        return {"status": delivery.status, "delivery_id": delivery.id}
+    finally:
+        db.close()
+
+
+@celery_app.task
+def deliver_pending_integration_events():
+    from sqlalchemy import select
+    from .database import SessionLocal
+    from .integrations.service import deliver
+    from .models import IntegrationDelivery
+
+    db = SessionLocal()
+    try:
+        deliveries = db.scalars(select(IntegrationDelivery).where(
+            IntegrationDelivery.status.in_(["queued", "failed"]),
+            IntegrationDelivery.attempt_count < 3,
+        ).order_by(IntegrationDelivery.created_at).limit(100)).all()
+        for item in deliveries:
+            deliver(db, item)
+        db.commit()
+        return {"processed": len(deliveries)}
+    finally:
+        db.close()
+
+
+@celery_app.task
+def refresh_operational_exceptions():
+    from .database import SessionLocal
+    from .exceptions.service import refresh_organization
+    from .models import Organization
+
+    db = SessionLocal()
+    try:
+        organizations = [row[0] for row in db.query(Organization.id).all()]
+        created = {
+            organization_id: refresh_organization(db, organization_id)
+            for organization_id in organizations
+        }
+        db.commit()
+        return {"organizations": len(organizations), "created": created}
+    finally:
+        db.close()
+
+
+@celery_app.task
+def sync_mailboxes():
+    from .database import SessionLocal
+    from .models import Mailbox
+
+    db = SessionLocal()
+    try:
+        ids = [
+            row[0]
+            for row in db.query(Mailbox.id)
+            .filter(
+                Mailbox.sync_enabled.is_(True),
+                Mailbox.status.in_(["connected", "connected_simulated"]),
+            )
+            .all()
+        ]
+        tasks = [sync_one_mailbox.delay(mailbox_id).id for mailbox_id in ids]
+        return {"queued": len(tasks), "task_ids": tasks}
+    finally:
+        db.close()
+
+
+@celery_app.task(autoretry_for=(Exception,), retry_backoff=True, retry_jitter=True, max_retries=3)
+def sync_one_mailbox(mailbox_id: str):
+    from .mail import sync_mailbox
+    from redis import Redis
+
+    lock = Redis.from_url(settings.redis_url).lock(
+        f"mailpilot:mailbox-sync:{mailbox_id}", timeout=240, blocking_timeout=0
+    )
+    if not lock.acquire(blocking=False):
+        return {"processed": 0, "status": "already_running"}
+    try:
+        return {"processed": sync_mailbox(mailbox_id), "status": "completed"}
+    finally:
+        if lock.owned():
+            lock.release()
+
+
+@celery_app.task
+def apply_retention_policy():
+    from .database import SessionLocal, utcnow
+    from .retention import apply_retention
+
+    db = SessionLocal()
+    try:
+        return apply_retention(db, utcnow())
+    finally:
+        db.close()
+
+
+@celery_app.task(name="app.workers.run_pipeline")
+def run_pipeline(case_id: str, execution_id: str | None = None):
+    from .database import SessionLocal
+    from .models import Case, PipelineExecution
+    from .pipeline import create_execution, run
+
+    db = SessionLocal()
+    try:
+        case = db.get(Case, case_id)
+        if not case:
+            return {"status": "missing"}
+        execution = (
+            db.get(PipelineExecution, execution_id) if execution_id else create_execution(db, case)
+        )
+        if not execution:
+            return {"status": "missing_execution"}
+        result = run(db, case, execution)
+        return {"status": result.status, "execution_id": result.id}
+    finally:
+        db.close()
+
+
+@celery_app.task
+def request_missing_information(
+    case_id: str,
+    fields: list[str],
+    requested_by: str,
+    comment: str | None = None,
+    notification_type: str = "incomplete",
+):
+    from .database import SessionLocal
+    from .mail import send_missing_information
+    from .models import Case, Mailbox
+
+    db = SessionLocal()
+    try:
+        case = db.get(Case, case_id)
+        mailbox = db.get(Mailbox, case.mailbox_id) if case and case.mailbox_id else None
+        if not case or not mailbox:
+            return {"status": "missing"}
+        return send_missing_information(
+            db, mailbox, case, fields, requested_by, comment, notification_type
+        )
+    finally:
+        db.close()
+
+
+@celery_app.task
+def send_portal_invitation(link_id: str, public_url: str):
+    from .database import SessionLocal
+    from .mail import send_portal_notification
+    from .models import Case, Mailbox, PublicPortalLink
+
+    db = SessionLocal()
+    try:
+        link = db.get(PublicPortalLink, link_id)
+        case = db.get(Case, link.case_id) if link else None
+        mailbox = db.get(Mailbox, case.mailbox_id) if case and case.mailbox_id else None
+        if not link or not case or not mailbox:
+            return {"status": "missing_mailbox"}
+        return send_portal_notification(
+            db,
+            mailbox,
+            case,
+            link.recipient_email,
+            f"[{case.external_reference}] Informations complémentaires",
+            (
+                "Bonjour,\n\nUn accès sécurisé a été créé pour compléter votre dossier. "
+                f"Utilisez ce lien avant son expiration :\n{public_url}\n\n"
+                "Ce lien est personnel et ne doit pas être transféré.\n\nCordialement,"
+            ),
+            f"portal-invitation:{link.id}",
+            "public_portal_invitation_sent",
+        )
+    finally:
+        db.close()
+
+
+@celery_app.task
+def send_portal_confirmation(submission_id: str):
+    from .database import SessionLocal
+    from .mail import send_portal_notification
+    from .models import Case, Mailbox, PublicPortalLink, PublicPortalSubmission
+
+    db = SessionLocal()
+    try:
+        submission = db.get(PublicPortalSubmission, submission_id)
+        link = db.get(PublicPortalLink, submission.link_id) if submission else None
+        case = db.get(Case, submission.case_id) if submission else None
+        mailbox = db.get(Mailbox, case.mailbox_id) if case and case.mailbox_id else None
+        if not submission or not link or not case or not mailbox:
+            return {"status": "missing_mailbox"}
+        return send_portal_notification(
+            db,
+            mailbox,
+            case,
+            link.recipient_email,
+            f"[{case.external_reference}] Informations reçues",
+            (
+                "Bonjour,\n\nNous confirmons la réception des informations transmises "
+                f"pour le dossier {case.external_reference}. Elles vont être vérifiées.\n\n"
+                "Cordialement,"
+            ),
+            f"portal-confirmation:{submission.id}",
+            "public_portal_confirmation_sent",
+        )
+    finally:
+        db.close()
+
+
+@celery_app.task
+def generate_document(document_id: str):
+    from sqlalchemy import select
+    from .database import SessionLocal
+    from .models import (
+        Case,
+        DocumentTemplate,
+        ExtractedFieldValue,
+        FieldDefinition,
+        GeneratedDocument,
+    )
+    from .office import render
+    from .services import audit
+    from .storage import get, put
+
+    db = SessionLocal()
+    try:
+        document = db.get(GeneratedDocument, document_id)
+        if not document:
+            return {"status": "missing"}
+        case = db.get(Case, document.case_id)
+        template = db.get(DocumentTemplate, document.template_id)
+        if not case or not template:
+            return {"status": "missing_dependency"}
+        try:
+            fields = db.execute(
+                select(FieldDefinition, ExtractedFieldValue)
+                .join(
+                    ExtractedFieldValue,
+                    ExtractedFieldValue.field_definition_id == FieldDefinition.id,
+                )
+                .where(ExtractedFieldValue.case_id == case.id)
+            ).all()
+            field_values = {field.key: value.display_value for field, value in fields}
+            field_values.update(
+                {"case.reference": case.external_reference, "case.title": case.title}
+            )
+            mapping = dict(template.variable_mapping or {})
+            missing = [
+                variable
+                for variable in template.detected_variables or []
+                if variable not in mapping
+            ]
+            if missing:
+                raise ValueError(f"Variables sans mapping : {', '.join(missing)}")
+            values = {
+                variable: field_values.get(target, "") for variable, target in mapping.items()
+            }
+            document.input_snapshot = {
+                "template_version": template.version,
+                "mapping": mapping,
+                "values": values,
+            }
+            output = render(get(template.storage_key), template.file_type, values)
+            put(document.storage_key, output)
+            document.generation_status = "completed"
+            document.errors = {}
+            audit(
+                db,
+                case.organization_id,
+                "document_generated",
+                "generated_document",
+                document.id,
+                "Document généré",
+                case_id=case.id,
+                user_id=document.generated_by,
+                after={
+                    "template_version": template.version,
+                    "variable_mapping": mapping,
+                    "field_keys": sorted(set(mapping.values())),
+                },
+            )
+        except Exception as exc:
+            document.generation_status = "failed"
+            document.errors = {"message": str(exc)[:1000]}
+            audit(
+                db,
+                case.organization_id,
+                "document_generation_failed",
+                "generated_document",
+                document.id,
+                "Échec de génération du document",
+                case_id=case.id,
+                user_id=document.generated_by,
+            )
+        db.commit()
+        return {"status": document.generation_status, "document_id": document.id}
+    finally:
+        db.close()
+
+
+@celery_app.task
+def process_case(case_id: str):
+    return {"case_id": case_id, "status": "queued"}
+
+
+@celery_app.task
+def index_procedure(document_id: str):
+    from .database import SessionLocal
+    from .models import ProcedureDocument
+    from .procedure_service import index_procedure as perform_indexing
+
+    db = SessionLocal()
+    try:
+        document = db.get(ProcedureDocument, document_id)
+        if not document:
+            return {"status": "missing"}
+        return perform_indexing(db, document)
+    finally:
+        db.close()
+
+
+@celery_app.task
+def scan_template_security(template_id: str):
+    from .database import SessionLocal, settings
+    from .file_security import ClamAVScanner
+    from .models import DocumentTemplate
+    from .services import audit
+    from .storage import get
+
+    db = SessionLocal()
+    try:
+        template = db.get(DocumentTemplate, template_id)
+        if not template:
+            return {"status": "missing"}
+        if not settings.clamav_enabled:
+            template.security_status = "not_enabled"
+            template.security_detail = None
+            db.commit()
+            return {"status": "not_enabled"}
+        result = ClamAVScanner(settings.clamav_host, settings.clamav_port).scan(
+            get(template.storage_key)
+        )
+        template.security_status = result.status
+        template.security_detail = result.signature or result.detail
+        if result.status == "infected":
+            template.status = "quarantined"
+        audit(
+            db,
+            template.organization_id,
+            "template_antivirus_scanned",
+            "document_template",
+            template.id,
+            "Analyse antivirus du template terminée",
+            after={"status": result.status},
+        )
+        db.commit()
+        return {"status": result.status}
+    finally:
+        db.close()
