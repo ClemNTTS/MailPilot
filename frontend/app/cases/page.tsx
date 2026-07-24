@@ -210,7 +210,9 @@ export default function CasesPage() {
             </Button>
             <Button
               onClick={() =>
-                window.location.assign(`/api/v1/integrations/export?format=csv&${exportString}`)
+                window.location.assign(
+                  `/api/v1/integrations/export?format=csv&${exportString}`,
+                )
               }
             >
               <Download className="size-4" />

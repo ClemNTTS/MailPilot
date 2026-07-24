@@ -301,6 +301,7 @@ test("secure public portal accepts a controlled document once", async ({
       mimeType: "application/pdf",
       buffer: Buffer.from("%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF"),
     });
+    await expect(page.getByText(/rib-recette\.pdf/)).toBeVisible();
   }
   const fields = page.locator('input[id^="field-"]');
   for (let index = 0; index < (await fields.count()); index += 1) {
