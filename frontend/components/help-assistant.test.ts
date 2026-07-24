@@ -7,5 +7,6 @@ it("keeps the help assistant global, contextual and absent from public routes", 
   expect(source).toContain('pathname === "/login" || pathname.startsWith("/portal/")');
   expect(source).toContain('page_context: pathname');
   expect(source).toContain('queryKey: ["help-suggestions", pathname]');
+  expect(source).toContain('setMessage("")');
   expect(source).toContain("Ouvrir l’assistant d’aide");
 });

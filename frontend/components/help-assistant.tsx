@@ -25,7 +25,7 @@ export function HelpAssistant() {
     try { setReply(await apiJson<Reply>("/api/v1/help/chat", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ message: value, page_context: pathname }) })); }
     finally { setPending(false); }
   }
-  function submit(event: FormEvent) { event.preventDefault(); void ask(message); }
+  function submit(event: FormEvent) { event.preventDefault(); const question = message; setMessage(""); void ask(question); }
   return <>
     <Button className="fixed bottom-5 right-5 z-50 size-14 rounded-full shadow-lg" onClick={() => setOpen(true)} aria-label="Ouvrir l’assistant d’aide"><Sparkles className="size-5" /></Button>
     {open && <aside className="fixed bottom-5 right-5 z-50 flex h-[min(42rem,calc(100vh-2.5rem))] w-[min(26rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border bg-white shadow-2xl" aria-label="Assistant MailPilot">

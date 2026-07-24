@@ -46,16 +46,14 @@ def answer(db: Session, user: models.User, question: str, page: str) -> dict:
     started = time.perf_counter()
     safe_question = question.strip()[:1200]
     words = {word.strip(".,;:!?()[]{}\"'").casefold() for word in safe_question.split()}
-    ranked = []
+    ranked: list[tuple[int, int, dict[str, Any]]] = []
     for candidate in TOPICS:
         if user.role not in candidate["roles"]:
             continue
         score = sum(keyword in safe_question.casefold() or keyword in words for keyword in candidate["keywords"])
-        if page in candidate["pages"]:
-            score += 1
         if score:
-            ranked.append((score, candidate))
-    topic: dict[str, Any] | None = max(ranked, key=lambda item: item[0])[1] if ranked else None
+            ranked.append((score, int(page in candidate["pages"]), candidate))
+    topic: dict[str, Any] | None = max(ranked, key=lambda item: item[:2])[2] if ranked else None
     content: dict[str, Any] = topic if topic else GENERAL
     if not topic:
         answer_text = content["answer"]

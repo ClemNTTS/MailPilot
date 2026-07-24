@@ -51,4 +51,4 @@ TOPICS = [
      "sources": ["README — Procédures et RAG", "Page Procédures"]},
 ]
 
-GENERAL = {"answer": "Je peux vous guider sur les fonctions disponibles de MailPilot. Reformulez votre objectif, par exemple : « Comment créer un lien portail ? » ou « Comment exporter les données vers notre ERP ? ».", "steps": [], "limits": "Je suis un guide en lecture seule : je ne modifie jamais vos données.", "sources": ["README", "Documentation produit"]}
+GENERAL = {"answer": "Je réponds uniquement aux questions sur MailPilot et son utilisation. Je ne peux pas aider sur ce sujet ; posez-moi une question sur une fonctionnalité de l’application.", "steps": [], "limits": "Je suis un guide en lecture seule : je ne modifie jamais vos données.", "sources": ["README", "Documentation produit"]}
