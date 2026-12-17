@@ -3,6 +3,10 @@
 #   docker compose up -d
 #   docker compose exec backend python -m app.first_boot credentials
 #
+# Avec des dossiers d'exemple :
+#   docker compose --profile demo up -d
+#   docker compose exec backend python -m app.demo
+#
 # Aucun fichier .env n'est requis : les secrets sont générés au premier démarrage
 # dans le volume « secrets ». Les réglages optionnels sont décrits dans .env.example.
 name: mailpilot-app
@@ -116,6 +120,14 @@ services:
       interval: 10s
       timeout: 5s
       retries: 20
+
+  # Démonstration : reçoit les réponses envoyées par MailPilot, sans rien émettre
+  # vers l'extérieur. Boîte de réception sur http://localhost:8025.
+  mailpit:
+    image: axllent/mailpit@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
+    restart: unless-stopped
+    profiles: [demo]
+    ports: ["${MAIL_CATCHER_PORT:-8025}:8025"]
 
   # Moteur d'IA local : docker compose --profile local-ai up -d
   ollama:

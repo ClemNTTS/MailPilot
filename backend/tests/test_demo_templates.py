@@ -3,7 +3,7 @@ from pathlib import Path
 from app.office import detect, render
 
 
-TEMPLATES = Path(__file__).resolve().parents[2] / "sample-data" / "templates"
+TEMPLATES = Path(__file__).resolve().parents[1] / "app" / "demo" / "data" / "templates"
 EXPECTED = {
     "case.reference",
     "company_name",

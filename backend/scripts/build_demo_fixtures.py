@@ -13,8 +13,7 @@ from pathlib import Path
 import fitz
 
 
-ROOT = Path(__file__).resolve().parents[2]
-OUTPUT = ROOT / "sample-data" / "demo"
+OUTPUT = Path(__file__).resolve().parents[1] / "app" / "demo" / "data"
 ATTACHMENTS = OUTPUT / "attachments"
 EMAILS = OUTPUT / "emails"
 MAILBOX = "fournisseurs@demo.mailpilot.fr"

@@ -29,6 +29,32 @@ dépôt à cloner, ni secret à préparer.
 
 4. Ouvrir <http://localhost:3000> et changer le mot de passe.
 
+## Charger la démonstration
+
+Une installation neuve est vide. Six e-mails fournisseurs d’exemple sont livrés
+dans l’image :
+
+```bash
+docker compose --profile demo up -d
+docker compose exec backend python -m app.demo
+```
+
+La commande se connecte avec le compte initial, crée une boîte de démonstration,
+indexe une procédure, publie trois modèles de documents et importe les e-mails. Ils
+passent par le même pipeline que du courrier réel et donnent cinq dossiers : complet,
+RIB manquant puis reçu, titulaire incohérent, document illisible, tentative
+d’injection.
+
+Les réponses que MailPilot envoie arrivent dans une boîte locale, visible sur
+<http://localhost:8025>. Rien ne part vers l’extérieur.
+
+- Si le mot de passe du compte initial a été changé, ajouter `--email` et
+  `--password`.
+- Relancer la commande ne duplique pas les dossiers ; `--run-id <nom>` en crée un
+  nouveau jeu.
+- Il n’existe pas de commande pour retirer la démonstration : elle se supprime avec
+  les données (`docker compose down -v`).
+
 ## Ce qui se passe au premier démarrage
 
 Le service `init` génère cinq secrets dans le volume `secrets`, un fichier par
@@ -117,4 +143,5 @@ docker compose down -v     # supprime aussi les données et les secrets
 - pas de HTTPS intégré ;
 - le stockage des documents est exposé sur le port 9000 pour les liens de
   téléchargement signés ;
-- la restauration d’une sauvegarde n’est pas outillée.
+- la restauration d’une sauvegarde n’est pas outillée ;
+- la démonstration ne couvre que le parcours fournisseur.

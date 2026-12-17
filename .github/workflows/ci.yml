@@ -52,7 +52,7 @@ jobs:
       - name: Start from the distribution file alone
         run: |
           mkdir install && cp deploy/docker-compose.yml install/
-          docker compose --project-directory install up -d --wait
+          docker compose --project-directory install --profile demo up -d --wait
       - name: Sign in with the generated account
         working-directory: install
         run: |
@@ -66,8 +66,11 @@ jobs:
           test "$(login "$password")" = 200
           curl --fail -s -b cookies.txt http://localhost:3000/api/v1/cases > /dev/null
           curl --fail -s http://localhost:3000/api/v1/health/ready | grep -q '"storage":{"ok":true}'
+      - name: Load the demonstration shipped in the image
+        working-directory: install
+        run: docker compose exec -T backend python -m app.demo --verify --wait 90
       - if: failure()
-        run: docker compose --project-directory install logs
+        run: docker compose --project-directory install --profile demo logs
 
   e2e:
     runs-on: ubuntu-latest

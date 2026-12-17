@@ -45,6 +45,9 @@ docker compose up -d
 docker compose exec backend python -m app.first_boot credentials
 ```
 
+Pour partir avec des dossiers d’exemple : `docker compose --profile demo up -d`, puis
+`docker compose exec backend python -m app.demo`.
+
 Le fichier `docker-compose.yml` est joint à chaque publication ; il se trouve aussi
 dans [deploy/](deploy). Les secrets sont générés au premier démarrage. Réglages, mise
 à jour, sauvegarde et limites : [docs/installation.md](docs/installation.md).
