@@ -1,0 +1,8 @@
+# Surcouche GPU NVIDIA pour le moteur local :
+# docker compose -f docker-compose.yml -f docker-compose.gpu.yml --profile local-ai up
+services:
+  ollama:
+    deploy:
+      resources:
+        reservations:
+          devices: [{driver: nvidia, count: all, capabilities: [gpu]}]

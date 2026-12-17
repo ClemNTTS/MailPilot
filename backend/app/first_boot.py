@@ -1,0 +1,113 @@
+"""Secrets of a packaged installation.
+
+The distribution Compose file ships no secret. On first start a one-shot service runs
+``init``: it writes one file per secret in a volume shared with PostgreSQL and MinIO.
+Every MailPilot process is then started through ``run``, which turns those files into
+the environment variables the settings expect. A variable that is already set always
+wins, so an operator can still inject secrets from their own vault.
+
+This module must not import the application: it runs before any setting exists.
+"""
+
+import base64
+import os
+import secrets
+import sys
+from collections.abc import Callable, Mapping
+from pathlib import Path
+from urllib.parse import quote
+
+DEFAULT_DIRECTORY = "/run/mailpilot"
+DEFAULT_ADMIN_EMAIL = "admin@demo.mailpilot.fr"
+
+
+def _token() -> str:
+    return secrets.token_urlsafe(48)
+
+
+def _password() -> str:
+    return secrets.token_urlsafe(24)
+
+
+def _fernet_key() -> str:
+    return base64.urlsafe_b64encode(os.urandom(32)).decode()
+
+
+# file name -> (environment variable, generator)
+SECRETS: dict[str, tuple[str, Callable[[], str]]] = {
+    "secret_key": ("SECRET_KEY", _token),
+    "fernet_key": ("FERNET_KEY", _fernet_key),
+    "postgres_password": ("POSTGRES_PASSWORD", _password),
+    "minio_password": ("S3_SECRET_KEY", _password),
+    "admin_password": ("INITIAL_ADMIN_PASSWORD", _password),
+}
+
+
+def secrets_directory(environ: Mapping[str, str]) -> Path:
+    return Path(environ.get("MAILPILOT_SECRETS_DIR") or DEFAULT_DIRECTORY)
+
+
+def generate(directory: Path) -> list[str]:
+    """Create the missing secret files and return their names. Existing ones are kept."""
+    directory.mkdir(parents=True, exist_ok=True)
+    created = []
+    for name, (_variable, make) in SECRETS.items():
+        target = directory / name
+        if target.exists():
+            continue
+        temporary = directory / f".{name}.tmp"
+        temporary.write_text(make(), encoding="utf-8")
+        # PostgreSQL and MinIO read their file under their own user.
+        temporary.chmod(0o444)
+        temporary.replace(target)
+        created.append(name)
+    return created
+
+
+def resolve(environ: Mapping[str, str], directory: Path) -> dict[str, str]:
+    """Environment completed with the secret files; set variables are never replaced."""
+    resolved = dict(environ)
+    for name, (variable, _make) in SECRETS.items():
+        target = directory / name
+        if not resolved.get(variable) and target.is_file():
+            resolved[variable] = target.read_text(encoding="utf-8").strip()
+    if not resolved.get("DATABASE_URL") and (directory / "postgres_password").is_file():
+        user = resolved.get("POSTGRES_USER") or "mailpilot"
+        host = resolved.get("POSTGRES_HOST") or "postgres"
+        name = resolved.get("POSTGRES_DB") or "mailpilot"
+        password = quote(resolved["POSTGRES_PASSWORD"], safe="")
+        resolved["DATABASE_URL"] = f"postgresql+psycopg://{user}:{password}@{host}:5432/{name}"
+    return resolved
+
+
+def credentials(environ: Mapping[str, str], directory: Path) -> str:
+    target = directory / "admin_password"
+    if not target.is_file():
+        return "Aucun mot de passe initial généré : le compte vient de la configuration."
+    email = environ.get("INITIAL_ADMIN_EMAIL") or DEFAULT_ADMIN_EMAIL
+    return (
+        f"Identifiant : {email}\n"
+        f"Mot de passe initial : {target.read_text(encoding='utf-8').strip()}\n"
+        "Ce mot de passe n’est valable que s’il n’a pas été changé depuis l’installation."
+    )
+
+
+def main(argv: list[str]) -> int:
+    directory = secrets_directory(os.environ)
+    command = argv[0] if argv else ""
+    if command == "init":
+        created = generate(directory)
+        print(f"Secrets créés : {', '.join(created)}" if created else "Secrets déjà présents.")
+        return 0
+    if command == "credentials":
+        print(credentials(os.environ, directory))
+        return 0
+    if command == "run" and len(argv) > 1:
+        program = argv[1:]
+        os.execvpe(program[0], program, resolve(os.environ, directory))
+    print("Usage : python -m app.first_boot init | credentials | run <commande>", file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))

@@ -84,7 +84,8 @@ def test_sandbox_detects_missing_fields_and_prompt_injection() -> None:
 
 
 def test_real_mode_never_silently_falls_back_to_the_test_double(monkeypatch) -> None:
-    monkeypatch.setattr("app.sandbox.service.settings.mistral_api_key", "")
+    monkeypatch.setattr("app.ai.settings.mistral_api_key", "")
+    monkeypatch.setattr("app.ai.settings.extraction_provider", "auto")
     with pytest.raises(
         RealSandboxProviderUnavailable,
         match="MISTRAL_API_KEY",

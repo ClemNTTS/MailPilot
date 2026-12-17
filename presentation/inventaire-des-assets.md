@@ -23,7 +23,7 @@ Les pièces jointes associées sont dans `demo-assets/attachments/`. Le fichier 
 | Guide de démarrage | `README.md` | environnement local, sécurité, exploitation |
 | Architecture | `docs/architecture.md` | explication technique |
 | Scénarios | `sample-data/onboarding-scenarios.md` | résultat attendu de chaque fixture |
-| Templates Office | `sample-data/templates/` | illustration de génération DOCX/PPTX/XLSX |
+| Templates Office | `backend/app/demo/data/templates/` | illustration de génération DOCX/PPTX/XLSX |
 | Déploiement Azure | `infrastructure/azure/` | base Bicep et paramètres d’exemple |
 
 ## Conseils d’usage externe

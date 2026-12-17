@@ -1,3 +1,6 @@
+from collections.abc import Iterable
+from datetime import UTC, date, datetime, timedelta
+
 from fastapi import APIRouter, Depends
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -7,6 +10,27 @@ from ..api.dependencies import allow
 from ..database import get_db
 
 router = APIRouter(prefix="/api/v1/metrics", tags=["metrics"])
+
+ACTIVITY_DAYS = 14
+# Statuses a case reaches without waiting on a person or on the sender.
+SETTLED_STATUSES = {"complete", "approved", "completed"}
+
+
+def daily_activity(
+    cases: Iterable[tuple[datetime, str]], today: date, days: int = ACTIVITY_DAYS
+) -> list[dict]:
+    """Cases received per day over the last ``days`` days, oldest first, gaps included."""
+    start = today - timedelta(days=days - 1)
+    buckets = {
+        start + timedelta(days=offset): {"received": 0, "settled": 0} for offset in range(days)
+    }
+    for created_at, status in cases:
+        bucket = buckets.get(created_at.date())
+        if bucket is None:
+            continue
+        bucket["received"] += 1
+        bucket["settled"] += status in SETTLED_STATUSES
+    return [{"date": day.isoformat(), **counts} for day, counts in buckets.items()]
 
 
 @router.get("")
@@ -77,6 +101,9 @@ def metrics(
         select(models.Mailbox).where(models.Mailbox.organization_id == user.organization_id)
     ).all()
     return {
+        "activity": daily_activity(
+            ((case.created_at, case.status) for case in cases), datetime.now(UTC).date()
+        ),
         "by_status": by_status,
         "total": len(cases),
         "human_review_rate": (

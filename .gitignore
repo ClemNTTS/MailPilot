@@ -1,4 +1,6 @@
 .env
+.env.*
+!.env.example
 .venv/
 __pycache__/
 .pytest_cache/
@@ -14,3 +16,4 @@ playwright-report/
 *.inspect.ndjson
 *.db
 *.egg-info/
+*.tsbuildinfo

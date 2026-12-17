@@ -12,6 +12,10 @@ class Settings(BaseSettings):
     mistral_api_key: str = ""
     extraction_provider: str = "auto"
     mistral_model: str = "mistral-small-latest"
+    ollama_base_url: str = "http://ollama:11434"
+    ollama_model: str = "qwen2.5:7b"
+    ollama_context_tokens: int = 8192
+    ollama_timeout_seconds: float = 300
     embedding_model: str = "mistral-embed"
     embedding_dimensions: int = 1024
     redis_url: str = "redis://localhost:6379/0"
@@ -28,6 +32,8 @@ class Settings(BaseSettings):
     environment: str = "development"
     log_level: str = "INFO"
     frontend_origin: str = "http://localhost:3000"
+    initial_admin_email: str = "admin@demo.mailpilot.fr"
+    initial_admin_password: str = "ChangeMe123!"
     mistral_input_cost_per_million: float = 0.2
     mistral_output_cost_per_million: float = 0.6
     google_oauth_client_id: str = ""
@@ -41,6 +47,25 @@ class Settings(BaseSettings):
 
 
 settings = Settings()
+
+DEVELOPMENT_SECRET_KEY = Settings.model_fields["secret_key"].default
+DEVELOPMENT_ADMIN_PASSWORD = Settings.model_fields["initial_admin_password"].default
+
+
+def unsafe_production_settings(current: Settings) -> list[str]:
+    """Settings that must not keep their development value in production."""
+    if current.environment != "production":
+        return []
+    problems = []
+    if current.secret_key == DEVELOPMENT_SECRET_KEY or len(current.secret_key) < 32:
+        problems.append("SECRET_KEY")
+    if not current.fernet_key:
+        problems.append("FERNET_KEY")
+    if current.initial_admin_password == DEVELOPMENT_ADMIN_PASSWORD:
+        problems.append("INITIAL_ADMIN_PASSWORD")
+    if current.s3_secret_key == Settings.model_fields["s3_secret_key"].default:
+        problems.append("S3_SECRET_KEY")
+    return problems
 
 
 def utcnow() -> datetime:

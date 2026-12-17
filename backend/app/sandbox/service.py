@@ -3,9 +3,8 @@ import time
 from typing import Any
 
 from .. import models, schemas
-from ..ai import DeterministicProvider, MistralProvider
+from ..ai import DeterministicProvider, ExtractionProvider, real_provider
 from ..case_type_preview import preview_email
-from ..database import settings
 
 
 class RealSandboxProviderUnavailable(RuntimeError):
@@ -47,11 +46,15 @@ def simulate(
     ocr_enabled: bool,
     ocr_languages: str,
 ) -> dict[str, Any]:
-    if body.service_mode == "real" and not settings.mistral_api_key:
-        raise RealSandboxProviderUnavailable(
-            "Mistral réel a été demandé mais MISTRAL_API_KEY n’est pas configurée."
-        )
-    provider = MistralProvider() if body.service_mode == "real" else DeterministicProvider()
+    provider: ExtractionProvider = DeterministicProvider()
+    if body.service_mode == "real":
+        configured = real_provider()
+        if configured is None:
+            raise RealSandboxProviderUnavailable(
+                "Le moteur IA réel a été demandé mais aucun n’est configuré : "
+                "renseignez MISTRAL_API_KEY ou EXTRACTION_PROVIDER=ollama."
+            )
+        provider = configured
     started = time.perf_counter()
     preview = preview_email(
         _raw_message(body),

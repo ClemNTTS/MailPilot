@@ -85,9 +85,14 @@ class MistralEmbeddingProvider:
         )
 
 
+def uses_remote_embeddings() -> bool:
+    """Deterministic mode must never reach an external provider, key or not."""
+    return bool(settings.mistral_api_key) and settings.extraction_provider != "deterministic"
+
+
 def provider() -> EmbeddingProvider:
     return (
         MistralEmbeddingProvider()
-        if settings.mistral_api_key
+        if uses_remote_embeddings()
         else DeterministicEmbeddingProvider(settings.embedding_dimensions)
     )

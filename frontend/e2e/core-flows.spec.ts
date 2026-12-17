@@ -1,11 +1,22 @@
-import { expect, type Page, test } from "@playwright/test";
+import { type Cookie, expect, type Page, test } from "@playwright/test";
+
+// The API allows 10 sign-ins per minute per address: signing in before each test
+// trips that limit on a fast runner. One real sign-in per worker, then its session.
+let session: Cookie[] | undefined;
 
 async function login(page: Page) {
+  if (session) {
+    await page.context().addCookies(session);
+    await page.goto("/dashboard");
+    await expect(page).toHaveURL(/\/dashboard/);
+    return;
+  }
   await page.goto("/login");
   await page.getByLabel("Adresse e-mail").fill("admin@demo.mailpilot.fr");
   await page.getByLabel("Mot de passe").fill("ChangeMe123!");
   await page.getByRole("button", { name: "Se connecter" }).click();
   await expect(page).toHaveURL(/\/dashboard/);
+  session = await page.context().cookies();
 }
 
 function rejectConsoleErrors(page: Page) {
@@ -106,10 +117,10 @@ test("mobile navigation keeps every workspace reachable", async ({ page }) => {
   await expect(menu).toBeVisible();
   await menu.click();
   await expect(
-    page.getByRole("heading", { name: "Navigation MailPilot" }),
+    page.getByRole("dialog", { name: "Navigation MailPilot" }),
   ).toBeVisible();
   await page
-    .getByRole("navigation", { name: "Navigation mobile" })
+    .getByRole("navigation", { name: "Navigation principale" })
     .getByRole("link", { name: "Dossiers" })
     .click();
 
@@ -339,14 +350,15 @@ test("catalog preset installs as a new editable draft", async ({ page }) => {
   await page.getByRole("button", { name: "Fermer l’aperçu" }).click();
 
   const installButton = preset.getByRole("button", { name: "Installer" });
+  const updateButton = preset.getByRole("button", {
+    name: "Créer une mise à jour de Traitement de factures",
+  });
+  // isVisible() does not wait: let the list settle after the preview closes.
+  await expect(installButton.or(updateButton)).toBeVisible();
   if (await installButton.isVisible()) {
     await installButton.click();
   } else {
-    await preset
-      .getByRole("button", {
-        name: "Créer une mise à jour de Traitement de factures",
-      })
-      .click();
+    await updateButton.click();
   }
   await expect(
     page.getByRole("heading", { name: "Le brouillon est prêt" }),
@@ -435,8 +447,8 @@ test("sandbox explains a simulated pipeline without production effects", async (
 test("case search and procedure search remain usable", async ({ page }) => {
   const assertNoErrors = rejectConsoleErrors(page);
   await page.goto("/cases");
-  await page.getByLabel("Recherche").fill("SUP-2026");
-  await page.getByRole("button", { name: "Appliquer" }).click();
+  await page.getByRole("textbox", { name: "Recherche" }).fill("SUP-2026");
+  await expect(page).toHaveURL(/q=SUP-2026/);
   await expect(page.getByText(/\d+ résultat\(s\)/)).toBeVisible();
 
   await page.goto("/procedures");

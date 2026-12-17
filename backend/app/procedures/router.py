@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from .. import models
 from ..api.dependencies import allow, current_user, error, paginated, tenant_item
 from ..database import get_db, settings
+from ..embeddings import uses_remote_embeddings
 from ..file_security import inspect_file
 from ..rag import hybrid_search
 from ..services import audit
@@ -206,6 +207,6 @@ def search_procedures(
         "answer": "Sources pertinentes trouvées." if hits else "Source insuffisante.",
         "citations": hits,
         "embedding_model": (
-            settings.embedding_model if settings.mistral_api_key else "local-hash-v1"
+            settings.embedding_model if uses_remote_embeddings() else "local-hash-v1"
         ),
     }

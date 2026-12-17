@@ -216,8 +216,8 @@ export default function SandboxPage() {
         description="Testez un e-mail et observez chaque décision sans toucher aux dossiers, aux boîtes ni aux destinataires réels."
       />
 
-      <Alert className="mb-6 border-emerald-300 bg-emerald-50/90">
-        <ShieldCheck className="h-4 w-4 text-emerald-700" />
+      <Alert className="mb-6 border-success/30 bg-success/10">
+        <ShieldCheck className="h-4 w-4 text-success" />
         <AlertTitle>Zone totalement isolée</AlertTitle>
         <AlertDescription>
           Aucun dossier réel n’est créé, aucun fichier n’est conservé et aucun
@@ -387,14 +387,14 @@ export default function SandboxPage() {
                     <p className="text-xs text-muted-foreground">
                       Effets réels
                     </p>
-                    <p className="mt-1 font-semibold text-emerald-700">Aucun</p>
+                    <p className="mt-1 font-semibold text-success">Aucun</p>
                   </div>
                 </div>
                 <Alert
                   className={`mb-5 ${
                     result.service_mode_used === "simulated"
-                      ? "border-blue-300 bg-blue-50/90"
-                      : "border-violet-300 bg-violet-50/90"
+                      ? "border-primary/30 bg-primary/10"
+                      : "border-border bg-muted"
                   }`}
                 >
                   <FlaskConical className="h-4 w-4" />
@@ -414,8 +414,8 @@ export default function SandboxPage() {
                   </AlertDescription>
                 </Alert>
                 {result.prompt_injection_detected && (
-                  <Alert className="mb-5 border-amber-300 bg-amber-50/90">
-                    <AlertTriangle className="h-4 w-4 text-amber-700" />
+                  <Alert className="mb-5 border-warning/30 bg-warning/10/90">
+                    <AlertTriangle className="h-4 w-4 text-warning" />
                     <AlertTitle>Instruction malveillante ignorée</AlertTitle>
                     <AlertDescription>
                       Le contenu a été conservé comme preuve mais n’a jamais été
@@ -438,9 +438,9 @@ export default function SandboxPage() {
                         className="flex gap-3 rounded-xl border bg-background/70 p-3"
                       >
                         {step.status === "simulated" ? (
-                          <FlaskConical className="mt-0.5 h-5 w-5 shrink-0 text-blue-600" />
+                          <FlaskConical className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
                         ) : (
-                          <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
+                          <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-success" />
                         )}
                         <div>
                           <div className="flex flex-wrap items-center gap-2">

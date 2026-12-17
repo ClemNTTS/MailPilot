@@ -1,22 +1,29 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Download, Eye, Filter, Save, Search, Trash2, X } from "lucide-react";
-import { FormEvent, useMemo, useState } from "react";
+import {
+  ArrowDown,
+  ArrowUp,
+  ChevronsUpDown,
+  CircleAlert,
+  Download,
+  Save,
+  Search,
+  SearchX,
+  SlidersHorizontal,
+  Trash2,
+  X,
+} from "lucide-react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 
 import { apiJson, apiList } from "../api";
 import { PageHeader } from "@/components/page-header";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -25,9 +32,35 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty";
+import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { NativeSelect } from "@/components/ui/select-native";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from "@/components/ui/input-group";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import { Progress } from "@/components/ui/progress";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
@@ -37,6 +70,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { statusLabel, statusLabels, statusTone } from "@/lib/case-status";
 
 type Case = {
   id: string;
@@ -76,63 +110,98 @@ const defaults: Filters = {
   sort_by: "updated_at",
   sort_direction: "desc",
 };
-const statusLabels: Record<string, string> = {
-  received: "Reçu",
-  processing: "En traitement",
-  incomplete: "Incomplet",
-  complete: "Complet",
-  human_review: "Revue humaine",
-  blocked: "Bloqué",
-  approved: "Approuvé",
-  rejected: "Rejeté",
-  completed: "Terminé",
-  failed: "Échec",
-  warning_sent: "Relance envoyée",
-};
+const filterKeys = [
+  "q",
+  "status",
+  "risk_level",
+  "completeness_min",
+  "completeness_max",
+] as const;
 const riskLabels: Record<string, string> = {
   low: "Faible",
   medium: "Moyen",
   high: "Élevé",
 };
+const riskTone = (risk: string) =>
+  risk === "high" ? "destructive" : risk === "medium" ? "warning" : "success";
+const ALL = "all";
+const PAGE_SIZE = 20;
+const receivedFormat = new Intl.DateTimeFormat("fr-FR", {
+  day: "numeric",
+  month: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
+function filtersFromUrl(params: URLSearchParams): Filters {
+  const next = { ...defaults };
+  for (const key of Object.keys(defaults) as Array<keyof Filters>) {
+    const value = params.get(key);
+    if (value) next[key] = value;
+  }
+  return next;
+}
+
+function toQuery(filters: Filters, withDefaults: boolean): URLSearchParams {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(filters)) {
+    const isDefault = value === defaults[key as keyof Filters];
+    if (value && (withDefaults || !isDefault)) query.set(key, value);
+  }
+  return query;
+}
 
 export default function CasesPage() {
+  return (
+    <Suspense fallback={<Skeleton className="h-96 w-full" />}>
+      <CasesWorkspace />
+    </Suspense>
+  );
+}
+
+function CasesWorkspace() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const queryClient = useQueryClient();
-  const [filters, setFilters] = useState<Filters>(defaults);
-  const [applied, setApplied] = useState<Filters>(defaults);
+  const [filters, setFilters] = useState<Filters>(() =>
+    filtersFromUrl(searchParams),
+  );
+  const [search, setSearch] = useState(filters.q);
   const [page, setPage] = useState(1);
   const [viewName, setViewName] = useState("");
   const [saveDialog, setSaveDialog] = useState(false);
   const [selectedView, setSelectedView] = useState("");
-  const pageSize = 10;
 
-  const queryString = useMemo(() => {
-    const query = new URLSearchParams({
-      page: String(page),
-      page_size: String(pageSize),
-      sort_by: applied.sort_by,
-      sort_direction: applied.sort_direction,
-    });
-    Object.entries(applied).forEach(([key, value]) => {
-      if (value && key !== "sort_by" && key !== "sort_direction")
-        query.set(key, value);
-    });
+  function update(patch: Partial<Filters>) {
+    setFilters((current) => ({ ...current, ...patch }));
+    setPage(1);
+    setSelectedView("");
+  }
+
+  // The search box filters as you type, without a request per keystroke.
+  useEffect(() => {
+    if (search === filters.q) return;
+    const timer = setTimeout(() => update({ q: search }), 300);
+    return () => clearTimeout(timer);
+  }, [search, filters.q]);
+
+  // Keep the address shareable: the filters are the URL.
+  useEffect(() => {
+    const query = toQuery(filters, false).toString();
+    router.replace(query ? `/cases?${query}` : "/cases", { scroll: false });
+  }, [filters, router]);
+
+  const apiQuery = useMemo(() => {
+    const query = toQuery(filters, true);
+    query.set("page", String(page));
+    query.set("page_size", String(PAGE_SIZE));
     return query.toString();
-  }, [applied, page]);
-  const exportString = useMemo(() => {
-    const query = new URLSearchParams({
-      sort_by: applied.sort_by,
-      sort_direction: applied.sort_direction,
-    });
-    Object.entries(applied).forEach(([key, value]) => {
-      if (value && key !== "sort_by" && key !== "sort_direction")
-        query.set(key, value);
-    });
-    return query.toString();
-  }, [applied]);
+  }, [filters, page]);
 
   const cases = useQuery({
-    queryKey: ["cases", queryString],
-    queryFn: () => apiJson<Page<Case>>(`/api/v1/cases?${queryString}`),
+    queryKey: ["cases", apiQuery],
+    queryFn: () => apiJson<Page<Case>>(`/api/v1/cases?${apiQuery}`),
+    placeholderData: (previous) => previous,
   });
   const views = useQuery({
     queryKey: ["case-views"],
@@ -145,9 +214,9 @@ export default function CasesPage() {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           name: viewName,
-          filters: applied,
-          sort_by: applied.sort_by,
-          sort_direction: applied.sort_direction,
+          filters,
+          sort_by: filters.sort_by,
+          sort_direction: filters.sort_direction,
         }),
       }),
     onSuccess: async () => {
@@ -165,18 +234,13 @@ export default function CasesPage() {
     },
   });
 
-  function submit(event: FormEvent) {
-    event.preventDefault();
-    setPage(1);
-    setApplied(filters);
-  }
   function reset() {
     setFilters(defaults);
-    setApplied(defaults);
+    setSearch("");
     setPage(1);
+    setSelectedView("");
   }
   function applyView(id: string) {
-    setSelectedView(id);
     const view = views.data?.find((item) => item.id === id);
     if (!view) return;
     const next = {
@@ -186,345 +250,356 @@ export default function CasesPage() {
       sort_direction: view.sort_direction,
     };
     setFilters(next);
-    setApplied(next);
+    setSearch(next.q);
     setPage(1);
+    setSelectedView(id);
+  }
+  function sortBy(column: string) {
+    update(
+      filters.sort_by === column
+        ? { sort_direction: filters.sort_direction === "asc" ? "desc" : "asc" }
+        : { sort_by: column, sort_direction: "asc" },
+    );
   }
 
   const result = cases.data;
-  const pages = Math.max(1, Math.ceil((result?.total || 0) / pageSize));
-  const activeFilters = Object.entries(applied).filter(
-    ([key, value]) => value && !["sort_by", "sort_direction"].includes(key),
-  ).length;
+  const total = result?.total ?? 0;
+  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const activeFilters = filterKeys.filter((key) => filters[key]).length;
+  const rangeFilters = [
+    filters.completeness_min,
+    filters.completeness_max,
+  ].filter(Boolean).length;
+  const error = cases.error || saveView.error || removeView.error;
+
+  function SortableHead({
+    column,
+    children,
+  }: {
+    column: string;
+    children: React.ReactNode;
+  }) {
+    const active = filters.sort_by === column;
+    const Icon = !active
+      ? ChevronsUpDown
+      : filters.sort_direction === "asc"
+        ? ArrowUp
+        : ArrowDown;
+    return (
+      <TableHead
+        aria-sort={
+          active
+            ? filters.sort_direction === "asc"
+              ? "ascending"
+              : "descending"
+            : "none"
+        }
+      >
+        <Button
+          variant="ghost"
+          size="sm"
+          className="-ml-2.5"
+          onClick={() => sortBy(column)}
+        >
+          {children}
+          <Icon data-icon="inline-end" />
+        </Button>
+      </TableHead>
+    );
+  }
 
   return (
-    <div className="space-y-6">
+    <>
       <PageHeader
-        eyebrow="Dossiers"
         title="Tous les dossiers"
-        description={`${result?.total ?? 0} dossier${(result?.total ?? 0) > 1 ? "s" : ""} correspondant aux critères.`}
+        description={`${total} dossier${total > 1 ? "s" : ""} correspondant aux critères.`}
         actions={
           <>
             <Button variant="outline" onClick={() => setSaveDialog(true)}>
-              <Save className="size-4" />
+              <Save data-icon="inline-start" />
               Enregistrer la vue
             </Button>
             <Button
               onClick={() =>
                 window.location.assign(
-                  `/api/v1/integrations/export?format=csv&${exportString}`,
+                  `/api/v1/integrations/export?format=csv&${toQuery(filters, true)}`,
                 )
               }
             >
-              <Download className="size-4" />
+              <Download data-icon="inline-start" />
               Exporter les données CSV
             </Button>
           </>
         }
       />
 
-      {(cases.error || saveView.error || removeView.error) && (
-        <Alert variant="destructive">
-          <AlertDescription>
-            {cases.error?.message ||
-              saveView.error?.message ||
-              removeView.error?.message}
-          </AlertDescription>
+      {error && (
+        <Alert variant="destructive" className="mb-4">
+          <CircleAlert />
+          <AlertDescription>{error.message}</AlertDescription>
         </Alert>
       )}
 
-      <Card>
-        <CardHeader className="pb-4">
-          <div className="flex items-center justify-between gap-4">
-            <div>
-              <CardTitle className="flex items-center gap-2">
-                <Filter className="size-4" />
-                Recherche et filtres
-              </CardTitle>
-              <CardDescription>
-                {activeFilters
-                  ? `${activeFilters} filtre(s) actif(s)`
-                  : "Affinez les dossiers affichés."}
-              </CardDescription>
-            </div>
-            {activeFilters > 0 && (
-              <Button variant="ghost" size="sm" onClick={reset}>
-                <X />
-                Tout effacer
-              </Button>
-            )}
-          </div>
-        </CardHeader>
-        <CardContent>
-          <form
-            onSubmit={submit}
-            className="grid gap-4 md:grid-cols-2 xl:grid-cols-4"
-          >
-            <div className="space-y-2 md:col-span-2">
-              <Label htmlFor="case-search">Recherche</Label>
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  id="case-search"
-                  aria-label="Recherche"
-                  className="pl-9"
-                  value={filters.q}
-                  onChange={(event) =>
-                    setFilters({ ...filters, q: event.target.value })
-                  }
-                  placeholder="Référence, expéditeur ou valeur extraite"
-                />
-              </div>
-            </div>
-            <SelectField
-              label="Statut"
-              value={filters.status}
-              onChange={(value) => setFilters({ ...filters, status: value })}
-            >
-              <option value="">Tous</option>
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <InputGroup className="w-full sm:w-80">
+          <InputGroupAddon>
+            <Search />
+          </InputGroupAddon>
+          <InputGroupInput
+            aria-label="Recherche"
+            placeholder="Référence, expéditeur ou valeur extraite"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+          />
+        </InputGroup>
+
+        <Select
+          value={filters.status || ALL}
+          onValueChange={(value) =>
+            update({ status: value === ALL ? "" : value })
+          }
+        >
+          <SelectTrigger aria-label="Statut" className="w-44">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectGroup>
+              <SelectItem value={ALL}>Tous les statuts</SelectItem>
               {Object.entries(statusLabels).map(([value, label]) => (
-                <option key={value} value={value}>
+                <SelectItem key={value} value={value}>
                   {label}
-                </option>
+                </SelectItem>
               ))}
-            </SelectField>
-            <SelectField
-              label="Risque"
-              value={filters.risk_level}
-              onChange={(value) =>
-                setFilters({ ...filters, risk_level: value })
-              }
-            >
-              <option value="">Tous</option>
+            </SelectGroup>
+          </SelectContent>
+        </Select>
+
+        <Select
+          value={filters.risk_level || ALL}
+          onValueChange={(value) =>
+            update({ risk_level: value === ALL ? "" : value })
+          }
+        >
+          <SelectTrigger aria-label="Risque" className="w-40">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectGroup>
+              <SelectItem value={ALL}>Tous les risques</SelectItem>
               {Object.entries(riskLabels).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
+                <SelectItem key={value} value={value}>
+                  Risque {label.toLowerCase()}
+                </SelectItem>
               ))}
-            </SelectField>
-            <div className="space-y-2">
-              <Label>Complétude min.</Label>
-              <Input
-                type="number"
-                min="0"
-                max="100"
-                value={filters.completeness_min}
-                onChange={(event) =>
-                  setFilters({
-                    ...filters,
-                    completeness_min: event.target.value,
-                  })
-                }
-              />
-            </div>
-            <div className="space-y-2">
-              <Label>Complétude max.</Label>
-              <Input
-                type="number"
-                min="0"
-                max="100"
-                value={filters.completeness_max}
-                onChange={(event) =>
-                  setFilters({
-                    ...filters,
-                    completeness_max: event.target.value,
-                  })
-                }
-              />
-            </div>
-            <SelectField
-              label="Trier par"
-              value={filters.sort_by}
-              onChange={(value) => setFilters({ ...filters, sort_by: value })}
-            >
-              <option value="updated_at">Dernière activité</option>
-              <option value="received_at">Date de réception</option>
-              <option value="external_reference">Référence</option>
-              <option value="completeness_score">Complétude</option>
-              <option value="risk_level">Risque</option>
-              <option value="status">Statut</option>
-            </SelectField>
-            <div className="flex items-end gap-2">
-              <NativeSelect
-                aria-label="Ordre"
-                value={filters.sort_direction}
-                onChange={(event) =>
-                  setFilters({ ...filters, sort_direction: event.target.value })
-                }
-              >
-                <option value="desc">Décroissant</option>
-                <option value="asc">Croissant</option>
-              </NativeSelect>
-              <Button type="submit">Appliquer</Button>
-            </div>
-          </form>
-        </CardContent>
-      </Card>
+            </SelectGroup>
+          </SelectContent>
+        </Select>
 
-      {views.data?.length ? (
-        <Card>
-          <CardContent className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <p className="font-medium">Vues sauvegardées</p>
-              <p className="text-xs text-muted-foreground">
-                Retrouvez instantanément vos filtres fréquents.
-              </p>
-            </div>
-            <div className="flex gap-2">
-              <NativeSelect
-                aria-label="Vue sauvegardée"
-                value={selectedView}
-                onChange={(event) => applyView(event.target.value)}
-              >
-                <option value="">Choisir une vue…</option>
-                {views.data.map((view) => (
-                  <option key={view.id} value={view.id}>
-                    {view.name}
-                    {view.is_shared ? " · partagée" : ""}
-                  </option>
-                ))}
-              </NativeSelect>
-              <Button
-                variant="outline"
-                size="icon"
-                disabled={!selectedView || removeView.isPending}
-                onClick={() => selectedView && removeView.mutate(selectedView)}
-              >
-                <Trash2 />
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      ) : null}
+        <Popover>
+          <PopoverTrigger asChild>
+            <Button variant="outline">
+              <SlidersHorizontal data-icon="inline-start" />
+              Complétude
+              {rangeFilters > 0 && (
+                <Badge variant="secondary">{rangeFilters}</Badge>
+              )}
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent align="start" className="w-64">
+            <FieldGroup>
+              <Field>
+                <FieldLabel htmlFor="completeness-min">
+                  Complétude minimale (%)
+                </FieldLabel>
+                <Input
+                  id="completeness-min"
+                  type="number"
+                  min="0"
+                  max="100"
+                  value={filters.completeness_min}
+                  onChange={(event) =>
+                    update({ completeness_min: event.target.value })
+                  }
+                />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="completeness-max">
+                  Complétude maximale (%)
+                </FieldLabel>
+                <Input
+                  id="completeness-max"
+                  type="number"
+                  min="0"
+                  max="100"
+                  value={filters.completeness_max}
+                  onChange={(event) =>
+                    update({ completeness_max: event.target.value })
+                  }
+                />
+              </Field>
+            </FieldGroup>
+          </PopoverContent>
+        </Popover>
 
-      <Card>
-        <CardContent className="pt-6">
-          {cases.isPending ? (
-            <div className="space-y-3">
-              {[0, 1, 2, 3].map((item) => (
-                <Skeleton key={item} className="h-16 rounded-xl" />
-              ))}
-            </div>
-          ) : result?.items.length ? (
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Référence</TableHead>
-                    <TableHead>Dossier</TableHead>
-                    <TableHead>Expéditeur</TableHead>
-                    <TableHead>Statut</TableHead>
-                    <TableHead>Complétude</TableHead>
-                    <TableHead>Risque</TableHead>
-                    <TableHead />
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {result.items.map((item) => (
-                    <TableRow key={item.id}>
-                      <TableCell>
-                        <Link
-                          className="font-semibold text-primary hover:underline"
-                          href={`/cases/${item.id}`}
-                        >
-                          {item.external_reference}
-                        </Link>
-                      </TableCell>
-                      <TableCell className="max-w-xs">
-                        <p className="truncate font-medium">{item.title}</p>
-                      </TableCell>
-                      <TableCell className="text-muted-foreground">
-                        {item.sender_email}
-                      </TableCell>
-                      <TableCell>
-                        <Badge
-                          variant={
-                            item.status === "failed" ||
-                            item.status === "blocked"
-                              ? "destructive"
-                              : item.status === "completed" ||
-                                  item.status === "approved"
-                                ? "success"
-                                : "secondary"
-                          }
-                        >
-                          {statusLabels[item.status] || item.status}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex min-w-28 items-center gap-2">
-                          <div className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
-                            <div
-                              className="h-full rounded-full bg-primary"
-                              style={{
-                                width: `${Math.max(0, Math.min(item.completeness_score, 100))}%`,
-                              }}
-                            />
-                          </div>
-                          <span className="text-xs">
-                            {Math.round(item.completeness_score)}%
-                          </span>
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <Badge
-                          variant={
-                            item.risk_level === "high"
-                              ? "destructive"
-                              : item.risk_level === "medium"
-                                ? "warning"
-                                : "success"
-                          }
-                        >
-                          {riskLabels[item.risk_level] || item.risk_level}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>
-                        <Button asChild variant="ghost" size="sm">
-                          <Link href={`/cases/${item.id}`}>
-                            <Eye />
-                            Ouvrir
-                          </Link>
-                        </Button>
-                      </TableCell>
-                    </TableRow>
+        {activeFilters > 0 && (
+          <Button variant="ghost" onClick={reset}>
+            <X data-icon="inline-start" />
+            Tout effacer
+          </Button>
+        )}
+
+        {views.data && views.data.length > 0 && (
+          <div className="flex items-center gap-1 sm:ml-auto">
+            <Select value={selectedView} onValueChange={applyView}>
+              <SelectTrigger aria-label="Vue sauvegardée" className="w-52">
+                <SelectValue placeholder="Vues sauvegardées" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  {views.data.map((view) => (
+                    <SelectItem key={view.id} value={view.id}>
+                      {view.name}
+                      {view.is_shared ? " · partagée" : ""}
+                    </SelectItem>
                   ))}
-                </TableBody>
-              </Table>
-            </div>
-          ) : (
-            <div className="py-14 text-center">
-              <Search className="mx-auto size-8 text-muted-foreground" />
-              <p className="mt-3 font-medium">Aucun dossier trouvé</p>
-              <p className="text-sm text-muted-foreground">
-                Essayez de modifier ou de réinitialiser les filtres.
-              </p>
-            </div>
-          )}
-          <div className="mt-5 flex items-center justify-between border-t pt-4">
-            <p className="text-sm text-muted-foreground">
-              Page {result?.page || page} sur {pages} · {result?.total || 0}{" "}
-              résultat(s)
-            </p>
-            <div className="flex gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={page <= 1}
-                onClick={() => setPage((current) => current - 1)}
-              >
-                Précédent
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={page >= pages}
-                onClick={() => setPage((current) => current + 1)}
-              >
-                Suivant
-              </Button>
-            </div>
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Supprimer la vue sélectionnée"
+              disabled={!selectedView || removeView.isPending}
+              onClick={() => selectedView && removeView.mutate(selectedView)}
+            >
+              <Trash2 />
+            </Button>
           </div>
-        </CardContent>
+        )}
+      </div>
+
+      <Card className="gap-0 overflow-hidden py-0">
+        {cases.isPending ? (
+          <div className="flex flex-col gap-2 p-4">
+            {[0, 1, 2, 3, 4].map((item) => (
+              <Skeleton key={item} className="h-10" />
+            ))}
+          </div>
+        ) : result?.items.length ? (
+          <Table>
+            <TableHeader>
+              <TableRow className="bg-muted/40 hover:bg-muted/40">
+                <SortableHead column="external_reference">
+                  Référence
+                </SortableHead>
+                <TableHead>Dossier</TableHead>
+                <SortableHead column="status">Statut</SortableHead>
+                <SortableHead column="completeness_score">
+                  Complétude
+                </SortableHead>
+                <SortableHead column="risk_level">Risque</SortableHead>
+                <SortableHead column="received_at">Reçu</SortableHead>
+                <TableHead className="w-0" />
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {result.items.map((item) => (
+                <TableRow key={item.id}>
+                  <TableCell>
+                    <Link
+                      className="font-mono text-[13px] font-medium text-primary hover:underline"
+                      href={`/cases/${item.id}`}
+                    >
+                      {item.external_reference}
+                    </Link>
+                  </TableCell>
+                  <TableCell className="max-w-sm">
+                    <p className="truncate font-medium">{item.title}</p>
+                    <p className="truncate text-xs text-muted-foreground">
+                      {item.sender_email}
+                    </p>
+                  </TableCell>
+                  <TableCell>
+                    <Badge variant={statusTone(item.status)}>
+                      {statusLabel(item.status)}
+                    </Badge>
+                  </TableCell>
+                  <TableCell>
+                    <div className="flex w-32 items-center gap-2">
+                      <Progress
+                        value={Math.max(
+                          0,
+                          Math.min(item.completeness_score, 100),
+                        )}
+                        aria-label="Complétude"
+                      />
+                      <span className="w-9 text-right text-xs tabular-nums text-muted-foreground">
+                        {Math.round(item.completeness_score)} %
+                      </span>
+                    </div>
+                  </TableCell>
+                  <TableCell>
+                    <Badge variant={riskTone(item.risk_level)}>
+                      {riskLabels[item.risk_level] || item.risk_level}
+                    </Badge>
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap text-muted-foreground">
+                    {item.received_at
+                      ? receivedFormat.format(new Date(item.received_at))
+                      : "—"}
+                  </TableCell>
+                  <TableCell>
+                    <Button asChild variant="ghost" size="sm">
+                      <Link href={`/cases/${item.id}`}>Ouvrir</Link>
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        ) : (
+          <Empty>
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                <SearchX />
+              </EmptyMedia>
+              <EmptyTitle>Aucun dossier trouvé</EmptyTitle>
+              <EmptyDescription>
+                Essayez de modifier ou de réinitialiser les filtres.
+              </EmptyDescription>
+            </EmptyHeader>
+            {activeFilters > 0 && (
+              <EmptyContent>
+                <Button variant="outline" onClick={reset}>
+                  Réinitialiser les filtres
+                </Button>
+              </EmptyContent>
+            )}
+          </Empty>
+        )}
+        <div className="flex items-center justify-between gap-4 border-t px-4 py-3">
+          <p className="text-sm text-muted-foreground">
+            Page {result?.page || page} sur {pages} · {total} résultat(s)
+          </p>
+          <div className="flex gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={page <= 1}
+              onClick={() => setPage((current) => current - 1)}
+            >
+              Précédent
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={page >= pages}
+              onClick={() => setPage((current) => current + 1)}
+            >
+              Suivant
+            </Button>
+          </div>
+        </div>
       </Card>
 
       <Dialog open={saveDialog} onOpenChange={setSaveDialog}>
@@ -536,8 +611,8 @@ export default function CasesPage() {
               page.
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-2">
-            <Label htmlFor="view-name">Nom de la vue</Label>
+          <Field>
+            <FieldLabel htmlFor="view-name">Nom de la vue</FieldLabel>
             <Input
               id="view-name"
               autoFocus
@@ -545,42 +620,18 @@ export default function CasesPage() {
               onChange={(event) => setViewName(event.target.value)}
               placeholder="Ex. Dossiers à risque élevé"
             />
-          </div>
+          </Field>
           <DialogFooter>
             <Button
               disabled={viewName.trim().length < 2 || saveView.isPending}
               onClick={() => saveView.mutate()}
             >
-              <Save />
+              <Save data-icon="inline-start" />
               Enregistrer
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
-  );
-}
-
-function SelectField({
-  label,
-  value,
-  onChange,
-  children,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="space-y-2">
-      <Label>{label}</Label>
-      <NativeSelect
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-      >
-        {children}
-      </NativeSelect>
-    </div>
+    </>
   );
 }

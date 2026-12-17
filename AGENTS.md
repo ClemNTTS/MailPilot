@@ -7,7 +7,7 @@
 - `frontend/app/`: App Router pages and layouts; reusable components are in `frontend/components/` and helpers in `frontend/lib/`.
 - `frontend/e2e/`: Playwright end-to-end scenarios. Unit tests sit beside code as `*.test.ts` or `*.test.tsx`.
 - `docs/`: architecture and feature documentation.
-- `sample-data/`: deterministic demo emails, attachments, and Office templates.
+- `backend/app/demo/data/`: deterministic demo emails, attachments, and Office templates, shipped in the image; `sample-data/` describes the scenarios.
 
 User-facing interface text is French. Keep source identifiers, data models, and API contracts in English.
 

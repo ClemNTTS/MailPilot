@@ -111,9 +111,9 @@ const schema = z.object({
     .min(2, "Indiquez un nom pour reconnaître cette boîte."),
   email_address: z.string().trim().email("L’adresse e-mail n’est pas valide."),
   host: z.string().trim().min(3, "Indiquez le serveur IMAP."),
-  port: z.coerce.number().int().min(1).max(65535),
+  port: z.coerce.number<number>().int().min(1).max(65535),
   smtp_host: z.string().trim().min(3, "Indiquez le serveur SMTP."),
-  smtp_port: z.coerce.number().int().min(1).max(65535),
+  smtp_port: z.coerce.number<number>().int().min(1).max(65535),
   smtp_security: z.enum(["auto", "ssl", "starttls", "plain"]),
   username: z.string().trim(),
   password: z.string(),
@@ -848,7 +848,7 @@ export default function MailboxesPage() {
                   </Field>
                 </>
               ) : (
-                <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800 sm:col-span-2">
+                <div className="rounded-xl border border-success/30 bg-success/10 p-3 text-sm text-success sm:col-span-2">
                   {connectionMethod === "oauth"
                     ? "OAuth ne demande aucun mot de passe. Le consentement officiel sera proposé après l’enregistrement."
                     : "Mailpit local ne demande ni identifiant ni mot de passe."}
@@ -979,7 +979,7 @@ export default function MailboxesPage() {
                   className="flex gap-3 rounded-xl border p-4"
                 >
                   {check.ok ? (
-                    <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-emerald-600" />
+                    <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-success" />
                   ) : (
                     <XCircle className="mt-0.5 size-5 shrink-0 text-destructive" />
                   )}

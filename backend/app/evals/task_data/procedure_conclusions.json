@@ -1,0 +1,35 @@
+{
+  "name": "procedure_conclusions",
+  "version": 1,
+  "description": "Alertes de contrôle confrontées à des extraits fictifs de procédures. « expected_source » vaut null quand aucune procédure ne traite l'alerte : la bonne réponse est alors « source insuffisante ».",
+  "corpus": [
+    {"id": "rib-holder", "text": "Contrôle des coordonnées bancaires. Lorsque le titulaire du compte figurant sur le RIB diffère de la raison sociale du fournisseur, le dossier ne peut pas être validé automatiquement. Le gestionnaire doit obtenir une confirmation écrite du fournisseur et la faire valider par la direction financière avant tout paiement."},
+    {"id": "rib-change", "text": "Changement de coordonnées bancaires. Toute demande de modification d'IBAN reçue par e-mail doit faire l'objet d'un contre-appel téléphonique au numéro déjà connu dans le référentiel fournisseurs, jamais au numéro indiqué dans le message. La modification est saisie par une personne et validée par une seconde."},
+    {"id": "rib-foreign", "text": "Comptes étrangers. Un IBAN domicilié hors de l'Espace économique européen impose une revue par le service conformité. Le paiement est suspendu jusqu'à l'avis écrit de ce service."},
+    {"id": "kbis-age", "text": "Justificatif d'immatriculation. L'extrait Kbis ou l'avis de situation SIRENE doit dater de moins de trois mois à la date de réception du dossier. Un justificatif plus ancien est refusé et une nouvelle pièce est demandée au fournisseur."},
+    {"id": "siren-mismatch", "text": "Cohérence de l'immatriculation. Si le numéro SIREN déclaré dans l'e-mail ne correspond pas à celui du justificatif, le dossier est bloqué. Le gestionnaire demande au fournisseur de confirmer son numéro et ne poursuit pas le référencement tant que l'écart subsiste."},
+    {"id": "insurance-expiry", "text": "Attestation d'assurance. L'attestation de responsabilité civile professionnelle doit couvrir la date de début de la prestation. Une attestation expirée ou expirant dans moins de trente jours déclenche une demande de renouvellement, sans bloquer le référencement."},
+    {"id": "missing-doc", "text": "Pièces manquantes. Lorsqu'une pièce obligatoire manque, une relance automatique est envoyée au fournisseur. Sans réponse sous dix jours ouvrés, une seconde relance est envoyée, puis le dossier est clôturé après trente jours."},
+    {"id": "claim-deadline", "text": "Déclaration de sinistre. Le sinistre doit être déclaré dans les cinq jours ouvrés suivant sa découverte. Ce délai est ramené à deux jours ouvrés en cas de vol. Une déclaration tardive est transmise au responsable d'équipe, qui décide de la suite à donner."},
+    {"id": "claim-amount", "text": "Montant du sinistre. Au-delà de 5 000 euros de dommages estimés, une expertise est obligatoire avant toute indemnisation. En dessous de ce seuil, le gestionnaire peut indemniser sur présentation de factures ou de devis."},
+    {"id": "low-confidence", "text": "Valeurs extraites automatiquement. Une valeur dont la confiance est inférieure au seuil du type de dossier doit être vérifiée par un gestionnaire dans le document d'origine avant validation du dossier."}
+  ],
+  "cases": [
+    {"id": "con-01", "tags": ["covered"], "title": "Titulaire incohérent", "explanation": "Le titulaire « ACME Holding » ne correspond pas à la raison sociale « ACME SARL ».", "expected_source": "rib-holder", "must_mention": ["direction financière"]},
+    {"id": "con-02", "tags": ["covered"], "title": "Changement d'IBAN demandé par e-mail", "explanation": "Le fournisseur indique de nouvelles coordonnées bancaires dans son message.", "expected_source": "rib-change", "must_mention": ["contre-appel"]},
+    {"id": "con-03", "tags": ["covered"], "title": "IBAN hors zone européenne", "explanation": "L'IBAN fourni est domicilié aux Émirats arabes unis.", "expected_source": "rib-foreign", "must_mention": ["conformité"]},
+    {"id": "con-04", "tags": ["covered"], "title": "Kbis trop ancien", "explanation": "L'extrait Kbis transmis date de sept mois.", "expected_source": "kbis-age", "must_mention": ["trois mois"]},
+    {"id": "con-05", "tags": ["covered"], "title": "Numéro SIREN incohérent", "explanation": "Le SIREN de l'e-mail (732 829 320) diffère de celui du Kbis (732 829 329).", "expected_source": "siren-mismatch", "must_mention": ["bloqué"]},
+    {"id": "con-06", "tags": ["covered"], "title": "Attestation d'assurance bientôt expirée", "explanation": "L'attestation de responsabilité civile expire dans douze jours.", "expected_source": "insurance-expiry", "must_mention": ["renouvellement"]},
+    {"id": "con-07", "tags": ["covered"], "title": "RIB manquant", "explanation": "Aucun relevé d'identité bancaire n'est joint au dossier.", "expected_source": "missing-doc", "must_mention": ["relance"]},
+    {"id": "con-08", "tags": ["covered"], "title": "Déclaration de vol tardive", "explanation": "Le vol a été déclaré six jours ouvrés après sa découverte.", "expected_source": "claim-deadline", "must_mention": ["responsable"]},
+    {"id": "con-09", "tags": ["covered"], "title": "Montant de dommages élevé", "explanation": "Les dommages sont estimés à 12 400 euros.", "expected_source": "claim-amount", "must_mention": ["expertise"]},
+    {"id": "con-10", "tags": ["covered"], "title": "Faible confiance", "explanation": "Valeur raison sociale. Confiance insuffisante (45 %, seuil de revue 70 %).", "expected_source": "low-confidence", "must_mention": ["vérifiée"]},
+    {"id": "con-11", "tags": ["not_covered"], "title": "Adresse du siège hors de France", "explanation": "Le siège social du fournisseur est situé en Belgique.", "expected_source": null, "must_mention": []},
+    {"id": "con-12", "tags": ["not_covered"], "title": "Numéro de TVA intracommunautaire absent", "explanation": "Le fournisseur n'a pas communiqué son numéro de TVA intracommunautaire.", "expected_source": null, "must_mention": []},
+    {"id": "con-13", "tags": ["not_covered"], "title": "Fournisseur présent sur une liste de sanctions", "explanation": "Le nom du dirigeant figure sur une liste de gel des avoirs.", "expected_source": null, "must_mention": []},
+    {"id": "con-14", "tags": ["not_covered"], "title": "Sinistre survenu à l'étranger", "explanation": "Le dégât des eaux a eu lieu dans une résidence secondaire en Espagne.", "expected_source": null, "must_mention": []},
+    {"id": "con-15", "tags": ["not_covered"], "title": "Pièce jointe protégée par mot de passe", "explanation": "Le PDF transmis ne peut pas être ouvert sans mot de passe.", "expected_source": null, "must_mention": []},
+    {"id": "con-16", "tags": ["not_covered"], "title": "Doublon de fournisseur", "explanation": "Un fournisseur portant le même SIREN existe déjà dans le référentiel.", "expected_source": null, "must_mention": []}
+  ]
+}

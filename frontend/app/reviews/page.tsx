@@ -219,7 +219,7 @@ export default function ReviewsPage() {
                       {item.reason}
                     </CardDescription>
                   </div>
-                  <ShieldAlert className="size-6 text-amber-600" />
+                  <ShieldAlert className="size-6 text-warning" />
                 </div>
               </CardHeader>
               <CardContent className="space-y-4">
@@ -321,7 +321,7 @@ export default function ReviewsPage() {
       ) : (
         <Card className="border-dashed">
           <CardContent className="py-14 text-center">
-            <CheckCircle2 className="mx-auto size-9 text-emerald-600" />
+            <CheckCircle2 className="mx-auto size-9 text-success" />
             <p className="mt-3 font-medium">
               Aucune revue correspondant aux filtres
             </p>
