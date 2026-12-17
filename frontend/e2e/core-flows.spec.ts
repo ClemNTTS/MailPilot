@@ -1,11 +1,22 @@
-import { expect, type Page, test } from "@playwright/test";
+import { type Cookie, expect, type Page, test } from "@playwright/test";
+
+// The API allows 10 sign-ins per minute per address: signing in before each test
+// trips that limit on a fast runner. One real sign-in per worker, then its session.
+let session: Cookie[] | undefined;
 
 async function login(page: Page) {
+  if (session) {
+    await page.context().addCookies(session);
+    await page.goto("/dashboard");
+    await expect(page).toHaveURL(/\/dashboard/);
+    return;
+  }
   await page.goto("/login");
   await page.getByLabel("Adresse e-mail").fill("admin@demo.mailpilot.fr");
   await page.getByLabel("Mot de passe").fill("ChangeMe123!");
   await page.getByRole("button", { name: "Se connecter" }).click();
   await expect(page).toHaveURL(/\/dashboard/);
+  session = await page.context().cookies();
 }
 
 function rejectConsoleErrors(page: Page) {
