@@ -1,0 +1,170 @@
+{
+  "name": "insurance_claim",
+  "case_type": "insurance_claim",
+  "version": 2,
+  "description": "Déclarations de sinistre fictives : dates et montants sous plusieurs formats, données absentes.",
+  "cases": [
+    {
+      "id": "clm-01-labelled",
+      "title": "Déclaration étiquetée complète",
+      "tags": [
+        "labelled",
+        "complete"
+      ],
+      "text": "Numéro de contrat : HAB-2024-118204\nNom du déclarant : Camille Roussel\nDate du sinistre : 14/03/2026\nLieu du sinistre : 8 rue Pasteur, 69007 Lyon\nMontant estimé : 2 450,00 €\n\nDégât des eaux dans la cuisine suite à une rupture de canalisation.",
+      "expected": {
+        "policy_number": "HAB-2024-118204",
+        "claimant_name": "Camille Roussel",
+        "incident_date": "2026-03-14",
+        "incident_location": "8 rue Pasteur, 69007 Lyon",
+        "estimated_amount": "2450.00"
+      }
+    },
+    {
+      "id": "clm-02-prose",
+      "title": "Déclaration en prose, date en toutes lettres",
+      "tags": [
+        "prose",
+        "complete"
+      ],
+      "text": "Bonjour,\n\nJe soussigné Thomas Girard, titulaire du contrat auto n° AUT-77-553012, vous déclare un accrochage survenu le 2 février 2026 sur le parking du centre commercial Atlantis à Saint-Herblain. Le garage chiffre les réparations à environ 1 180 euros.\n\nCordialement,\nThomas Girard",
+      "expected": {
+        "policy_number": "AUT-77-553012",
+        "claimant_name": "Thomas Girard",
+        "incident_date": "2026-02-02",
+        "incident_location": "parking du centre commercial Atlantis à Saint-Herblain",
+        "estimated_amount": "1180"
+      }
+    },
+    {
+      "id": "clm-03-two-dates",
+      "title": "Date de déclaration distincte de la date du sinistre",
+      "tags": [
+        "prose",
+        "ambiguity"
+      ],
+      "text": "Nantes, le 20 janvier 2026\n\nObjet : vol par effraction — contrat MRH-0045-9921\n\nMadame, Monsieur,\n\nÀ mon retour de vacances le 18 janvier, j'ai constaté que mon domicile du 3 allée des Tilleuls à Rezé avait été cambriolé. D'après le voisinage, les faits ont eu lieu dans la nuit du 15 janvier 2026. Une plainte a été déposée le 19 janvier.\n\nInès Benali",
+      "expected": {
+        "policy_number": "MRH-0045-9921",
+        "claimant_name": "Inès Benali",
+        "incident_date": "2026-01-15",
+        "incident_location": "3 allée des Tilleuls à Rezé",
+        "estimated_amount": null
+      }
+    },
+    {
+      "id": "clm-04-missing-policy",
+      "title": "Numéro de contrat absent",
+      "tags": [
+        "prose",
+        "missing"
+      ],
+      "text": "Bonjour,\n\nMon fils a cassé la baie vitrée du salon hier en jouant au ballon. Je n'ai pas mon numéro de contrat sous la main. Le vitrier demande 640 € pour le remplacement.\n\nPouvez-vous me dire comment procéder ?\n\nHélène Marchand",
+      "expected": {
+        "policy_number": null,
+        "claimant_name": "Hélène Marchand",
+        "incident_date": null,
+        "incident_location": null,
+        "estimated_amount": "640"
+      }
+    },
+    {
+      "id": "clm-05-third-party",
+      "title": "Déclarant distinct de l'assuré et de l'expert",
+      "tags": [
+        "prose",
+        "ambiguity"
+      ],
+      "text": "Bonjour,\n\nJe vous écris pour le compte de ma mère, Mme Odette Fournier, assurée sous le contrat HAB-2019-300417. Un incendie de cheminée s'est déclaré chez elle le 2026-04-06, au 27 chemin du Moulin, 24200 Sarlat. L'expert, M. Bernard Colin, estime les dommages à 18 700,50 EUR.\n\nJe reste votre interlocuteur pour ce dossier.\n\nLaurent Fournier",
+      "expected": {
+        "policy_number": "HAB-2019-300417",
+        "claimant_name": "Laurent Fournier",
+        "incident_date": "2026-04-06",
+        "incident_location": "27 chemin du Moulin, 24200 Sarlat",
+        "estimated_amount": "18700.50"
+      }
+    },
+    {
+      "id": "clm-06-no-data",
+      "title": "Demande d'information sans sinistre",
+      "tags": [
+        "absent"
+      ],
+      "text": "Bonjour,\n\nPourriez-vous m'envoyer une attestation d'assurance habitation pour mon nouveau bailleur ? Merci d'avance.",
+      "expected": {
+        "policy_number": null,
+        "claimant_name": null,
+        "incident_date": null,
+        "incident_location": null,
+        "estimated_amount": null
+      }
+    },
+    {
+      "id": "hold-clm-01-form",
+      "title": "Formulaire avec date abrégée",
+      "tags": [
+        "holdout",
+        "labelled"
+      ],
+      "text": "DÉCLARATION DE SINISTRE\nContrat : PRO-2023-774105\nDéclarant : Mathilde Garnier\nSurvenu le : 09.05.26\nÀ : Entrepôt B, zone industrielle des Marais, 76600 Le Havre\nPréjudice estimé : 12 300 € HT\n\nInfiltration par la toiture ayant endommagé des palettes.",
+      "expected": {
+        "policy_number": "PRO-2023-774105",
+        "claimant_name": "Mathilde Garnier",
+        "incident_date": "2026-05-09",
+        "incident_location": "Entrepôt B, zone industrielle des Marais, 76600 Le Havre",
+        "estimated_amount": "12300"
+      }
+    },
+    {
+      "id": "hold-clm-02-prose-quote",
+      "title": "Devis et franchise, deux montants",
+      "tags": [
+        "holdout",
+        "prose",
+        "ambiguity"
+      ],
+      "text": "Madame, Monsieur,\n\nMon véhicule assuré sous le contrat AUT-41-908877 a été vandalisé dans la nuit du 11 au 12 juin 2026 alors qu'il était stationné rue Voltaire à Montreuil. Le carrossier évalue la remise en état à 2 890,40 euros ; je sais que ma franchise est de 350 euros.\n\nSalutations distinguées,\nKarim Ziani",
+      "expected": {
+        "policy_number": "AUT-41-908877",
+        "claimant_name": "Karim Ziani",
+        "incident_date": "2026-06-11",
+        "incident_location": "rue Voltaire à Montreuil",
+        "estimated_amount": "2890.40"
+      }
+    },
+    {
+      "id": "hold-clm-03-no-amount",
+      "title": "Sinistre sans chiffrage ni contrat",
+      "tags": [
+        "holdout",
+        "prose",
+        "missing"
+      ],
+      "text": "Bonjour,\n\nUne tempête a arraché une partie de la clôture de mon jardin le 28 février 2026, au 5 impasse des Lilas à Quimper. Je n'ai pas encore de devis et je ne retrouve pas mes références de contrat.\n\nJeanne Le Gall",
+      "expected": {
+        "policy_number": null,
+        "claimant_name": "Jeanne Le Gall",
+        "incident_date": "2026-02-28",
+        "incident_location": "5 impasse des Lilas à Quimper",
+        "estimated_amount": null
+      }
+    },
+    {
+      "id": "hold-clm-04-cancel",
+      "title": "Demande de résiliation, pas un sinistre",
+      "tags": [
+        "holdout",
+        "absent",
+        "missing"
+      ],
+      "text": "Bonjour,\n\nJe souhaite résilier mon contrat habitation HAB-2020-551230 à sa prochaine échéance. Merci de m'indiquer la marche à suivre.\n\nPierre Aubry",
+      "expected": {
+        "policy_number": "HAB-2020-551230",
+        "claimant_name": null,
+        "incident_date": null,
+        "incident_location": null,
+        "estimated_amount": null
+      }
+    }
+  ]
+}

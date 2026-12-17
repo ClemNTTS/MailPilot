@@ -14,6 +14,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import models
+from .ai import real_provider
 from .audit.router import router as audit_router
 from .auth.router import router as auth_router
 from .case_types.router import router as case_types_router
@@ -362,6 +363,11 @@ def health_ready(db: Session = Depends(get_db)):
         checks["storage"] = {"ok": False, "error": type(exc).__name__}
     checks["mistral"] = {
         "ok": bool(settings.mistral_api_key),
+        "required": False,
+    }
+    checks["extraction"] = {
+        "ok": real_provider() is not None,
+        "provider": settings.extraction_provider,
         "required": False,
     }
     checks["clamav"] = {

@@ -299,11 +299,41 @@ ingestion → security → antivirus → text_extraction → classification
 
 Une étape ou le pipeline complet peut être relancé depuis l’onglet **Pipeline** d’un dossier. Les clés d’idempotence empêchent la duplication des données et des e-mails.
 
-## Extraction et Mistral
+## Extraction : Mistral ou modèle local
 
-`MISTRAL_API_KEY` active l’adaptateur réel lorsque `EXTRACTION_PROVIDER=auto`. Les tests et la CI utilisent `EXTRACTION_PROVIDER=deterministic`, un double borné aux fixtures de démonstration qui n’effectue aucun appel réseau et ne doit pas être utilisé comme moteur d’extraction en production.
+`EXTRACTION_PROVIDER` choisit le moteur : `auto` (Mistral si une clé est fournie),
+`mistral`, `ollama` ou `deterministic`.
+
+Avec `ollama`, l’extraction tourne sur un modèle local et aucun contenu ne quitte
+le déploiement :
+
+```powershell
+docker compose --profile local-ai up -d
+docker compose exec ollama ollama pull qwen2.5:7b
+```
+
+Puis définir `EXTRACTION_PROVIDER=ollama` dans `.env`. Avec une carte NVIDIA,
+ajouter `-f docker-compose.yml -f docker-compose.gpu.yml`. La sortie est
+contrainte par un schéma JSON au décodage. Les embeddings et l’assistant d’aide
+utilisent encore Mistral ou leur mode déterministe.
+
+`MISTRAL_API_KEY` active l’adaptateur Mistral lorsque `EXTRACTION_PROVIDER=auto`. Les tests et la CI utilisent `EXTRACTION_PROVIDER=deterministic`, un double borné aux fixtures de démonstration qui n’effectue aucun appel réseau et ne doit pas être utilisé comme moteur d’extraction en production.
 
 Les contenus importés sont délimités comme données non fiables. La réponse Mistral doit être un JSON strict validé par Pydantic ; une seule tentative de réparation est autorisée. Modèle, tokens, durée, coût, confiance et citations sont conservés.
+
+## Évaluation de l’extraction
+
+La qualité d’extraction est mesurée sur des cas de référence annotés : précision,
+rappel et F1 par champ, valeurs inventées, erreurs qui passeraient le seuil
+automatique, calibration de la confiance, coût et latence.
+
+```powershell
+cd backend
+uv run python scripts/run_evals.py --failures
+```
+
+La CI impose un plancher sur le fournisseur déterministe. Méthode, jeux et limites :
+[docs/evaluation.md](docs/evaluation.md).
 
 ## Procédures et RAG
 

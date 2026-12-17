@@ -122,6 +122,13 @@ def ensure_procedure(
     )
     if existing:
         procedure_id = existing["id"]
+        if existing["status"] == "failed":
+            # A previous run may have failed for an environment reason: retry the indexing.
+            require_ok(
+                client.post(f"/procedures/{procedure_id}/reindex", headers=headers),
+                "Réindexation de la procédure",
+            )
+            time.sleep(1)
     else:
         path = ROOT / "sample-data" / "procedure-controle-fournisseur.txt"
         with path.open("rb") as handle:

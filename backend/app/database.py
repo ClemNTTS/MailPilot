@@ -12,6 +12,10 @@ class Settings(BaseSettings):
     mistral_api_key: str = ""
     extraction_provider: str = "auto"
     mistral_model: str = "mistral-small-latest"
+    ollama_base_url: str = "http://ollama:11434"
+    ollama_model: str = "qwen2.5:7b"
+    ollama_context_tokens: int = 8192
+    ollama_timeout_seconds: float = 300
     embedding_model: str = "mistral-embed"
     embedding_dimensions: int = 1024
     redis_url: str = "redis://localhost:6379/0"

@@ -15,21 +15,23 @@ services:
     image: redis:7-alpine
     healthcheck: {test: ["CMD", "redis-cli", "ping"], interval: 5s, timeout: 3s, retries: 20}
   minio:
-    image: minio/minio:latest
+    # minio/minio n'est plus publié sur Docker Hub ; Chainguard distribue le même serveur.
+    image: cgr.dev/chainguard/minio:latest
     command: server /data --console-address :9001
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-change-me-minio}
-    ports: ["9001:9001"]
+    # 9000 est requis : les URL de téléchargement signées pointent vers S3_PUBLIC_ENDPOINT.
+    ports: ["9000:9000", "9001:9001"]
     volumes: [minio-data:/data]
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      test: ["CMD-SHELL", "mc alias set local http://localhost:9000 \"$$MINIO_ROOT_USER\" \"$$MINIO_ROOT_PASSWORD\" >/dev/null && mc ready local"]
       interval: 5s
       timeout: 3s
       retries: 20
   mailpit:
     image: axllent/mailpit:latest
-    ports: ["8025:8025", "1025:1025"]
+    ports: ["${MAILPIT_UI_PORT:-8025}:8025", "${MAILPIT_SMTP_PORT:-1025}:1025"]
   backend:
     build: ./backend
     env_file: .env
@@ -46,7 +48,7 @@ services:
       postgres: {condition: service_healthy}
       redis: {condition: service_healthy}
       minio: {condition: service_healthy}
-    ports: ["8000:8000"]
+    ports: ["${API_PORT:-8000}:8000"]
     healthcheck:
       test: ["CMD", "uv", "run", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/health/live', timeout=3)"]
       interval: 10s
@@ -95,9 +97,19 @@ services:
       API_INTERNAL_URL: "${API_INTERNAL_URL:-http://backend:8000/api/v1}"
     depends_on:
       backend: {condition: service_healthy}
-    ports: ["3000:3000"]
+    ports: ["${FRONTEND_PORT:-3000}:3000"]
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://localhost:3000/login').then(r=>{if(!r.ok)process.exit(1)})"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+  ollama:
+    image: ollama/ollama:0.40.23
+    profiles: [local-ai]
+    volumes: [ollama-data:/root/.ollama]
+    ports: ["127.0.0.1:11434:11434"]
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
       interval: 10s
       timeout: 5s
       retries: 20
@@ -109,4 +121,4 @@ services:
       interval: 15s
       timeout: 5s
       retries: 20
-volumes: {postgres-data: {}, minio-data: {}}
+volumes: {postgres-data: {}, minio-data: {}, ollama-data: {}}

@@ -7,13 +7,15 @@ def field(
     field_type: str = "text",
     *,
     required: bool = True,
+    description: str | None = None,
     document_types: list[str] | None = None,
     rules: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     return {
         "key": key,
         "label": label,
-        "description": f"Valeur métier attendue : {label}.",
+        # The description is sent to the extraction model: it is the field's instruction.
+        "description": description or f"Valeur métier attendue : {label}.",
         "field_type": field_type,
         "required": required,
         "accepted_sources": ["email", "attachment", "portal"],
@@ -46,11 +48,53 @@ CATALOG: tuple[dict[str, Any], ...] = (
         "summary": "Collecte et contrôle des informations légales et bancaires d’un fournisseur.",
         "icon": "building",
         "fields": [
-            field("company_name", "Raison sociale"),
-            field("registration_number", "Numéro d’immatriculation", "registration_number"),
-            field("iban", "IBAN", "iban", document_types=["rib"]),
-            field("account_holder", "Titulaire du compte", document_types=["rib"]),
-            field("contact_email", "E-mail du contact", "email"),
+            field(
+                "company_name",
+                "Raison sociale",
+                description=(
+                    "Dénomination légale du fournisseur qui soumet le dossier, c’est-à-dire "
+                    "l’entreprise de l’expéditeur ou du signataire. Ne pas la confondre avec "
+                    "le titulaire du compte bancaire."
+                ),
+            ),
+            field(
+                "registration_number",
+                "Numéro d’immatriculation",
+                "registration_number",
+                description=(
+                    "Numéro d’immatriculation du fournisseur (SIREN, SIRET, RCS ou numéro "
+                    "d’entreprise étranger), sans son libellé."
+                ),
+            ),
+            field(
+                "iban",
+                "IBAN",
+                "iban",
+                document_types=["rib"],
+                description=(
+                    "IBAN du compte sur lequel payer le fournisseur. Ignorer un compte clôturé, "
+                    "remplacé ou appartenant à un tiers."
+                ),
+            ),
+            field(
+                "account_holder",
+                "Titulaire du compte",
+                document_types=["rib"],
+                description=(
+                    "Titulaire du compte bancaire tel qu’il est écrit sur le RIB ou à côté de "
+                    "l’IBAN, même s’il diffère de la raison sociale."
+                ),
+            ),
+            field(
+                "contact_email",
+                "E-mail du contact",
+                "email",
+                description=(
+                    "Adresse e-mail pour joindre le fournisseur : celle donnée comme contact, "
+                    "sinon celle du signataire. Ignorer les adresses d’envoi automatique et "
+                    "celles du destinataire."
+                ),
+            ),
         ],
         "expected_documents": ["RIB", "Extrait d’immatriculation"],
         "coherence_rules": [
@@ -162,11 +206,43 @@ CATALOG: tuple[dict[str, Any], ...] = (
         "summary": "Qualification initiale d’un sinistre et contrôle des justificatifs.",
         "icon": "shield",
         "fields": [
-            field("policy_number", "Numéro de contrat"),
-            field("claimant_name", "Nom du déclarant"),
-            field("incident_date", "Date du sinistre", "date"),
-            field("incident_location", "Lieu du sinistre"),
-            field("estimated_amount", "Montant estimé", "decimal", required=False),
+            field(
+                "policy_number",
+                "Numéro de contrat",
+                description="Numéro du contrat d’assurance concerné par le sinistre.",
+            ),
+            field(
+                "claimant_name",
+                "Nom du déclarant",
+                description=(
+                    "Personne qui déclare le sinistre et signe le message, même si elle agit "
+                    "pour le compte de l’assuré."
+                ),
+            ),
+            field(
+                "incident_date",
+                "Date du sinistre",
+                "date",
+                description=(
+                    "Date à laquelle le sinistre s’est produit, et non la date du courrier, "
+                    "de la découverte ou du dépôt de plainte."
+                ),
+            ),
+            field(
+                "incident_location",
+                "Lieu du sinistre",
+                description=(
+                    "Adresse ou lieu géographique où le sinistre s’est produit. Absent si "
+                    "seul l’objet endommagé est décrit."
+                ),
+            ),
+            field(
+                "estimated_amount",
+                "Montant estimé",
+                "decimal",
+                required=False,
+                description="Montant estimé ou chiffré des dommages.",
+            ),
         ],
         "expected_documents": ["Déclaration signée", "Photographies", "Factures ou devis"],
         "coherence_rules": [
