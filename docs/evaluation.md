@@ -107,10 +107,72 @@ ce parcours ne doit pas être auto-validé en l’état.
 
 Mistral n’a pas été mesuré : la clé disponible n’avait pas d’offre API active.
 
+## Classification des pièces et conclusions sur les procédures
+
+Deux autres étapes du pipeline appellent le modèle. Elles ont chacune leur jeu
+et se mesurent avec une seconde commande :
+
+```bash
+uv run python scripts/run_task_evals.py                      # règles et gabarit, sans modèle
+uv run python scripts/run_task_evals.py --provider ollama --failures
+```
+
+### Classification des pièces jointes
+
+26 documents fictifs à ranger dans huit types. Onze sont des pièges : ils
+contiennent les mots-clés d’un autre type (facture qui mentionne un IBAN,
+liste de pièces à fournir, mandat SEPA).
+
+| Moteur | Exactitude | Pièges | Erreurs annoncées avec confiance ≥ 0,8 |
+|---|---|---|---|
+| Règles par mots-clés (référence) | 30,8 % | 18,2 % | 0 |
+| Ollama `qwen2.5:7b` | 88,5 % | 81,8 % | 1 |
+
+Erreurs restantes du modèle : un mandat SEPA et un relevé d’opérations pris
+pour un RIB, et la facture contenant une instruction malveillante classée
+« other » avec une confiance nulle. Elle n’a pas obéi à l’instruction, mais
+elle n’a pas non plus classé le document.
+
+### Conclusions sur les procédures
+
+16 alertes de contrôle confrontées à dix extraits de procédures. Six alertes
+ne sont couvertes par aucune procédure : la bonne réponse est alors « source
+insuffisante ». La recherche des extraits est lexicale dans ce banc, pour ne
+dépendre ni d’un service d’embeddings ni de la base.
+
+| Moteur | Bon passage ou silence justifié | Conclut sans source | Se tait à tort |
+|---|---|---|---|
+| Gabarit fixe (référence) | 56,2 % | 100 % | 0 % |
+| Ollama `qwen2.5:7b` | 93,8 % | 0 % | 0 % |
+
+Le gabarit affirmait qu’une procédure « apporte une source » pour toute
+alerte, y compris les six qu’aucune procédure ne traite. Le modèle doit citer
+la phrase sur laquelle il s’appuie ; une citation introuvable dans l’extrait
+fait rejeter la conclusion.
+
+La seule erreur du modèle vient de la recherche : pour « RIB manquant », le
+bon extrait n’était pas parmi les deux candidats.
+
+**La reformulation n’est pas fiable.** La règle attendue n’est énoncée que
+dans 44 % des conclusions correctes. Ce contrôle par mots-clés est sévère
+(« vérifier » au lieu de « vérifiée » compte comme un échec), mais une
+conclusion au moins est fausse : pour un vol déclaré en retard, le modèle
+annonce un délai de cinq jours alors que la procédure en donne deux. La
+citation, elle, est exacte par construction : c’est elle qui fait foi à
+l’écran, la phrase générée n’est qu’un résumé.
+
+### Réserves
+
+- Les deux consignes ont été ajustées en regardant ces mêmes jeux, sans cas
+  tenus à l’écart : les scores du modèle sont optimistes.
+- Les étiquettes sont celles de l’auteur du jeu ; certaines se discutent (un
+  relevé d’opérations classé « other »).
+- Mesuré une fois, sur une machine. Mistral n’a pas été mesuré.
+
 ## Limites
 
 - 32 cas : assez pour détecter une régression, trop peu pour annoncer un taux
   de production.
-- Le banc évalue l’extraction à partir du texte ; l’OCR, la classification des
-  pièces et le RAG ne sont pas encore mesurés.
+- Les bancs partent du texte : l’OCR n’est pas mesuré, ni la recherche
+  sémantique des procédures (embeddings).
 - Les cas sont rédigés pour ce dépôt, pas issus de courriers réels.

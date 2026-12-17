@@ -12,6 +12,9 @@ from .coherence import holder_threshold, identity_field, name_similarity
 from .database import settings, utcnow
 from .document_text import extract_detailed
 from .file_security import ClamAVScanner, inspect_file
+from .classification import classify_document
+from .llm import structured_chat
+from .procedure_conclusions import conclude
 from .rag import hybrid_search
 from .schemas import LLMExtraction
 from .services import audit, ensure_safe_document, normalize_iban, validate_case
@@ -289,19 +292,19 @@ def _classification(db: Session, case: models.Case, context: dict) -> dict:
     attachments = db.scalars(
         select(models.Attachment).where(models.Attachment.case_id == case.id)
     ).all()
+    chat = structured_chat()
+    methods: dict[str, int] = {}
     for attachment in attachments:
-        name = attachment.filename.casefold()
-        content = (attachment.extracted_text or "").casefold()
-        if "iban" in content or "relevé d'identité bancaire" in content or "rib" in name:
-            attachment.document_type = "bank_details"
-        elif "kbis" in name or "immatriculation" in content:
-            attachment.document_type = "registration_proof"
-        elif "assurance" in name or "assurance" in content:
-            attachment.document_type = "insurance_certificate"
-        else:
-            attachment.document_type = attachment.document_type or "unclassified"
+        result = classify_document(attachment.filename, attachment.extracted_text, chat)
+        attachment.document_type = result.document_type
+        attachment.metadata_ = {
+            **(attachment.metadata_ or {}),
+            "classification": result.as_metadata(),
+        }
+        methods[result.method] = methods.get(result.method, 0) + 1
     return {
-        "documents": {attachment.filename: attachment.document_type for attachment in attachments}
+        "documents": {attachment.filename: attachment.document_type for attachment in attachments},
+        "methods": methods,
     }
 
 
@@ -626,6 +629,8 @@ def _rag(db: Session, case: models.Case, context: dict) -> dict:
         ]
     citation_count = 0
     sourced_conclusions = 0
+    chat = structured_chat()
+    methods: dict[str, int] = {}
     for conclusion_key, title, explanation in analyses:
         ranked = hybrid_search(
             db,
@@ -633,19 +638,23 @@ def _rag(db: Session, case: models.Case, context: dict) -> dict:
             f"{title}. {explanation}. {_case_text(db, case)[:4000]}",
             limit=2,
         )
-        if not ranked:
+        conclusion = conclude(title, explanation, [hit.item.content for hit in ranked], chat)
+        methods[conclusion.method] = methods.get(conclusion.method, 0) + 1
+        if not conclusion.covered:
             db.add(
                 models.ProcedureCitation(
                     case_id=case.id,
                     conclusion_key=conclusion_key,
-                    conclusion=f"Source insuffisante : aucune procédure indexée ne permet de conclure sur « {title} ».",
+                    conclusion=conclusion.text,
                     score=0,
                     status="insufficient_source",
                 )
             )
             continue
         sourced_conclusions += 1
-        for result in ranked:
+        # A generated conclusion cites the one passage it quotes; the template shows them all.
+        cited = ranked if conclusion.source is None else [ranked[conclusion.source]]
+        for result in cited:
             chunk = result.item
             db.add(
                 models.ProcedureCitation(
@@ -653,8 +662,8 @@ def _rag(db: Session, case: models.Case, context: dict) -> dict:
                     procedure_document_id=chunk.procedure_document_id,
                     procedure_chunk_id=chunk.id,
                     conclusion_key=conclusion_key,
-                    conclusion=f"La procédure interne apporte une source pour « {title} ». Décision métier à confirmer : {explanation}",
-                    excerpt=chunk.content[:700],
+                    conclusion=conclusion.text,
+                    excerpt=conclusion.quote or chunk.content[:700],
                     page=chunk.page,
                     score=result.score,
                     status="cited",
@@ -666,6 +675,7 @@ def _rag(db: Session, case: models.Case, context: dict) -> dict:
         "conclusions": len(analyses),
         "sourced_conclusions": sourced_conclusions,
         "source_sufficient": sourced_conclusions == len(analyses),
+        "methods": methods,
     }
 
 
@@ -769,6 +779,7 @@ def run(
             failed_execution.error = f"{name}: {str(exc)[:800]}"
             failed_execution.finished_at = utcnow()
             from .integrations.service import queue_event
+
             queue_event(db, case, "case.exception")
             db.commit()
             return failed_execution
@@ -780,6 +791,7 @@ def run(
     case.current_step = "completed"
     case.completed_at = utcnow() if case.status in {"ready", "approved", "completed"} else None
     from .integrations.service import queue_event
+
     if case.status in {"ready", "complete", "completed"}:
         queue_event(db, case, "case.completed")
     elif case.status in {"human_review", "blocked"}:

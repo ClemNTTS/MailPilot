@@ -14,6 +14,8 @@ jobs:
       - run: uv run --directory backend pytest -q
       - name: Extraction quality floor (deterministic baseline)
         run: uv run --directory backend python scripts/run_evals.py --dataset supplier_onboarding --min-f1 0.65
+      - name: Classification and conclusion baselines (no model)
+        run: uv run --directory backend python scripts/run_task_evals.py --min-accuracy 0.3
       - run: uv export --directory backend --all-extras --no-emit-project --no-hashes --format requirements-txt --output-file requirements-audit.txt
       - run: uv run --directory backend --with pip-audit pip-audit --strict -r requirements-audit.txt
 

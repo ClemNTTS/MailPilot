@@ -70,7 +70,7 @@ CATALOG: tuple[dict[str, Any], ...] = (
                 "iban",
                 "IBAN",
                 "iban",
-                document_types=["rib"],
+                document_types=["bank_details"],
                 description=(
                     "IBAN du compte sur lequel payer le fournisseur. Ignorer un compte clôturé, "
                     "remplacé ou appartenant à un tiers."
@@ -79,7 +79,7 @@ CATALOG: tuple[dict[str, Any], ...] = (
             field(
                 "account_holder",
                 "Titulaire du compte",
-                document_types=["rib"],
+                document_types=["bank_details"],
                 description=(
                     "Titulaire du compte bancaire tel qu’il est écrit sur le RIB ou à côté de "
                     "l’IBAN, même s’il diffère de la raison sociale."
