@@ -16,7 +16,8 @@ services:
     healthcheck: {test: ["CMD", "redis-cli", "ping"], interval: 5s, timeout: 3s, retries: 20}
   minio:
     # minio/minio n'est plus publié sur Docker Hub ; Chainguard distribue le même serveur.
-    image: cgr.dev/chainguard/minio:latest
+    # L'offre gratuite ne publie que « latest » : l'image est figée par son empreinte.
+    image: cgr.dev/chainguard/minio@sha256:2ef0154c31a4a98c80a338a39776e8797c13068bcfd9313fa77b8de95584fae5
     command: server /data --console-address :9001
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}

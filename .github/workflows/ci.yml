@@ -37,6 +37,38 @@ jobs:
       - run: npm run build
       - run: npm audit --audit-level=high
 
+  package:
+    # Installe MailPilot comme le ferait un client : images construites, aucun .env.
+    runs-on: ubuntu-latest
+    env:
+      MAILPILOT_API_IMAGE: mailpilot-api
+      MAILPILOT_WEB_IMAGE: mailpilot-web
+      MAILPILOT_VERSION: ci
+      EXTRACTION_PROVIDER: deterministic
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t mailpilot-api:ci backend
+      - run: docker build -t mailpilot-web:ci frontend
+      - name: Start from the distribution file alone
+        run: |
+          mkdir install && cp deploy/docker-compose.yml install/
+          docker compose --project-directory install up -d --wait
+      - name: Sign in with the generated account
+        working-directory: install
+        run: |
+          password="$(docker compose exec -T backend cat /run/mailpilot/admin_password)"
+          login() {
+            curl -s -o /dev/null -w '%{http_code}' -c cookies.txt -H 'Content-Type: application/json' \
+              -d "{\"email\":\"admin@demo.mailpilot.fr\",\"password\":\"$1\"}" \
+              http://localhost:3000/api/v1/auth/login
+          }
+          test "$(login 'ChangeMe123!')" = 401
+          test "$(login "$password")" = 200
+          curl --fail -s -b cookies.txt http://localhost:3000/api/v1/cases > /dev/null
+          curl --fail -s http://localhost:3000/api/v1/health/ready | grep -q '"storage":{"ok":true}'
+      - if: failure()
+        run: docker compose --project-directory install logs
+
   e2e:
     runs-on: ubuntu-latest
     needs: [backend, frontend]

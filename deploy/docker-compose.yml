@@ -1,0 +1,143 @@
+# MailPilot — installation à partir des images publiées.
+#
+#   docker compose up -d
+#   docker compose exec backend python -m app.first_boot credentials
+#
+# Aucun fichier .env n'est requis : les secrets sont générés au premier démarrage
+# dans le volume « secrets ». Les réglages optionnels sont décrits dans .env.example.
+name: mailpilot-app
+
+x-app: &app
+  image: ${MAILPILOT_API_IMAGE:-ghcr.io/clemntts/mailpilot-api}:${MAILPILOT_VERSION:-latest}
+  restart: unless-stopped
+  env_file:
+    - path: .env
+      required: false
+  environment: &app-env
+    # « production » impose des cookies réservés à HTTPS (localhost reste accepté).
+    ENVIRONMENT: ${MAILPILOT_ENVIRONMENT:-production}
+    POSTGRES_USER: mailpilot
+    POSTGRES_DB: mailpilot
+    REDIS_URL: redis://redis:6379/0
+    S3_ENDPOINT: http://minio:9000
+    S3_ACCESS_KEY: mailpilot
+    S3_PUBLIC_ENDPOINT: ${S3_PUBLIC_ENDPOINT:-http://localhost:9000}
+    FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-http://localhost:3000}
+    EXTRACTION_PROVIDER: ${EXTRACTION_PROVIDER:-auto}
+    CLAMAV_ENABLED: ${CLAMAV_ENABLED:-false}
+    CLAMAV_HOST: clamav
+  volumes: ["secrets:/run/mailpilot:ro"]
+
+services:
+  init:
+    <<: *app
+    restart: "no"
+    command: ["python", "-m", "app.first_boot", "init"]  # passe par l'entrypoint « run », sans effet ici
+    volumes: ["secrets:/run/mailpilot"]
+
+  postgres:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: mailpilot
+      POSTGRES_USER: mailpilot
+      POSTGRES_PASSWORD_FILE: /run/mailpilot/postgres_password
+    volumes: ["postgres-data:/var/lib/postgresql/data", "secrets:/run/mailpilot:ro"]
+    depends_on:
+      init: {condition: service_completed_successfully}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mailpilot -d mailpilot"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    healthcheck: {test: ["CMD", "redis-cli", "ping"], interval: 5s, timeout: 3s, retries: 20}
+
+  minio:
+    image: cgr.dev/chainguard/minio@sha256:2ef0154c31a4a98c80a338a39776e8797c13068bcfd9313fa77b8de95584fae5
+    restart: unless-stopped
+    command: server /data
+    environment:
+      MINIO_ROOT_USER: mailpilot
+      MINIO_ROOT_PASSWORD_FILE: /run/mailpilot/minio_password
+    # Les liens de téléchargement signés pointent vers S3_PUBLIC_ENDPOINT : ce port doit
+    # être joignable par le navigateur. La console d'administration n'est pas exposée.
+    ports: ["${STORAGE_PORT:-9000}:9000"]
+    volumes: ["minio-data:/data", "secrets:/run/mailpilot:ro"]
+    depends_on:
+      init: {condition: service_completed_successfully}
+    healthcheck:
+      test: ["CMD-SHELL", "mc alias set local http://localhost:9000 mailpilot \"$$(cat /run/mailpilot/minio_password)\" >/dev/null && mc ready local"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  backend:
+    <<: *app
+    depends_on:
+      init: {condition: service_completed_successfully}
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+      minio: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/health/live', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+
+  worker:
+    <<: *app
+    command: celery -A app.workers.celery_app worker --loglevel=INFO
+    depends_on:
+      backend: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A app.workers.celery_app inspect ping --timeout 5 | grep -q pong"]
+      interval: 20s
+      timeout: 10s
+      retries: 10
+
+  scheduler:
+    <<: *app
+    command: celery -A app.workers.celery_app beat --loglevel=INFO --schedule /tmp/celerybeat-schedule
+    depends_on:
+      backend: {condition: service_healthy}
+
+  frontend:
+    image: ${MAILPILOT_WEB_IMAGE:-ghcr.io/clemntts/mailpilot-web}:${MAILPILOT_VERSION:-latest}
+    restart: unless-stopped
+    depends_on:
+      backend: {condition: service_healthy}
+    ports: ["${MAILPILOT_PORT:-3000}:3000"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/login').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+
+  # Moteur d'IA local : docker compose --profile local-ai up -d
+  ollama:
+    image: ollama/ollama:0.40.23
+    restart: unless-stopped
+    profiles: [local-ai]
+    volumes: ["ollama-data:/root/.ollama"]
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+
+  # Antivirus des pièces jointes : docker compose --profile security up -d
+  clamav:
+    image: clamav/clamav:stable
+    restart: unless-stopped
+    profiles: [security]
+    healthcheck:
+      test: ["CMD-SHELL", "clamdscan --ping 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+
+volumes: {secrets: {}, postgres-data: {}, minio-data: {}, ollama-data: {}}

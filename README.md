@@ -35,6 +35,22 @@ IMAP/SMTP ──────────────┘       │
 
 Le backend reste un monolithe modulaire : l’API et les workers partagent les modèles et services métier, mais les opérations longues ne s’exécutent pas dans les requêtes HTTP. Consultez [l’architecture détaillée](docs/architecture.md).
 
+## Installation
+
+MailPilot s’installe à partir d’un seul fichier, sans cloner le dépôt ni préparer de
+secret :
+
+```bash
+docker compose up -d
+docker compose exec backend python -m app.first_boot credentials
+```
+
+Le fichier `docker-compose.yml` est joint à chaque publication ; il se trouve aussi
+dans [deploy/](deploy). Les secrets sont générés au premier démarrage. Réglages, mise
+à jour, sauvegarde et limites : [docs/installation.md](docs/installation.md).
+
+La suite de ce document décrit le développement à partir des sources.
+
 ## Prérequis
 
 - Docker Desktop avec Docker Compose ;
@@ -405,7 +421,8 @@ Le dossier [infrastructure/azure](infrastructure/azure) contient une base Bicep 
 ## Limites connues
 
 - seuls les placeholders Office simples sont pris en charge ;
-- le bootstrap fournit un compte de démonstration à remplacer ;
+- à partir des sources, le bootstrap crée un compte de démonstration au mot de passe
+  connu ; l’installation par images en génère un ;
 - la préparation Azure ne crée pas automatiquement les services managés coûteux ;
 - l’OCR dépend de Tesseract et de ses packs de langues.
 

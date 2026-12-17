@@ -21,7 +21,7 @@ from .case_types.router import router as case_types_router
 from .catalog.router import router as catalog_router
 from .cases.router import router as cases_router
 from .config.router import router as config_router
-from .database import get_db, settings, utcnow
+from .database import get_db, settings, unsafe_production_settings, utcnow
 from .emails.router import router as emails_router
 from .exceptions.router import router as exceptions_router
 from .integrations.router import router as integrations_router
@@ -56,9 +56,9 @@ def bootstrap() -> None:
         db.add(
             models.User(
                 organization_id=organization.id,
-                email="admin@demo.mailpilot.fr",
+                email=settings.initial_admin_email,
                 full_name="Administrateur",
-                password_hash=hash_password("ChangeMe123!"),
+                password_hash=hash_password(settings.initial_admin_password),
                 role="admin",
             )
         )
@@ -109,6 +109,11 @@ def bootstrap() -> None:
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    unsafe = unsafe_production_settings(settings)
+    if unsafe:
+        raise RuntimeError(
+            "Démarrage refusé en production, valeurs de développement : " + ", ".join(unsafe)
+        )
     bootstrap()
     yield
 
