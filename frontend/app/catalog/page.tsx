@@ -110,8 +110,8 @@ export default function CatalogPage() {
         description="Installez un parcours métier complet en brouillon, puis adaptez-le à votre organisation avant de le publier."
       />
 
-      <Alert className="mb-6 border-blue-200 bg-blue-50/90">
-        <ShieldCheck className="h-4 w-4 text-blue-700" />
+      <Alert className="mb-6 border-primary/30 bg-primary/10">
+        <ShieldCheck className="h-4 w-4 text-primary" />
         <AlertTitle>Installation sans écrasement</AlertTitle>
         <AlertDescription>
           Chaque installation crée une nouvelle famille en brouillon. Une mise à
@@ -147,7 +147,7 @@ export default function CatalogPage() {
                 <div className="flex flex-wrap justify-end gap-2">
                   <Badge variant="outline">Catalogue v{preset.version}</Badge>
                   {preset.installed && (
-                    <Badge className="bg-emerald-100 text-emerald-800 hover:bg-emerald-100">
+                    <Badge className="bg-success/10 text-success hover:bg-success/10">
                       Installé
                     </Badge>
                   )}
@@ -185,11 +185,11 @@ export default function CatalogPage() {
               </div>
               <ul className="mb-5 space-y-2 text-sm text-muted-foreground">
                 <li className="flex gap-2">
-                  <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-600" />
+                  <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-success" />
                   Procédure et contrôles interchamps inclus
                 </li>
                 <li className="flex gap-2">
-                  <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-600" />
+                  <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-success" />
                   Réponses et template DOCX fournis
                 </li>
               </ul>
@@ -304,7 +304,7 @@ export default function CatalogPage() {
                     <ul className="space-y-2 text-sm text-muted-foreground">
                       {selected.coherence_rules.map((rule) => (
                         <li key={rule} className="flex gap-2">
-                          <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-600" />
+                          <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-success" />
                           {rule}
                         </li>
                       ))}
@@ -365,8 +365,8 @@ export default function CatalogPage() {
                   vos configurations existantes.
                 </DialogDescription>
               </DialogHeader>
-              <Alert className="border-emerald-200 bg-emerald-50">
-                <CheckCircle2 className="size-4 text-emerald-700" />
+              <Alert className="border-success/30 bg-success/10">
+                <CheckCircle2 className="size-4 text-success" />
                 <AlertTitle>Installation réussie</AlertTitle>
                 <AlertDescription>
                   Vérifiez les champs, les règles et les réponses avant

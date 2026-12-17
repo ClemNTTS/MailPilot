@@ -1,12 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { use } from "react";
+import { use, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  AlertTriangle,
   ArrowLeft,
-  CheckCircle2,
+  CircleAlert,
+  CircleCheck,
+  CircleDashed,
+  CircleX,
   Copy,
   Download,
   FileText,
@@ -17,23 +19,32 @@ import {
   RefreshCw,
   Send,
   ShieldCheck,
-  Sparkles,
   Trash2,
+  TriangleAlert,
 } from "lucide-react";
-import { useState } from "react";
+import { toast } from "sonner";
 
 import { apiJson } from "../../api";
+import { FieldList } from "@/components/case/field-list";
+import { SourceViewer } from "@/components/case/source-viewer";
+import type {
+  CaseAttachment,
+  CaseEmail,
+  CaseValue,
+} from "@/components/case/types";
 import { PageHeader } from "@/components/page-header";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Card,
+  CardAction,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -42,28 +53,33 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  Field,
+  FieldGroup,
+  FieldLabel,
+  FieldLegend,
+  FieldSet,
+} from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Progress } from "@/components/ui/progress";
 import { NativeSelect } from "@/components/ui/select-native";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  attachmentStatusLabel,
+  linkStatusLabel,
+  priorityLabel,
+  riskLabel,
+  runStatusLabel,
+  severityLabel,
+  stepKeys,
+  stepLabel,
+  triggerLabel,
+  validationLabel,
+} from "@/lib/case-labels";
+import { statusLabel, statusTone } from "@/lib/case-status";
 
-type CaseValue = {
-  field_id: string;
-  key: string;
-  label: string;
-  field_type: string;
-  required: boolean;
-  value?: {
-    id: string;
-    display_value?: string;
-    confidence: number;
-    source_type: string;
-    source_excerpt?: string;
-    source_page?: number;
-  };
-};
 type PipelineStep = {
   id: string;
   name: string;
@@ -86,27 +102,8 @@ type Detail = {
     current_step?: string;
     completed_at?: string;
   };
-  emails: Array<{
-    id: string;
-    direction: string;
-    sender: string;
-    recipients: string[];
-    subject: string;
-    body_text: string;
-    received_at: string;
-    send_status?: string;
-  }>;
-  attachments: Array<{
-    id: string;
-    filename: string;
-    mime_type: string;
-    size: number;
-    status: string;
-    page_count?: number;
-    security_reason?: string;
-    antivirus_status?: string;
-    download_url: string;
-  }>;
+  emails: CaseEmail[];
+  attachments: CaseAttachment[];
   values: CaseValue[];
   validations: Array<{
     id: string;
@@ -167,22 +164,16 @@ type PortalLink = {
   status: string;
   public_url?: string;
 };
-const availableSteps = [
-  "ingestion",
-  "security",
-  "antivirus",
-  "text_extraction",
-  "classification",
-  "structured_extraction",
-  "normalization",
-  "validation",
-  "completeness",
-  "decision",
-  "automatic_response",
-  "rag",
-  "review",
-  "indexing",
-];
+
+const dateTime = (value: string) => new Date(value).toLocaleString("fr-FR");
+
+function StepIcon({ status }: { status: string }) {
+  if (status === "completed") return <CircleCheck className="text-success" />;
+  if (status === "failed") return <CircleX className="text-destructive" />;
+  if (status === "running")
+    return <RefreshCw className="animate-spin text-primary" />;
+  return <CircleDashed className="text-muted-foreground" />;
+}
 
 export default function CaseDetailPage({
   params,
@@ -197,7 +188,8 @@ export default function CaseDetailPage({
     "Correction depuis le détail du dossier",
   );
   const [step, setStep] = useState("validation");
-  const [message, setMessage] = useState<string>();
+  const [selectedKey, setSelectedKey] = useState<string>();
+  const [chosenSource, setChosenSource] = useState<string>();
   const [portalOpen, setPortalOpen] = useState(false);
   const [portalRecipient, setPortalRecipient] = useState("");
   const [portalFields, setPortalFields] = useState<string[]>([]);
@@ -234,7 +226,7 @@ export default function CaseDetailPage({
     },
     onSuccess: async () => {
       setEditing(undefined);
-      setMessage(
+      toast.success(
         "Valeur enregistrée. Les contrôles et la complétude ont été recalculés.",
       );
       await refresh();
@@ -248,7 +240,7 @@ export default function CaseDetailPage({
         body: JSON.stringify({ fields }),
       }),
     onSuccess: (result) =>
-      setMessage(`Demande mise en file pour : ${result.fields.join(", ")}.`),
+      toast.success(`Demande mise en file pour : ${result.fields.join(", ")}.`),
   });
   const retry = useMutation({
     mutationFn: (selected?: string) =>
@@ -257,10 +249,10 @@ export default function CaseDetailPage({
         { method: "POST" },
       ),
     onSuccess: async (_, selected) => {
-      setMessage(
+      toast.success(
         selected
-          ? `Étape « ${selected} » relancée.`
-          : "Pipeline complet relancé.",
+          ? `Étape « ${stepLabel(selected)} » relancée.`
+          : "Analyse complète relancée.",
       );
       await refresh();
     },
@@ -269,7 +261,7 @@ export default function CaseDetailPage({
     mutationFn: (templateId: string) =>
       apiJson(`/api/v1/cases/${id}/generate/${templateId}`, { method: "POST" }),
     onSuccess: async () => {
-      setMessage(
+      toast.success(
         "Génération mise en file. Cette page actualise automatiquement son statut.",
       );
       await refresh();
@@ -303,10 +295,18 @@ export default function CaseDetailPage({
       queryClient.invalidateQueries({ queryKey: ["portal-links", id] }),
   });
 
-  if (detail.isPending) return <Skeleton className="h-[40rem] rounded-2xl" />;
+  if (detail.isPending)
+    return (
+      <div className="flex flex-col gap-4">
+        <Skeleton className="h-16 w-2/3" />
+        <Skeleton className="h-24" />
+        <Skeleton className="h-96" />
+      </div>
+    );
   if (!detail.data || detail.error)
     return (
       <Alert variant="destructive">
+        <CircleAlert />
         <AlertDescription>
           {detail.error?.message || "Dossier introuvable."}
         </AlertDescription>
@@ -314,6 +314,16 @@ export default function CaseDetailPage({
     );
   const data = detail.data;
   const missing = data.values.filter((item) => item.required && !item.value);
+  const uncertain = data.values.filter(
+    (item) =>
+      item.value &&
+      item.value.source_type !== "human" &&
+      item.value.confidence < 0.85,
+  );
+  const openReviews = data.reviews.filter((item) => item.status === "open");
+  const failedChecks = data.validations.filter(
+    (item) => !["pass", "passed"].includes(item.result),
+  );
   const busy =
     correct.isPending ||
     requestInfo.isPending ||
@@ -321,41 +331,45 @@ export default function CaseDetailPage({
     generate.isPending;
   const error =
     correct.error || requestInfo.error || retry.error || generate.error;
+  const risk = riskLabel(data.case.risk_level);
+  const selectedField = data.values.find((item) => item.key === selectedKey);
+  const sourceId =
+    chosenSource ??
+    data.emails.find((item) => item.direction === "inbound")?.id ??
+    data.emails[0]?.id ??
+    data.attachments.find((item) => item.status !== "quarantined")?.id;
+
+  function selectField(field: CaseValue) {
+    setSelectedKey(field.key);
+    const source =
+      field.value?.source_attachment_id ?? field.value?.source_email_id;
+    if (source) setChosenSource(source);
+  }
+  function editField(field: CaseValue) {
+    setEditing(field);
+    setDraft(field.value?.display_value || "");
+  }
 
   return (
-    <div className="space-y-6">
-      <Button asChild variant="ghost" size="sm">
+    <>
+      <Button asChild variant="ghost" size="sm" className="mb-2 -ml-2.5">
         <Link href="/cases">
-          <ArrowLeft />
+          <ArrowLeft data-icon="inline-start" />
           Retour aux dossiers
         </Link>
       </Button>
       <PageHeader
-        eyebrow={data.case.external_reference}
         title={data.case.title}
-        description={`${data.case.sender_name ? `${data.case.sender_name} · ` : ""}${data.case.sender_email} · ${Math.round(data.case.completeness_score)}% complet · risque ${data.case.risk_level}${data.case.current_step ? ` · étape ${data.case.current_step}` : ""}`}
+        description={`${data.case.external_reference} · ${data.case.sender_name ? `${data.case.sender_name} · ` : ""}${data.case.sender_email}`}
         actions={
           <>
-            <Badge
-              variant={
-                data.case.status === "blocked" || data.case.status === "failed"
-                  ? "destructive"
-                  : data.case.status === "completed" ||
-                      data.case.status === "approved"
-                    ? "success"
-                    : "secondary"
-              }
-            >
-              {data.case.status}
-            </Badge>
             <Button
-              disabled={busy || !missing.length}
-              onClick={() =>
-                requestInfo.mutate(missing.map((item) => item.label))
-              }
+              variant="outline"
+              disabled={busy}
+              onClick={() => retry.mutate(undefined)}
             >
-              <Send />
-              Demander un complément
+              <RefreshCw data-icon="inline-start" />
+              Relancer l’analyse
             </Button>
             <Button
               variant="outline"
@@ -366,236 +380,129 @@ export default function CaseDetailPage({
                 setPortalOpen(true);
               }}
             >
-              <Link2 />
+              <Link2 data-icon="inline-start" />
               Créer un lien sécurisé
+            </Button>
+            <Button
+              disabled={busy || !missing.length}
+              onClick={() =>
+                requestInfo.mutate(missing.map((item) => item.label))
+              }
+            >
+              <Send data-icon="inline-start" />
+              Demander un complément
             </Button>
           </>
         }
       />
-      {(message || error) && (
-        <Alert variant={error ? "destructive" : "default"}>
-          <AlertDescription>{error?.message || message}</AlertDescription>
+
+      {error && (
+        <Alert variant="destructive" className="mb-4">
+          <CircleAlert />
+          <AlertDescription>{error.message}</AlertDescription>
         </Alert>
       )}
 
-      <Tabs defaultValue="summary">
+      <Card className="mb-4">
+        <CardContent className="grid gap-x-8 gap-y-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div>
+            <p className="text-xs text-muted-foreground">État</p>
+            <div className="mt-1.5 flex flex-wrap gap-1.5">
+              <Badge variant={statusTone(data.case.status)}>
+                {statusLabel(data.case.status)}
+              </Badge>
+              <Badge variant={risk.tone}>{risk.label}</Badge>
+            </div>
+          </div>
+          <div>
+            <p className="text-xs text-muted-foreground">Complétude</p>
+            <div className="mt-1.5 flex items-center gap-3">
+              <Progress
+                value={Math.max(0, Math.min(data.case.completeness_score, 100))}
+                aria-label="Complétude"
+              />
+              <span className="text-sm font-medium whitespace-nowrap tabular-nums">
+                {Math.round(data.case.completeness_score)} %
+              </span>
+            </div>
+          </div>
+          <div>
+            <p className="text-xs text-muted-foreground">Champs</p>
+            <p className="mt-1 text-sm">
+              <span className="font-medium tabular-nums">{missing.length}</span>{" "}
+              manquant(s) ·{" "}
+              <span className="font-medium tabular-nums">
+                {uncertain.length}
+              </span>{" "}
+              à vérifier
+            </p>
+          </div>
+          <div>
+            <p className="text-xs text-muted-foreground">Contrôles</p>
+            <p className="mt-1 text-sm">
+              <span className="font-medium tabular-nums">
+                {failedChecks.length}
+              </span>{" "}
+              en alerte sur {data.validations.length}
+            </p>
+          </div>
+        </CardContent>
+      </Card>
+
+      {openReviews.length > 0 && (
+        <Alert className="mb-4">
+          <TriangleAlert />
+          <AlertTitle>Revue humaine requise</AlertTitle>
+          <AlertDescription>
+            <ul className="flex flex-col gap-1">
+              {openReviews.map((review) => (
+                <li key={review.id}>
+                  {review.reason} ({priorityLabel(review.priority).label})
+                </li>
+              ))}
+            </ul>
+            <Button asChild variant="outline" size="sm" className="mt-2">
+              <Link href="/reviews">Ouvrir les revues</Link>
+            </Button>
+          </AlertDescription>
+        </Alert>
+      )}
+
+      <Tabs defaultValue="data">
         <div className="overflow-x-auto pb-1">
           <TabsList className="w-max">
-            <TabsTrigger value="summary">Synthèse</TabsTrigger>
+            <TabsTrigger value="data">Données</TabsTrigger>
+            <TabsTrigger value="validations">
+              Validations
+              {failedChecks.length > 0 && (
+                <Badge variant="warning">{failedChecks.length}</Badge>
+              )}
+            </TabsTrigger>
+            <TabsTrigger value="procedures">Procédures</TabsTrigger>
             <TabsTrigger value="emails">E-mails</TabsTrigger>
             <TabsTrigger value="attachments">Pièces jointes</TabsTrigger>
-            <TabsTrigger value="data">Données</TabsTrigger>
-            <TabsTrigger value="validations">Validations</TabsTrigger>
-            <TabsTrigger value="procedures">Procédures</TabsTrigger>
             <TabsTrigger value="documents">Documents</TabsTrigger>
             <TabsTrigger value="pipeline">Pipeline</TabsTrigger>
             <TabsTrigger value="audit">Audit</TabsTrigger>
           </TabsList>
         </div>
 
-        <TabsContent value="summary">
-          <div className="grid gap-4 lg:grid-cols-3">
-            <Card>
-              <CardHeader>
-                <CardDescription>Complétude</CardDescription>
-                <CardTitle className="text-4xl">
-                  {Math.round(data.case.completeness_score)}%
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="h-2 overflow-hidden rounded-full bg-muted">
-                  <div
-                    className="h-full rounded-full bg-primary"
-                    style={{ width: `${data.case.completeness_score}%` }}
-                  />
-                </div>
-                <p className="mt-3 text-sm text-muted-foreground">
-                  {missing.length
-                    ? `${missing.length} information(s) obligatoire(s) manquante(s).`
-                    : "Toutes les informations obligatoires sont présentes."}
-                </p>
-              </CardContent>
-            </Card>
-            <Card className="lg:col-span-2">
-              <CardHeader className="flex-row items-center justify-between">
-                <div>
-                  <CardTitle>Revue humaine</CardTitle>
-                  <CardDescription>
-                    Décisions requises avant validation finale.
-                  </CardDescription>
-                </div>
-                <Button
-                  variant="outline"
-                  disabled={busy}
-                  onClick={() => retry.mutate(undefined)}
-                >
-                  <RefreshCw />
-                  Relancer l’analyse
-                </Button>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                {data.reviews.length ? (
-                  data.reviews.map((review) => (
-                    <div key={review.id} className="rounded-xl border p-4">
-                      <div className="flex items-center justify-between">
-                        <p className="font-medium">{review.reason}</p>
-                        <Badge
-                          variant={
-                            review.priority === "high"
-                              ? "destructive"
-                              : "secondary"
-                          }
-                        >
-                          {review.priority}
-                        </Badge>
-                      </div>
-                      <p className="mt-1 text-sm text-muted-foreground">
-                        {review.status}
-                        {review.decision ? ` · ${review.decision}` : ""}
-                      </p>
-                    </div>
-                  ))
-                ) : (
-                  <p className="text-sm text-muted-foreground">
-                    Aucune revue demandée.
-                  </p>
-                )}
-              </CardContent>
-            </Card>
-          </div>
-        </TabsContent>
-
-        <TabsContent value="emails">
-          <Section
-            title="Fil de discussion"
-            description="Tous les messages rattachés au même dossier."
-          >
-            {data.emails.length ? (
-              data.emails.map((item) => (
-                <article key={item.id} className="rounded-xl border p-4">
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div className="flex gap-3">
-                      <div className="flex size-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                        <Mail />
-                      </div>
-                      <div>
-                        <p className="font-medium">{item.subject}</p>
-                        <p className="text-xs text-muted-foreground">
-                          De {item.sender} vers {item.recipients.join(", ")}
-                        </p>
-                      </div>
-                    </div>
-                    <Badge
-                      variant={
-                        item.direction === "inbound" ? "secondary" : "default"
-                      }
-                    >
-                      {item.direction === "inbound" ? "Reçu" : "Envoyé"}
-                      {item.send_status ? ` · ${item.send_status}` : ""}
-                    </Badge>
-                  </div>
-                  <p className="mt-3 whitespace-pre-wrap text-sm">
-                    {item.body_text}
-                  </p>
-                  <p className="mt-3 text-xs text-muted-foreground">
-                    {new Date(item.received_at).toLocaleString("fr-FR")}
-                  </p>
-                </article>
-              ))
-            ) : (
-              <Empty text="Aucun e-mail rattaché." />
-            )}
-          </Section>
-        </TabsContent>
-
-        <TabsContent value="attachments">
-          <Section
-            title="Pièces jointes"
-            description="Les fichiers dangereux restent isolés et ne sont jamais exécutés."
-          >
-            {data.attachments.length ? (
-              data.attachments.map((item) => (
-                <div
-                  key={item.id}
-                  className="flex flex-col gap-3 rounded-xl border p-4 sm:flex-row sm:items-center sm:justify-between"
-                >
-                  <div className="flex gap-3">
-                    <FileText className="mt-1 size-5 text-primary" />
-                    <div>
-                      <p className="font-medium">{item.filename}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {item.mime_type} · {Math.ceil(item.size / 1024)} Ko ·{" "}
-                        {item.page_count ?? "?"} page(s) · antivirus{" "}
-                        {item.antivirus_status || "non requis"}
-                      </p>
-                      {item.security_reason && (
-                        <p className="mt-1 text-sm text-destructive">
-                          Fichier isolé : {item.security_reason}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                  {item.status !== "quarantined" && (
-                    <Button asChild variant="outline" size="sm">
-                      <a href={item.download_url}>
-                        <Download />
-                        Télécharger
-                      </a>
-                    </Button>
-                  )}
-                </div>
-              ))
-            ) : (
-              <Empty text="Aucune pièce jointe." />
-            )}
-          </Section>
-        </TabsContent>
-
         <TabsContent value="data">
-          <Section
-            title="Données et preuves"
-            description="Chaque valeur conserve sa source, son extrait et sa confiance."
-          >
-            {data.values.map((item) => (
-              <div
-                key={item.field_id}
-                className="grid gap-3 rounded-xl border p-4 sm:grid-cols-[1fr_auto]"
-              >
-                <div>
-                  <div className="flex items-center gap-2">
-                    <p className="font-medium">{item.label}</p>
-                    {item.required && (
-                      <Badge variant="warning">Obligatoire</Badge>
-                    )}
-                  </div>
-                  <p className="mt-1 text-lg">
-                    {item.value?.display_value || "Non renseigné"}
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    {item.value
-                      ? `${Math.round(item.value.confidence * 100)}% · source ${item.value.source_type}${item.value.source_page ? ` · page ${item.value.source_page}` : ""}`
-                      : "Champ manquant"}
-                  </p>
-                  {item.value?.source_excerpt && (
-                    <blockquote className="mt-3 border-l-2 border-primary/40 pl-3 text-sm italic text-muted-foreground">
-                      « {item.value.source_excerpt} »
-                    </blockquote>
-                  )}
-                </div>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    setEditing(item);
-                    setDraft(item.value?.display_value || "");
-                  }}
-                >
-                  <Pencil />
-                  {item.value ? "Corriger" : "Renseigner"}
-                </Button>
-              </div>
-            ))}
-          </Section>
+          <div className="grid items-start gap-4 lg:grid-cols-2">
+            <SourceViewer
+              emails={data.emails}
+              attachments={data.attachments}
+              sourceId={sourceId}
+              onSourceChange={setChosenSource}
+              field={selectedField}
+            />
+            <FieldList
+              values={data.values}
+              selectedKey={selectedKey}
+              onSelect={selectField}
+              onEdit={editField}
+            />
+          </div>
         </TabsContent>
 
         <TabsContent value="validations">
@@ -604,40 +511,33 @@ export default function CaseDetailPage({
             description="Les décisions sont déterministes lorsque cela est possible."
           >
             {data.validations.length ? (
-              data.validations.map((item) => (
-                <div key={item.id} className="flex gap-3 rounded-xl border p-4">
-                  {item.result === "pass" ? (
-                    <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-emerald-600" />
-                  ) : (
-                    <AlertTriangle className="mt-0.5 size-5 shrink-0 text-amber-600" />
-                  )}
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <p className="font-medium">{item.title}</p>
-                      <Badge
-                        variant={
-                          item.result === "pass"
-                            ? "success"
-                            : item.result === "blocked"
-                              ? "destructive"
-                              : "warning"
-                        }
-                      >
-                        {item.result}
-                      </Badge>
+              data.validations.map((item) => {
+                const result = validationLabel(item.result);
+                return (
+                  <Row key={item.id}>
+                    {result.tone === "success" ? (
+                      <CircleCheck className="mt-0.5 size-4 shrink-0 text-success" />
+                    ) : (
+                      <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warning" />
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="text-sm font-medium">{item.title}</p>
+                        <Badge variant={result.tone}>{result.label}</Badge>
+                      </div>
+                      <p className="mt-1 text-sm text-muted-foreground">
+                        {item.explanation}
+                      </p>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        Confiance {Math.round(item.confidence * 100)} % ·
+                        sévérité {severityLabel(item.severity)}
+                      </p>
                     </div>
-                    <p className="mt-1 text-sm text-muted-foreground">
-                      {item.explanation}
-                    </p>
-                    <p className="mt-2 text-xs text-muted-foreground">
-                      Confiance {Math.round(item.confidence * 100)}% · sévérité{" "}
-                      {item.severity}
-                    </p>
-                  </div>
-                </div>
-              ))
+                  </Row>
+                );
+              })
             ) : (
-              <Empty text="Aucun contrôle enregistré." />
+              <Nothing text="Aucun contrôle enregistré." />
             )}
           </Section>
         </TabsContent>
@@ -649,38 +549,123 @@ export default function CaseDetailPage({
           >
             {data.procedure_citations.length ? (
               data.procedure_citations.map((item) => (
-                <article key={item.id} className="rounded-xl border p-4">
-                  <div className="flex items-center gap-2">
-                    <ShieldCheck className="size-4 text-primary" />
-                    <p className="font-medium">{item.conclusion}</p>
-                    <Badge
-                      variant={
-                        item.status === "insufficient_source"
-                          ? "warning"
-                          : "success"
-                      }
-                    >
-                      {item.status === "insufficient_source"
-                        ? "Source insuffisante"
-                        : "Source citée"}
-                    </Badge>
+                <Row key={item.id}>
+                  <ShieldCheck className="mt-0.5 size-4 shrink-0 text-primary" />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="text-sm font-medium">{item.conclusion}</p>
+                      <Badge
+                        variant={
+                          item.status === "insufficient_source"
+                            ? "warning"
+                            : "success"
+                        }
+                      >
+                        {item.status === "insufficient_source"
+                          ? "Source insuffisante"
+                          : "Source citée"}
+                      </Badge>
+                    </div>
+                    {item.procedure_name && (
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        {item.procedure_name} · version {item.procedure_version}
+                        {item.page ? ` · page ${item.page}` : ""} · pertinence{" "}
+                        {Math.round(item.score * 100)} %
+                      </p>
+                    )}
+                    {item.excerpt && (
+                      <blockquote className="mt-2 border-l-2 pl-3 text-sm text-muted-foreground">
+                        « {item.excerpt} »
+                      </blockquote>
+                    )}
                   </div>
-                  {item.procedure_name && (
-                    <p className="mt-2 text-xs text-muted-foreground">
-                      {item.procedure_name} · version {item.procedure_version}
-                      {item.page ? ` · page ${item.page}` : ""} · pertinence{" "}
-                      {Math.round(item.score * 100)}%
-                    </p>
-                  )}
-                  {item.excerpt && (
-                    <blockquote className="mt-3 rounded-lg bg-muted/50 p-3 text-sm italic">
-                      « {item.excerpt} »
-                    </blockquote>
-                  )}
-                </article>
+                </Row>
               ))
             ) : (
-              <Empty text="L’analyse des procédures n’a pas encore été exécutée." />
+              <Nothing text="L’analyse des procédures n’a pas encore été exécutée." />
+            )}
+          </Section>
+        </TabsContent>
+
+        <TabsContent value="emails">
+          <Section
+            title="Fil de discussion"
+            description="Tous les messages rattachés au même dossier."
+          >
+            {data.emails.length ? (
+              data.emails.map((item) => (
+                <Row key={item.id}>
+                  <Mail className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+                  <article className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium">{item.subject}</p>
+                        <p className="text-xs text-muted-foreground">
+                          De {item.sender} vers {item.recipients.join(", ")} ·{" "}
+                          {dateTime(item.received_at)}
+                        </p>
+                      </div>
+                      <Badge
+                        variant={
+                          item.direction === "inbound" ? "secondary" : "outline"
+                        }
+                      >
+                        {item.direction === "inbound" ? "Reçu" : "Envoyé"}
+                      </Badge>
+                    </div>
+                    <p className="mt-2 text-sm whitespace-pre-wrap">
+                      {item.body_text}
+                    </p>
+                  </article>
+                </Row>
+              ))
+            ) : (
+              <Nothing text="Aucun e-mail rattaché." />
+            )}
+          </Section>
+        </TabsContent>
+
+        <TabsContent value="attachments">
+          <Section
+            title="Pièces jointes"
+            description="Les fichiers dangereux restent isolés et ne sont jamais exécutés."
+          >
+            {data.attachments.length ? (
+              data.attachments.map((item) => {
+                const state = attachmentStatusLabel(item.status);
+                return (
+                  <Row key={item.id}>
+                    <FileText className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="truncate text-sm font-medium">
+                          {item.filename}
+                        </p>
+                        <Badge variant={state.tone}>{state.label}</Badge>
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        {Math.ceil(item.size / 1024)} Ko
+                        {item.page_count ? ` · ${item.page_count} page(s)` : ""}
+                      </p>
+                      {item.security_reason && (
+                        <p className="mt-1 text-sm text-destructive">
+                          Fichier isolé : {item.security_reason}
+                        </p>
+                      )}
+                    </div>
+                    {item.status !== "quarantined" && (
+                      <Button asChild variant="outline" size="sm">
+                        <a href={item.download_url}>
+                          <Download data-icon="inline-start" />
+                          Télécharger
+                        </a>
+                      </Button>
+                    )}
+                  </Row>
+                );
+              })
+            ) : (
+              <Nothing text="Aucune pièce jointe." />
             )}
           </Section>
         </TabsContent>
@@ -689,59 +674,69 @@ export default function CaseDetailPage({
           <Section
             title="Documents générés"
             description="Choisissez un template publié puis suivez la génération asynchrone."
-          >
-            <div className="mb-4 flex flex-wrap gap-2">
-              <NativeSelect
-                aria-label="Générer depuis un template"
-                defaultValue=""
-                disabled={busy}
-                onChange={(event) =>
-                  event.target.value && generate.mutate(event.target.value)
-                }
+            action={
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => void refresh()}
               >
-                <option value="">Choisir un template…</option>
-                {data.templates.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.name} ({item.file_type.toUpperCase()})
-                  </option>
-                ))}
-              </NativeSelect>
-              <Button variant="outline" onClick={() => void refresh()}>
-                <RefreshCw />
+                <RefreshCw data-icon="inline-start" />
                 Actualiser
               </Button>
-            </div>
+            }
+          >
+            <NativeSelect
+              aria-label="Générer depuis un template"
+              className="mb-2 sm:max-w-sm"
+              defaultValue=""
+              disabled={busy}
+              onChange={(event) =>
+                event.target.value && generate.mutate(event.target.value)
+              }
+            >
+              <option value="">Générer depuis un template…</option>
+              {data.templates.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name} ({item.file_type.toUpperCase()})
+                </option>
+              ))}
+            </NativeSelect>
             {data.documents.length ? (
-              data.documents.map((item) => (
-                <div
-                  key={item.id}
-                  className="flex items-center justify-between rounded-xl border p-4"
-                >
-                  <div>
-                    <p className="font-medium">{item.filename}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {item.status} ·{" "}
-                      {new Date(item.created_at).toLocaleString("fr-FR")}
-                      {item.input_snapshot?.template_version
-                        ? ` · template v${item.input_snapshot.template_version}`
-                        : ""}
-                      {item.input_snapshot?.values
-                        ? ` · ${Object.keys(item.input_snapshot.values).length} variable(s)`
-                        : ""}
-                    </p>
-                  </div>
-                  {item.status === "completed" && (
-                    <Button asChild variant="outline" size="sm">
-                      <a href={item.download_url}>
-                        <Download />
-                        Télécharger
-                      </a>
-                    </Button>
-                  )}
-                </div>
-              ))
+              data.documents.map((item) => {
+                const state = runStatusLabel(item.status);
+                return (
+                  <Row key={item.id}>
+                    <FileText className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="truncate text-sm font-medium">
+                          {item.filename}
+                        </p>
+                        <Badge variant={state.tone}>{state.label}</Badge>
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        {dateTime(item.created_at)}
+                        {item.input_snapshot?.template_version
+                          ? ` · template v${item.input_snapshot.template_version}`
+                          : ""}
+                        {item.input_snapshot?.values
+                          ? ` · ${Object.keys(item.input_snapshot.values).length} variable(s)`
+                          : ""}
+                      </p>
+                    </div>
+                    {item.status === "completed" && (
+                      <Button asChild variant="outline" size="sm">
+                        <a href={item.download_url}>
+                          <Download data-icon="inline-start" />
+                          Télécharger
+                        </a>
+                      </Button>
+                    )}
+                  </Row>
+                );
+              })
             ) : (
-              <Empty text="Aucun document généré." />
+              <Nothing text="Aucun document généré." />
             )}
           </Section>
         </TabsContent>
@@ -751,14 +746,16 @@ export default function CaseDetailPage({
             title="Exécutions du pipeline"
             description="Chaque étape est persistée et relançable sans dupliquer les données ou les e-mails."
           >
-            <div className="mb-4 flex flex-wrap gap-2">
+            <div className="mb-2 flex flex-wrap gap-2">
               <NativeSelect
+                aria-label="Étape à relancer"
+                className="sm:max-w-xs"
                 value={step}
                 onChange={(event) => setStep(event.target.value)}
               >
-                {availableSteps.map((item) => (
+                {stepKeys.map((item) => (
                   <option key={item} value={item}>
-                    {item}
+                    {stepLabel(item)}
                   </option>
                 ))}
               </NativeSelect>
@@ -767,71 +764,64 @@ export default function CaseDetailPage({
                 disabled={busy}
                 onClick={() => retry.mutate(step)}
               >
-                <Play />
+                <Play data-icon="inline-start" />
                 Relancer l’étape
-              </Button>
-              <Button disabled={busy} onClick={() => retry.mutate(undefined)}>
-                <Sparkles />
-                Tout relancer
               </Button>
             </div>
             {data.pipeline.length ? (
-              data.pipeline.map((run) => (
-                <article key={run.id} className="rounded-xl border p-4">
-                  <div className="mb-3 flex items-center justify-between">
-                    <div>
-                      <p className="font-medium">
-                        {run.trigger} · {run.status}
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        {new Date(run.started_at).toLocaleString("fr-FR")}
-                      </p>
-                    </div>
-                    <Badge
-                      variant={
-                        run.status === "completed"
-                          ? "success"
-                          : run.status === "failed"
-                            ? "destructive"
-                            : "secondary"
-                      }
-                    >
-                      {run.status}
-                    </Badge>
-                  </div>
-                  <div className="space-y-2">
-                    {run.steps.map((pipelineStep) => (
-                      <div
-                        key={pipelineStep.id}
-                        className="flex items-center justify-between gap-3 rounded-lg bg-muted/40 p-3"
-                      >
-                        <div>
-                          <p className="text-sm font-medium">
-                            {pipelineStep.name}
-                          </p>
-                          <p className="text-xs text-muted-foreground">
-                            {pipelineStep.status} · tentative{" "}
-                            {pipelineStep.attempts}
-                            {pipelineStep.error
-                              ? ` · ${pipelineStep.error}`
-                              : ""}
-                          </p>
-                        </div>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          disabled={busy || pipelineStep.status === "running"}
-                          onClick={() => retry.mutate(pipelineStep.name)}
-                        >
-                          <RefreshCw />
-                        </Button>
+              data.pipeline.map((run) => {
+                const state = runStatusLabel(run.status);
+                return (
+                  <article key={run.id} className="rounded-lg border">
+                    <div className="flex items-center justify-between gap-3 border-b px-3 py-2">
+                      <div>
+                        <p className="text-sm font-medium">
+                          {triggerLabel(run.trigger)}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {dateTime(run.started_at)}
+                        </p>
                       </div>
-                    ))}
-                  </div>
-                </article>
-              ))
+                      <Badge variant={state.tone}>{state.label}</Badge>
+                    </div>
+                    <ol className="grid gap-x-6 px-3 py-1 sm:grid-cols-2">
+                      {run.steps.map((pipelineStep) => (
+                        <li
+                          key={pipelineStep.id}
+                          className="flex items-center gap-2 py-1.5 [&_svg]:size-4 [&_svg]:shrink-0"
+                        >
+                          <StepIcon status={pipelineStep.status} />
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-sm">
+                              {stepLabel(pipelineStep.name)}
+                            </p>
+                            <p className="truncate text-xs text-muted-foreground">
+                              {runStatusLabel(pipelineStep.status).label}
+                              {pipelineStep.attempts > 1
+                                ? ` · ${pipelineStep.attempts} tentatives`
+                                : ""}
+                              {pipelineStep.error
+                                ? ` · ${pipelineStep.error}`
+                                : ""}
+                            </p>
+                          </div>
+                          <Button
+                            variant="ghost"
+                            size="icon-sm"
+                            aria-label={`Relancer l’étape ${stepLabel(pipelineStep.name)}`}
+                            disabled={busy || pipelineStep.status === "running"}
+                            onClick={() => retry.mutate(pipelineStep.name)}
+                          >
+                            <RefreshCw />
+                          </Button>
+                        </li>
+                      ))}
+                    </ol>
+                  </article>
+                );
+              })
             ) : (
-              <Empty text="Aucune exécution détaillée." />
+              <Nothing text="Aucune exécution détaillée." />
             )}
           </Section>
         </TabsContent>
@@ -841,19 +831,23 @@ export default function CaseDetailPage({
             title="Historique immuable"
             description="Les actions automatiques et humaines importantes sont horodatées."
           >
-            <div className="relative space-y-0 before:absolute before:bottom-3 before:left-[7px] before:top-3 before:w-px before:bg-border">
-              {data.audit.map((item) => (
-                <div key={item.id} className="relative flex gap-4 pb-5">
-                  <div className="z-10 mt-1.5 size-3.5 shrink-0 rounded-full border-2 border-primary bg-background" />
-                  <div>
-                    <p className="text-sm">{item.message}</p>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      {new Date(item.created_at).toLocaleString("fr-FR")}
-                    </p>
-                  </div>
-                </div>
-              ))}
-            </div>
+            {data.audit.length ? (
+              <ol className="relative flex flex-col gap-4 before:absolute before:top-2 before:bottom-2 before:left-[5px] before:w-px before:bg-border">
+                {data.audit.map((item) => (
+                  <li key={item.id} className="relative flex gap-3">
+                    <span className="z-10 mt-1.5 size-[11px] shrink-0 rounded-full border-2 border-primary bg-background" />
+                    <div>
+                      <p className="text-sm">{item.message}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {dateTime(item.created_at)}
+                      </p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <Nothing text="Aucun événement enregistré." />
+            )}
           </Section>
         </TabsContent>
       </Tabs>
@@ -869,12 +863,13 @@ export default function CaseDetailPage({
           </DialogHeader>
           {createPortal.error && (
             <Alert variant="destructive">
+              <CircleAlert />
               <AlertDescription>{createPortal.error.message}</AlertDescription>
             </Alert>
           )}
           {createdPortalUrl ? (
             <Alert>
-              <CheckCircle2 className="size-4" />
+              <CircleCheck />
               <AlertTitle>Lien prêt à envoyer</AlertTitle>
               <AlertDescription>
                 <span className="block break-all">{createdPortalUrl}</span>
@@ -886,65 +881,66 @@ export default function CaseDetailPage({
                     navigator.clipboard.writeText(createdPortalUrl)
                   }
                 >
-                  <Copy className="size-4" />
+                  <Copy data-icon="inline-start" />
                   Copier le lien
                 </Button>
               </AlertDescription>
             </Alert>
           ) : (
-            <>
-              <div className="space-y-2">
-                <Label htmlFor="portal-recipient">
+            <FieldGroup>
+              <Field>
+                <FieldLabel htmlFor="portal-recipient">
                   Adresse du destinataire
-                </Label>
+                </FieldLabel>
                 <Input
                   id="portal-recipient"
                   type="email"
                   value={portalRecipient}
                   onChange={(event) => setPortalRecipient(event.target.value)}
                 />
-              </div>
-              <div className="space-y-2">
-                <Label>Champs autorisés</Label>
-                <div className="grid gap-2 rounded-xl border p-3 sm:grid-cols-2">
+              </Field>
+              <FieldSet>
+                <FieldLegend variant="label">Champs autorisés</FieldLegend>
+                <div className="grid gap-2 rounded-lg border p-3 sm:grid-cols-2">
                   {data.values.map((field) => (
-                    <label
-                      key={field.key}
-                      className="flex items-center gap-2 text-sm"
-                    >
-                      <input
-                        type="checkbox"
-                        className="size-4 accent-primary"
+                    <Field key={field.key} orientation="horizontal">
+                      <Checkbox
+                        id={`portal-field-${field.key}`}
                         checked={portalFields.includes(field.key)}
-                        onChange={(event) =>
+                        onCheckedChange={(checked) =>
                           setPortalFields((current) =>
-                            event.target.checked
+                            checked === true
                               ? [...current, field.key]
                               : current.filter((key) => key !== field.key),
                           )
                         }
                       />
-                      {field.label}
-                    </label>
+                      <FieldLabel
+                        htmlFor={`portal-field-${field.key}`}
+                        className="font-normal"
+                      >
+                        {field.label}
+                      </FieldLabel>
+                    </Field>
                   ))}
                 </div>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="portal-documents">
+              </FieldSet>
+              <Field>
+                <FieldLabel htmlFor="portal-documents">
                   Documents demandés, séparés par des virgules
-                </Label>
+                </FieldLabel>
                 <Input
                   id="portal-documents"
                   value={portalDocuments}
                   onChange={(event) => setPortalDocuments(event.target.value)}
                   placeholder="RIB, extrait Kbis"
                 />
-              </div>
-            </>
+              </Field>
+            </FieldGroup>
           )}
           {portalLinks.data?.length ? (
-            <div className="space-y-2 border-t pt-4">
-              <Label>Liens précédents</Label>
+            <div className="flex flex-col gap-2 border-t pt-4">
+              <p className="text-sm font-medium">Liens précédents</p>
               {portalLinks.data.slice(0, 5).map((link) => (
                 <div
                   key={link.id}
@@ -953,8 +949,8 @@ export default function CaseDetailPage({
                   <div>
                     <p>{link.recipient_email}</p>
                     <p className="text-xs text-muted-foreground">
-                      {link.status} · {link.use_count}/{link.max_uses}{" "}
-                      utilisation
+                      {linkStatusLabel(link.status).label} · {link.use_count}/
+                      {link.max_uses} utilisation
                     </p>
                   </div>
                   {link.status === "active" && (
@@ -965,7 +961,7 @@ export default function CaseDetailPage({
                       disabled={revokePortal.isPending}
                       onClick={() => revokePortal.mutate(link.id)}
                     >
-                      <Trash2 className="size-4" />
+                      <Trash2 />
                     </Button>
                   )}
                 </div>
@@ -982,7 +978,7 @@ export default function CaseDetailPage({
                 }
                 onClick={() => createPortal.mutate()}
               >
-                <Link2 className="size-4" />
+                <Link2 data-icon="inline-start" />
                 Générer le lien
               </Button>
             </DialogFooter>
@@ -1006,24 +1002,31 @@ export default function CaseDetailPage({
           </DialogHeader>
           {correct.error && (
             <Alert variant="destructive">
+              <CircleAlert />
               <AlertDescription>{correct.error.message}</AlertDescription>
             </Alert>
           )}
-          <div className="space-y-2">
-            <Label>Valeur</Label>
-            <Input
-              autoFocus
-              value={draft}
-              onChange={(event) => setDraft(event.target.value)}
-            />
-          </div>
-          <div className="space-y-2">
-            <Label>Justification</Label>
-            <Textarea
-              value={comment}
-              onChange={(event) => setComment(event.target.value)}
-            />
-          </div>
+          <FieldGroup>
+            <Field>
+              <FieldLabel htmlFor="correction-value">Valeur</FieldLabel>
+              <Input
+                id="correction-value"
+                autoFocus
+                value={draft}
+                onChange={(event) => setDraft(event.target.value)}
+              />
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="correction-comment">
+                Justification
+              </FieldLabel>
+              <Textarea
+                id="correction-comment"
+                value={comment}
+                onChange={(event) => setComment(event.target.value)}
+              />
+            </Field>
+          </FieldGroup>
           <DialogFooter>
             <Button
               disabled={
@@ -1031,23 +1034,25 @@ export default function CaseDetailPage({
               }
               onClick={() => correct.mutate()}
             >
-              <Pencil />
+              <Pencil data-icon="inline-start" />
               Enregistrer et recalculer
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </>
   );
 }
 
 function Section({
   title,
   description,
+  action,
   children,
 }: {
   title: string;
   description: string;
+  action?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
@@ -1055,13 +1060,23 @@ function Section({
       <CardHeader>
         <CardTitle>{title}</CardTitle>
         <CardDescription>{description}</CardDescription>
+        {action && <CardAction>{action}</CardAction>}
       </CardHeader>
-      <CardContent className="space-y-3">{children}</CardContent>
+      <CardContent className="flex flex-col gap-2">{children}</CardContent>
     </Card>
   );
 }
-function Empty({ text }: { text: string }) {
+
+function Row({ children }: { children: React.ReactNode }) {
   return (
-    <p className="py-10 text-center text-sm text-muted-foreground">{text}</p>
+    <div className="flex items-start gap-3 rounded-lg border p-3">
+      {children}
+    </div>
+  );
+}
+
+function Nothing({ text }: { text: string }) {
+  return (
+    <p className="py-8 text-center text-sm text-muted-foreground">{text}</p>
   );
 }

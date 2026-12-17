@@ -108,7 +108,13 @@ export default function Login() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <form className="space-y-5" onSubmit={form.handleSubmit(submit)}>
+            {/* method="post": a submit before hydration must never put the
+                password in the URL, the history or the access logs. */}
+            <form
+              method="post"
+              className="space-y-5"
+              onSubmit={form.handleSubmit(submit)}
+            >
               <div className="space-y-2">
                 <Label htmlFor="email">Adresse e-mail</Label>
                 <div className="relative">

@@ -114,10 +114,10 @@ const priorityLabels: Record<string, string> = {
   urgent: "Urgente",
 };
 const priorityClasses: Record<string, string> = {
-  low: "bg-slate-100 text-slate-700",
-  normal: "bg-blue-100 text-blue-700",
-  high: "bg-amber-100 text-amber-800",
-  urgent: "bg-red-100 text-red-800",
+  low: "bg-muted text-foreground",
+  normal: "bg-primary/10 text-primary",
+  high: "bg-warning/10 text-warning",
+  urgent: "bg-destructive/10 text-destructive",
 };
 
 export default function ExceptionsPage() {
@@ -424,7 +424,7 @@ export default function ExceptionsPage() {
       </Card>
 
       {checked.length > 0 && (
-        <Alert className="mb-4 border-blue-200 bg-blue-50/90">
+        <Alert className="mb-4 border-primary/30 bg-primary/10">
           <CheckCircle2 className="size-4" />
           <AlertTitle>{checked.length} exception(s) sélectionnée(s)</AlertTitle>
           <AlertDescription className="mt-3 flex flex-wrap gap-2">
@@ -527,7 +527,7 @@ export default function ExceptionsPage() {
         <Card>
           <CardContent className="grid min-h-64 place-items-center text-center">
             <div>
-              <CheckCircle2 className="mx-auto mb-3 size-10 text-emerald-600" />
+              <CheckCircle2 className="mx-auto mb-3 size-10 text-success" />
               <p className="font-semibold">Aucune exception pour ces filtres</p>
               <p className="text-sm text-muted-foreground">
                 Modifiez les filtres ou actualisez les détections.
@@ -670,7 +670,7 @@ export default function ExceptionsPage() {
                   </Card>
                 </TabsContent>
                 <TabsContent value="evidence">
-                  <pre className="max-h-80 overflow-auto whitespace-pre-wrap break-words rounded-xl border bg-slate-950 p-4 text-xs text-slate-100">
+                  <pre className="max-h-80 overflow-auto whitespace-pre-wrap break-words rounded-xl border bg-muted p-4 font-mono text-xs text-foreground">
                     {JSON.stringify(selected.evidence, null, 2)}
                   </pre>
                 </TabsContent>

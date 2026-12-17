@@ -112,7 +112,7 @@ export default function PublicPortalPage({
       <PublicShell>
         <Card className="mx-auto max-w-xl text-center">
           <CardContent className="space-y-5 py-12">
-            <div className="mx-auto flex size-16 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
+            <div className="mx-auto flex size-16 items-center justify-center rounded-full bg-success/10 text-success">
               <CheckCircle2 className="size-8" />
             </div>
             <div>
@@ -294,7 +294,7 @@ function PublicShell({ children }: { children: React.ReactNode }) {
     <div className="fixed inset-0 z-50 overflow-y-auto bg-[radial-gradient(circle_at_20%_10%,rgba(59,130,246,.14),transparent_32%),linear-gradient(180deg,#f8fbff,#eef4fb)] px-4 py-8 sm:py-12">
       <header className="mx-auto mb-8 flex max-w-3xl items-center justify-between">
         <div className="flex items-center gap-3">
-          <div className="flex size-11 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-400 to-blue-600 text-white shadow-lg">
+          <div className="flex size-11 items-center justify-center rounded-xl bg-primary text-primary-foreground">
             <MailPilotMark className="size-7" />
           </div>
           <div>
@@ -304,7 +304,7 @@ function PublicShell({ children }: { children: React.ReactNode }) {
             </p>
           </div>
         </div>
-        <span className="flex items-center gap-1 text-xs text-emerald-700">
+        <span className="flex items-center gap-1 text-xs text-success">
           <ShieldCheck className="size-4" />
           Lien chiffré
         </span>

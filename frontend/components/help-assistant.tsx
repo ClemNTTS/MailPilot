@@ -152,21 +152,21 @@ export function HelpAssistant() {
       )}
       {open && (
         <aside
-          className="fixed bottom-5 right-5 z-50 flex h-[min(42rem,calc(100vh-2.5rem))] w-[min(26rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border bg-white shadow-2xl"
+          className="fixed bottom-5 right-5 z-50 flex h-[min(42rem,calc(100vh-2.5rem))] w-[min(26rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border bg-card shadow-2xl"
           aria-label="Assistant MailPilot"
         >
-          <header className="flex items-center gap-3 bg-[#0b1f3a] px-5 py-4 text-white">
+          <header className="flex items-center gap-3 border-b bg-muted/60 px-5 py-4">
             <Bot className="size-5" />
             <div className="flex-1">
               <p className="font-semibold">Assistant MailPilot</p>
-              <p className="text-xs text-blue-100">
+              <p className="text-xs text-muted-foreground">
                 Aide pour {pageTitle(pathname)} · lecture seule
               </p>
             </div>
             <Button
               variant="ghost"
               size="icon"
-              className="text-white hover:bg-white/10 hover:text-white"
+
               onClick={() => setOpen(false)}
               aria-label="Fermer"
             >
@@ -203,14 +203,14 @@ export function HelpAssistant() {
               item.role === "user" ? (
                 <p
                   key={item.id}
-                  className="ml-8 rounded-xl bg-blue-600 px-4 py-3 text-sm text-white"
+                  className="ml-8 rounded-xl bg-primary px-4 py-3 text-sm text-primary-foreground"
                 >
                   {item.content}
                 </p>
               ) : (
                 <article
                   key={item.id}
-                  className="mr-4 space-y-3 rounded-xl bg-slate-50 p-4 text-sm"
+                  className="mr-4 space-y-3 rounded-xl bg-muted p-4 text-sm"
                 >
                   <p className="font-medium">{item.reply?.answer}</p>
                   {item.reply && item.reply.steps.length > 0 && (
@@ -221,7 +221,7 @@ export function HelpAssistant() {
                     </ol>
                   )}
                   {item.reply?.warning && (
-                    <div className="flex gap-2 rounded-lg border border-amber-200 bg-amber-50 p-2 text-xs text-amber-950">
+                    <div className="flex gap-2 rounded-lg border border-warning/30 bg-warning/10 p-2 text-xs text-warning">
                       <AlertTriangle className="mt-0.5 size-4 shrink-0" />
                       <p>
                         <strong>Attention :</strong> {item.reply.warning}
@@ -260,7 +260,7 @@ export function HelpAssistant() {
             )}
             {error && (
               <div
-                className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-900"
+                className="rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
                 role="alert"
               >
                 <p className="font-medium">Je n’arrive pas à répondre.</p>
@@ -268,7 +268,7 @@ export function HelpAssistant() {
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="mt-1 px-0 text-red-900"
+                  className="mt-1 px-0 text-destructive"
                   onClick={() => setError("")}
                 >
                   Fermer ce message

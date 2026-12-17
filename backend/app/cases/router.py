@@ -511,6 +511,34 @@ def case_attachments(
     ]
 
 
+def attachment_pages(item: models.Attachment) -> list[str]:
+    """Extracted text of an attachment, one entry per page."""
+    pages = (item.metadata_ or {}).get("page_texts") or []
+    if pages:
+        return [str(page) for page in pages]
+    return [item.extracted_text] if item.extracted_text else []
+
+
+@router.get("/api/v1/attachments/{attachment_id}/text")
+def attachment_text(
+    attachment_id: str,
+    user: models.User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    """Text the pipeline read from an attachment, so a reviewer can check the evidence.
+
+    Only the extracted text is served: the original file is never rendered in the application.
+    """
+    item = tenant_item(db, models.Attachment, attachment_id, user)
+    if item.extraction_status == "quarantined":
+        error(
+            "attachment_quarantined",
+            "Cette pièce jointe est isolée et ne peut pas être consultée",
+            423,
+        )
+    return {"id": item.id, "filename": item.filename, "pages": attachment_pages(item)}
+
+
 @router.get("/api/v1/attachments/{attachment_id}/download")
 def download_attachment(
     attachment_id: str,
@@ -738,10 +766,12 @@ def decide_case(
         },
     )
     from ..integrations.service import queue_event
+
     deliveries = queue_event(db, case, f"case.{decision}")
     db.commit()
     if deliveries:
         from ..workers import deliver_integration_event
+
         for delivery in deliveries:
             deliver_integration_event.delay(delivery.id)
     return {
