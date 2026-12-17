@@ -6,7 +6,6 @@ import { Fragment } from "react";
 
 import { AppSidebar, useSession } from "@/components/app-sidebar";
 import { CommandPalette } from "@/components/command-palette";
-import { HelpAssistant } from "@/components/help-assistant";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -83,7 +82,6 @@ function Workspace({
           {children}
         </main>
       </SidebarInset>
-      <HelpAssistant />
     </SidebarProvider>
   );
 }

@@ -314,8 +314,8 @@ docker compose exec ollama ollama pull qwen2.5:7b
 
 Puis définir `EXTRACTION_PROVIDER=ollama` dans `.env`. Avec une carte NVIDIA,
 ajouter `-f docker-compose.yml -f docker-compose.gpu.yml`. La sortie est
-contrainte par un schéma JSON au décodage. Les embeddings et l’assistant d’aide
-utilisent encore Mistral ou leur mode déterministe.
+contrainte par un schéma JSON au décodage. Les embeddings utilisent encore
+Mistral ou leur mode déterministe.
 
 `MISTRAL_API_KEY` active l’adaptateur Mistral lorsque `EXTRACTION_PROVIDER=auto`. Les tests et la CI utilisent `EXTRACTION_PROVIDER=deterministic`, un double borné aux fixtures de démonstration qui n’effectue aucun appel réseau et ne doit pas être utilisé comme moteur d’extraction en production.
 
@@ -359,10 +359,6 @@ Les fichiers `.docx`, `.pptx` et `.xlsx` acceptent :
 Chaque variable doit être mappée avant publication. Les syntaxes `if`, `each` et les variables inconnues sont refusées. Le rendu est généré par Celery, stocké dans MinIO et téléchargé via une URL signée.
 
 ## Sécurité
-
-## Assistant d’aide contextuel
-
-Un assistant accessible depuis le bouton flottant guide les utilisateurs sur les fonctionnalités de MailPilot, en tenant compte de la page et du rôle. Il est strictement en lecture seule et s’appuie sur une base de connaissance contrôlée, décrite dans [docs/help-assistant.md](docs/help-assistant.md). Sans fournisseur IA configuré, son mode déterministe reste disponible pour la démonstration et les tests.
 
 ## Exploitation et intégration des données
 
