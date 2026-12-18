@@ -9,10 +9,52 @@ celery_app.conf.beat_schedule = {
         "schedule": 60.0,
     },
     "apply-retention": {"task": "app.workers.apply_retention_policy", "schedule": 86400.0},
+    "announce-new-version": {"task": "app.workers.announce_new_version", "schedule": 21600.0},
     "deliver-integration-events": {
-        "task": "app.workers.deliver_pending_integration_events", "schedule": 60.0
+        "task": "app.workers.deliver_pending_integration_events",
+        "schedule": 60.0,
     },
 }
+
+
+@celery_app.task
+def announce_new_version():
+    from . import updates
+    from .database import SessionLocal, settings
+    from .mail import send_system_message
+
+    if not settings.update_check_enabled or settings.extraction_provider == "deterministic":
+        return {"status": "disabled"}
+    db = SessionLocal()
+    try:
+        return {
+            "notified": updates.notify_administrators(
+                db,
+                updates.latest_release(),
+                updates.current_version(),
+                send_system_message,
+                self_update=updates._self_update()["available"],
+            )
+        }
+    finally:
+        db.close()
+
+
+@celery_app.task
+def pull_local_model(organization_id: str, base_url: str, model: str):
+    from .config import ai_service
+    from .config.ai_router import set_pull_status
+
+    try:
+        ai_service.pull_local_model(base_url, model)
+    except Exception as error:
+        detail = (
+            str(error) if isinstance(error, ai_service.AIServiceError) else type(error).__name__
+        )
+        set_pull_status(organization_id, model, "failed", detail)
+        return {"status": "failed", "model": model}
+    set_pull_status(organization_id, model, "done")
+    return {"status": "done", "model": model}
 
 
 @celery_app.task
@@ -42,10 +84,17 @@ def deliver_pending_integration_events():
 
     db = SessionLocal()
     try:
-        deliveries = db.scalars(select(IntegrationDelivery).where(
-            IntegrationDelivery.status.in_(["queued", "failed"]),
-            IntegrationDelivery.attempt_count < 3,
-        ).order_by(IntegrationDelivery.created_at).limit(100)).all()
+        deliveries = db.scalars(
+            select(IntegrationDelivery)
+            .where(
+                IntegrationDelivery.status.in_(["queued", "failed"]),
+                IntegrationDelivery.attempt_count < 3,
+                # A connection test is answered on the spot: never replayed.
+                IntegrationDelivery.event_type != "integration.test",
+            )
+            .order_by(IntegrationDelivery.created_at)
+            .limit(100)
+        ).all()
         for item in deliveries:
             deliver(db, item)
         db.commit()

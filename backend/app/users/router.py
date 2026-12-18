@@ -20,7 +20,10 @@ def users(
 ) -> dict:
     items = db.scalars(
         select(models.User)
-        .where(models.User.organization_id == user.organization_id)
+        .where(
+            models.User.organization_id == user.organization_id,
+            models.User.is_service.is_(False),
+        )
         .order_by(models.User.full_name)
     ).all()
     return paginated(list(items), page, page_size)

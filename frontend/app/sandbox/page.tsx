@@ -139,7 +139,10 @@ export default function SandboxPage() {
   });
   const caseTypes = useQuery({
     queryKey: ["case-types", "sandbox"],
-    queryFn: () => apiList<CaseType>("/api/v1/case-types?include_history=true"),
+    queryFn: () =>
+      apiList<CaseType>(
+        "/api/v1/case-types?include_history=true&page_size=100",
+      ),
   });
   const runs = useQuery({
     queryKey: ["sandbox-runs"],

@@ -5,7 +5,7 @@ import time
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import models
+from . import ai_config, models
 from .ai import extraction_provider
 from .coherence import bank_field as find_bank_field
 from .coherence import holder_threshold, identity_field, name_similarity
@@ -730,6 +730,14 @@ STAGE_HANDLERS: dict[str, Callable[[Session, models.Case, dict], dict]] = {
 def run(
     db: Session, case: models.Case, execution: models.PipelineExecution
 ) -> models.PipelineExecution:
+    """Run the pipeline with the AI engine chosen by the case's organization."""
+    with ai_config.use(ai_config.for_organization(db, case.organization_id)):
+        return _run(db, case, execution)
+
+
+def _run(
+    db: Session, case: models.Case, execution: models.PipelineExecution
+) -> models.PipelineExecution:
     execution.status = "running"
     execution.started_at = execution.started_at or utcnow()
     db.commit()
@@ -796,5 +804,7 @@ def run(
         queue_event(db, case, "case.completed")
     elif case.status in {"human_review", "blocked"}:
         queue_event(db, case, "case.exception")
+    elif case.status == "incomplete":
+        queue_event(db, case, "case.incomplete")
     db.commit()
     return completed_execution

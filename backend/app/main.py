@@ -3,6 +3,7 @@ import secrets
 import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from importlib import metadata
 from uuid import uuid4
 
 from fastapi import Depends, FastAPI, HTTPException, Request
@@ -15,11 +16,15 @@ from sqlalchemy.orm import Session
 
 from . import models
 from .ai import real_provider
+from .api.dependencies import bearer_api_key
+from .api_keys.router import router as api_keys_router
 from .audit.router import router as audit_router
 from .auth.router import router as auth_router
 from .case_types.router import router as case_types_router
 from .catalog.router import router as catalog_router
 from .cases.router import router as cases_router
+from .config.ai_router import router as ai_settings_router
+from .updates import router as updates_router
 from .config.router import router as config_router
 from .database import get_db, settings, unsafe_production_settings, utcnow
 from .emails.router import router as emails_router
@@ -40,6 +45,12 @@ from .services import audit
 from .storage import client as storage_client
 from .templates.router import router as templates_router
 from .users.router import router as users_router
+
+
+try:
+    APP_VERSION = metadata.version("mailpilot-api")
+except metadata.PackageNotFoundError:  # sources run without installing the project
+    APP_VERSION = "0.0.0"
 
 
 def bootstrap() -> None:
@@ -120,7 +131,7 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(
     title="MailPilot API",
-    version="0.1.0",
+    version=APP_VERSION,
     openapi_url="/api/v1/openapi.json",
     lifespan=lifespan,
 )
@@ -141,6 +152,9 @@ for router in (
     catalog_router,
     mailboxes_router,
     config_router,
+    ai_settings_router,
+    api_keys_router,
+    updates_router,
     reviews_router,
     audit_router,
     metrics_router,
@@ -187,8 +201,10 @@ async def rate_limit_requests(request: Request, call_next):
     if not policy:
         return await call_next(request)
     scope, limit, window = policy
-    identity = request.cookies.get("access_token") or (
-        request.client.host if request.client else "unknown"
+    identity = (
+        bearer_api_key(request.headers.get("authorization"))
+        or request.cookies.get("access_token")
+        or (request.client.host if request.client else "unknown")
     )
     result = rate_limiter.check(
         identity,
@@ -266,6 +282,8 @@ async def csrf_protection(request: Request, call_next):
         request.method not in {"GET", "HEAD", "OPTIONS"}
         and request.url.path not in CSRF_EXEMPT
         and not public_portal
+        # CSRF abuses cookies the browser sends by itself; a key in a header is not one.
+        and not bearer_api_key(request.headers.get("authorization"))
     ):
         cookie = request.cookies.get("csrf_token")
         header = request.headers.get("x-csrf-token")

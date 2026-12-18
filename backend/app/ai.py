@@ -9,7 +9,9 @@ from typing import Any, Protocol
 import httpx
 from pydantic import ValidationError
 
+from . import ai_config
 from .database import settings
+from .llm import chat_completion
 from .schemas import LLMExtraction
 
 
@@ -389,6 +391,50 @@ def _ollama_format(schema: dict[str, dict[str, str]]) -> dict[str, Any]:
     }
 
 
+class OpenAICompatibleProvider:
+    """Extraction through any hosted service that speaks the OpenAI format."""
+
+    def __init__(
+        self, config: ai_config.AIConfig, post: Callable[..., httpx.Response] = httpx.post
+    ) -> None:
+        self.config = config
+        self.post = post
+
+    def extract(
+        self, text: str, schema: dict[str, dict[str, str]]
+    ) -> tuple[LLMExtraction, dict[str, Any]]:
+        usage = ChatUsage()
+
+        def chat(messages: list[dict[str, str]]) -> str:
+            body = chat_completion(self.post, self.config, messages)
+            counts = body.get("usage") or {}
+            usage.add(counts.get("prompt_tokens"), counts.get("completion_tokens"))
+            return str(body["choices"][0]["message"]["content"])
+
+        started = time.perf_counter()
+        result, repaired, ungrounded = _extract_with_repair(chat, text, schema)
+        # Prices are only configured for Mistral; elsewhere the cost is unknown, not zero.
+        priced = self.config.provider == "mistral"
+        cost = (
+            usage.input_tokens * settings.mistral_input_cost_per_million / 1_000_000
+            + usage.output_tokens * settings.mistral_output_cost_per_million / 1_000_000
+            if priced
+            else 0
+        )
+        return result, {
+            "provider": self.config.provider,
+            "model": self.config.model,
+            "input_tokens": usage.input_tokens,
+            "output_tokens": usage.output_tokens,
+            "tokens": usage.input_tokens + usage.output_tokens,
+            "estimated_cost": round(cost, 8),
+            "cost_known": priced,
+            "duration_ms": round((time.perf_counter() - started) * 1000),
+            "repaired": repaired,
+            "ungrounded_fields": ungrounded,
+        }
+
+
 class OllamaProvider:
     """Local extraction through an Ollama server: no content leaves the deployment."""
 
@@ -448,23 +494,21 @@ class OllamaProvider:
         }
 
 
-def real_provider() -> ExtractionProvider | None:
-    """The configured AI engine, or ``None`` when none is usable."""
-    choice = settings.extraction_provider
-    if choice == "ollama":
-        return OllamaProvider()
-    if choice in {"auto", "mistral"} and settings.mistral_api_key:
-        return MistralProvider()
-    return None
+def real_provider(config: ai_config.AIConfig | None = None) -> ExtractionProvider | None:
+    """The AI engine of the organization being served, or ``None`` when none is usable."""
+    config = config or ai_config.active()
+    if not config.usable:
+        return None
+    if config.kind == ai_config.OLLAMA_KIND:
+        return OllamaProvider(base_url=config.base_url, model=config.model)
+    return OpenAICompatibleProvider(config)
 
 
 def real_provider_label() -> str:
-    if settings.extraction_provider == "ollama":
-        return f"Ollama local ({settings.ollama_model})"
-    return f"Mistral ({settings.mistral_model})"
+    return ai_config.active().label
 
 
 def extraction_provider() -> ExtractionProvider:
-    if settings.extraction_provider == "deterministic":
+    if ai_config.active().kind == "deterministic":
         return DeterministicProvider()
     return real_provider() or DisabledProvider()

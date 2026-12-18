@@ -14,12 +14,14 @@ from ..api.dependencies import allow, current_user, error, tenant_item
 from ..case_search import CaseFilters, case_query
 from ..database import get_db, utcnow
 from ..services import audit
+from .security import DestinationRefused, check_destination
 from .service import case_payload, deliver
 
 router = APIRouter(tags=["integrations"])
 
-EVENTS = {"case.completed", "case.approved", "case.rejected", "case.exception"}
+EVENTS = {"case.completed", "case.approved", "case.rejected", "case.exception", "case.incomplete"}
 CONNECTOR_TYPES = {"generic_http", "erp", "crm", "ged"}
+TEST_EVENT = "integration.test"
 
 class MappingIn(BaseModel):
     name: str = Field(min_length=2, max_length=200)
@@ -85,6 +87,10 @@ def list_connectors(user: models.User = Depends(allow("admin")), db: Session = D
 def create_connector(body: ConnectorIn, user: models.User = Depends(allow("admin")), db: Session = Depends(get_db)):
     if body.connector_type not in CONNECTOR_TYPES: error("connector_type_invalid", "Type de connecteur invalide", 422)
     if set(body.event_types) - EVENTS: error("event_type_invalid", "Événement d’intégration invalide", 422)
+    try:
+        check_destination(str(body.endpoint_url))
+    except DestinationRefused as exc:
+        error("connector_destination_refused", str(exc), 422)
     if body.mapping_id:
         mapping = tenant_item(db, models.IntegrationMapping, body.mapping_id, user)
         if mapping.status != "published": error("mapping_not_published", "Publiez le mapping avant de l’utiliser", 409)
@@ -100,8 +106,31 @@ def create_connector(body: ConnectorIn, user: models.User = Depends(allow("admin
 @router.post("/api/v1/integrations/connectors/{connector_id}/test")
 def test_connector(connector_id: str, user: models.User = Depends(allow("admin")), db: Session = Depends(get_db)):
     item = tenant_item(db, models.IntegrationConnector, connector_id, user)
-    delivery = models.IntegrationDelivery(organization_id=user.organization_id, connector_id=item.id, event_type="case.completed", payload={"event": "integration.test", "data": {"message": "MailPilot connector test"}})
+    delivery = models.IntegrationDelivery(organization_id=user.organization_id, connector_id=item.id, event_type=TEST_EVENT, payload={"event": "integration.test", "data": {"message": "MailPilot connector test"}})
     db.add(delivery); db.flush(); deliver(db, delivery); db.commit(); return {"id": delivery.id, "status": delivery.status, "response_status": delivery.response_status, "error": delivery.error}
+
+class ConnectorUpdate(BaseModel):
+    enabled: bool
+
+
+@router.patch("/api/v1/integrations/connectors/{connector_id}")
+def update_connector(connector_id: str, body: ConnectorUpdate, user: models.User = Depends(allow("admin")), db: Session = Depends(get_db)):
+    item = tenant_item(db, models.IntegrationConnector, connector_id, user)
+    item.status = "enabled" if body.enabled else "disabled"
+    audit(db, user.organization_id, "integration_connector_updated", "integration_connector", item.id,
+          f"Connecteur « {item.name} » {'activé' if body.enabled else 'désactivé'}", user_id=user.id)
+    db.commit(); return serialize_connector(item)
+
+
+@router.get("/api/v1/integrations/connectors/{connector_id}/deliveries")
+def list_deliveries(connector_id: str, user: models.User = Depends(allow("admin")), db: Session = Depends(get_db)):
+    item = tenant_item(db, models.IntegrationConnector, connector_id, user)
+    rows = db.scalars(select(models.IntegrationDelivery).where(models.IntegrationDelivery.connector_id == item.id)
+                      .order_by(models.IntegrationDelivery.created_at.desc()).limit(100)).all()
+    return [{"id": row.id, "event_type": row.event_type, "case_id": row.case_id, "status": row.status,
+             "attempt_count": row.attempt_count, "response_status": row.response_status, "error": row.error,
+             "created_at": row.created_at, "delivered_at": row.delivered_at} for row in rows]
+
 
 def export_rows(db: Session, user: models.User, filters: CaseFilters):
     cases = db.scalars(case_query(user.organization_id, filters).limit(10000)).all()

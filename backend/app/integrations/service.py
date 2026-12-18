@@ -1,6 +1,7 @@
 import hashlib
 import hmac
 import json
+import time
 from datetime import UTC, datetime
 from typing import Any
 
@@ -11,6 +12,7 @@ from sqlalchemy.orm import Session
 from .. import models
 from ..database import utcnow
 from ..security import cipher
+from .security import DestinationRefused, check_destination
 
 
 def _values(db: Session, case: models.Case) -> dict[str, Any]:
@@ -87,9 +89,21 @@ def deliver(db: Session, delivery: models.IntegrationDelivery) -> models.Integra
     body = json.dumps(delivery.payload, ensure_ascii=False, separators=(",", ":")).encode()
     headers = {"content-type": "application/json", "user-agent": "MailPilot/1.0", "x-mailpilot-event": delivery.event_type, "x-mailpilot-delivery": delivery.id}
     if connector.encrypted_secret:
+        # The timestamp is signed with the body: a receiver that refuses old timestamps
+        # cannot be replayed a captured delivery.
+        timestamp = str(int(time.time()))
         secret = cipher().decrypt(connector.encrypted_secret.encode())
-        headers["x-mailpilot-signature"] = "sha256=" + hmac.new(secret, body, hashlib.sha256).hexdigest()
+        headers["x-mailpilot-timestamp"] = timestamp
+        headers["x-mailpilot-signature"] = "sha256=" + hmac.new(
+            secret, timestamp.encode() + b"." + body, hashlib.sha256
+        ).hexdigest()
     delivery.attempt_count += 1
+    try:
+        check_destination(connector.endpoint_url)
+    except DestinationRefused as exc:
+        # Retrying cannot help: the address itself is refused.
+        delivery.status = "cancelled"; delivery.error = str(exc); connector.last_delivery_error = delivery.error
+        return delivery
     try:
         response = httpx.post(connector.endpoint_url, content=body, headers=headers, timeout=10)
         delivery.response_status = response.status_code; delivery.response_body = response.text[:2000]

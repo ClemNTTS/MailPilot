@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import models, schemas
+from .. import ai_config, models, schemas
 from ..api.dependencies import allow, current_user, error, paginated, tenant_item
 from ..database import get_db
 from ..services import audit
@@ -46,15 +46,16 @@ def create_run(
         )
     )
     try:
-        result = simulate(
-            body,
-            list(fields),
-            maximum_attachment_bytes=(
-                (settings_row.attachment_max_size_mb if settings_row else 15) * 1024 * 1024
-            ),
-            ocr_enabled=settings_row.ocr_enabled if settings_row else True,
-            ocr_languages=settings_row.ocr_languages if settings_row else "fra+eng",
-        )
+        with ai_config.use(ai_config.for_organization(db, user.organization_id)):
+            result = simulate(
+                body,
+                list(fields),
+                maximum_attachment_bytes=(
+                    (settings_row.attachment_max_size_mb if settings_row else 15) * 1024 * 1024
+                ),
+                ocr_enabled=settings_row.ocr_enabled if settings_row else True,
+                ocr_languages=settings_row.ocr_languages if settings_row else "fra+eng",
+            )
     except RealSandboxProviderUnavailable as exc:
         error(
             "sandbox_real_provider_unavailable",
@@ -63,7 +64,7 @@ def create_run(
             {
                 "requested_mode": "real",
                 "fallback_used": False,
-                "configuration": "MISTRAL_API_KEY",
+                "configuration": "settings.ai",
             },
         )
     item = models.SandboxRun(

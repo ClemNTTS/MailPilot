@@ -16,7 +16,15 @@ class Settings(BaseSettings):
     ollama_model: str = "qwen2.5:7b"
     ollama_context_tokens: int = 8192
     ollama_timeout_seconds: float = 300
+    ollama_pull_timeout_seconds: float = 3600
     embedding_model: str = "mistral-embed"
+    # 1024 dimensions, multilingual: fits the vector column without a migration.
+    ollama_embedding_model: str = "bge-m3"
+    update_check_enabled: bool = True
+    connector_allow_private_networks: bool = False
+    self_update_directory: str = "/run/mailpilot-update"
+    mailpilot_image_tag: str = "latest"
+    update_repository: str = "ClemNTTS/MailPilot"
     embedding_dimensions: int = 1024
     redis_url: str = "redis://localhost:6379/0"
     s3_endpoint: str = "http://minio:9000"

@@ -17,3 +17,5 @@ playwright-report/
 *.db
 *.egg-info/
 *.tsbuildinfo
+docs/media/*.webm
+backups/

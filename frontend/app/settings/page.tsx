@@ -1,13 +1,15 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bot, Building2, KeyRound, Save, ShieldCheck } from "lucide-react";
+import { Building2, KeyRound, Save } from "lucide-react";
 import { FormEvent, useEffect, useState } from "react";
 
 import { apiJson } from "../api";
 import { PageHeader } from "@/components/page-header";
+import { AIEngineCard } from "@/components/settings/ai-engine-card";
+import { ApiKeysCard } from "@/components/settings/api-keys-card";
+import { VersionCard } from "@/components/settings/version-card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -29,11 +31,9 @@ type OperationalSettings = {
   ocr_enabled: boolean;
   ocr_languages: string;
   retention_days: number;
+  rag_min_score: number;
 };
-type SettingsResponse = {
-  settings: OperationalSettings;
-  mistral_configured: boolean;
-};
+type SettingsResponse = { settings: OperationalSettings };
 type Organization = { id: string; name: string; slug: string };
 const defaults: OperationalSettings = {
   high_confidence_threshold: 0.9,
@@ -44,6 +44,7 @@ const defaults: OperationalSettings = {
   ocr_enabled: true,
   ocr_languages: "fra+eng",
   retention_days: 365,
+  rag_min_score: 0.05,
 };
 
 export default function SettingsPage() {
@@ -124,6 +125,7 @@ export default function SettingsPage() {
           <AlertDescription>{error?.message || message}</AlertDescription>
         </Alert>
       )}
+      <VersionCard />
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader>
@@ -200,48 +202,8 @@ export default function SettingsPage() {
           </CardContent>
         </Card>
       </div>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Card>
-          <CardHeader className="flex-row items-center gap-4">
-            <div className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
-              <Bot />
-            </div>
-            <div>
-              <CardTitle>Fournisseur IA</CardTitle>
-              <CardDescription>
-                La clé ne quitte jamais le serveur.
-              </CardDescription>
-            </div>
-          </CardHeader>
-          <CardContent>
-            <Badge
-              variant={
-                remote.data?.mistral_configured ? "success" : "destructive"
-              }
-            >
-              {remote.data?.mistral_configured
-                ? "Mistral configuré"
-                : "Clé Mistral absente"}
-            </Badge>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex-row items-center gap-4">
-            <div className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
-              <ShieldCheck />
-            </div>
-            <div>
-              <CardTitle>Protection des secrets</CardTitle>
-              <CardDescription>
-                Identifiants de boîtes chiffrés avant stockage.
-              </CardDescription>
-            </div>
-          </CardHeader>
-          <CardContent>
-            <Badge variant="success">Chiffrement actif</Badge>
-          </CardContent>
-        </Card>
-      </div>
+      <AIEngineCard />
+      <ApiKeysCard />
       <Card>
         <CardHeader>
           <CardTitle>Règles opérationnelles</CardTitle>
@@ -304,6 +266,21 @@ export default function SettingsPage() {
               max={3650}
               onChange={(value) => number("retention_days", value)}
             />
+            <div className="space-y-2">
+              <NumberField
+                label="Pertinence minimale d’une procédure"
+                value={settings.rag_min_score}
+                min={0}
+                max={1}
+                step={0.05}
+                onChange={(value) => number("rag_min_score", value)}
+              />
+              <p className="text-xs text-muted-foreground">
+                En dessous, un passage n’est pas proposé comme source. À relever
+                si des passages hors sujet sont cités : essayez 0,30 avec un
+                modèle local.
+              </p>
+            </div>
           </div>
           <div className="mt-5 grid gap-3 rounded-xl border bg-muted/30 p-4 sm:grid-cols-2">
             <label className="flex cursor-pointer items-center gap-3 text-sm">

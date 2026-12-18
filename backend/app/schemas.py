@@ -463,6 +463,7 @@ class OrganizationSettingsIn(BaseModel):
     ocr_enabled: bool = True
     ocr_languages: str = Field(default="fra+eng", pattern=r"^[a-z]{3}(?:\+[a-z]{3})*$")
     retention_days: int = Field(default=365, ge=1, le=3650)
+    rag_min_score: float = Field(default=0.05, ge=0, le=1)
 
 
 class CaseOut(BaseModel):

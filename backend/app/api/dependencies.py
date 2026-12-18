@@ -1,11 +1,12 @@
 from collections.abc import Callable
 from typing import Any, NoReturn, TypeVar, cast
 
-from fastapi import Cookie, Depends, HTTPException
+from fastapi import Cookie, Depends, Header, HTTPException, Request
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .. import models
-from ..database import get_db
+from ..database import get_db, utcnow
 from ..repositories import ResourceRepository
 from ..security import decode
 
@@ -37,10 +38,47 @@ def paginated(items: list[Any], page: int = 1, page_size: int = 25) -> dict[str,
     }
 
 
+API_KEY_PREFIX = "mp_"
+READ_ONLY_METHODS = {"GET", "HEAD", "OPTIONS"}
+
+
+def bearer_api_key(authorization: str | None) -> str | None:
+    scheme, _, value = (authorization or "").partition(" ")
+    value = value.strip()
+    return value if scheme.casefold() == "bearer" and value.startswith(API_KEY_PREFIX) else None
+
+
+def api_key_user(db: Session, secret: str, method: str) -> models.User:
+    import hashlib
+
+    item = db.scalar(
+        select(models.ApiKey).where(
+            models.ApiKey.key_hash == hashlib.sha256(secret.encode()).hexdigest()
+        )
+    )
+    now = utcnow()
+    if not item or item.revoked_at or (item.expires_at and item.expires_at <= now):
+        error("unauthorized_action", "Clé d’API invalide, expirée ou révoquée", 401)
+    user = db.get(models.User, item.service_user_id)
+    if not user or not user.is_active:
+        error("unauthorized_action", "Clé d’API invalide, expirée ou révoquée", 401)
+    if item.scope == "read" and method not in READ_ONLY_METHODS:
+        error("unauthorized_action", "Cette clé d’API est en lecture seule", 403)
+    if not item.last_used_at or (now - item.last_used_at).total_seconds() > 60:
+        item.last_used_at = now
+        db.commit()
+    return user
+
+
 def current_user(
+    request: Request,
     access_token: str | None = Cookie(None),
+    authorization: str | None = Header(None),
     db: Session = Depends(get_db),
 ) -> models.User:
+    secret = bearer_api_key(authorization)
+    if secret:
+        return api_key_user(db, secret, request.method)
     if not access_token:
         error("unauthorized_action", "Authentification requise", 401)
     try:

@@ -7,8 +7,15 @@
 #   docker compose --profile demo up -d
 #   docker compose exec backend python -m app.demo
 #
+# En HTTPS (certificat automatique) :
+#   docker compose --profile https up -d
+#
+# Mise à jour, avec sauvegarde de la base au préalable :
+#   docker compose --profile tools run --rm backup
+#   docker compose pull && docker compose up -d
+#
 # Aucun fichier .env n'est requis : les secrets sont générés au premier démarrage
-# dans le volume « secrets ». Les réglages optionnels sont décrits dans .env.example.
+# dans le volume « secrets ». Les réglages optionnels sont décrits dans env.example.
 name: mailpilot-app
 
 x-app: &app
@@ -28,16 +35,18 @@ x-app: &app
     S3_PUBLIC_ENDPOINT: ${S3_PUBLIC_ENDPOINT:-http://localhost:9000}
     FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-http://localhost:3000}
     EXTRACTION_PROVIDER: ${EXTRACTION_PROVIDER:-auto}
+    OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://ollama:11434}
+    MAILPILOT_IMAGE_TAG: ${MAILPILOT_VERSION:-latest}
     CLAMAV_ENABLED: ${CLAMAV_ENABLED:-false}
     CLAMAV_HOST: clamav
-  volumes: ["secrets:/run/mailpilot:ro"]
+  volumes: ["secrets:/run/mailpilot:ro", "updates:/run/mailpilot-update"]
 
 services:
   init:
     <<: *app
     restart: "no"
     command: ["python", "-m", "app.first_boot", "init"]  # passe par l'entrypoint « run », sans effet ici
-    volumes: ["secrets:/run/mailpilot"]
+    volumes: ["secrets:/run/mailpilot", "updates:/run/mailpilot-update"]
 
   postgres:
     image: pgvector/pgvector:pg16
@@ -69,7 +78,7 @@ services:
       MINIO_ROOT_PASSWORD_FILE: /run/mailpilot/minio_password
     # Les liens de téléchargement signés pointent vers S3_PUBLIC_ENDPOINT : ce port doit
     # être joignable par le navigateur. La console d'administration n'est pas exposée.
-    ports: ["${STORAGE_PORT:-9000}:9000"]
+    ports: ["${MAILPILOT_BIND:-0.0.0.0}:${STORAGE_PORT:-9000}:9000"]
     volumes: ["minio-data:/data", "secrets:/run/mailpilot:ro"]
     depends_on:
       init: {condition: service_completed_successfully}
@@ -114,7 +123,7 @@ services:
     restart: unless-stopped
     depends_on:
       backend: {condition: service_healthy}
-    ports: ["${MAILPILOT_PORT:-3000}:3000"]
+    ports: ["${MAILPILOT_BIND:-0.0.0.0}:${MAILPILOT_PORT:-3000}:3000"]
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://localhost:3000/login').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
       interval: 10s
@@ -127,7 +136,82 @@ services:
     image: axllent/mailpit@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
     restart: unless-stopped
     profiles: [demo]
-    ports: ["${MAIL_CATCHER_PORT:-8025}:8025"]
+    ports: ["${MAILPILOT_BIND:-0.0.0.0}:${MAIL_CATCHER_PORT:-8025}:8025"]
+
+  # HTTPS : docker compose --profile https up -d
+  # Certificat Let's Encrypt automatique pour un nom de domaine public (ports 80 et 443
+  # joignables depuis Internet) ; certificat local auto-signé pour « localhost ».
+  # L'application répond sur https://DOMAINE, les documents sur https://DOMAINE:9443.
+  caddy:
+    image: caddy:2.10-alpine
+    restart: unless-stopped
+    profiles: [https]
+    depends_on:
+      frontend: {condition: service_healthy}
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+      - "${HTTPS_PORT:-443}:443/udp"
+      - "${HTTPS_STORAGE_PORT:-9443}:9443"
+    configs: [{source: caddyfile, target: /etc/caddy/Caddyfile}]
+    volumes: ["caddy-data:/data", "caddy-config:/config"]
+
+  # Sauvegarde de la base avant une mise à jour :
+  #   docker compose --profile tools run --rm backup
+  # Restauration : voir docs/installation.md.
+  backup:
+    image: pgvector/pgvector:pg16
+    restart: "no"
+    profiles: [tools]
+    depends_on:
+      postgres: {condition: service_healthy}
+    volumes: ["secrets:/run/mailpilot:ro", "${BACKUP_DIR:-./backups}:/backups"]
+    entrypoint:
+      - sh
+      - -c
+      - >-
+        file=/backups/mailpilot-$$(date +%Y%m%d-%H%M%S).dump &&
+        PGPASSWORD=$$(cat /run/mailpilot/postgres_password)
+        pg_dump -h postgres -U mailpilot -Fc -f $$file mailpilot &&
+        echo "Sauvegarde écrite : $$file ($$(du -h $$file | cut -f1))"
+
+  # Mise à jour lancée par un administrateur depuis l'application :
+  #   docker compose --profile self-update up -d
+  # Ce conteneur est le seul à détenir l'accès à Docker, qui vaut les droits root sur le
+  # serveur. L'application ne peut que déposer une demande dans le volume « updates » ;
+  # la séquence exécutée est fixe : sauvegarde de la base, téléchargement des images,
+  # redémarrage. Sans ce profil, la mise à jour reste manuelle.
+  updater:
+    image: docker:27-cli
+    restart: unless-stopped
+    profiles: [self-update]
+    working_dir: /project
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - .:/project:ro
+      - updates:/state
+      - ${BACKUP_DIR:-./backups}:/backups
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        chown 10001 /state
+        while true; do
+          date +%s > /state/heartbeat
+          if [ -f /state/request ]; then
+            mv /state/request /state/handled
+            echo running > /state/status
+            if {
+              echo "Sauvegarde de la base" &&
+              docker compose exec -T postgres pg_dump -U mailpilot -Fc mailpilot > /backups/mailpilot-$$(date +%Y%m%d-%H%M%S).dump &&
+              echo "Téléchargement des images" &&
+              docker compose pull -q backend frontend &&
+              echo "Redémarrage de l'application" &&
+              docker compose up -d --no-deps --wait backend worker scheduler frontend &&
+              echo "Mise à jour terminée"
+            } > /state/log 2>&1; then echo done > /state/status; else echo failed > /state/status; fi
+          fi
+          sleep 5
+        done
 
   # Moteur d'IA local : docker compose --profile local-ai up -d
   ollama:
@@ -152,4 +236,18 @@ services:
       timeout: 5s
       retries: 20
 
-volumes: {secrets: {}, postgres-data: {}, minio-data: {}, ollama-data: {}}
+volumes: {secrets: {}, postgres-data: {}, minio-data: {}, ollama-data: {}, caddy-data: {}, caddy-config: {}, updates: {}}
+
+configs:
+  caddyfile:
+    content: |
+      http://${MAILPILOT_DOMAIN:-localhost} {
+        redir https://{host}{uri} permanent
+      }
+      ${MAILPILOT_DOMAIN:-localhost} {
+        encode zstd gzip
+        reverse_proxy frontend:3000
+      }
+      ${MAILPILOT_DOMAIN:-localhost}:9443 {
+        reverse_proxy minio:9000
+      }
