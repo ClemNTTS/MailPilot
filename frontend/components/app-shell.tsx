@@ -6,6 +6,7 @@ import { Fragment } from "react";
 
 import { AppSidebar, useSession } from "@/components/app-sidebar";
 import { CommandPalette } from "@/components/command-palette";
+import { UpdateBanner } from "@/components/update-banner";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -78,6 +79,7 @@ function Workspace({
             <CommandPalette role={role} />
           </div>
         </header>
+        {role === "admin" && <UpdateBanner />}
         <main className="mx-auto w-full max-w-[1600px] flex-1 px-4 py-6 sm:px-6 lg:px-8">
           {children}
         </main>

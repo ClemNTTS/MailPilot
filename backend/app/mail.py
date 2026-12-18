@@ -485,14 +485,8 @@ def sync_mailbox(mailbox_id: str) -> int:
             from .oauth.service import access_token
 
             token, connection = access_token(db, mailbox.id)
-            provider = provider_for(
-                connection.provider, deterministic=connection.is_simulated
-            )
-            cursor = (
-                str(int(mailbox.last_sync_at.timestamp()))
-                if mailbox.last_sync_at
-                else None
-            )
+            provider = provider_for(connection.provider, deterministic=connection.is_simulated)
+            cursor = str(int(mailbox.last_sync_at.timestamp())) if mailbox.last_sync_at else None
             for oauth_raw in provider.messages(token, cursor, mailbox.sync_batch_size):
                 case, created = ingest_raw_message(db, mailbox, oauth_raw)
                 if created and case:
@@ -647,9 +641,9 @@ def send_missing_information(
             from .oauth.service import access_token
 
             token, connection = access_token(db, mailbox.id)
-            provider_for(
-                connection.provider, deterministic=connection.is_simulated
-            ).send(token, msg)
+            provider_for(connection.provider, deterministic=connection.is_simulated).send(
+                token, msg
+            )
         else:
             password = cipher().decrypt(mailbox.encrypted_password.encode()).decode()
             with _smtp_login(
@@ -701,6 +695,37 @@ def send_missing_information(
         return {"status": "failed", "message_id": outbound.id, "reason": "smtp_error"}
 
 
+def send_system_message(
+    db: Session, mailbox: models.Mailbox, recipients: list[str], subject: str, body: str
+) -> None:
+    """Send an administrative notice, tied to no case, through the organization's mailbox."""
+    message = SMTPMessage()
+    message["From"] = mailbox.email_address
+    message["To"] = ", ".join(recipients)
+    message["Subject"] = subject
+    message["Message-ID"] = make_msgid(domain=mailbox.email_address.split("@")[-1])
+    message["Auto-Submitted"] = "auto-generated"
+    message.set_content(body)
+    if mailbox.auth_mode == "oauth":
+        from .oauth.providers import provider_for
+        from .oauth.service import access_token
+
+        token, connection = access_token(db, mailbox.id)
+        provider_for(connection.provider, deterministic=connection.is_simulated).send(
+            token, message
+        )
+        return
+    password = cipher().decrypt(mailbox.encrypted_password.encode()).decode()
+    with _smtp_login(
+        mailbox.smtp_host or mailbox.host,
+        mailbox.smtp_port,
+        mailbox.username,
+        password,
+        mailbox.smtp_security,
+    ) as client:
+        client.send_message(message)
+
+
 def send_portal_notification(
     db: Session,
     mailbox: models.Mailbox,
@@ -712,9 +737,7 @@ def send_portal_notification(
     event_type: str,
 ) -> dict[str, str]:
     existing = db.scalar(
-        select(models.EmailMessage).where(
-            models.EmailMessage.idempotency_key == idempotency_key
-        )
+        select(models.EmailMessage).where(models.EmailMessage.idempotency_key == idempotency_key)
     )
     if existing:
         return {"status": "skipped", "reason": "duplicate", "message_id": existing.id}
@@ -754,9 +777,9 @@ def send_portal_notification(
             from .oauth.service import access_token
 
             token, connection = access_token(db, mailbox.id)
-            provider_for(
-                connection.provider, deterministic=connection.is_simulated
-            ).send(token, message)
+            provider_for(connection.provider, deterministic=connection.is_simulated).send(
+                token, message
+            )
         else:
             password = cipher().decrypt(mailbox.encrypted_password.encode()).decode()
             with _smtp_login(

@@ -88,7 +88,7 @@ def test_real_mode_never_silently_falls_back_to_the_test_double(monkeypatch) -> 
     monkeypatch.setattr("app.ai.settings.extraction_provider", "auto")
     with pytest.raises(
         RealSandboxProviderUnavailable,
-        match="MISTRAL_API_KEY",
+        match="Moteur d’IA",
     ):
         simulate(
             SandboxRunIn(

@@ -60,6 +60,7 @@ test("all application routes render without client errors", async ({
     ["/procedures", "Procédures internes"],
     ["/templates", "Templates Office"],
     ["/users", "Utilisateurs et rôles"],
+    ["/integrations", "Connecteurs sortants"],
     ["/audit", "Journal d’audit"],
     ["/settings", "Paramètres"],
   ] as const;

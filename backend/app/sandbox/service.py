@@ -52,7 +52,7 @@ def simulate(
         if configured is None:
             raise RealSandboxProviderUnavailable(
                 "Le moteur IA réel a été demandé mais aucun n’est configuré : "
-                "renseignez MISTRAL_API_KEY ou EXTRACTION_PROVIDER=ollama."
+                "choisissez-en un dans Paramètres, section Moteur d’IA."
             )
         provider = configured
     started = time.perf_counter()

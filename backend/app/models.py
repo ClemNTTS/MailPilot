@@ -25,6 +25,13 @@ class OrganizationSettings(Timestamped, Base):
     ocr_enabled: Mapped[bool] = mapped_column(Boolean, default=True)
     ocr_languages: Mapped[str] = mapped_column(String(80), default="fra+eng")
     retention_days: Mapped[int] = mapped_column(Integer, default=365)
+    # Below this relevance, a procedure passage is not offered as a source.
+    rag_min_score: Mapped[float] = mapped_column(Float, default=0.05)
+    # AI engine chosen in the application; empty means the deployment's environment.
+    ai_provider: Mapped[str | None] = mapped_column(String(40))
+    ai_base_url: Mapped[str | None] = mapped_column(String(500))
+    ai_model: Mapped[str | None] = mapped_column(String(200))
+    ai_api_key_encrypted: Mapped[str | None] = mapped_column(Text)
 
 
 class User(Timestamped, Base):
@@ -35,6 +42,22 @@ class User(Timestamped, Base):
     password_hash: Mapped[str] = mapped_column(String(500))
     role: Mapped[str] = mapped_column(String(30), default="viewer")
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    # Identity behind an API key: never signs in, hidden from user management.
+    is_service: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class ApiKey(Timestamped, Base):
+    __tablename__ = "api_keys"
+    organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), index=True)
+    service_user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    created_by_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"))
+    name: Mapped[str] = mapped_column(String(120))
+    prefix: Mapped[str] = mapped_column(String(20))
+    key_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    scope: Mapped[str] = mapped_column(String(20), default="read")
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime)
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime)
 
 
 class AuthSession(Timestamped, Base):

@@ -9,6 +9,7 @@ from typing import Any, Protocol
 
 import httpx
 
+from . import ai_config
 from .database import settings
 
 
@@ -116,17 +117,81 @@ class MistralChat:
         )
 
 
-def structured_chat() -> StructuredChat | None:
+def chat_completion(
+    post: Callable[..., httpx.Response],
+    config: ai_config.AIConfig,
+    messages: list[dict[str, str]],
+    *,
+    timeout: float = 60,
+) -> dict[str, Any]:
+    """One JSON-mode call to any service that speaks the OpenAI chat-completions format."""
+    payload: dict[str, Any] = {
+        "model": config.model,
+        "messages": messages,
+        "response_format": {"type": "json_object"},
+        "temperature": 0,
+    }
+    headers = {"Authorization": f"Bearer {config.api_key}"} if config.api_key else {}
+    url = f"{config.base_url.rstrip('/')}/chat/completions"
+    response = post(url, headers=headers, json=payload, timeout=timeout)
+    if getattr(response, "status_code", 200) == 400 and "temperature" in response.text:
+        # Some models only accept their default temperature.
+        del payload["temperature"]
+        response = post(url, headers=headers, json=payload, timeout=timeout)
+    response.raise_for_status()
+    body = response.json()
+    if not isinstance(body, dict) or not body.get("choices"):
+        raise ValueError("Réponse du service d'IA invalide.")
+    return body
+
+
+class OpenAICompatibleChat:
+    """Hosted model behind the OpenAI format: JSON mode, so the schema travels in the prompt."""
+
+    def __init__(
+        self, config: ai_config.AIConfig, post: Callable[..., httpx.Response] = httpx.post
+    ) -> None:
+        self.config = config
+        self.post = post
+
+    def complete(self, system: str, user: str, schema: dict[str, Any]) -> ChatResult:
+        started = time.perf_counter()
+        contract = json.dumps(schema, ensure_ascii=False)
+        body = chat_completion(
+            self.post,
+            self.config,
+            [
+                {
+                    "role": "system",
+                    "content": f"{system}\n\nRéponds par un objet JSON conforme à ce schéma : "
+                    f"{contract}",
+                },
+                {"role": "user", "content": user},
+            ],
+        )
+        usage = body.get("usage") or {}
+        return ChatResult(
+            _parse(body["choices"][0]["message"]["content"]),
+            {
+                "provider": self.config.provider,
+                "model": self.config.model,
+                "tokens": int(usage.get("total_tokens") or 0),
+                "duration_ms": round((time.perf_counter() - started) * 1000),
+            },
+        )
+
+
+def structured_chat(config: ai_config.AIConfig | None = None) -> StructuredChat | None:
     """The configured model, or ``None`` when the step must fall back to its rules.
 
     Deterministic mode never reaches a model, key or not: tests and CI depend on it.
     """
-    choice = settings.extraction_provider
-    if choice == "ollama":
-        return OllamaChat()
-    if choice in {"auto", "mistral"} and settings.mistral_api_key:
-        return MistralChat()
-    return None
+    config = config or ai_config.active()
+    if not config.usable:
+        return None
+    if config.kind == ai_config.OLLAMA_KIND:
+        return OllamaChat(base_url=config.base_url, model=config.model)
+    return OpenAICompatibleChat(config)
 
 
 def compact(value: str) -> str:

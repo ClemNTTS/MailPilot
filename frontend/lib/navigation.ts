@@ -13,6 +13,7 @@ import {
   ShieldAlert,
   ShieldCheck,
   Users,
+  Webhook,
 } from "lucide-react";
 
 export type Role = "admin" | "operator" | "reviewer" | "viewer";
@@ -85,6 +86,12 @@ export const navigation: NavGroup[] = [
     label: "Administration",
     items: [
       { href: "/users", label: "Utilisateurs", icon: Users, roles: admin },
+      {
+        href: "/integrations",
+        label: "Connecteurs",
+        icon: Webhook,
+        roles: admin,
+      },
       { href: "/audit", label: "Audit", icon: ShieldCheck, roles: admin },
       { href: "/settings", label: "Paramètres", icon: Settings, roles: admin },
     ],

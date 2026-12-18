@@ -75,60 +75,183 @@ identifiants des boîtes e-mail enregistrés en base sont illisibles.
 
 ## Réglages
 
-Tous les réglages sont optionnels. Copier `.env.example` en `.env` à côté de
+Tous les réglages sont optionnels. Télécharger `env.example` depuis la publication, le copier sous le nom `.env` à côté de
 `docker-compose.yml`, modifier, puis relancer `docker compose up -d`.
 
 | Besoin | Réglage |
 |---|---|
-| Extraction par Mistral | `MISTRAL_API_KEY` |
-| Extraction locale | `EXTRACTION_PROVIDER=ollama`, profil `local-ai` |
+| Moteur d’IA | dans l’application : Paramètres > Moteur d’IA |
+| Interdire tout appel à un modèle | `EXTRACTION_PROVIDER=deterministic` |
+| Modèle local | profil `local-ai` |
+| HTTPS | profil `https`, `MAILPILOT_DOMAIN` |
 | Antivirus des pièces jointes | `CLAMAV_ENABLED=true`, profil `security` |
 | Autres ports | `MAILPILOT_PORT`, `STORAGE_PORT` |
-| Accès par un nom de domaine | `FRONTEND_ORIGIN`, `S3_PUBLIC_ENDPOINT` |
 | Version précise | `MAILPILOT_VERSION` |
+| Site sans accès à Internet | `UPDATE_CHECK_ENABLED=false` |
+| Mise à jour depuis l’application | profil `self-update` |
+| Connecteur vers un réseau privé | `CONNECTOR_ALLOW_PRIVATE_NETWORKS=true` |
+| Pertinence minimale d’une procédure citée | dans l’application : Paramètres > Règles opérationnelles |
 
-Moteur local :
+## Moteur d’IA
+
+Un administrateur le choisit dans **Paramètres > Moteur d’IA** : OpenAI, Mistral,
+OpenRouter, tout service qui parle le format OpenAI (adresse libre), ou un modèle local.
+La liste des modèles est lue chez le fournisseur au moment du choix, et le bouton
+« Tester » envoie une courte requête avant d’enregistrer. La clé est chiffrée en base et
+n’est jamais renvoyée au navigateur.
+
+Sans choix dans l’application, le réglage de l’installation s’applique
+(`EXTRACTION_PROVIDER`, `MISTRAL_API_KEY`). Sans aucun moteur, l’extraction retombe sur
+des règles : l’application fonctionne, mais sans IA.
+
+Modèle local, aucune donnée ne sort de la machine :
 
 ```bash
 docker compose --profile local-ai up -d
-docker compose exec ollama ollama pull qwen2.5:7b
+docker compose exec ollama ollama pull bge-m3
 ```
 
-Sans clé Mistral ni moteur local, l’extraction retombe sur des règles : l’application
-fonctionne, mais sans IA.
+Le modèle de langage se télécharge ensuite depuis l’écran Moteur d’IA, qui en propose
+plusieurs tailles. `bge-m3` sert à la recherche dans les procédures ; il est requis dès
+que le moteur est local. Seul `qwen2.5:7b` a été mesuré par les évaluations du projet.
 
-## Accès depuis un autre poste
+Changer de moteur relance l’indexation des procédures, car les vecteurs de deux modèles
+ne sont pas comparables. Avec OpenRouter ou une adresse libre, la recherche dans les
+procédures se fait sur les mots, sans vecteurs.
+
+## HTTPS
 
 Le mode production réserve les cookies de session à HTTPS. Les navigateurs font une
-exception pour `localhost`, pas pour une adresse du réseau local.
+exception pour `localhost`, pas pour une adresse du réseau local : hors du poste
+d’installation, HTTPS est nécessaire.
 
-- Usage réel : placer un proxy HTTPS devant les ports 3000 et 9000, puis renseigner
-  `FRONTEND_ORIGIN` et `S3_PUBLIC_ENDPOINT` avec les adresses publiques.
-- Essai en HTTP sur un réseau de confiance : `MAILPILOT_ENVIRONMENT=evaluation`. Ce
-  mode désactive aussi le refus des valeurs de développement.
+Avec un nom de domaine qui pointe vers la machine et les ports 80 et 443 joignables
+depuis Internet, renseigner dans `.env` :
 
-MailPilot ne fournit pas le proxy HTTPS.
+```bash
+MAILPILOT_DOMAIN=mailpilot.exemple.fr
+FRONTEND_ORIGIN=https://mailpilot.exemple.fr
+S3_PUBLIC_ENDPOINT=https://mailpilot.exemple.fr:9443
+MAILPILOT_BIND=127.0.0.1
+```
+
+puis lancer :
+
+```bash
+docker compose --profile https up -d
+```
+
+Caddy obtient et renouvelle le certificat Let’s Encrypt. L’application répond sur
+`https://mailpilot.exemple.fr`, les téléchargements de documents sur le port 9443, à
+ouvrir aussi. `MAILPILOT_BIND=127.0.0.1` ferme l’accès direct en HTTP aux ports 3000 et
+9000. Les adresses de retour OAuth (`*_OAUTH_REDIRECT_URI`) doivent suivre le nouveau
+domaine.
+
+Sans `MAILPILOT_DOMAIN`, le profil sert `https://localhost` avec un certificat
+auto-signé, utile pour un essai seulement. Sur un réseau interne sans accès Internet,
+Let’s Encrypt ne peut pas valider le domaine : il faut alors un certificat de
+l’entreprise, ce que ce profil ne gère pas.
+
+Essai en HTTP sur un réseau de confiance : `MAILPILOT_ENVIRONMENT=evaluation`. Ce mode
+désactive aussi le refus des valeurs de développement.
+
+## Accès par API
+
+**Paramètres > Clés d’API** crée une clé en lecture seule ou en lecture et écriture,
+avec une date d’expiration. Elle n’est affichée qu’une fois ; seule son empreinte est
+conservée.
+
+```bash
+curl -H "Authorization: Bearer mp_..." https://mailpilot.exemple.fr/api/v1/cases
+curl -H "Authorization: Bearer mp_..." "https://mailpilot.exemple.fr/api/v1/integrations/export?format=json"
+```
+
+Une clé ne voit que son organisation, n’a jamais les droits d’administration et se
+révoque depuis le même écran. La description complète de l’API est servie par le
+backend sur `/docs`.
+
+## Connecteurs sortants
+
+**Administration > Connecteurs** envoie chaque dossier vers une adresse HTTP dès qu’il
+devient complet, incomplet, approuvé, rejeté, ou qu’il part en revue humaine. L’écran
+crée, active, teste un connecteur et montre l’historique de ses envois. Un envoi en
+échec est retenté trois fois.
+
+Avec un secret, chaque envoi porte deux en-têtes :
+
+- `x-mailpilot-timestamp` : l’heure d’envoi, en secondes Unix ;
+- `x-mailpilot-signature` : `sha256=` suivi du HMAC-SHA256 de `horodatage.corps`.
+
+Le destinataire recalcule la signature et refuse tout envoi dont l’horodatage a plus de
+cinq minutes : un envoi intercepté ne peut alors pas être rejoué. Depuis la version
+0.2.1 la signature couvre l’horodatage ; un récepteur écrit pour la 0.2.0, qui signait
+le corps seul, doit être adapté.
+
+Adresses acceptées : les services internes de MailPilot, la machine elle-même et la
+plage des métadonnées cloud (169.254.0.0/16) sont toujours refusés. Les réseaux privés
+(10.x, 172.16-31.x, 192.168.x) le sont par défaut ; pour joindre un ERP interne,
+l’exploitant ajoute `CONNECTOR_ALLOW_PRIVATE_NETWORKS=true` dans `.env`. Le contrôle
+est refait avant chaque envoi.
 
 ## Mise à jour
 
+Les administrateurs sont prévenus de trois façons dès qu’une version plus récente est
+publiée : un bandeau en haut de chaque page, un e-mail envoyé une seule fois par version
+depuis une boîte de l’organisation, et la carte « Version » de **Paramètres**. Sans
+boîte e-mail configurée, seuls le bandeau et la carte apparaissent. Les notes de version
+précisent si le fichier `docker-compose.yml` doit lui aussi être retéléchargé.
+
+À la main, sur le serveur :
+
 ```bash
+docker compose --profile tools run --rm backup
 docker compose pull
 docker compose up -d
 ```
 
-Les migrations de base s’appliquent au démarrage de l’API. Pour rester sur une
-version, fixer `MAILPILOT_VERSION` dans `.env`.
+La première commande écrit une sauvegarde de la base dans `./backups`. Les migrations
+s’appliquent au démarrage de l’API. Si `MAILPILOT_VERSION` est fixé dans `.env`, changer
+sa valeur avant `pull`. Revenir à une version antérieure après une migration impose de
+restaurer la sauvegarde.
 
-## Sauvegarde
+Depuis l’application, par un administrateur :
+
+```bash
+docker compose --profile self-update up -d
+```
+
+Ce profil ajoute un conteneur `updater`. Quand un administrateur clique sur « Mettre à
+jour », il sauvegarde la base dans `./backups`, télécharge les images et redémarre
+l’application (environ une minute d’interruption). Une clé d’API ne peut pas déclencher
+la mise à jour, et la demande est tracée dans l’audit.
+
+À savoir avant d’activer ce profil : `updater` détient l’accès à Docker, qui équivaut
+aux droits root sur le serveur. Il est isolé de l’application, qui ne peut que déposer
+une demande, jamais choisir la commande ni l’image. Le risque qui reste est celui de
+toute mise à jour automatique : quiconque peut publier sous le nom de l’image fait
+exécuter son code. Le bouton n’apparaît pas si `MAILPILOT_VERSION` est fixé.
+
+## Sauvegarde et restauration
 
 Trois volumes portent les données : `postgres-data`, `minio-data` et `secrets`.
 
 ```bash
-docker compose exec postgres pg_dump -U mailpilot mailpilot > mailpilot.sql
+docker compose --profile tools run --rm backup
 ```
 
-Cette commande ne couvre que la base. Les documents et les secrets se sauvegardent
-en copiant leurs volumes, services arrêtés.
+Restauration de la base, services applicatifs arrêtés :
+
+```bash
+docker compose stop backend worker scheduler frontend
+docker compose --profile tools run --rm --entrypoint sh backup -c \
+  'PGPASSWORD=$(cat /run/mailpilot/postgres_password) pg_restore -h postgres -U mailpilot -d mailpilot --clean --if-exists --no-owner /backups/FICHIER.dump'
+docker compose up -d
+```
+
+Cette sauvegarde ne couvre que la base. Les documents (`minio-data`) et les secrets
+(`secrets`) se sauvegardent en copiant leurs volumes, services arrêtés. Sans le volume
+`secrets`, les clés chiffrées en base (boîtes mail, moteur d’IA, connecteurs) sont
+illisibles.
 
 ## Désinstallation
 
@@ -140,8 +263,11 @@ docker compose down -v     # supprime aussi les données et les secrets
 ## Limites
 
 - une seule machine : pas de haute disponibilité ni de répartition de charge ;
-- pas de HTTPS intégré ;
-- le stockage des documents est exposé sur le port 9000 pour les liens de
-  téléchargement signés ;
-- la restauration d’une sauvegarde n’est pas outillée ;
+- HTTPS intégré pour un domaine public seulement, pas pour un certificat d’entreprise ;
+- le stockage des documents reste exposé sur un port dédié (9000, ou 9443 en HTTPS) pour
+  les liens de téléchargement signés ;
+- la sauvegarde outillée ne couvre que la base, pas les documents ;
+- la mise à jour depuis l’application demande le profil `self-update` et son accès à Docker ;
+- le seuil de pertinence des procédures est à régler par organisation : aucune valeur n’a été mesurée ;
+- OpenRouter : seule la liste des modèles a été vérifiée, pas un traitement complet ;
 - la démonstration ne couvre que le parcours fournisseur.

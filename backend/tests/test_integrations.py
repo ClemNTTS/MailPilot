@@ -80,6 +80,7 @@ def test_completed_case_queues_and_delivers_matching_webhook(monkeypatch) -> Non
             text = "accepted"
             def raise_for_status(self): pass
 
+        monkeypatch.setattr("app.integrations.security.resolve", lambda host: ["93.184.216.34"])
         monkeypatch.setattr("app.integrations.service.httpx.post", lambda *args, **kwargs: Success())
         deliver(db, delivery)
         assert delivery.status == "delivered"

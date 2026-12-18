@@ -154,7 +154,9 @@ def test_provider_selection_follows_configuration(monkeypatch) -> None:
     assert isinstance(ai.extraction_provider(), ai.DeterministicProvider)
     monkeypatch.setattr(ai.settings, "extraction_provider", "mistral")
     monkeypatch.setattr(ai.settings, "mistral_api_key", "key")
-    assert isinstance(ai.extraction_provider(), ai.MistralProvider)
+    hosted = ai.extraction_provider()
+    assert isinstance(hosted, ai.OpenAICompatibleProvider)
+    assert (hosted.config.provider, hosted.config.api_key) == ("mistral", "key")
 
 
 def _grounded(text: str, field_type: str, value: str, confidence: float = 1.0):

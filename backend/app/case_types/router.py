@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, File, Response, UploadFile
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import models, schemas
+from .. import ai_config, models, schemas
 from ..api.dependencies import allow, current_user, error, paginated, tenant_item
 from ..case_type_config import configuration_errors, evaluate_configuration
 from ..case_type_preview import preview_email
@@ -280,13 +280,14 @@ async def test_case_type_email(
         )
     )
     maximum = (org_settings.attachment_max_size_mb if org_settings else 15) * 1024 * 1024
-    result = preview_email(
-        raw,
-        list(fields),
-        maximum_attachment_bytes=maximum,
-        ocr_enabled=org_settings.ocr_enabled if org_settings else True,
-        ocr_languages=org_settings.ocr_languages if org_settings else "fra+eng",
-    )
+    with ai_config.use(ai_config.for_organization(db, user.organization_id)):
+        result = preview_email(
+            raw,
+            list(fields),
+            maximum_attachment_bytes=maximum,
+            ocr_enabled=org_settings.ocr_enabled if org_settings else True,
+            ocr_languages=org_settings.ocr_languages if org_settings else "fra+eng",
+        )
     audit(
         db,
         user.organization_id,

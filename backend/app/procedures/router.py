@@ -4,10 +4,10 @@ from fastapi import APIRouter, Depends, File, Form, Response, UploadFile
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from .. import models
+from .. import ai_config, models
 from ..api.dependencies import allow, current_user, error, paginated, tenant_item
-from ..database import get_db, settings
-from ..embeddings import uses_remote_embeddings
+from ..database import get_db
+from ..embeddings import provider as embedding_provider
 from ..file_security import inspect_file
 from ..rag import hybrid_search
 from ..services import audit
@@ -206,7 +206,7 @@ def search_procedures(
     return {
         "answer": "Sources pertinentes trouvées." if hits else "Source insuffisante.",
         "citations": hits,
-        "embedding_model": (
-            settings.embedding_model if uses_remote_embeddings() else "local-hash-v1"
-        ),
+        "embedding_model": embedding_provider(
+            ai_config.for_organization(db, user.organization_id)
+        ).model,
     }

@@ -66,8 +66,13 @@ sur une RTX 3060 12 Go, coût nul. Deux exécutions identiques pour la ligne fin
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `supplier_onboarding` | déterministe (regex) | 92,7 % | 56,7 % | 70,3 % | 31,8 % | 7,3 % | < 1 ms |
 | `supplier_onboarding` | Ollama `qwen2.5:7b` | 97,8 % | 98,9 % | 98,3 % | 90,9 % | 2,2 % | 8,6 s |
+| `supplier_onboarding` | Ollama `qwen2.5:3b` | 73,6 % | 58,9 % | 65,4 % | 22,7 % | 26,8 % | 5,3 s |
 | `insurance_claim` | déterministe (regex) | 0 % | 0 % | 0 % | 10,0 % | — | < 1 ms |
 | `insurance_claim` | Ollama `qwen2.5:7b` | 91,9 % | 97,1 % | 94,4 % | 70,0 % | 8,8 % | 7,9 s |
+| `insurance_claim` | Ollama `qwen2.5:3b` | 69,4 % | 71,4 % | 70,4 % | 20,0 % | 26,5 % | 5,0 s |
+
+`qwen2.5:3b` (mesure du 18 décembre 2026, une exécution) n’est pas utilisable en
+production : plus d’une valeur auto-acceptée sur quatre est fausse.
 
 Le fournisseur déterministe est un jeu d’expressions régulières destiné aux
 tests : il sert de plancher, pas de moteur de production.
