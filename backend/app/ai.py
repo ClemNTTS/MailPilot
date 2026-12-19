@@ -61,15 +61,25 @@ def _normalized_payload(content: str) -> dict[str, Any]:
     return payload
 
 
+class AIEngineMissing(RuntimeError):
+    """No AI engine is configured, so nothing can be read from the documents."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "Aucun moteur d’IA n’est configuré : MailPilot ne peut pas lire ce dossier. "
+            "Choisissez-en un dans Paramètres > Moteur d’IA, puis relancez le traitement."
+        )
+
+
 class DisabledProvider:
+    """Stands in when no engine is set. It refuses to answer rather than report that the
+    documents hold nothing, which would have the case chase a correspondent for papers
+    they already sent."""
+
     def extract(
         self, text: str, schema: dict[str, dict[str, str]]
     ) -> tuple[LLMExtraction, dict[str, Any]]:
-        from .schemas import LLMField
-
-        return LLMExtraction(
-            fields=[LLMField(key=key, found=False, confidence=0) for key in schema]
-        ), {"provider": "disabled", "model": settings.mistral_model, "tokens": 0, "repaired": False}
+        raise AIEngineMissing
 
 
 class DeterministicProvider:

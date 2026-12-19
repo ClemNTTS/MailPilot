@@ -216,3 +216,15 @@ def test_grounding_discards_values_that_cannot_fit_the_field_type(
 def test_grounding_leaves_reformatted_dates_and_amounts_alone() -> None:
     field, flagged = _grounded("Survenu le 14/03/2026", "date", "2026-03-14")
     assert flagged == [] and field.confidence == 1
+
+
+def test_without_an_engine_extraction_refuses_instead_of_finding_nothing(monkeypatch) -> None:
+    import pytest
+
+    from app import ai, pipeline
+
+    monkeypatch.setattr(ai.settings, "mistral_api_key", "")
+    monkeypatch.setattr(ai.settings, "extraction_provider", "auto")
+    # "Nothing found" would make the case ask the correspondent for every document again.
+    with pytest.raises(ai.AIEngineMissing, match="Paramètres > Moteur d’IA"):
+        pipeline._mistral("Raison sociale : ACME", [])

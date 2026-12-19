@@ -48,3 +48,32 @@ def test_run_id_makes_a_replayable_copy_of_a_scenario() -> None:
     path = DATA / "emails" / "01-dossier-complet.eml"
     assert variant_bytes(path, None) == path.read_bytes()
     assert b"+recette@" in variant_bytes(path, "recette")
+
+
+def test_without_an_ai_engine_nothing_is_imported(monkeypatch, capsys) -> None:
+    import httpx
+
+    from app.demo import loader
+
+    asked: list[str] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        asked.append(f"{request.method} {request.url.path}")
+        if request.url.path.endswith("/auth/login"):
+            return httpx.Response(200, json={}, headers={"set-cookie": "csrf_token=t; Path=/"})
+        if request.url.path.endswith("/settings/ai"):
+            return httpx.Response(200, json={"current": {"ready": False, "label": "Aucun"}})
+        return httpx.Response(500)
+
+    real_client = httpx.Client
+    monkeypatch.setattr(
+        loader.httpx,
+        "Client",
+        lambda **kwargs: real_client(transport=httpx.MockTransport(answer), **kwargs),
+    )
+    assert loader.main([]) == 3
+    # It stops before creating a mailbox or importing a single e-mail…
+    assert asked == ["POST /api/v1/auth/login", "GET /api/v1/settings/ai"]
+    # …and says how to get a working demonstration, with or without a model.
+    message = capsys.readouterr().err
+    assert "Paramètres > Moteur d’IA" in message and "EXTRACTION_PROVIDER=deterministic" in message

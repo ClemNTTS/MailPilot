@@ -13,11 +13,13 @@ La même séquence en vidéo : [docs/media/walkthrough.mp4](docs/media/walkthrou
 | ![Fiche dossier](docs/media/case.png) | ![Procédures citées](docs/media/case-procedures.png) |
 | **Tableau de bord** | **Moteur d’IA et clés d’API** |
 | ![Tableau de bord](docs/media/dashboard.png) | ![Moteur d’IA](docs/media/settings-ai.png) |
-| **Connecteurs sortants** | **Revues humaines** |
-| ![Connecteurs](docs/media/connectors.png) | ![Revues](docs/media/reviews.png) |
+| **Dossiers à valider** | **Incidents à traiter** |
+| ![Dossiers à valider](docs/media/reviews.png) | ![Incidents](docs/media/incidents.png) |
+| **Ajouter un champ, sans notion technique** | **Connecteurs sortants** |
+| ![Ajouter un champ](docs/media/case-type-field.png) | ![Connecteurs](docs/media/connectors.png) |
 
 Ces images sont produites par `frontend/scripts/capture-readme.mjs` sur une installation
-chargée avec la démonstration, moteur local `qwen2.5:7b`.
+neuve de la version 0.3 chargée avec la démonstration, moteur local `qwen2.5:7b`.
 
 ## Fonctionnalités
 
@@ -63,8 +65,14 @@ docker compose up -d
 docker compose exec backend python -m app.first_boot credentials
 ```
 
+Ouvrir ensuite <http://localhost:3000> et choisir le moteur d’IA dans **Paramètres >
+Moteur d’IA** (service hébergé avec sa clé, ou modèle local). Sans moteur, MailPilot
+ne traite aucun e-mail et l’affiche dans un bandeau.
+
 Pour partir avec des dossiers d’exemple : `docker compose --profile demo up -d`, puis
-`docker compose exec backend python -m app.demo`.
+`docker compose exec backend python -m app.demo`. Pour les voir sans aucun modèle,
+ajouter `EXTRACTION_PROVIDER=deterministic` dans un fichier `.env` à côté de
+`docker-compose.yml` avant ces deux commandes.
 
 Le fichier `docker-compose.yml` est joint à chaque publication ; il se trouve aussi
 dans [deploy/](deploy). Les secrets sont générés au premier démarrage.
