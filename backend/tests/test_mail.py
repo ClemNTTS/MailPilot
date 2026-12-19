@@ -115,3 +115,79 @@ def test_starttls_smtp_authenticates_after_tls(monkeypatch) -> None:
     monkeypatch.setattr("app.mail.smtplib.SMTP", FakeSMTP)
     _smtp_login("smtp.example.com", 587, "mailbox@example.com", "secret", "starttls")
     assert events == ["connect", "ehlo", "starttls", "ehlo", "login:mailbox@example.com"]
+
+
+def test_the_closing_notice_goes_out_once_whatever_the_reminder_limit(monkeypatch) -> None:
+    from contextlib import contextmanager
+
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+
+    from app import mail, models
+    from app.database import Base
+
+    engine = create_engine("sqlite:///:memory:")
+    Base.metadata.create_all(engine)
+    db = sessionmaker(engine, expire_on_commit=False)()
+    organization = models.Organization(name="Org", slug="closing-notice")
+    db.add(organization)
+    db.flush()
+    box = models.Mailbox(
+        organization_id=organization.id,
+        name="Achats",
+        email_address="achats@example.com",
+        host="imap.example",
+        username="achats",
+        encrypted_password="x",
+    )
+    db.add(box)
+    db.flush()
+    case = models.Case(
+        organization_id=organization.id,
+        case_type_id="type",
+        mailbox_id=box.id,
+        external_reference="SUP-1",
+        title="Dossier",
+        sender_email="fournisseur@example.com",
+    )
+    db.add(case)
+    db.commit()
+    subjects: list[str] = []
+
+    @contextmanager
+    def smtp(*_args):
+        yield SimpleNamespace(send_message=lambda message: subjects.append(message["Subject"]))
+
+    monkeypatch.setattr(mail, "_smtp_login", smtp)
+    monkeypatch.setattr(mail, "cipher", lambda: SimpleNamespace(decrypt=lambda _: b"secret"))
+
+    def send(missing: list[str], kind: str) -> str:
+        result = mail.send_missing_information(db, box, case, missing, notification_type=kind)
+        return str(result.get("reason") or result.get("status"))
+
+    assert send(["iban"], "incomplete") == "sent"
+    # The single reminder allowed per case is spent: a second one is held back…
+    assert send(["kbis"], "incomplete") == "limit_reached"
+    # …but the correspondent who then sent the document is still told it is settled, once.
+    assert send([], "complete") == "sent"
+    assert send([], "complete") == "duplicate"
+    assert case.auto_reply_count == 1
+    assert [subject.split("] ")[1] for subject in subjects] == [
+        "Informations complémentaires requises",
+        "Dossier complet",
+    ]
+
+
+def test_an_approval_is_announced_unless_the_reviewer_declines(monkeypatch) -> None:
+    from app import mail, workers
+
+    queued: list[tuple] = []
+    monkeypatch.setattr(
+        workers.request_missing_information, "delay", lambda *args: queued.append(args)
+    )
+    case = SimpleNamespace(id="case-1", mailbox_id="box-1")
+    assert mail.queue_completion_notice(case, "user-1") is True
+    assert queued == [("case-1", [], "user-1", None, "complete")]
+    # A case that did not come in by e-mail has nobody to write to.
+    assert mail.queue_completion_notice(SimpleNamespace(id="c", mailbox_id=None), "u") is False
+    assert len(queued) == 1

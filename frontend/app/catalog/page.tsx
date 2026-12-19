@@ -252,7 +252,7 @@ export default function CatalogPage() {
         open={Boolean(selected)}
         onOpenChange={(open) => !open && setSelected(undefined)}
       >
-        <DialogContent className="max-w-3xl">
+        <DialogContent className="sm:max-w-3xl">
           {selected && (
             <>
               <DialogHeader>

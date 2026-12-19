@@ -214,7 +214,7 @@ export default function Dashboard() {
           loading={loading}
         />
         <Kpi
-          label="Revues ouvertes"
+          label="Dossiers à valider"
           value={number.format(data?.reviews.open ?? 0)}
           detail={`${data?.human_review_rate ?? 0} % des dossiers en revue humaine`}
           icon={FileCheck2}

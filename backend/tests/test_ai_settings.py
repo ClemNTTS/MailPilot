@@ -210,3 +210,37 @@ def test_local_model_download_fails_loudly_when_ollama_does_not_confirm() -> Non
     )
     with pytest.raises(ai_service.AIServiceError):
         ai_service.pull_local_model("http://ollama:11434", "m", lambda *a, **k: Reply({}))
+
+
+def test_a_service_that_refuses_json_mode_and_temperature_still_answers() -> None:
+    payloads: list[dict[str, Any]] = []
+
+    def post(url: str, **kwargs: Any) -> Reply:
+        payloads.append(dict(kwargs["json"]))
+        if "temperature" in kwargs["json"]:
+            return Reply({}, 400, "temperature: any value below 1 is not supported")
+        if "response_format" in kwargs["json"]:
+            return Reply({}, 400, "response_format: json_object is not supported")
+        return completion('Voici :\n```json\n{"category": "invoice"}\n```')
+
+    config = ai_config.AIConfig(
+        "anthropic", "openai", "https://api.anthropic.com/v1", "claude-x", "k"
+    )
+    result = llm.OpenAICompatibleChat(config, post).complete("s", "u", {"type": "object"})
+    assert result.data == {"category": "invoice"}
+    assert len(payloads) == 3 and set(payloads[2]) == {"model", "messages"}
+
+
+def test_anthropic_and_gemini_are_offered_and_anthropic_lists_with_its_own_headers() -> None:
+    known = ai_config.providers()
+    assert known["gemini"].base_url.endswith("/v1beta/openai")
+    seen: dict[str, Any] = {}
+
+    def get(url: str, **kwargs: Any) -> Reply:
+        seen.update(url=url, headers=kwargs["headers"])
+        return Reply({"data": [{"id": "claude-b"}, {"id": "claude-a"}]})
+
+    config = ai_config.AIConfig("anthropic", "openai", known["anthropic"].base_url, "", "k")
+    assert ai_service.list_models(config, get) == [{"id": "claude-a"}, {"id": "claude-b"}]
+    assert seen["url"] == "https://api.anthropic.com/v1/models"
+    assert seen["headers"] == {"x-api-key": "k", "anthropic-version": "2023-06-01"}

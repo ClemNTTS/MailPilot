@@ -7,7 +7,6 @@
 
 import json
 import statistics
-import time
 from collections import Counter
 from pathlib import Path
 from types import SimpleNamespace
@@ -19,6 +18,7 @@ from ..classification import DOCUMENT_TYPES, classify_document
 from ..llm import StructuredChat
 from ..procedure_conclusions import conclude
 from ..rag import rank_chunks
+from . import clock
 
 TASK_DATA = Path(__file__).parent / "task_data"
 CANDIDATES = 2  # same number of passages the pipeline hands to the model
@@ -74,9 +74,9 @@ def run_classification(chat: StructuredChat | None) -> ClassificationReport:
     cases: list[ClassificationCase] = []
     durations: list[float] = []
     for case in data["cases"]:
-        started = time.perf_counter()
+        started = clock.now()
         result = classify_document(case["filename"], case["text"], chat)
-        durations.append((time.perf_counter() - started) * 1000)
+        durations.append((clock.now() - started) * 1000)
         cases.append(
             ClassificationCase(
                 id=case["id"],
@@ -164,9 +164,9 @@ def run_conclusions(chat: StructuredChat | None) -> ConclusionReport:
     for case in data["cases"]:
         query = f"{case['title']}. {case['explanation']}"
         hits = [hit.item for hit in rank_chunks(query, corpus, limit=CANDIDATES)]  # type: ignore[arg-type]
-        started = time.perf_counter()
+        started = clock.now()
         result = conclude(case["title"], case["explanation"], [hit.content for hit in hits], chat)
-        durations.append((time.perf_counter() - started) * 1000)
+        durations.append((clock.now() - started) * 1000)
         # The template cites every candidate without choosing: credit it with the first one.
         cited = None
         if result.covered and hits:

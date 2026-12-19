@@ -603,7 +603,7 @@ function CasesWorkspace() {
       </Card>
 
       <Dialog open={saveDialog} onOpenChange={setSaveDialog}>
-        <DialogContent className="max-w-md">
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Enregistrer cette vue</DialogTitle>
             <DialogDescription>

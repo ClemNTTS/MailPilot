@@ -343,7 +343,8 @@ def _structured_extraction(db: Session, case: models.Case, context: dict) -> dic
                 case_id=case.id,
                 field_definition_id=field.id,
                 source_type="combined",
-                extraction_method="mistral",
+                # The engine that actually answered: Gemini, a local model, Mistral…
+                extraction_method=str(metrics.get("provider") or "ai")[:50],
             )
             db.add(existing)
         source_attachment = next(
@@ -595,6 +596,10 @@ def _automatic_response(db: Session, case: models.Case, context: dict) -> dict:
     mailbox = db.get(models.Mailbox, case.mailbox_id)
     if not mailbox or not mailbox.auto_reply_enabled:
         return {"_status": "skipped", "reason": "Réponses automatiques désactivées"}
+    if not missing and case.status in {"human_review", "blocked"}:
+        # Every document is there, but a check failed and someone has yet to decide:
+        # telling the correspondent the case is complete would promise an outcome.
+        return {"_status": "skipped", "reason": "Dossier en attente d’une décision humaine"}
     return send_missing_information(
         db,
         mailbox,

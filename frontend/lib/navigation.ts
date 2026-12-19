@@ -42,10 +42,10 @@ export const navigation: NavGroup[] = [
         roles: everyone,
       },
       { href: "/cases", label: "Dossiers", icon: FileStack, roles: everyone },
-      { href: "/reviews", label: "Revues", icon: FileCheck2, roles: staff },
+      { href: "/reviews", label: "À valider", icon: FileCheck2, roles: staff },
       {
         href: "/exceptions",
-        label: "Exceptions",
+        label: "Incidents",
         icon: ShieldAlert,
         roles: staff,
       },

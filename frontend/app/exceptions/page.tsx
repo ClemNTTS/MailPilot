@@ -22,6 +22,7 @@ import { useMemo, useState } from "react";
 
 import { apiJson, apiList } from "../api";
 import { PageHeader } from "@/components/page-header";
+import { riskLabel } from "@/lib/case-labels";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -278,8 +279,8 @@ export default function ExceptionsPage() {
     <main>
       <PageHeader
         eyebrow="Cockpit opérationnel"
-        title="Centre des exceptions"
-        description="Priorisez les anomalies qui nécessitent réellement une décision humaine, avec leurs preuves et la prochaine action recommandée."
+        title="Incidents à traiter"
+        description="Chaque ligne est un problème précis à régler : pièce illisible, valeur douteuse, envoi bloqué, boîte en erreur, délai dépassé. Un dossier peut en avoir plusieurs. La décision finale sur le dossier se prend dans « À valider »."
         actions={
           <Button
             variant="outline"
@@ -541,7 +542,7 @@ export default function ExceptionsPage() {
         open={Boolean(selected)}
         onOpenChange={(open) => !open && setSelected(undefined)}
       >
-        <DialogContent className="max-w-4xl">
+        <DialogContent className="sm:max-w-4xl">
           {selected && (
             <>
               <DialogHeader>
@@ -647,7 +648,7 @@ export default function ExceptionsPage() {
                     <CardContent>
                       <p className="text-sm">{selected.cause}</p>
                       <Badge className="mt-3" variant="secondary">
-                        Risque {selected.risk_level}
+                        {riskLabel(selected.risk_level).label}
                       </Badge>
                     </CardContent>
                   </Card>

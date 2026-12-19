@@ -84,6 +84,9 @@ def list_models(
                 key=lambda item: item["id"],
             )
         headers = {"Authorization": f"Bearer {config.api_key}"} if config.api_key else {}
+        if config.provider == "anthropic":
+            # Anthropic documents its OpenAI format for chat only; listing is its own API.
+            headers = {"x-api-key": config.api_key, "anthropic-version": "2023-06-01"}
         response = get(f"{config.base_url}/models", headers=headers, timeout=15)
         response.raise_for_status()
         body = response.json()

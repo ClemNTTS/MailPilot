@@ -432,3 +432,51 @@ def test_extraction_preserves_attachment_and_page_evidence(monkeypatch):
     assert value.source_attachment_id == attachment.id
     assert value.source_page == 2
     assert value.source_email_id is None
+
+
+def test_a_case_awaiting_a_human_decision_is_not_announced_as_complete(monkeypatch):
+    from app import mail, pipeline
+
+    engine = create_engine("sqlite:///:memory:")
+    Base.metadata.create_all(engine)
+    session = sessionmaker(engine, expire_on_commit=False)()
+    mailbox = models.Mailbox(
+        organization_id="org",
+        name="Achats",
+        email_address="achats@example.com",
+        host="imap.example",
+        username="achats",
+        encrypted_password="x",
+        auto_reply_enabled=True,
+    )
+    session.add(mailbox)
+    session.flush()
+    case = models.Case(
+        organization_id="org",
+        case_type_id="type",
+        mailbox_id=mailbox.id,
+        external_reference="REV-1",
+        title="Titulaire du RIB incohérent",
+        sender_email="sender@example.com",
+        status="human_review",
+    )
+    session.add(case)
+    session.commit()
+    sent: list[str] = []
+    missing: list[str] = []
+    monkeypatch.setattr(pipeline, "validate_case", lambda db, case: missing)
+    monkeypatch.setattr(
+        mail,
+        "send_missing_information",
+        lambda db, mailbox, case, fields, notification_type: sent.append(notification_type) or {},
+    )
+    assert pipeline._automatic_response(session, case, {})["_status"] == "skipped"
+    assert sent == []
+    # Something is still missing: asking for it does not prejudge the decision.
+    missing.append("iban")
+    pipeline._automatic_response(session, case, {})
+    # Nothing missing and no review pending: the acknowledgement goes out.
+    missing.clear()
+    case.status = "ready"
+    pipeline._automatic_response(session, case, {})
+    assert sent == ["incomplete", "complete"]

@@ -1,7 +1,6 @@
 """Run an extraction provider over a reference dataset and aggregate quality metrics."""
 
 import math
-import time
 from collections import Counter, defaultdict
 from datetime import UTC, datetime
 from typing import Any
@@ -10,6 +9,7 @@ from pydantic import BaseModel
 
 from ..ai import ExtractionProvider
 from ..schemas import LLMField
+from . import clock
 from .dataset import EvalDataset
 from .scoring import Outcome, score_field
 
@@ -182,7 +182,7 @@ def run_evaluation(dataset: EvalDataset, provider: ExtractionProvider) -> EvalRe
     repaired = 0
 
     for case in dataset.cases:
-        started = time.perf_counter()
+        started = clock.now()
         error: str | None = None
         predictions: dict[str, LLMField] = {}
         try:
@@ -195,7 +195,7 @@ def run_evaluation(dataset: EvalDataset, provider: ExtractionProvider) -> EvalRe
                 metrics_total[key] += float(metrics.get(key, 0) or 0)
         except Exception as exc:  # noqa: BLE001 - a failing case must not abort the run
             error = f"{type(exc).__name__}: {exc}"[:500]
-        duration = round((time.perf_counter() - started) * 1000, 3)
+        duration = round((clock.now() - started) * 1000, 3)
         durations.append(duration)
 
         fields = []

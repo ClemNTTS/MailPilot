@@ -18,14 +18,14 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from app.database import settings  # noqa: E402
 from app.evals.tasks import (  # noqa: E402
     ClassificationReport,
     ConclusionReport,
     run_classification,
     run_conclusions,
 )
-from app.llm import MistralChat, OllamaChat, StructuredChat  # noqa: E402
+from app.evals import engines  # noqa: E402
+from app.llm import StructuredChat, structured_chat  # noqa: E402
 
 MODEL_METHODS = {"llm", "llm_ungrounded"}
 
@@ -35,11 +35,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--task", choices=["classification", "conclusions"], action="append", help="Répétable."
     )
-    parser.add_argument(
-        "--provider", choices=["deterministic", "mistral", "ollama"], default="deterministic"
-    )
-    parser.add_argument("--model", help="Remplace le modèle configuré (Ollama uniquement).")
-    parser.add_argument("--ollama-url", default="http://localhost:11434")
+    engines.add_arguments(parser)
     parser.add_argument("--output", type=Path, help="Écrit le rapport JSON complet.")
     parser.add_argument(
         "--min-accuracy", type=float, help="Échoue si une exactitude passe dessous."
@@ -49,13 +45,10 @@ def parse_args() -> argparse.Namespace:
 
 
 def build_chat(args: argparse.Namespace) -> StructuredChat | None:
-    if args.provider == "ollama":
-        return OllamaChat(base_url=args.ollama_url, model=args.model)
-    if args.provider == "mistral":
-        if not settings.mistral_api_key:
-            sys.exit("MISTRAL_API_KEY est requise pour --provider mistral.")
-        return MistralChat()
-    return None
+    try:
+        return engines.paced(structured_chat(engines.resolve(args)), args)
+    except engines.EngineError as error:
+        sys.exit(str(error))
 
 
 def percent(value: float) -> str:
@@ -110,8 +103,9 @@ def print_conclusions(report: ConclusionReport, failures: bool) -> None:
 
 def main() -> int:
     args = parse_args()
-    if hasattr(sys.stdout, "reconfigure"):
-        sys.stdout.reconfigure(encoding="utf-8")
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")
     chat = build_chat(args)
     tasks = args.task or ["classification", "conclusions"]
     reports: list[ClassificationReport | ConclusionReport] = []

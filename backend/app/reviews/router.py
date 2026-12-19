@@ -255,5 +255,17 @@ def resolve_review(
         user_id=user.id,
         after=body.model_dump(),
     )
+    from ..integrations.service import queue_event
+
+    deliveries = queue_event(db, case, f"case.{body.decision}")
     db.commit()
+    if deliveries:
+        from ..workers import deliver_integration_event
+
+        for delivery in deliveries:
+            deliver_integration_event.delay(delivery.id)
+    if body.decision == "approved" and body.notify_sender:
+        from ..mail import queue_completion_notice
+
+        queue_completion_notice(case, user.id)
     return item

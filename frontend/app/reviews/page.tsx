@@ -13,6 +13,11 @@ import { useState } from "react";
 
 import { apiJson, apiList } from "../api";
 import { PageHeader } from "@/components/page-header";
+import {
+  priorityLabel,
+  reviewStatusLabel,
+  validationLabel,
+} from "@/lib/case-labels";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -35,6 +40,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/select-native";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 
 type Evidence = {
@@ -70,6 +76,7 @@ export default function ReviewsPage() {
   const [deciding, setDeciding] = useState<Review>();
   const [decision, setDecision] = useState<"approved" | "rejected">("approved");
   const [comment, setComment] = useState("");
+  const [notifySender, setNotifySender] = useState(true);
   const [message, setMessage] = useState<string>();
   const query = new URLSearchParams();
   if (status) query.set("status", status);
@@ -84,8 +91,12 @@ export default function ReviewsPage() {
     queryFn: () => apiList<User>("/api/v1/users"),
     retry: false,
   });
-  const refresh = async () =>
-    queryClient.invalidateQueries({ queryKey: ["reviews"] });
+  const refresh = async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["reviews"] }),
+      queryClient.invalidateQueries({ queryKey: ["metrics"] }),
+    ]);
+  };
   const assign = useMutation({
     mutationFn: ({ reviewId, userId }: { reviewId: string; userId: string }) =>
       apiJson(`/api/v1/reviews/${reviewId}/assign`, {
@@ -117,7 +128,11 @@ export default function ReviewsPage() {
       apiJson(`/api/v1/reviews/${deciding?.id}/resolve`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ decision, comment }),
+        body: JSON.stringify({
+          decision,
+          comment,
+          notify_sender: notifySender,
+        }),
       }),
     onSuccess: async () => {
       setMessage("Décision enregistrée et dossier mis à jour.");
@@ -137,8 +152,8 @@ export default function ReviewsPage() {
     <div className="space-y-6">
       <PageHeader
         eyebrow="Validation humaine"
-        title="File de revue"
-        description="Affectez les anomalies, consultez leurs preuves et documentez chaque décision."
+        title="Dossiers à valider"
+        description="MailPilot n’a pas voulu conclure seul sur ces dossiers. Pour chacun, vous prenez une seule décision : approuver ou rejeter le dossier entier. Les problèmes à corriger un par un sont dans Incidents."
       />
       {(message || error) && (
         <Alert variant={error ? "destructive" : "default"}>
@@ -196,14 +211,14 @@ export default function ReviewsPage() {
                               : "warning"
                         }
                       >
-                        {item.priority}
+                        {priorityLabel(item.priority).label}
                       </Badge>
                       <Badge
                         variant={
                           item.status === "resolved" ? "success" : "outline"
                         }
                       >
-                        {item.status}
+                        {reviewStatusLabel(item.status).label}
                       </Badge>
                     </div>
                     <CardTitle className="text-lg">
@@ -233,7 +248,7 @@ export default function ReviewsPage() {
                       {evidence.explanation}
                     </p>
                     <p className="mt-2 text-xs text-muted-foreground">
-                      {evidence.result} · confiance{" "}
+                      {validationLabel(evidence.result).label} · confiance{" "}
                       {Math.round(evidence.confidence * 100)}%
                     </p>
                   </div>
@@ -333,7 +348,7 @@ export default function ReviewsPage() {
         open={Boolean(deciding)}
         onOpenChange={(open) => !open && setDeciding(undefined)}
       >
-        <DialogContent className="max-w-lg">
+        <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>Décision — {deciding?.case_reference}</DialogTitle>
             <DialogDescription>
@@ -365,6 +380,27 @@ export default function ReviewsPage() {
               placeholder="Expliquez les contrôles effectués et votre décision."
             />
           </div>
+          {decision === "approved" ? (
+            <div className="flex items-center justify-between gap-4 rounded-xl border p-4">
+              <div className="flex flex-col gap-0.5">
+                <Label htmlFor="notify-sender">Prévenir le correspondant</Label>
+                <p className="text-xs text-muted-foreground">
+                  MailPilot lui envoie le message « Dossier complet ».
+                </p>
+              </div>
+              <Switch
+                id="notify-sender"
+                aria-label="Prévenir le correspondant"
+                checked={notifySender}
+                onCheckedChange={setNotifySender}
+              />
+            </div>
+          ) : (
+            <p className="text-xs text-muted-foreground">
+              Aucun e-mail n’est envoyé pour un rejet : prévenez le
+              correspondant vous-même.
+            </p>
+          )}
           <DialogFooter>
             <Button
               disabled={resolve.isPending || comment.trim().length < 3}

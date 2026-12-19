@@ -83,6 +83,23 @@ def update_user(
         )
     for key, value in changes.items():
         setattr(item, key, value)
+    db.flush()
+    if not db.scalar(
+        select(models.User.id).where(
+            models.User.organization_id == user.organization_id,
+            models.User.role == "admin",
+            models.User.is_active.is_(True),
+            models.User.is_service.is_(False),
+        )
+    ):
+        # Nobody could administer the organization any more, short of editing the database.
+        db.rollback()
+        error(
+            "last_admin_required",
+            "Impossible : il ne resterait aucun administrateur. "
+            "Nommez d’abord un autre administrateur.",
+            400,
+        )
     if password:
         item.password_hash = hash_password(password)
     audit(

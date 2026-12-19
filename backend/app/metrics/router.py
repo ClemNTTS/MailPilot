@@ -143,6 +143,11 @@ def metrics(
         "reviews": {
             "total": len(reviews),
             "open": sum(item.status != "resolved" for item in reviews),
+            # What still waits for this user: nobody has it yet, or it is theirs.
+            "waiting": sum(
+                item.status != "resolved" and item.assigned_to in (None, user.id)
+                for item in reviews
+            ),
         },
         "mailboxes": [
             {

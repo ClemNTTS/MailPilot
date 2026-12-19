@@ -2,8 +2,10 @@
 
 Usage:
     uv run python scripts/run_evals.py
-    uv run python scripts/run_evals.py --provider mistral --dataset supplier_onboarding
     uv run python scripts/run_evals.py --provider ollama --model qwen2.5:7b
+    GEMINI_API_KEY=… uv run python scripts/run_evals.py --provider gemini --model gemini-2.5-flash
+    uv run python scripts/run_evals.py --provider custom --base-url http://host:8000/v1 --model m
+    uv run python scripts/run_evals.py --organization demo   # the engine saved in the app
     uv run python scripts/run_evals.py --min-f1 0.6 --max-auto-error 0.05 --output report.json
 """
 
@@ -16,26 +18,15 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from app.ai import (  # noqa: E402
-    DeterministicProvider,
-    ExtractionProvider,
-    MistralProvider,
-    OllamaProvider,
-)
-from app.database import settings  # noqa: E402
+from app.ai import DeterministicProvider, ExtractionProvider, real_provider  # noqa: E402
+from app.evals import engines  # noqa: E402
 from app.evals import EvalReport, available_datasets, load_dataset, run_evaluation  # noqa: E402
 from app.evals.scoring import Outcome  # noqa: E402
 
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Évalue l'extraction MailPilot")
-    parser.add_argument(
-        "--provider", choices=["deterministic", "mistral", "ollama"], default="deterministic"
-    )
-    parser.add_argument("--model", help="Remplace le modèle configuré (Ollama uniquement).")
-    parser.add_argument(
-        "--ollama-url", default="http://localhost:11434", help="Adresse du serveur Ollama."
-    )
+    engines.add_arguments(parser)
     parser.add_argument(
         "--dataset",
         action="append",
@@ -53,14 +44,11 @@ def parse_args() -> argparse.Namespace:
 
 
 def build_provider(args: argparse.Namespace) -> ExtractionProvider:
-    name = args.provider
-    if name == "ollama":
-        return OllamaProvider(base_url=args.ollama_url, model=args.model)
-    if name == "mistral":
-        if not settings.mistral_api_key:
-            sys.exit("MISTRAL_API_KEY est requise pour --provider mistral.")
-        return MistralProvider()
-    return DeterministicProvider()
+    try:
+        config = engines.resolve(args)
+    except engines.EngineError as error:
+        sys.exit(str(error))
+    return engines.paced(real_provider(config) or DeterministicProvider(), args)
 
 
 def percent(value: float) -> str:
@@ -115,8 +103,9 @@ def print_report(report: EvalReport, failures: bool) -> None:
 
 def main() -> int:
     args = parse_args()
-    if hasattr(sys.stdout, "reconfigure"):
-        sys.stdout.reconfigure(encoding="utf-8")
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")
     provider = build_provider(args)
     reports = [
         run_evaluation(load_dataset(name), provider)
@@ -130,6 +119,14 @@ def main() -> int:
         return 2
     for report in reports:
         print_report(report, args.failures)
+    incomplete = [report for report in reports if report.usage.failed_cases]
+    for report in incomplete:
+        # An unanswered case scores as "nothing found": the figures above understate the model.
+        print(
+            f"\nATTENTION {report.dataset} : {report.usage.failed_cases} cas sur "
+            f"{report.cases_count} sans réponse du fournisseur. Les scores ne sont pas "
+            "représentatifs ; relancez avec --requests-per-minute ou --failures pour la cause."
+        )
     if args.output:
         args.output.write_text(
             json.dumps([report.model_dump(mode="json") for report in reports], ensure_ascii=False),
