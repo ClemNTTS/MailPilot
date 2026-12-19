@@ -78,6 +78,7 @@ import {
   triggerLabel,
   validationLabel,
 } from "@/lib/case-labels";
+import { exchangeState } from "@/lib/exchange";
 import { statusLabel, statusTone } from "@/lib/case-status";
 
 type PipelineStep = {
@@ -165,6 +166,12 @@ type PortalLink = {
   public_url?: string;
 };
 
+const matchLabel = (score: number) =>
+  score >= 0.5
+    ? "passage très proche du dossier"
+    : score >= 0.3
+      ? "passage proche du dossier"
+      : "passage éloigné, à relire";
 const dateTime = (value: string) => new Date(value).toLocaleString("fr-FR");
 
 function StepIcon({ status }: { status: string }) {
@@ -320,7 +327,14 @@ export default function CaseDetailPage({
       item.value.source_type !== "human" &&
       item.value.confidence < 0.85,
   );
-  const openReviews = data.reviews.filter((item) => item.status === "open");
+  const openReviews = data.reviews.filter((item) => item.status !== "resolved");
+  const exchange = exchangeState({
+    status: data.case.status,
+    emails: data.emails,
+    missing: missing.length,
+    openReview: openReviews.length > 0,
+  });
+  const received = data.emails.filter((item) => item.direction === "inbound");
   const failedChecks = data.validations.filter(
     (item) => !["pass", "passed"].includes(item.result),
   );
@@ -449,10 +463,44 @@ export default function CaseDetailPage({
         </CardContent>
       </Card>
 
+      <Card className="mb-4">
+        <CardContent className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div className="flex min-w-0 gap-3">
+            <Mail className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+            <div className="min-w-0">
+              <p className="text-xs text-muted-foreground">
+                Échanges avec le correspondant
+              </p>
+              <p className="mt-0.5 text-sm font-medium">{exchange.title}</p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {exchange.detail}
+              </p>
+              {missing.length > 0 && (
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Il manque : {missing.map((item) => item.label).join(", ")}.
+                </p>
+              )}
+              {exchange.next && (
+                <p className="mt-1 text-sm font-medium">{exchange.next}</p>
+              )}
+            </div>
+          </div>
+          <div className="flex shrink-0 flex-col gap-1.5 sm:items-end">
+            <Badge variant={exchange.tone}>
+              À qui d’agir : {exchange.turn}
+            </Badge>
+            <p className="text-xs text-muted-foreground tabular-nums">
+              {received.length} reçu(s) · {data.emails.length - received.length}{" "}
+              envoyé(s)
+            </p>
+          </div>
+        </CardContent>
+      </Card>
+
       {openReviews.length > 0 && (
         <Alert className="mb-4">
           <TriangleAlert />
-          <AlertTitle>Revue humaine requise</AlertTitle>
+          <AlertTitle>Ce dossier attend une décision humaine</AlertTitle>
           <AlertDescription>
             <ul className="flex flex-col gap-1">
               {openReviews.map((review) => (
@@ -462,7 +510,7 @@ export default function CaseDetailPage({
               ))}
             </ul>
             <Button asChild variant="outline" size="sm" className="mt-2">
-              <Link href="/reviews">Ouvrir les revues</Link>
+              <Link href="/reviews">Décider dans « À valider »</Link>
             </Button>
           </AlertDescription>
         </Alert>
@@ -544,45 +592,50 @@ export default function CaseDetailPage({
 
         <TabsContent value="procedures">
           <Section
-            title="Conclusions et citations"
-            description="Une conclusion sans passage probant est explicitement marquée comme insuffisante."
+            title="Ce que disent vos procédures internes"
+            description="MailPilot a relu vos procédures pour ce dossier. Chaque consigne est suivie du passage qui la justifie, pour que vous puissiez la vérifier."
           >
             {data.procedure_citations.length ? (
-              data.procedure_citations.map((item) => (
-                <Row key={item.id}>
-                  <ShieldCheck className="mt-0.5 size-4 shrink-0 text-primary" />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <p className="text-sm font-medium">{item.conclusion}</p>
-                      <Badge
-                        variant={
-                          item.status === "insufficient_source"
-                            ? "warning"
-                            : "success"
-                        }
-                      >
-                        {item.status === "insufficient_source"
-                          ? "Source insuffisante"
-                          : "Source citée"}
-                      </Badge>
+              data.procedure_citations.map((item) => {
+                const proven = item.status !== "insufficient_source";
+                return (
+                  <Row key={item.id}>
+                    <ShieldCheck className="mt-0.5 size-4 shrink-0 text-primary" />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="text-sm font-medium">{item.conclusion}</p>
+                        <Badge variant={proven ? "success" : "warning"}>
+                          {proven
+                            ? "Appuyé par une procédure"
+                            : "Aucune procédure ne le confirme"}
+                        </Badge>
+                      </div>
+                      {item.excerpt && (
+                        <blockquote className="mt-2 border-l-2 pl-3 text-sm text-muted-foreground">
+                          « {item.excerpt} »
+                        </blockquote>
+                      )}
+                      {item.procedure_name ? (
+                        <p className="mt-2 text-xs text-muted-foreground">
+                          Extrait de « {item.procedure_name} », version{" "}
+                          {item.procedure_version}
+                          {item.page ? `, page ${item.page}` : ""} ·{" "}
+                          {matchLabel(item.score)}
+                        </p>
+                      ) : (
+                        !proven && (
+                          <p className="mt-2 text-xs text-muted-foreground">
+                            À vérifier par vous-même : MailPilot n’a trouvé
+                            aucun passage qui en parle.
+                          </p>
+                        )
+                      )}
                     </div>
-                    {item.procedure_name && (
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        {item.procedure_name} · version {item.procedure_version}
-                        {item.page ? ` · page ${item.page}` : ""} · pertinence{" "}
-                        {Math.round(item.score * 100)} %
-                      </p>
-                    )}
-                    {item.excerpt && (
-                      <blockquote className="mt-2 border-l-2 pl-3 text-sm text-muted-foreground">
-                        « {item.excerpt} »
-                      </blockquote>
-                    )}
-                  </div>
-                </Row>
-              ))
+                  </Row>
+                );
+              })
             ) : (
-              <Nothing text="L’analyse des procédures n’a pas encore été exécutée." />
+              <Nothing text="Aucune procédure interne n’a encore été rapprochée de ce dossier. Ajoutez vos procédures dans Configuration > Procédures." />
             )}
           </Section>
         </TabsContent>
@@ -590,7 +643,7 @@ export default function CaseDetailPage({
         <TabsContent value="emails">
           <Section
             title="Fil de discussion"
-            description="Tous les messages rattachés au même dossier."
+            description={`${exchange.title}. Du plus ancien au plus récent.`}
           >
             {data.emails.length ? (
               data.emails.map((item) => (
@@ -610,7 +663,12 @@ export default function CaseDetailPage({
                           item.direction === "inbound" ? "secondary" : "outline"
                         }
                       >
-                        {item.direction === "inbound" ? "Reçu" : "Envoyé"}
+                        {item.direction === "inbound"
+                          ? "Reçu du correspondant"
+                          : item.send_status === "failed" ||
+                              item.send_status === "blocked"
+                            ? "Non parti"
+                            : "Envoyé par MailPilot"}
                       </Badge>
                     </div>
                     <p className="mt-2 text-sm whitespace-pre-wrap">
@@ -853,7 +911,7 @@ export default function CaseDetailPage({
       </Tabs>
 
       <Dialog open={portalOpen} onOpenChange={setPortalOpen}>
-        <DialogContent className="max-h-[calc(100dvh-2rem)] max-w-2xl overflow-y-auto">
+        <DialogContent className="max-h-[calc(100dvh-2rem)] sm:max-w-2xl overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Créer un accès externe sécurisé</DialogTitle>
             <DialogDescription>
@@ -990,7 +1048,7 @@ export default function CaseDetailPage({
         open={Boolean(editing)}
         onOpenChange={(open) => !open && setEditing(undefined)}
       >
-        <DialogContent className="max-w-lg">
+        <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>
               {editing?.value ? "Corriger" : "Renseigner"} — {editing?.label}

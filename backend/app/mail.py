@@ -151,6 +151,16 @@ def auto_reply_key(
     return hashlib.sha256(f"{notification_type}|{case_id}|{canonical}".encode()).hexdigest()
 
 
+def queue_completion_notice(case: models.Case, user_id: str) -> bool:
+    """Tell the correspondent their case is settled, after a person approved it."""
+    if not case.mailbox_id:
+        return False
+    from .workers import request_missing_information
+
+    request_missing_information.delay(case.id, [], user_id, None, "complete")
+    return True
+
+
 def render_response_template(
     template: dict[str, str],
     case: models.Case,
@@ -575,8 +585,11 @@ def send_missing_information(
             models.OrganizationSettings.organization_id == case.organization_id
         )
     )
+    # The limit stops two robots from answering each other for ever, so it counts the
+    # reminders. The closing notice cannot loop: its key lets it out once per case.
+    closing = notification_type == "complete"
     maximum = org_settings.max_auto_replies_per_case if org_settings else 1
-    if case.auto_reply_count >= maximum:
+    if not closing and case.auto_reply_count >= maximum:
         return {"status": "skipped", "reason": "limit_reached"}
     latest = db.scalar(
         select(models.EmailMessage)
@@ -657,7 +670,8 @@ def send_missing_information(
         outbound.send_status = "sent"
         outbound.processing_status = "sent"
         outbound.sent_at = utcnow()
-        case.auto_reply_count += 1
+        if not closing:
+            case.auto_reply_count += 1
         case.last_auto_reply_at = outbound.sent_at
         event_type = {
             "warning": "warning_sent",

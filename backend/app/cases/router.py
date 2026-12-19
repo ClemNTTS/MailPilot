@@ -717,6 +717,7 @@ def decide_case(
     user: models.User,
     decision: str,
     comment: str,
+    notify_sender: bool = False,
 ):
     if user.role == "reviewer":
         assigned = db.scalar(
@@ -774,11 +775,17 @@ def decide_case(
 
         for delivery in deliveries:
             deliver_integration_event.delay(delivery.id)
+    notified = False
+    if decision == "approved" and notify_sender:
+        from ..mail import queue_completion_notice
+
+        notified = queue_completion_notice(case, user.id)
     return {
         "id": case.id,
         "reference": case.external_reference,
         "status": case.status,
         "reviews_resolved": len(reviews),
+        "sender_notified": notified,
     }
 
 
@@ -790,7 +797,7 @@ def approve_case(
     db: Session = Depends(get_db),
 ):
     case = tenant_item(db, models.Case, case_id, user)
-    return decide_case(db, case, user, "approved", body.comment)
+    return decide_case(db, case, user, "approved", body.comment, body.notify_sender)
 
 
 @router.post("/api/v1/cases/{case_id}/reject")

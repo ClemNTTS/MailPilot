@@ -501,10 +501,13 @@ class CaseValueCorrection(ValueCorrection):
 class ResolveReview(BaseModel):
     decision: str = Field(pattern="^(approved|rejected)$")
     comment: str = Field(min_length=3, max_length=2000)
+    # Only an approval is announced; a refusal needs words a template cannot write.
+    notify_sender: bool = True
 
 
 class DecisionComment(BaseModel):
     comment: str = Field(min_length=3, max_length=2000)
+    notify_sender: bool = True
 
 
 class AssignReview(BaseModel):

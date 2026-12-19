@@ -39,6 +39,14 @@ def providers() -> dict[str, ProviderInfo]:
     return {
         "openai": ProviderInfo("OpenAI", OPENAI_KIND, "https://api.openai.com/v1"),
         "mistral": ProviderInfo("Mistral", OPENAI_KIND, "https://api.mistral.ai/v1"),
+        "anthropic": ProviderInfo(
+            "Anthropic (Claude)", OPENAI_KIND, "https://api.anthropic.com/v1"
+        ),
+        "gemini": ProviderInfo(
+            "Google Gemini",
+            OPENAI_KIND,
+            "https://generativelanguage.googleapis.com/v1beta/openai",
+        ),
         "openrouter": ProviderInfo("OpenRouter", OPENAI_KIND, "https://openrouter.ai/api/v1"),
         "custom": ProviderInfo(
             "Autre service compatible OpenAI", OPENAI_KIND, "", needs_key=False, custom_url=True

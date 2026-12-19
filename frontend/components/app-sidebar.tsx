@@ -46,7 +46,7 @@ import {
 
 export type SessionUser = { full_name: string; email: string; role: Role };
 type Organization = { name: string };
-type Counters = { reviews?: { open?: number } };
+type Counters = { reviews?: { waiting?: number } };
 
 function initials(name: string): string {
   return name
@@ -79,7 +79,7 @@ export function AppSidebar() {
     refetchInterval: 30_000,
     retry: false,
   });
-  const openReviews = counters.data?.reviews?.open ?? 0;
+  const openReviews = counters.data?.reviews?.waiting ?? 0;
   const groups = visibleNavigation(user.data?.role);
 
   async function logout() {

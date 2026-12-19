@@ -26,7 +26,15 @@ class StructuredChat(Protocol):
 
 
 def _parse(content: Any) -> dict[str, Any]:
-    data = json.loads(str(content))
+    text = str(content).strip()
+    try:
+        data = json.loads(text)
+    except ValueError:
+        # Without a JSON mode a model may wrap its object in a code fence or a sentence.
+        start, end = text.find("{"), text.rfind("}")
+        if start < 0 or end <= start:
+            raise
+        data = json.loads(text[start : end + 1])
     if not isinstance(data, dict):
         raise ValueError("La réponse du modèle n'est pas un objet JSON.")
     return data
@@ -117,12 +125,28 @@ class MistralChat:
         )
 
 
+# A service that answers "too many requests" or "overloaded" is asked again after the delay
+# it names. The evaluation scripts raise these limits; the application keeps them short.
+BUSY_STATUSES = {429, 503, 529}
+busy_retries = 2
+busy_max_wait = 20.0
+
+
+def _busy_wait(response: httpx.Response, attempt: int) -> float:
+    try:
+        named = float(response.headers.get("retry-after", ""))
+    except (AttributeError, TypeError, ValueError):
+        named = 0.0
+    return min(busy_max_wait, named or 2.0 * 2**attempt)
+
+
 def chat_completion(
     post: Callable[..., httpx.Response],
     config: ai_config.AIConfig,
     messages: list[dict[str, str]],
     *,
     timeout: float = 60,
+    sleep: Callable[[float], None] = time.sleep,
 ) -> dict[str, Any]:
     """One JSON-mode call to any service that speaks the OpenAI chat-completions format."""
     payload: dict[str, Any] = {
@@ -134,9 +158,26 @@ def chat_completion(
     headers = {"Authorization": f"Bearer {config.api_key}"} if config.api_key else {}
     url = f"{config.base_url.rstrip('/')}/chat/completions"
     response = post(url, headers=headers, json=payload, timeout=timeout)
-    if getattr(response, "status_code", 200) == 400 and "temperature" in response.text:
-        # Some models only accept their default temperature.
-        del payload["temperature"]
+    # Services differ on two options: some models only accept their default temperature,
+    # and Anthropic's compatibility layer refuses the plain JSON mode. Drop whichever one
+    # the service names and ask again; the schema already travels in the prompt.
+    for _ in range(2):
+        if getattr(response, "status_code", 200) != 400:
+            break
+        refusal = response.text
+        if "temperature" in payload and "temperature" in refusal:
+            del payload["temperature"]
+        elif "response_format" in payload and (
+            "response_format" in refusal or "json_object" in refusal
+        ):
+            del payload["response_format"]
+        else:
+            break
+        response = post(url, headers=headers, json=payload, timeout=timeout)
+    for attempt in range(busy_retries):
+        if getattr(response, "status_code", 200) not in BUSY_STATUSES:
+            break
+        sleep(_busy_wait(response, attempt))
         response = post(url, headers=headers, json=payload, timeout=timeout)
     response.raise_for_status()
     body = response.json()

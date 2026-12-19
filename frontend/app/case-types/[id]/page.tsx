@@ -19,6 +19,13 @@ import {
 } from "lucide-react";
 
 import { apiJson, apiList } from "../../api";
+import { TemplateEditor } from "@/components/template-editor";
+import {
+  DecisionRules,
+  type DecisionRulesValue,
+} from "@/components/case-type/decision-rules";
+import { FieldForm } from "@/components/case-type/field-form";
+import { validationLabel } from "@/lib/case-labels";
 import { PageHeader } from "@/components/page-header";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -81,9 +88,10 @@ type Field = {
 };
 type FieldDraft = Omit<Field, "id">;
 type ConfigurationResult = {
-  valid?: boolean;
-  errors?: Array<string | { message?: string }>;
-  results?: Array<{ key: string; result: string; explanation?: string }>;
+  valid_configuration: boolean;
+  configuration_errors: string[];
+  outcomes: Array<{ key: string; result: string; message?: string }>;
+  would_publish: boolean;
 };
 type EmailPreview = {
   email: { subject: string; sender: string; body_excerpt: string };
@@ -127,19 +135,19 @@ const emptyField: FieldDraft = {
 const fieldTypes = [
   ["text", "Texte"],
   ["long_text", "Texte long"],
-  ["integer", "Entier"],
-  ["decimal", "Décimal"],
-  ["boolean", "Booléen"],
+  ["integer", "Nombre entier"],
+  ["decimal", "Montant ou nombre"],
+  ["boolean", "Oui / non"],
   ["date", "Date"],
   ["datetime", "Date et heure"],
   ["email", "E-mail"],
   ["phone", "Téléphone"],
   ["iban", "IBAN"],
-  ["registration_number", "Immatriculation"],
+  ["registration_number", "SIREN / SIRET"],
   ["address", "Adresse"],
   ["enum", "Liste"],
   ["document", "Document"],
-  ["json", "JSON"],
+  ["json", "Données structurées"],
 ];
 const defaultResponseTemplates: Record<string, ResponseTemplate> = {
   acknowledgement: {
@@ -168,11 +176,12 @@ export default function CaseTypeDetailPage({
   const { id } = use(params);
   const queryClient = useQueryClient();
   const [fieldDialog, setFieldDialog] = useState(false);
+  const [deleteDialog, setDeleteDialog] = useState(false);
   const [editingId, setEditingId] = useState<string>();
   const [draft, setDraft] = useState<FieldDraft>(emptyField);
   const [rulesText, setRulesText] = useState("{}");
   const [testDialog, setTestDialog] = useState(false);
-  const [testValues, setTestValues] = useState("{}");
+  const [testValues, setTestValues] = useState<Record<string, string>>({});
   const [testEmailFile, setTestEmailFile] = useState<File>();
   const [message, setMessage] = useState<string>();
 
@@ -214,6 +223,13 @@ export default function CaseTypeDetailPage({
       }),
     onSuccess: (item) => window.location.assign(`/case-types/${item.id}`),
   });
+  const removeType = useMutation({
+    mutationFn: (family: boolean) =>
+      apiJson(`/api/v1/case-types/${id}?family=${family}`, {
+        method: "DELETE",
+      }),
+    onSuccess: () => window.location.assign("/case-types"),
+  });
   const duplicate = useMutation({
     mutationFn: () =>
       apiJson<CaseType>(`/api/v1/case-types/${id}/duplicate`, {
@@ -227,10 +243,16 @@ export default function CaseTypeDetailPage({
     mutationFn: async () => {
       const rules = JSON.parse(rulesText) as unknown;
       if (!rules || Array.isArray(rules) || typeof rules !== "object") {
-        throw new Error("Les règles doivent être un objet JSON.");
+        throw new Error(
+          "Les règles de contrôle (Réglages avancés) ne sont pas valides.",
+        );
       }
       if (!draft.label.trim() || !/^[a-z][a-z0-9_]*$/.test(draft.key)) {
-        throw new Error("Renseignez un libellé et une clé technique valide.");
+        throw new Error(
+          draft.label.trim()
+            ? "L’identifiant technique (Réglages avancés) doit commencer par une lettre et ne contenir que des minuscules, des chiffres et « _ »."
+            : "Donnez un nom à l’information.",
+        );
       }
       return apiJson(
         editingId
@@ -251,32 +273,34 @@ export default function CaseTypeDetailPage({
   });
   const optimize = useMutation({
     mutationFn: () =>
-      apiJson<{ proposal?: string }>("/api/v1/fields/optimize-description", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          description: draft.description,
-          label: draft.label,
-          field_type: draft.field_type,
-        }),
-      }),
+      apiJson<{ proposal?: string; engine?: string }>(
+        "/api/v1/fields/optimize-description",
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            description: draft.description,
+            label: draft.label,
+            field_type: draft.field_type,
+          }),
+        },
+      ),
     onSuccess: (result) =>
       setDraft((current) => ({
         ...current,
         ai_optimized_description: result.proposal || current.description,
       })),
   });
+  const activeFields = (fields.data ?? []).filter(
+    (field) => field.is_active ?? true,
+  );
   const testConfiguration = useMutation({
-    mutationFn: () => {
-      const values = JSON.parse(testValues) as unknown;
-      if (!values || Array.isArray(values) || typeof values !== "object")
-        throw new Error("Les valeurs doivent former un objet JSON.");
-      return apiJson<ConfigurationResult>(`/api/v1/case-types/${id}/test`, {
+    mutationFn: () =>
+      apiJson<ConfigurationResult>(`/api/v1/case-types/${id}/test`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ values }),
-      });
-    },
+        body: JSON.stringify({ values: testValues }),
+      }),
   });
   const testEmail = useMutation({
     mutationFn: () => {
@@ -388,6 +412,17 @@ export default function CaseTypeDetailPage({
             <Badge variant={editable ? "secondary" : "success"}>
               {editable ? "Brouillon" : "Publié"}
             </Badge>
+            <Button
+              variant="outline"
+              aria-label="Supprimer ce type de dossier"
+              onClick={() => {
+                removeType.reset();
+                setDeleteDialog(true);
+              }}
+            >
+              <Trash2 data-icon="inline-start" />
+              Supprimer
+            </Button>
             <Button
               variant="outline"
               disabled={duplicate.isPending}
@@ -580,15 +615,53 @@ export default function CaseTypeDetailPage({
         </CardContent>
       </Card>
 
+      <Dialog open={deleteDialog} onOpenChange={setDeleteDialog}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Supprimer « {current.name} » ?</DialogTitle>
+            <DialogDescription>
+              La suppression est définitive. Un type qui a déjà servi à des
+              dossiers, ou qui est rattaché à une boîte e-mail, ne peut pas être
+              supprimé.
+            </DialogDescription>
+          </DialogHeader>
+          {removeType.error && (
+            <Alert variant="destructive">
+              <AlertDescription>{removeType.error.message}</AlertDescription>
+            </Alert>
+          )}
+          <DialogFooter>
+            {editable && (versions.data?.length ?? 0) > 1 && (
+              <Button
+                variant="outline"
+                disabled={removeType.isPending}
+                onClick={() => removeType.mutate(false)}
+              >
+                Ce brouillon seulement
+              </Button>
+            )}
+            <Button
+              variant="destructive"
+              disabled={removeType.isPending}
+              onClick={() => removeType.mutate(true)}
+            >
+              {(versions.data?.length ?? 0) > 1
+                ? `Le type et ses ${versions.data?.length} versions`
+                : "Supprimer définitivement"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       <Dialog open={fieldDialog} onOpenChange={setFieldDialog}>
-        <DialogContent>
+        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-xl">
           <DialogHeader>
             <DialogTitle>
               {editingId ? "Modifier le champ" : "Ajouter un champ"}
             </DialogTitle>
             <DialogDescription>
-              La clé technique sera utilisée dans l’API et dans les templates
-              Office.
+              Dites à MailPilot ce qu’il doit retrouver dans les e-mails et
+              leurs pièces jointes.
             </DialogDescription>
           </DialogHeader>
           {saveField.error && (
@@ -596,141 +669,27 @@ export default function CaseTypeDetailPage({
               <AlertDescription>{saveField.error.message}</AlertDescription>
             </Alert>
           )}
-          <div className="grid gap-4 sm:grid-cols-2">
-            <FormField label="Libellé">
-              <Input
-                aria-label="Libellé"
-                value={draft.label}
-                onChange={(event) =>
-                  setDraft({ ...draft, label: event.target.value })
-                }
-              />
-            </FormField>
-            <FormField label="Clé technique">
-              <Input
-                aria-label="Clé technique"
-                value={draft.key}
-                placeholder="company_name"
-                onChange={(event) =>
-                  setDraft({ ...draft, key: event.target.value })
-                }
-              />
-            </FormField>
-            <div className="space-y-2 sm:col-span-2">
-              <Label>Description métier</Label>
-              <Textarea
-                aria-label="Description métier"
-                value={draft.description}
-                onChange={(event) =>
-                  setDraft({ ...draft, description: event.target.value })
-                }
-              />
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={!draft.description.trim() || optimize.isPending}
-                onClick={() => optimize.mutate()}
-              >
-                <Sparkles className="size-4" />
-                {optimize.isPending ? "Optimisation…" : "Proposer avec Mistral"}
-              </Button>
-            </div>
-            {draft.ai_optimized_description && (
-              <div className="space-y-2 rounded-xl border bg-primary/5 p-4 sm:col-span-2">
-                <Label>
-                  Description optimisée — modifiable avant enregistrement
-                </Label>
-                <Textarea
-                  value={draft.ai_optimized_description}
-                  onChange={(event) =>
-                    setDraft({
-                      ...draft,
-                      ai_optimized_description: event.target.value,
-                    })
-                  }
-                />
-              </div>
-            )}
-            <FormField label="Type">
-              <NativeSelect
-                aria-label="Type de champ"
-                value={draft.field_type}
-                onChange={(event) =>
-                  setDraft({ ...draft, field_type: event.target.value })
-                }
-              >
-                {fieldTypes.map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </NativeSelect>
-            </FormField>
-            <FormField label="Sources acceptées">
-              <Input
-                aria-label="Sources acceptées"
-                value={draft.accepted_sources.join(", ")}
-                onChange={(event) =>
-                  setDraft({
-                    ...draft,
-                    accepted_sources: event.target.value
-                      .split(",")
-                      .map((value) => value.trim())
-                      .filter(Boolean),
-                  })
-                }
-              />
-            </FormField>
-            <FormField label="Types de documents autorisés">
-              <Input
-                aria-label="Types de documents autorisés"
-                placeholder="bank_details, registration_proof"
-                value={draft.allowed_document_types.join(", ")}
-                onChange={(event) =>
-                  setDraft({
-                    ...draft,
-                    allowed_document_types: event.target.value
-                      .split(",")
-                      .map((value) => value.trim())
-                      .filter(Boolean),
-                  })
-                }
-              />
-            </FormField>
-            <div className="space-y-2 sm:col-span-2">
-              <Label>Règles JSON</Label>
-              <Textarea
-                aria-label="Règles JSON"
-                className="min-h-36 font-mono text-xs"
-                value={rulesText}
-                spellCheck={false}
-                onChange={(event) => setRulesText(event.target.value)}
-              />
-            </div>
-            <label className="flex items-center gap-3 text-sm sm:col-span-2">
-              <input
-                type="checkbox"
-                className="size-4 accent-primary"
-                checked={draft.required}
-                onChange={(event) =>
-                  setDraft({ ...draft, required: event.target.checked })
-                }
-              />
-              Ce champ est obligatoire
-            </label>
-            <label className="flex items-center gap-3 text-sm sm:col-span-2">
-              <input
-                type="checkbox"
-                className="size-4 accent-primary"
-                checked={draft.is_active}
-                onChange={(event) =>
-                  setDraft({ ...draft, is_active: event.target.checked })
-                }
-              />
-              Champ actif dans cette version
-            </label>
-          </div>
+          <FieldForm
+            key={editingId ?? "new"}
+            draft={draft}
+            setDraft={setDraft}
+            rulesText={rulesText}
+            setRulesText={setRulesText}
+            editing={Boolean(editingId)}
+            takenKeys={(fields.data ?? []).map((item) => item.key)}
+            improving={optimize.isPending}
+            onImprove={() => optimize.mutate()}
+          />
+          {optimize.error && (
+            <Alert>
+              <AlertDescription>{optimize.error.message}</AlertDescription>
+            </Alert>
+          )}
+          {optimize.data?.engine && (
+            <p className="text-xs text-muted-foreground">
+              Reformulé par {optimize.data.engine}.
+            </p>
+          )}
           <DialogFooter>
             <Button
               disabled={saveField.isPending}
@@ -744,12 +703,13 @@ export default function CaseTypeDetailPage({
       </Dialog>
 
       <Dialog open={testDialog} onOpenChange={setTestDialog}>
-        <DialogContent className="max-h-[90vh] max-w-4xl overflow-y-auto">
+        <DialogContent className="max-h-[90vh] sm:max-w-4xl overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Tester la configuration</DialogTitle>
             <DialogDescription>
-              Analysez un véritable e-mail avec ses pièces jointes ou vérifiez
-              rapidement des valeurs JSON. Aucun dossier ne sera créé.
+              Essayez votre configuration sur un vrai e-mail, ou tapez quelques
+              valeurs pour voir comment elles seraient contrôlées. Aucun dossier
+              n’est créé.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 rounded-xl border bg-muted/20 p-4">
@@ -789,16 +749,39 @@ export default function CaseTypeDetailPage({
                 documentaire.
               </p>
             </div>
-            <div className="space-y-2">
-              <Label>Valeurs JSON</Label>
-              <Textarea
-                aria-label="Valeurs JSON"
-                className="min-h-40 font-mono text-xs"
-                value={testValues}
-                spellCheck={false}
-                onChange={(event) => setTestValues(event.target.value)}
-              />
-            </div>
+            {activeFields.length ? (
+              <div className="grid gap-3 sm:grid-cols-2">
+                {activeFields.map((field) => (
+                  <div key={field.key} className="flex flex-col gap-1.5">
+                    <Label htmlFor={`test-${field.key}`}>
+                      {field.label}
+                      {field.required && (
+                        <span className="text-muted-foreground">
+                          {" "}
+                          · indispensable
+                        </span>
+                      )}
+                    </Label>
+                    <Input
+                      id={`test-${field.key}`}
+                      aria-label={`Valeur de test : ${field.label}`}
+                      placeholder="Laissez vide pour simuler une information absente"
+                      value={testValues[field.key] ?? ""}
+                      onChange={(event) =>
+                        setTestValues({
+                          ...testValues,
+                          [field.key]: event.target.value,
+                        })
+                      }
+                    />
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                Ajoutez d’abord un champ à ce type de dossier.
+              </p>
+            )}
           </div>
           {testConfiguration.error && (
             <Alert variant="destructive">
@@ -810,14 +793,45 @@ export default function CaseTypeDetailPage({
           {testConfiguration.data && (
             <Alert>
               <AlertTitle>
-                {testConfiguration.data.valid === false
+                {!testConfiguration.data.valid_configuration
                   ? "Configuration à corriger"
-                  : "Test terminé"}
+                  : testConfiguration.data.would_publish
+                    ? "Tout est conforme"
+                    : "Un dossier avec ces valeurs serait arrêté"}
               </AlertTitle>
               <AlertDescription>
-                <pre className="mt-2 overflow-auto whitespace-pre-wrap text-xs">
-                  {JSON.stringify(testConfiguration.data, null, 2)}
-                </pre>
+                <ul className="mt-2 flex flex-col gap-2">
+                  {testConfiguration.data.configuration_errors.map(
+                    (item, index) => (
+                      <li key={`error-${index}`} className="text-destructive">
+                        {item}
+                      </li>
+                    ),
+                  )}
+                  {testConfiguration.data.outcomes.map((item, index) => (
+                    <li
+                      key={`${item.key}-${index}`}
+                      className="flex flex-wrap items-center gap-2"
+                    >
+                      <Badge variant={validationLabel(item.result).tone}>
+                        {validationLabel(item.result).label}
+                      </Badge>
+                      <span className="font-medium">
+                        {item.key
+                          .split(":")
+                          .map(
+                            (key) =>
+                              fields.data?.find((field) => field.key === key)
+                                ?.label ?? key,
+                          )
+                          .join(" et ")}
+                      </span>
+                      <span className="text-muted-foreground">
+                        {item.message}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
               </AlertDescription>
             </Alert>
           )}
@@ -954,30 +968,21 @@ function GeneralInformation({
     ...defaultResponseTemplates,
     ...(current.response_templates || {}),
   });
-  const [decisionRules, setDecisionRules] = useState(
-    JSON.stringify(current.decision_rules || {}, null, 2),
+  const [decisionRules, setDecisionRules] = useState<DecisionRulesValue>(
+    current.decision_rules || {},
   );
   const save = useMutation({
-    mutationFn: () => {
-      const parsedRules = JSON.parse(decisionRules) as unknown;
-      if (
-        !parsedRules ||
-        Array.isArray(parsedRules) ||
-        typeof parsedRules !== "object"
-      ) {
-        throw new Error("Les règles de décision doivent former un objet JSON.");
-      }
-      return apiJson(`/api/v1/case-types/${current.id}`, {
+    mutationFn: () =>
+      apiJson(`/api/v1/case-types/${current.id}`, {
         method: "PATCH",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           name,
           description,
           response_templates: responseTemplates,
-          decision_rules: parsedRules,
+          decision_rules: decisionRules,
         }),
-      });
-    },
+      }),
     onSuccess: onSaved,
   });
   const updateTemplate = (
@@ -1029,11 +1034,9 @@ function GeneralInformation({
         <CardHeader>
           <CardTitle>Réponses automatiques</CardTitle>
           <CardDescription>
-            Ces messages sont versionnés avec le type de dossier. Variables
-            autorisées : <code>{"{{reference}}"}</code>,{" "}
-            <code>{"{{missing_fields}}"}</code>, <code>{"{{comment}}"}</code>,{" "}
-            <code>{"{{sender_email}}"}</code> et <code>{"{{case_title}}"}</code>
-            .
+            Les messages que MailPilot envoie tout seul au correspondant. Les
+            blocs de couleur sont remplacés par les vraies valeurs du dossier au
+            moment de l’envoi.
           </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4 lg:grid-cols-2">
@@ -1043,27 +1046,14 @@ function GeneralInformation({
               className="space-y-3 rounded-xl border bg-muted/20 p-4"
             >
               <h3 className="font-medium">{labels[kind] || kind}</h3>
-              <FormField label="Objet">
-                <Input
-                  aria-label={`Objet ${labels[kind] || kind}`}
-                  disabled={!editable}
-                  value={template.subject}
-                  onChange={(event) =>
-                    updateTemplate(kind, "subject", event.target.value)
-                  }
-                />
-              </FormField>
-              <FormField label="Corps">
-                <Textarea
-                  aria-label={`Corps ${labels[kind] || kind}`}
-                  className="min-h-36"
-                  disabled={!editable}
-                  value={template.body}
-                  onChange={(event) =>
-                    updateTemplate(kind, "body", event.target.value)
-                  }
-                />
-              </FormField>
+              <TemplateEditor
+                id={`reply-${kind}`}
+                name={labels[kind] || kind}
+                subject={template.subject}
+                body={template.body}
+                disabled={!editable}
+                onChange={(key, value) => updateTemplate(kind, key, value)}
+              />
             </div>
           ))}
         </CardContent>
@@ -1072,17 +1062,15 @@ function GeneralInformation({
         <CardHeader>
           <CardTitle>Règles de décision</CardTitle>
           <CardDescription>
-            Configuration JSON versionnée utilisée par les prochaines exécutions
-            du pipeline.
+            Ce que MailPilot décide tout seul une fois les informations
+            relevées. S’applique aux prochains dossiers.
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <Textarea
-            aria-label="Règles de décision JSON"
-            className="min-h-40 font-mono text-xs"
-            disabled={!editable}
+          <DecisionRules
             value={decisionRules}
-            onChange={(event) => setDecisionRules(event.target.value)}
+            onChange={setDecisionRules}
+            disabled={!editable}
           />
         </CardContent>
       </Card>

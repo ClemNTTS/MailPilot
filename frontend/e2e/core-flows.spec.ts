@@ -51,8 +51,8 @@ test("all application routes render without client errors", async ({
   const routes = [
     ["/dashboard", "Tableau de bord"],
     ["/cases", "Tous les dossiers"],
-    ["/reviews", "File de revue"],
-    ["/exceptions", "Centre des exceptions"],
+    ["/reviews", "Dossiers à valider"],
+    ["/exceptions", "Incidents à traiter"],
     ["/sandbox", "Sandbox de traitement"],
     ["/case-types", "Types de dossier"],
     ["/catalog", "Catalogue de types de dossiers"],
@@ -150,11 +150,14 @@ test("case type can be created, configured and tested", async ({ page }) => {
   await page
     .getByLabel("Objet Dossier incomplet")
     .fill("[{{reference}}] Documents requis");
+  // Plain controls for the common rules; the full JSON stays behind "Réglages avancés".
   await page
-    .getByLabel("Règles de décision JSON")
-    .fill(
-      '{"minimum_completeness":90,"rule_outcomes":{"rib_holder_company_match":"human_review"}}',
-    );
+    .getByLabel("Part des informations indispensables requise")
+    .fill("90");
+  await page
+    .getByLabel("Urgence : Quelqu’un doit vérifier le dossier")
+    .selectOption("medium");
+  await expect(page.getByLabel("Règles de décision JSON")).toBeHidden();
   await Promise.all([
     page.waitForResponse(
       (response) =>
@@ -167,33 +170,40 @@ test("case type can be created, configured and tested", async ({ page }) => {
       .click(),
   ]);
   await page.reload();
-  await expect(page.getByLabel("Objet Dossier incomplet")).toHaveValue(
-    "[{{reference}}] Documents requis",
+  // The stored {{reference}} comes back as a block the user can move.
+  await expect(page.getByLabel("Objet Dossier incomplet")).toHaveText(
+    "[N° de dossier] Documents requis",
   );
-  await expect(page.getByLabel("Règles de décision JSON")).toHaveValue(
-    /"minimum_completeness": 90/,
-  );
+  await expect(
+    page.getByLabel("Part des informations indispensables requise"),
+  ).toHaveValue("90");
+  await expect(
+    page.getByLabel("Urgence : Quelqu’un doit vérifier le dossier"),
+  ).toHaveValue("medium");
 
   await page.getByRole("button", { name: "Ajouter un champ" }).click();
   await page.getByLabel("Libellé").fill("Raison sociale");
-  await page.getByLabel("Clé technique").fill("company_name");
   await page
     .getByLabel("Description métier")
     .fill(
       "Nom officiel de la société tel qu’il apparaît sur les documents légaux.",
     );
-  await page
-    .getByRole("checkbox", { name: "Ce champ est obligatoire" })
-    .check();
+  await page.getByRole("switch", { name: "Ce champ est obligatoire" }).click();
+  // The identifier is derived from the name: nobody has to type it.
+  await page.getByRole("dialog").getByText("Réglages avancés").click();
+  await expect(page.getByLabel("Clé technique")).toHaveValue("raison_sociale");
   await page.getByRole("button", { name: "Enregistrer le champ" }).click();
   await expect(page.getByText("Champ ajouté.")).toBeVisible();
 
   await page.getByRole("button", { name: "Tester" }).click();
-  await page.getByLabel("Valeurs JSON").fill('{"company_name":"Recette SA"}');
+  await page.getByLabel("Valeur de test : Raison sociale").fill("Recette SA");
   await page.getByRole("button", { name: "Exécuter le test" }).click();
-  await expect(
-    page.getByRole("heading", { name: "Test terminé" }),
-  ).toBeVisible();
+  const outcome = page.getByRole("dialog").getByRole("alert");
+  await expect(outcome).toContainText("Tout est conforme");
+  // The verdict is spelled out per information, under its name, not as raw data.
+  await expect(outcome.getByRole("listitem")).toContainText([
+    /Conforme\s*Raison sociale/,
+  ]);
   await page
     .getByRole("dialog")
     .getByRole("button", { name: "Fermer" })
@@ -431,7 +441,7 @@ test("sandbox explains a simulated pipeline without production effects", async (
   await expect(page.getByText("Aucun", { exact: true })).toBeVisible();
   await expect(
     page.getByRole("heading", {
-      name: "Exécution simulée — aucun appel Mistral",
+      name: "Exécution simulée — aucun appel à une IA",
     }),
   ).toBeVisible();
   await expect(page.getByText(/Fournisseur : deterministic/)).toBeVisible();
@@ -458,7 +468,8 @@ test("case search and procedure search remain usable", async ({ page }) => {
     .fill("titulaire du RIB différent de la raison sociale");
   await page.getByRole("button", { name: "Rechercher" }).click();
   await expect(
-    page.getByText(/Sources pertinentes|Source insuffisante/),
+    // The answer and its status badge can both carry the wording.
+    page.getByText(/Sources pertinentes|Source insuffisante/).first(),
   ).toBeVisible();
   assertNoErrors();
 });

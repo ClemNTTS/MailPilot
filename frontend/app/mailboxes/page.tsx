@@ -624,7 +624,7 @@ export default function MailboxesPage() {
       </Card>
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="max-h-[calc(100dvh-2rem)] max-w-3xl overflow-y-auto">
+        <DialogContent className="max-h-[calc(100dvh-2rem)] sm:max-w-3xl overflow-y-auto">
           <form
             onSubmit={form.handleSubmit((values) => save.mutate(values))}
             className="space-y-5"
@@ -908,7 +908,7 @@ export default function MailboxesPage() {
         open={Boolean(oauthMailbox)}
         onOpenChange={(open) => !open && setOauthMailbox(undefined)}
       >
-        <DialogContent className="max-w-lg">
+        <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>Autoriser la boîte avec OAuth</DialogTitle>
             <DialogDescription>

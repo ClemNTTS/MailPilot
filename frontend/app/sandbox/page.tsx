@@ -237,8 +237,8 @@ export default function SandboxPage() {
               Préparer un essai
             </CardTitle>
             <CardDescription>
-              Utilisez les services simulés pour un résultat reproductible ou
-              Mistral réel lorsque la clé est configurée.
+              Utilisez les services simulés pour un résultat reproductible ou le
+              moteur d’IA réglé dans Paramètres.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -279,7 +279,7 @@ export default function SandboxPage() {
                     {...form.register("service_mode")}
                   >
                     <option value="simulated">Simulés — recommandé</option>
-                    <option value="real">Mistral réel si configuré</option>
+                    <option value="real">Moteur d’IA configuré</option>
                   </NativeSelect>
                 </div>
               </div>
@@ -403,8 +403,8 @@ export default function SandboxPage() {
                   <FlaskConical className="h-4 w-4" />
                   <AlertTitle>
                     {result.service_mode_used === "simulated"
-                      ? "Exécution simulée — aucun appel Mistral"
-                      : `Exécution Mistral réelle — ${
+                      ? "Exécution simulée — aucun appel à une IA"
+                      : `Exécution réelle par l’IA — ${
                           result.execution?.model || "modèle configuré"
                         }`}
                   </AlertTitle>

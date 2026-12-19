@@ -221,7 +221,7 @@ export default function UsersPage() {
         </CardContent>
       </Card>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-w-lg">
+        <DialogContent className="sm:max-w-lg">
           <form
             onSubmit={form.handleSubmit((values) => create.mutate(values))}
             className="space-y-4"

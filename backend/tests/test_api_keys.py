@@ -11,7 +11,8 @@ from app.api.dependencies import bearer_api_key
 from app.api_keys.router import ApiKeyIn, create_key, hash_key, list_keys, revoke_key
 from app.database import Base, get_db, utcnow
 from app.main import app
-from app.users.router import users
+from app.schemas import UserUpdate
+from app.users.router import update_user, users
 
 
 @pytest.fixture
@@ -162,3 +163,28 @@ def test_key_use_is_recorded(client, factory) -> None:
     client.get("/api/v1/cases", headers=auth(key))
     with factory() as db:
         assert db.get(models.ApiKey, key_id).last_used_at is not None
+
+
+def test_the_last_administrator_cannot_lose_the_role(factory) -> None:
+    from fastapi import HTTPException
+
+    with factory() as db:
+        boss = admin(db)
+        with pytest.raises(HTTPException) as refused:
+            update_user(boss.id, UserUpdate(role="reviewer"), boss, db)
+        assert refused.value.detail["code"] == "last_admin_required"
+        assert db.get(models.User, boss.id).role == "admin"
+        # An API key's service account does not count as someone who can administer.
+        create_key(ApiKeyIn(name="ERP", scope="write"), boss, db)
+        with pytest.raises(HTTPException):
+            update_user(boss.id, UserUpdate(role="operator"), boss, db)
+        second = models.User(
+            organization_id=boss.organization_id,
+            email="second@acme.example",
+            full_name="Second",
+            password_hash="x",
+            role="admin",
+        )
+        db.add(second)
+        db.commit()
+        assert update_user(boss.id, UserUpdate(role="reviewer"), boss, db).role == "reviewer"
