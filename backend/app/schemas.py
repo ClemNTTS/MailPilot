@@ -411,6 +411,12 @@ class MailProviderPreset(BaseModel):
     help_url: str | None
     requires_app_password: bool
     oauth_ready: bool
+    oauth_demo: bool = False
+    oauth_provider: str | None = None
+    password_supported: bool = True
+    setup_steps: list[str] = Field(default_factory=list)
+    setup_url: str | None = None
+    notice: str | None = None
     domains: list[str]
 
 

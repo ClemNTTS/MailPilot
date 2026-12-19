@@ -9,7 +9,7 @@ from ..mail import diagnose_connections
 from ..security import cipher
 from ..services import audit
 from ..workers import sync_one_mailbox
-from .providers import detect_provider, list_provider_presets
+from .providers import detect_provider, list_provider_presets, mx_hosts
 
 router = APIRouter(prefix="/api/v1/mailboxes", tags=["mailboxes"])
 
@@ -23,10 +23,12 @@ def list_mail_providers(
 
 @router.get("/providers/detect", response_model=schemas.MailProviderDetection)
 def detect_mail_provider(
-    email: str,
+    email: str | None = None,
+    domain: str | None = None,
     _: models.User = Depends(allow("admin")),
 ) -> dict:
-    return detect_provider(email)
+    # The assistant sends the domain alone: the address itself has no place in a URL.
+    return detect_provider(domain or email or "", mx_lookup=mx_hosts)
 
 
 @router.get("", response_model=schemas.MailboxPage)
@@ -56,8 +58,10 @@ def create_mailbox(
         "outlook",
         "microsoft365",
     }
-    if body.provider != "mailpit" and not body.password and not (
-        oauth_capable and body.auth_mode == "oauth"
+    if (
+        body.provider != "mailpit"
+        and not body.password
+        and not (oauth_capable and body.auth_mode == "oauth")
     ):
         error(
             "mailbox_password_required",

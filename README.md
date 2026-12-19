@@ -132,35 +132,22 @@ docker compose --profile security up --build
 
 ## Configuration d’une boîte IMAP/SMTP
 
-Dans **Boîtes e-mail**, cliquez sur **Connecter une boîte**. L’assistant propose des
-préconfigurations pour Gmail, Google Workspace, Outlook.com, Microsoft 365,
-OVHcloud, Infomaniak, IONOS et Mailpit. Saisir l’adresse e-mail suffit à détecter
-automatiquement les fournisseurs connus ; **Serveur personnalisé** reste disponible
-pour tout autre hébergeur. Les boîtes créées avant cette évolution restent modifiables.
+Dans **Boîtes e-mail**, cliquez sur **Connecter une boîte** et saisissez l’adresse.
+MailPilot reconnaît le service — pour une adresse d’entreprise, d’après les serveurs de
+messagerie du domaine — et remplit les réglages. L’assistant indique alors, étape par
+étape, ce qu’il faut pour ce service (par exemple un mot de passe d’application Google,
+avec le lien direct), puis teste la réception et l’envoi dès l’enregistrement.
 
-Vérifiez ensuite :
-
-- adresse et nom d’affichage ;
-- hôte et port IMAP ;
-- hôte et port SMTP ;
-- sécurité SMTP : détection automatique, SSL/TLS 465, STARTTLS 587 ou mode local Mailpit ;
-- identifiant et mot de passe ou mot de passe d’application ;
-- type de dossier publié ;
-- activation éventuelle des réponses automatiques.
-
-Chaque fournisseur affiche une aide adaptée et un lien vers sa documentation
-officielle. Gmail et Google Workspace demandent généralement un mot de passe
-d’application lorsque la validation en deux étapes est active. Microsoft peut
-refuser l’authentification IMAP/SMTP classique selon la politique de l’organisation ;
-l’assistant le signale et permet alors de choisir directement OAuth, sans migration
-des boîtes IMAP/SMTP déjà enregistrées.
+Les serveurs, ports et options restent modifiables sous **Réglages avancés** ;
+**Autre service** couvre tout hébergeur IMAP/SMTP. Le détail par service est dans
+[docs/installation.md](docs/installation.md#connecter-une-boîte-e-mail).
 
 ## OAuth Gmail et Microsoft 365
 
-Dans **Boîtes e-mail**, choisissez Gmail, Google Workspace, Outlook ou
-Microsoft 365, puis la méthode **OAuth sécurisé**. Après l’enregistrement,
-MailPilot ouvre le consentement officiel du fournisseur et ne demande aucun mot
-de passe.
+La connexion sans mot de passe n’est proposée dans **Boîtes e-mail** que si les
+identifiants ci-dessous sont renseignés ; sinon l’assistant guide vers le mot de passe
+d’application. Après l’enregistrement, MailPilot ouvre le consentement officiel du
+fournisseur.
 
 Configuration développeur :
 

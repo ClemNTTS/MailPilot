@@ -128,6 +128,38 @@ Changer de moteur relance l’indexation des procédures, car les vecteurs de de
 ne sont pas comparables. Avec OpenRouter ou une adresse libre, la recherche dans les
 procédures se fait sur les mots, sans vecteurs.
 
+## Connecter une boîte e-mail
+
+Dans **Boîtes e-mail > Connecter une boîte**, saisir l’adresse suffit : MailPilot
+reconnaît le service (y compris pour une adresse d’entreprise, d’après les serveurs de
+messagerie du domaine), remplit les réglages et teste la connexion à l’enregistrement.
+
+| Service | Ce qu’il faut |
+|---|---|
+| Gmail, Google Workspace | validation en deux étapes, puis un mot de passe d’application (lien direct dans l’assistant) |
+| OVHcloud, Infomaniak, IONOS, Gandi, Orange, Free, La Poste | le mot de passe de la boîte |
+| Zoho, Yahoo, iCloud | un mot de passe d’application |
+| Outlook.com, Microsoft 365 | la connexion Microsoft ci-dessous : Microsoft refuse le plus souvent le mot de passe |
+| Autre | l’adresse des serveurs IMAP et SMTP, fournie par l’hébergeur |
+
+Seuls Gmail et le serveur local de démonstration ont été vérifiés de bout en bout ; les
+autres préréglages reprennent les réglages publiés par chaque service.
+
+### Connexion Google et Microsoft (facultatif)
+
+La connexion « sans mot de passe » passe par un compte développeur que chaque
+installation doit créer : MailPilot ne peut pas en embarquer un. Tant que les variables
+ci-dessous sont vides, l’assistant ne la propose pas.
+
+1. Google : dans Google Cloud, créer un projet, activer l’API Gmail, configurer l’écran
+   de consentement et créer un identifiant « application Web ». Microsoft : dans
+   Microsoft Entra, enregistrer une application avec les permissions IMAP et SMTP.
+2. Y déclarer l’adresse de retour, par exemple
+   `http://localhost:3000/api/v1/oauth/gmail/callback` (ou `/microsoft/callback`).
+3. Renseigner dans `.env` `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` et
+   `GOOGLE_OAUTH_REDIRECT_URI` (ou les équivalents `MICROSOFT_OAUTH_*`), puis
+   `docker compose up -d`.
+
 ## HTTPS
 
 Le mode production réserve les cookies de session à HTTPS. Les navigateurs font une
@@ -270,6 +302,9 @@ docker compose down -v     # supprime aussi les données et les secrets
 ```
 
 ## Limites
+
+- **Boîtes Microsoft** : sans la connexion Microsoft ci-dessus, une boîte Outlook.com ou
+  Microsoft 365 ne se connecte généralement pas.
 
 - une seule machine : pas de haute disponibilité ni de répartition de charge ;
 - HTTPS intégré pour un domaine public seulement, pas pour un certificat d’entreprise ;

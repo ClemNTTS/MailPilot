@@ -6,6 +6,8 @@ import smtplib
 import ssl
 import hashlib
 import time
+import calendar
+from datetime import datetime, timedelta
 from email.header import decode_header, make_header
 from email.message import EmailMessage as SMTPMessage
 from email.utils import getaddresses, make_msgid, parseaddr
@@ -107,6 +109,79 @@ def _automatic(message: email.message.Message, mailbox: models.Mailbox) -> bool:
         or sender.startswith(("no-reply", "noreply"))
         or sender == mailbox.email_address.lower()
     )
+
+
+def _bounce(message: email.message.Message) -> bool:
+    """A mail server reporting that one of our messages could not be delivered."""
+    sender = parseaddr(message.get("From", ""))[1].lower()
+    report = (
+        message.get_content_type() == "multipart/report"
+        and str(message.get_param("report-type", "")).lower() == "delivery-status"
+    )
+    return (
+        report
+        or bool(message.get("X-Failed-Recipients"))
+        or sender.split("@")[0] in {"mailer-daemon", "postmaster"}
+    )
+
+
+def _has_document(message: email.message.Message) -> bool:
+    return any(part.get_filename() for part in message.walk())
+
+
+def _related_ids(message: email.message.Message) -> list[str]:
+    values = [message.get("In-Reply-To", ""), *message.get("References", "").split()]
+    return [value.strip() for value in values if value.strip()]
+
+
+def _record_bounce(db: Session, mailbox: models.Mailbox, message: email.message.Message) -> None:
+    """Mark the message that bounced as not delivered: the incident centre then shows it
+    on its case. A bounce is never a reply, so it opens nothing and re-analyses nothing."""
+    ids = _related_ids(message)
+    sent = (
+        db.scalar(
+            select(models.EmailMessage)
+            .join(models.Case, models.Case.id == models.EmailMessage.case_id)
+            .where(
+                models.Case.organization_id == mailbox.organization_id,
+                models.EmailMessage.direction == "outbound",
+                models.EmailMessage.internet_message_id.in_(ids),
+            )
+        )
+        if ids
+        else None
+    )
+    if not sent:
+        return
+    recipient = message.get("X-Failed-Recipients") or ", ".join(sent.recipients or [])
+    sent.send_status = "failed"
+    sent.send_error = f"Message non remis à {recipient} : adresse introuvable ou refusée."
+    audit(
+        db,
+        mailbox.organization_id,
+        "email_bounced",
+        "email",
+        sent.id,
+        "Réponse non remise au correspondant",
+        case_id=sent.case_id,
+        after={"recipient": recipient},
+    )
+
+
+def ignored_reason(message: email.message.Message, mailbox: models.Mailbox) -> str | None:
+    """Why an incoming message must not become, or reopen, a case; None when it may.
+
+    An automatic sender that attaches a document is kept: invoices often come from an
+    accounting tool. MailPilot still never answers it."""
+    if _bounce(message):
+        return "bounce"
+    if parseaddr(message.get("From", ""))[1].lower() == mailbox.email_address.lower():
+        return "own_message"
+    if message.get("Auto-Submitted", "no").lower() == "auto-replied":
+        return "automatic_reply"
+    if _automatic(message, mailbox) and not _has_document(message):
+        return "notification"
+    return None
 
 
 DEFAULT_RESPONSE_TEMPLATES = {
@@ -318,6 +393,21 @@ def ingest_raw_message(
     if duplicate:
         return db.get(models.Case, duplicate.case_id), False
 
+    reason = ignored_reason(msg, mailbox)
+    if reason:
+        if reason == "bounce":
+            _record_bounce(db, mailbox, msg)
+        audit(
+            db,
+            mailbox.organization_id,
+            "email_ignored",
+            "mailbox",
+            mailbox.id,
+            "E-mail automatique écarté, sans dossier",
+            after={"reason": reason, "subject": _header(msg.get("Subject"))[:200]},
+        )
+        return None, False
+
     sender_name, sender = parseaddr(msg.get("From", ""))
     subject = _header(msg.get("Subject"), "(sans objet)")
     case = find_case_for_email(
@@ -480,6 +570,26 @@ def ingest_raw_message(
     return case, True
 
 
+MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
+
+
+def first_sync_criteria(connected: datetime) -> str:
+    """IMAP only filters by day: take from the day before, the exact time is checked on
+    each message (the server's day may not be the UTC one)."""
+    day = connected - timedelta(days=1)
+    return f"SINCE {day.day:02d}-{MONTHS[day.month - 1]}-{day.year}"
+
+
+def received_before(payload: list[Any], moment: float) -> bool:
+    """Whether the server received this fetched message before ``moment`` (epoch)."""
+    for item in payload:
+        head = item[0] if isinstance(item, tuple) else item
+        parsed = imaplib.Internaldate2tuple(head) if isinstance(head, bytes) else None
+        if parsed:
+            return time.mktime(parsed) < moment
+    return False
+
+
 def sync_mailbox(mailbox_id: str) -> int:
     db = SessionLocal()
     mailbox = db.get(models.Mailbox, mailbox_id)
@@ -490,13 +600,30 @@ def sync_mailbox(mailbox_id: str) -> int:
     processed = 0
     processed_case_ids: set[str] = set()
     try:
+        if not mailbox.case_type_id:
+            # Reading now would drop every message: there is no kind of case to open.
+            # They stay in the mailbox and are read once a type is chosen.
+            mailbox.last_sync_message_count = 0
+            mailbox.last_sync_error = (
+                "Aucun type de dossier n’est associé à cette boîte : les e-mails ne sont "
+                "pas relevés."
+            )
+            db.commit()
+            return 0
+        # MailPilot works from the day a mailbox is connected. Reading its past would
+        # open a case, and send an answer, for every old message it holds.
+        connected_at = calendar.timegm(mailbox.created_at.timetuple())
         if mailbox.auth_mode == "oauth":
             from .oauth.providers import provider_for
             from .oauth.service import access_token
 
             token, connection = access_token(db, mailbox.id)
             provider = provider_for(connection.provider, deterministic=connection.is_simulated)
-            cursor = str(int(mailbox.last_sync_at.timestamp())) if mailbox.last_sync_at else None
+            cursor = str(
+                calendar.timegm(mailbox.last_sync_at.timetuple())
+                if mailbox.last_sync_at
+                else connected_at
+            )
             for oauth_raw in provider.messages(token, cursor, mailbox.sync_batch_size):
                 case, created = ingest_raw_message(db, mailbox, oauth_raw)
                 if created and case:
@@ -513,15 +640,23 @@ def sync_mailbox(mailbox_id: str) -> int:
             status, _ = client.select(mailbox.imap_folder)
             if status != "OK":
                 raise RuntimeError(f"Dossier IMAP inaccessible : {mailbox.imap_folder}")
+            first = not mailbox.last_uid_processed
             criteria = (
-                f"UID {mailbox.last_uid_processed + 1}:*" if mailbox.last_uid_processed else "ALL"
+                first_sync_criteria(mailbox.created_at)
+                if first
+                else f"UID {(mailbox.last_uid_processed or 0) + 1}:*"
             )
             _, data = client.uid("search", cast(Any, None), criteria)
             for raw_uid in data[0].split()[: mailbox.sync_batch_size]:
                 uid = int(raw_uid)
-                _, payload = client.uid("fetch", raw_uid, "(RFC822)")
+                if uid <= (mailbox.last_uid_processed or 0):
+                    continue  # "N:*" always returns the last message, even an old one
+                _, payload = client.uid("fetch", raw_uid, "(INTERNALDATE RFC822)")
                 raw = next((x[1] for x in payload if isinstance(x, tuple)), None)
                 if not raw:
+                    continue
+                if first and received_before(payload, connected_at):
+                    mailbox.last_uid_processed = uid
                     continue
                 case, created = ingest_raw_message(db, mailbox, raw, provider_uid=uid)
                 mailbox.last_uid_processed = uid
