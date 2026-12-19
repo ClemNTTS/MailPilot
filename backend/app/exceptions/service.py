@@ -59,6 +59,12 @@ RECOMMENDATIONS: dict[str, list[str]] = {
 }
 
 
+STALE_RESOLUTION = (
+    "Résolu automatiquement : le contrôle à l’origine de cet incident n’est plus en alerte "
+    "depuis la dernière analyse du dossier."
+)
+
+
 def upsert_exception(
     db: Session,
     *,
@@ -134,6 +140,7 @@ def refresh_organization(db: Session, organization_id: str) -> int:
             select(models.Case).where(models.Case.organization_id == organization_id)
         ).all()
     }
+    alerting: set[str] = set()
     for validation in db.scalars(
         select(models.ValidationResult).where(
             models.ValidationResult.case_id.in_(list(cases) or [""])
@@ -141,6 +148,7 @@ def refresh_organization(db: Session, organization_id: str) -> int:
     ).all():
         if validation.result == "pass":
             continue
+        alerting.add(f"validation:{validation.id}")
         kind = _validation_type(validation)
         upsert_exception(
             db,
@@ -159,6 +167,22 @@ def refresh_organization(db: Session, organization_id: str) -> int:
             pipeline_step="validation",
             priority=("urgent" if validation.result == "blocked" else "normal"),
         )
+    # Each analysis replaces the controls of a case. An incident raised by a control that
+    # is gone, or that now passes, would stay open on a case that has nothing left to fix.
+    for stale in db.scalars(
+        select(models.OperationalException).where(
+            models.OperationalException.organization_id == organization_id,
+            models.OperationalException.source_key.like("validation:%"),
+            models.OperationalException.status != "resolved",
+        )
+    ).all():
+        if stale.source_key in alerting:
+            continue
+        stale.status = "resolved"
+        stale.resolution = STALE_RESOLUTION
+        stale.resolved_at = utcnow()
+        stale.locked_by = None
+        stale.locked_at = None
     for attachment in db.scalars(
         select(models.Attachment).where(
             models.Attachment.case_id.in_(list(cases) or [""]),

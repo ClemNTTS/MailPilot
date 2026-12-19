@@ -6,6 +6,9 @@
 // Optional: MAILPILOT_URL (default http://localhost:3000), MAILPILOT_EMAIL.
 // Writes PNG files and walkthrough.webm to docs/media; see docs/media/README.md for the
 // ffmpeg commands that turn the recording into the GIF and MP4 used by the README.
+//
+// The script adds one disabled connector if the installation has none, and creates then
+// deletes a draft case type to show the "add a field" form. Nothing else is changed.
 import { chromium } from "@playwright/test";
 import { mkdir, rename, rm } from "node:fs/promises";
 import path from "node:path";
@@ -38,21 +41,69 @@ async function settle(page, ms = 900) {
   await page.waitForTimeout(ms);
 }
 
+async function api(page, method, url, data) {
+  const cookies = await page.context().cookies();
+  const csrf = cookies.find((cookie) => cookie.name === "csrf_token")?.value;
+  const response = await page.request.fetch(`${base}/api/v1${url}`, {
+    method,
+    data,
+    headers: csrf ? { "x-csrf-token": csrf } : {},
+  });
+  if (!response.ok())
+    throw new Error(`${method} ${url} : ${response.status()}`);
+  return response.status() === 204 ? null : response.json().catch(() => null);
+}
+
 async function reviewCase(page) {
-  const response = await page.request.get(`${base}/api/v1/cases?page_size=50`);
-  const { items } = await response.json();
+  const { items } = await api(page, "GET", "/cases?page_size=50");
   let pick = items[0];
   // Prefer the case that shows the most: a human review backed by a cited procedure.
   for (const item of items.filter((entry) => entry.status === "human_review")) {
-    const detail = await (
-      await page.request.get(`${base}/api/v1/cases/${item.id}`)
-    ).json();
+    const detail = await api(page, "GET", `/cases/${item.id}`);
     pick = item;
     if (detail.procedure_citations?.some((entry) => entry.status === "cited"))
       break;
   }
   if (!pick) throw new Error("Aucun dossier : chargez la démonstration.");
   return pick.id;
+}
+
+async function ensureConnector(page) {
+  const existing = await api(page, "GET", "/integrations/connectors");
+  if (existing.length) return;
+  await api(page, "POST", "/integrations/connectors", {
+    name: "ERP comptable",
+    connector_type: "erp",
+    endpoint_url: "https://example.com/mailpilot/dossiers",
+    event_types: ["case.completed", "case.approved"],
+    enabled: false,
+  });
+}
+
+/** A throwaway draft type, so the field form can be shown without touching real ones. */
+async function draftType(page) {
+  const created = await api(page, "POST", "/case-types", {
+    name: "Note de frais",
+    description: "Demandes de remboursement envoyées par les collaborateurs.",
+  });
+  return created.id;
+}
+
+async function openFieldForm(page, typeId, pause = 0) {
+  await page.goto(`${base}/case-types/${typeId}`);
+  await settle(page, 600 + pause);
+  await page.getByRole("button", { name: "Ajouter un champ" }).click();
+  await page.waitForTimeout(400 + pause / 2);
+  await page.getByLabel("Libellé").pressSequentially("Montant à rembourser", {
+    delay: pause ? 45 : 0,
+  });
+  await page
+    .getByLabel("Description métier")
+    .pressSequentially("Total TTC indiqué sur le justificatif, en euros.", {
+      delay: pause ? 25 : 0,
+    });
+  await page.getByRole("switch", { name: "Ce champ est obligatoire" }).click();
+  await settle(page, 500 + pause);
 }
 
 async function listLocalModels(page) {
@@ -79,6 +130,7 @@ async function showEngine(page) {
   const shot = (name) =>
     page.screenshot({ path: path.join(media, `${name}.png`) });
   await signIn(page);
+  await ensureConnector(page);
   await settle(page, 1500);
   await shot("dashboard");
 
@@ -102,6 +154,18 @@ async function showEngine(page) {
   await page.goto(`${base}/reviews`);
   await settle(page);
   await shot("reviews");
+
+  await page.goto(`${base}/exceptions`);
+  await settle(page);
+  await shot("incidents");
+
+  const typeId = await draftType(page);
+  try {
+    await openFieldForm(page, typeId);
+    await shot("case-type-field");
+  } finally {
+    await api(page, "DELETE", `/case-types/${typeId}?family=true`);
+  }
 
   await page.goto(`${base}/integrations`);
   await settle(page);
@@ -146,7 +210,18 @@ async function showEngine(page) {
   }
 
   await page.goto(`${base}/reviews`);
+  await settle(page, 2400);
+
+  await page.goto(`${base}/exceptions`);
   await settle(page, 2200);
+
+  const typeId = await draftType(page);
+  try {
+    await openFieldForm(page, typeId, 1400);
+    await settle(page, 1200);
+  } finally {
+    await api(page, "DELETE", `/case-types/${typeId}?family=true`);
+  }
 
   await page.goto(`${base}/settings`);
   await settle(page, 1000);

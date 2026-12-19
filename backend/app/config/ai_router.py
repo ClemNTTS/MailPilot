@@ -114,6 +114,8 @@ def _current(db: Session, user: models.User) -> dict:
         "model": config.model,
         "label": config.label,
         "usable": config.usable,
+        # False means incoming e-mails cannot be processed at all.
+        "ready": config.usable or config.kind == "deterministic",
         "source": config.source,
         "has_api_key": bool(config.api_key),
         "embedding_model": embeddings.provider(config).model,

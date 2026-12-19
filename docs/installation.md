@@ -28,11 +28,16 @@ dépôt à cloner, ni secret à préparer.
    ```
 
 4. Ouvrir <http://localhost:3000> et changer le mot de passe.
+5. Choisir le moteur d’IA dans **Paramètres > Moteur d’IA** : un service hébergé avec
+   sa clé, ou un modèle local. Tant qu’aucun moteur n’est choisi, un bandeau le
+   rappelle et les e-mails reçus ne sont pas traités : chaque dossier s’arrête avec
+   un incident, sans rien envoyer au correspondant.
 
 ## Charger la démonstration
 
 Une installation neuve est vide. Six e-mails fournisseurs d’exemple sont livrés
-dans l’image :
+dans l’image. La commande refuse de les importer tant qu’aucun moteur d’IA n’est
+choisi (étape 5 ci-dessus) :
 
 ```bash
 docker compose --profile demo up -d
@@ -48,6 +53,10 @@ d’injection.
 Les réponses que MailPilot envoie arrivent dans une boîte locale, visible sur
 <http://localhost:8025>. Rien ne part vers l’extérieur.
 
+- Pour voir la démonstration sans aucun modèle, créer à côté de
+  `docker-compose.yml` un fichier `.env` contenant `EXTRACTION_PROVIDER=deterministic`,
+  puis relancer `docker compose --profile demo up -d`. Des règles fixes, écrites pour
+  ces six e-mails, remplacent alors le modèle : elles ne lisent pas de vrais courriers.
 - Si le mot de passe du compte initial a été changé, ajouter `--email` et
   `--password`.
 - Relancer la commande ne duplique pas les dossiers ; `--run-id <nom>` en crée un
