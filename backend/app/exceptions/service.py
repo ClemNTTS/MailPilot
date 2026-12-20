@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any
 
 from sqlalchemy import select
@@ -71,7 +71,9 @@ HANDLED_ELSEWHERE = (
 )
 
 
-def _handled_elsewhere(validation: models.ValidationResult, under_review: set[str]) -> bool:
+def _handled_elsewhere(
+    validation: models.ValidationResult, under_review: set[str], decided: dict[str, datetime]
+) -> bool:
     """An incident is something that went wrong and that nobody is already looking at.
 
     Missing information is the normal life of a case: the correspondent has been asked,
@@ -80,7 +82,12 @@ def _handled_elsewhere(validation: models.ValidationResult, under_review: set[st
     made the same case appear in two queues. A manipulation attempt is always reported."""
     if _validation_type(validation) == "prompt_injection":
         return False
-    return validation.rule_key == "required_fields" or validation.case_id in under_review
+    if validation.rule_key == "required_fields" or validation.case_id in under_review:
+        return True
+    # Someone has since approved or rejected the case with this check in front of them.
+    # A later analysis writes new checks, which are judged afresh.
+    verdict = decided.get(validation.case_id)
+    return verdict is not None and validation.created_at <= verdict
 
 
 def upsert_exception(
@@ -168,6 +175,15 @@ def refresh_organization(db: Session, organization_id: str) -> int:
             )
         )
     )
+    decided: dict[str, datetime] = {}
+    for review in db.scalars(
+        select(models.HumanReview).where(
+            models.HumanReview.case_id.in_(list(cases) or [""]),
+            models.HumanReview.resolved_at.is_not(None),
+        )
+    ):
+        if review.resolved_at and review.resolved_at > decided.get(review.case_id, datetime.min):
+            decided[review.case_id] = review.resolved_at
     for validation in db.scalars(
         select(models.ValidationResult).where(
             models.ValidationResult.case_id.in_(list(cases) or [""])
@@ -175,7 +191,7 @@ def refresh_organization(db: Session, organization_id: str) -> int:
     ).all():
         if validation.result == "pass":
             continue
-        if _handled_elsewhere(validation, under_review):
+        if _handled_elsewhere(validation, under_review, decided):
             handled.add(f"validation:{validation.id}")
             continue
         alerting.add(f"validation:{validation.id}")
