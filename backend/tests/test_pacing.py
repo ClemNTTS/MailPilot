@@ -35,7 +35,7 @@ class FakeRedis:
         now, gap, horizon = (float(value) for value in argv)
         free = float(self.values.get(key, "0"))
         start = max(now, free)
-        if start - now > horizon:
+        if start - now >= horizon:
             return self.answer("-1")
         self.values[key] = repr(start + gap)
         self.expiries[key] = math.ceil(horizon + gap + 60)
@@ -104,7 +104,7 @@ def test_the_fake_client_mirrors_the_operations_of_the_script() -> None:
         "tonumber(ARGV[3])",
         "redis.call('GET', KEYS[1]) or '0'",
         "math.max(now, free)",
-        "if start - now > horizon then return '-1' end",
+        "if start - now >= horizon then return '-1' end",
         "redis.call('SET', KEYS[1], tostring(start + gap), 'EX', math.ceil(horizon + gap + 60))",
         "return tostring(start - now)",
     ):
@@ -164,8 +164,8 @@ def test_organizations_do_not_share_turns() -> None:
 
 def test_beyond_the_horizon_nothing_is_booked() -> None:
     client = FakeRedis()
-    # One per minute: eleven turns fill the queue up to the horizon.
-    for _ in range(11):
+    # One per minute: ten turns fill the queue up to the horizon.
+    for _ in range(10):
         pacing.reserve(client, "org", 1, NOW)
     before = dict(client.values)
 
@@ -176,7 +176,7 @@ def test_beyond_the_horizon_nothing_is_booked() -> None:
 
     # Asking again once the queue has moved on books a turn.
     again = pacing.reserve(client, "org", 1, NOW + 100)
-    assert again == pytest.approx(560.0) and pacing.booked(again)
+    assert again == pytest.approx(500.0) and pacing.booked(again)
     assert client.values != before
 
 
@@ -536,3 +536,13 @@ def test_the_settings_refuse_a_limit_out_of_range(api: TestClient, per_minute: i
     assert response.status_code == 422
     assert "ai_max_cases_per_minute" in str(response.json())
     assert api.get("/api/v1/settings").json()["settings"]["ai_max_cases_per_minute"] == 7
+
+
+def test_every_booked_turn_is_told_apart_from_a_request_to_ask_again() -> None:
+    client = FakeRedis()
+    waits = [pacing.reserve(client, "org", 5, NOW) for _ in range(60)]
+    taken = [wait for wait in waits if pacing.booked(wait)]
+    # Fifty turns fit before the horizon; each later call books nothing.
+    assert taken == pytest.approx([12.0 * turn for turn in range(50)])
+    assert waits[50:] == [pacing.HORIZON_SECONDS] * 10
+    assert float(client.values["mailpilot:pace:org"]) == pytest.approx(NOW + 600.0)

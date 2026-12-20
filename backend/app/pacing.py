@@ -30,7 +30,7 @@ local gap = tonumber(ARGV[2])
 local horizon = tonumber(ARGV[3])
 local free = tonumber(redis.call('GET', KEYS[1]) or '0')
 local start = math.max(now, free)
-if start - now > horizon then return '-1' end
+if start - now >= horizon then return '-1' end
 redis.call('SET', KEYS[1], tostring(start + gap), 'EX', math.ceil(horizon + gap + 60))
 return tostring(start - now)
 """
