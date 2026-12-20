@@ -339,6 +339,24 @@ def test_clearing_the_end_date_closes_the_incident(db: Session) -> None:
     assert (incident.status, incident.resolution) == ("resolved", SECRET_RENEWED)
 
 
+def test_the_alert_comes_back_when_the_same_end_date_is_set_again(db: Session) -> None:
+    org = organization(db)
+    row = sign_in_app(db, org, days=5)
+    expires = row.secret_expires_on
+    refresh_organization(db, org)
+    row.secret_expires_on = None
+    db.flush()
+    refresh_organization(db, org)
+
+    row.secret_expires_on = expires
+    db.flush()
+    refresh_organization(db, org)
+
+    (incident,) = incidents(db, org)
+    assert (incident.status, incident.resolution, incident.resolved_at) == ("open", None, None)
+    assert incident.priority == "urgent"
+
+
 def test_removing_the_application_closes_the_incident(db: Session) -> None:
     org = organization(db)
     row = sign_in_app(db, org, days=4)

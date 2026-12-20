@@ -200,6 +200,11 @@ def _secret_expiry(db: Session, organization_id: str) -> None:
             pipeline_step="mailbox_sync",
             priority="urgent" if days <= 7 else "high",
         )
+        if item.status == "resolved" and item.resolution == SECRET_RENEWED:
+            # Closed by us when the date went away; the same date is back, so is the alert.
+            item.status = "open"
+            item.resolution = None
+            item.resolved_at = None
         if days <= 7 and item.status != "resolved":
             item.priority = "urgent"
     for stale in db.scalars(

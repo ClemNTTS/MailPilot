@@ -52,7 +52,7 @@ const reasons: Record<string, { label: string; help: string }> = {
 export function IgnoredEmailsCard() {
   const ignored = useQuery({
     queryKey: ["mailboxes", "ignored"],
-    queryFn: () => apiJson<IgnoredEmail[]>("/mailboxes/ignored"),
+    queryFn: () => apiJson<IgnoredEmail[]>("/api/v1/mailboxes/ignored"),
   });
   const items = ignored.data ?? [];
   return (
