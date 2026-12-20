@@ -52,6 +52,7 @@ const runStatuses: Record<string, Entry> = {
   queued: { label: "En file" },
   pending: { label: "En attente" },
   running: { label: "En cours" },
+  waiting: { label: "Nouvel essai programmé", tone: "warning" },
   completed: { label: "Terminé", tone: "success" },
   failed: { label: "Échec", tone: "destructive" },
   skipped: { label: "Ignoré" },

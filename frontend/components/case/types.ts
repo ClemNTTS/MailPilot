@@ -8,6 +8,7 @@ export type ExtractedValue = {
   source_excerpt?: string | null;
   source_page?: number | null;
   manually_corrected?: boolean;
+  status?: string;
 };
 export type CaseValue = {
   field_id: string;

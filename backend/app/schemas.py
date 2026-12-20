@@ -389,6 +389,16 @@ class MailboxOut(BaseModel):
     model_config = {"from_attributes": True}
 
 
+class IgnoredEmailOut(BaseModel):
+    id: str
+    mailbox_id: str
+    mailbox_name: str
+    reason: str
+    subject: str
+    sender: str | None = None
+    received_at: datetime
+
+
 class MailboxPage(BaseModel):
     items: list[MailboxOut]
     page: int
@@ -464,6 +474,7 @@ class OrganizationSettingsIn(BaseModel):
     high_confidence_threshold: float = Field(default=0.9, ge=0, le=1)
     human_review_threshold: float = Field(default=0.7, ge=0, le=1)
     max_auto_replies_per_case: int = Field(default=1, ge=0, le=10)
+    ai_max_cases_per_minute: int = Field(default=5, ge=0, le=600)
     attachment_max_size_mb: int = Field(default=15, ge=1, le=100)
     automatic_responses_enabled: bool = True
     ocr_enabled: bool = True
@@ -507,8 +518,10 @@ class CaseValueCorrection(ValueCorrection):
 class ResolveReview(BaseModel):
     decision: str = Field(pattern="^(approved|rejected)$")
     comment: str = Field(min_length=3, max_length=2000)
-    # Only an approval is announced; a refusal needs words a template cannot write.
     notify_sender: bool = True
+    # A refusal needs words a template cannot write: it is announced only with a message
+    # the reviewer wrote for the correspondent. The justification above stays internal.
+    sender_message: str | None = Field(default=None, max_length=2000)
 
 
 class DecisionComment(BaseModel):

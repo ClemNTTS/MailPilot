@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any
 
 from sqlalchemy import select
@@ -48,6 +48,10 @@ RECOMMENDATIONS: dict[str, list[str]] = {
         "Lancer le diagnostic de la boîte.",
         "Corriger la connexion puis reprendre la synchronisation.",
     ],
+    "credential_expiring": [
+        "Créer un nouveau secret dans la console du fournisseur.",
+        "Le coller dans Paramètres, section Connexion Google et Microsoft, avec sa date de fin.",
+    ],
     "automatic_reply_blocked": [
         "Vérifier la raison du blocage et le destinataire.",
         "Envoyer manuellement uniquement après validation.",
@@ -63,6 +67,31 @@ STALE_RESOLUTION = (
     "Résolu automatiquement : le contrôle à l’origine de cet incident n’est plus en alerte "
     "depuis la dernière analyse du dossier."
 )
+
+
+HANDLED_ELSEWHERE = (
+    "Clos automatiquement : ce point est suivi ailleurs, dans la décision à prendre sur le "
+    "dossier (« À valider ») ou dans la relance envoyée au correspondant."
+)
+
+
+def _handled_elsewhere(
+    validation: models.ValidationResult, under_review: set[str], decided: dict[str, datetime]
+) -> bool:
+    """An incident is something that went wrong and that nobody is already looking at.
+
+    Missing information is the normal life of a case: the correspondent has been asked,
+    and a late answer becomes a delay incident. And when a person must decide on the
+    case, every one of its checks is in front of them: listing them again as incidents
+    made the same case appear in two queues. A manipulation attempt is always reported."""
+    if _validation_type(validation) == "prompt_injection":
+        return False
+    if validation.rule_key == "required_fields" or validation.case_id in under_review:
+        return True
+    # Someone has since approved or rejected the case with this check in front of them.
+    # A later analysis writes new checks, which are judged afresh.
+    verdict = decided.get(validation.case_id)
+    return verdict is not None and validation.created_at <= verdict
 
 
 def upsert_exception(
@@ -126,6 +155,73 @@ def _validation_type(validation: models.ValidationResult) -> str:
     return "low_confidence"
 
 
+SECRET_WARNING_DAYS = 30
+SECRET_RENEWED = "Résolu automatiquement : le secret a été renouvelé ou sa date de fin corrigée."
+PROVIDER_NAMES = {"microsoft": "Microsoft", "gmail": "Google"}
+
+
+def _secret_expiry(db: Session, organization_id: str) -> None:
+    """Warn a month ahead: on the day a secret ends, every mailbox signed in through that
+    application stops receiving, and nothing in the product explains why."""
+    today = utcnow().date()
+    alerting: set[str] = set()
+    for app in db.scalars(
+        select(models.OAuthAppCredential).where(
+            models.OAuthAppCredential.organization_id == organization_id,
+            models.OAuthAppCredential.secret_expires_on.is_not(None),
+        )
+    ).all():
+        expires = app.secret_expires_on
+        if expires is None or (expires - today).days > SECRET_WARNING_DAYS:
+            continue
+        days = (expires - today).days
+        name = PROVIDER_NAMES.get(app.provider, app.provider)
+        source_key = f"oauth-secret:{app.id}:{expires.isoformat()}"
+        alerting.add(source_key)
+        when = (
+            f"a expiré le {expires:%d/%m/%Y} : les boîtes {name} ne se relèvent plus"
+            if days < 0
+            else "expire aujourd’hui"
+            if days == 0
+            else f"expire dans {days} jour{'s' if days > 1 else ''}, le {expires:%d/%m/%Y}"
+        )
+        item = upsert_exception(
+            db,
+            organization_id=organization_id,
+            source_key=source_key,
+            exception_type="credential_expiring",
+            cause=f"Le secret de l’application de connexion {name} {when}.",
+            risk_level="high" if days <= 7 else "medium",
+            evidence={
+                "provider": app.provider,
+                "expires_on": expires.isoformat(),
+                "days_left": days,
+            },
+            pipeline_step="mailbox_sync",
+            priority="urgent" if days <= 7 else "high",
+        )
+        if item.status == "resolved" and item.resolution == SECRET_RENEWED:
+            # Closed by us when the date went away; the same date is back, so is the alert.
+            item.status = "open"
+            item.resolution = None
+            item.resolved_at = None
+        if days <= 7 and item.status != "resolved":
+            item.priority = "urgent"
+    for stale in db.scalars(
+        select(models.OperationalException).where(
+            models.OperationalException.organization_id == organization_id,
+            models.OperationalException.source_key.like("oauth-secret:%"),
+            models.OperationalException.status != "resolved",
+        )
+    ).all():
+        if stale.source_key not in alerting:
+            stale.status = "resolved"
+            stale.resolution = SECRET_RENEWED
+            stale.resolved_at = utcnow()
+            stale.locked_by = None
+            stale.locked_at = None
+
+
 def refresh_organization(db: Session, organization_id: str) -> int:
     created_before = len(
         db.scalars(
@@ -141,12 +237,33 @@ def refresh_organization(db: Session, organization_id: str) -> int:
         ).all()
     }
     alerting: set[str] = set()
+    handled: set[str] = set()
+    under_review = set(
+        db.scalars(
+            select(models.HumanReview.case_id).where(
+                models.HumanReview.case_id.in_(list(cases) or [""]),
+                models.HumanReview.status.in_(["open", "in_progress"]),
+            )
+        )
+    )
+    decided: dict[str, datetime] = {}
+    for review in db.scalars(
+        select(models.HumanReview).where(
+            models.HumanReview.case_id.in_(list(cases) or [""]),
+            models.HumanReview.resolved_at.is_not(None),
+        )
+    ):
+        if review.resolved_at and review.resolved_at > decided.get(review.case_id, datetime.min):
+            decided[review.case_id] = review.resolved_at
     for validation in db.scalars(
         select(models.ValidationResult).where(
             models.ValidationResult.case_id.in_(list(cases) or [""])
         )
     ).all():
         if validation.result == "pass":
+            continue
+        if _handled_elsewhere(validation, under_review, decided):
+            handled.add(f"validation:{validation.id}")
             continue
         alerting.add(f"validation:{validation.id}")
         kind = _validation_type(validation)
@@ -179,7 +296,7 @@ def refresh_organization(db: Session, organization_id: str) -> int:
         if stale.source_key in alerting:
             continue
         stale.status = "resolved"
-        stale.resolution = STALE_RESOLUTION
+        stale.resolution = HANDLED_ELSEWHERE if stale.source_key in handled else STALE_RESOLUTION
         stale.resolved_at = utcnow()
         stale.locked_by = None
         stale.locked_at = None
@@ -255,6 +372,7 @@ def refresh_organization(db: Session, organization_id: str) -> int:
             pipeline_step="mailbox_sync",
             priority="high",
         )
+    _secret_expiry(db, organization_id)
     now = utcnow()
     for case in cases.values():
         if case.status in {"complete", "completed", "closed"}:

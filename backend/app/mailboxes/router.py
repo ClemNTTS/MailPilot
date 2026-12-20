@@ -53,6 +53,42 @@ def list_mailboxes(
     return paginated(list(items), page, page_size)
 
 
+@router.get("/ignored", response_model=list[schemas.IgnoredEmailOut])
+def list_ignored_emails(
+    user: models.User = Depends(allow("admin")),
+    db: Session = Depends(get_db),
+) -> list[dict]:
+    """E-mails set aside without a case: the operator must be able to check that no real
+    request was dropped."""
+    names = {
+        mailbox.id: mailbox.name
+        for mailbox in db.scalars(
+            select(models.Mailbox).where(models.Mailbox.organization_id == user.organization_id)
+        )
+    }
+    events = db.scalars(
+        select(models.AuditEvent)
+        .where(
+            models.AuditEvent.organization_id == user.organization_id,
+            models.AuditEvent.event_type == "email_ignored",
+        )
+        .order_by(models.AuditEvent.created_at.desc())
+        .limit(50)
+    ).all()
+    return [
+        {
+            "id": event.id,
+            "mailbox_id": event.entity_id,
+            "mailbox_name": names.get(event.entity_id, "Boîte supprimée"),
+            "reason": str((event.new_value or {}).get("reason", "")),
+            "subject": str((event.new_value or {}).get("subject", "")),
+            "sender": (event.new_value or {}).get("sender"),
+            "received_at": event.created_at,
+        }
+        for event in events
+    ]
+
+
 @router.post("", response_model=schemas.MailboxOut)
 def create_mailbox(
     body: schemas.MailboxIn,

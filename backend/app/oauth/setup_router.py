@@ -5,13 +5,15 @@ after that, connecting a mailbox is a single "sign in" for everybody else."""
 
 from __future__ import annotations
 
+from datetime import date
+
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from .. import models
 from ..api.dependencies import allow, error
-from ..database import get_db
+from ..database import get_db, utcnow
 from ..security import cipher
 from ..services import audit
 from .credentials import (
@@ -139,6 +141,7 @@ class OAuthAppIn(BaseModel):
 
     client_id: str = Field(min_length=3, max_length=300)
     client_secret: str | None = Field(default=None, max_length=1000)
+    secret_expires_on: date | None = None
     tenant: str | None = Field(default=None, max_length=100, pattern=TENANT)
 
 
@@ -150,7 +153,11 @@ def _check(provider: str) -> None:
 def _view(db: Session, organization_id: str, provider: str) -> dict:
     current = credentials_for(db, organization_id, provider)
     guide = GUIDES[provider]
+    row = stored(db, organization_id, provider)
+    expires = row.secret_expires_on if row else None
     return {
+        "secret_expires_on": expires.isoformat() if expires else None,
+        "secret_days_left": (expires - utcnow().date()).days if expires else None,
         "provider": provider,
         "label": guide["label"],
         "configured": current.configured,
@@ -223,6 +230,7 @@ def save_app(
     row.client_id = candidate.client_id
     row.encrypted_client_secret = cipher().encrypt(candidate.client_secret.encode()).decode()
     row.tenant = candidate.tenant if provider == "microsoft" else None
+    row.secret_expires_on = payload.secret_expires_on
     db.flush()
     audit(
         db,

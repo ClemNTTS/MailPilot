@@ -174,10 +174,11 @@ def apply_retention_policy():
 
 
 @celery_app.task(name="app.workers.run_pipeline")
-def run_pipeline(case_id: str, execution_id: str | None = None):
+def run_pipeline(case_id: str, execution_id: str | None = None, paced: bool = False):
     from .database import SessionLocal
     from .models import Case, PipelineExecution
-    from .pipeline import create_execution, run
+    from .pacing import booked, wait_for_turn
+    from .pipeline import create_execution, run, superseded, waiting_delay
 
     db = SessionLocal()
     try:
@@ -189,7 +190,22 @@ def run_pipeline(case_id: str, execution_id: str | None = None):
         )
         if not execution:
             return {"status": "missing_execution"}
+        if execution.status == "waiting" and superseded(db, execution):
+            return {"status": execution.status, "execution_id": execution.id}
+        if not paced:
+            # One start every few seconds per organization: a burst of e-mails must not
+            # push a hosted AI engine past its quota.
+            wait = wait_for_turn(db, case.organization_id)
+            if wait >= 1:
+                db.commit()
+                run_pipeline.apply_async(
+                    (case_id, execution.id), {"paced": booked(wait)}, countdown=wait
+                )
+                return {"status": "paced", "execution_id": execution.id, "wait": round(wait)}
         result = run(db, case, execution)
+        if result.status == "waiting":
+            # The AI engine is busy: come back by ourselves instead of failing the case.
+            run_pipeline.apply_async((case_id, result.id), countdown=waiting_delay(db, result))
         return {"status": result.status, "execution_id": result.id}
     finally:
         db.close()

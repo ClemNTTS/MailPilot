@@ -2,6 +2,7 @@ import csv
 from io import StringIO
 
 from fastapi import APIRouter, Depends, Request, Response
+from fastapi.encoders import jsonable_encoder
 from fastapi.responses import RedirectResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -73,8 +74,23 @@ def list_cases(
     stmt = case_query(user.organization_id, filters)
     total = db.scalar(select(func.count()).select_from(stmt.order_by(None).subquery())) or 0
     items = db.scalars(stmt.offset((page - 1) * page_size).limit(page_size)).all()
+    waiting = set(
+        db.scalars(
+            select(models.PipelineExecution.case_id).where(
+                models.PipelineExecution.case_id.in_([item.id for item in items] or [""]),
+                models.PipelineExecution.status == "waiting",
+            )
+        )
+    )
     return {
-        "items": items,
+        "items": [
+            {
+                **jsonable_encoder(item),
+                # A run put off because the AI engine was busy: the case is not stuck.
+                "retry_scheduled": item.id in waiting,
+            }
+            for item in items
+        ],
         "page": page,
         "page_size": page_size,
         "total": total,

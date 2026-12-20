@@ -1,5 +1,15 @@
-from datetime import datetime
-from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
+from datetime import date, datetime
+from sqlalchemy import (
+    Boolean,
+    Date,
+    DateTime,
+    Float,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.types import JSON
 from pgvector.sqlalchemy import Vector
@@ -32,6 +42,8 @@ class OrganizationSettings(Timestamped, Base):
     ai_base_url: Mapped[str | None] = mapped_column(String(500))
     ai_model: Mapped[str | None] = mapped_column(String(200))
     ai_api_key_encrypted: Mapped[str | None] = mapped_column(Text)
+    # Analyses started per minute with a hosted engine, to stay under its quota; 0 = no limit.
+    ai_max_cases_per_minute: Mapped[int] = mapped_column(Integer, default=5, server_default="5")
 
 
 class User(Timestamped, Base):
@@ -496,6 +508,9 @@ class OAuthAppCredential(Timestamped, Base):
     client_id: Mapped[str] = mapped_column(String(300))
     encrypted_client_secret: Mapped[str] = mapped_column(Text)
     tenant: Mapped[str | None] = mapped_column(String(100))
+    # Typed by the administrator: the provider does not tell an application when its
+    # secret ends, and every mailbox signed in through it stops on that day.
+    secret_expires_on: Mapped[date | None] = mapped_column(Date)
 
 
 class OAuthConnection(Timestamped, Base):

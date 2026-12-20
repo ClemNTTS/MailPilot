@@ -8,6 +8,7 @@ import {
   CircleAlert,
   CircleCheck,
   CircleDashed,
+  Clock,
   CircleX,
   Copy,
   Download,
@@ -179,6 +180,7 @@ function StepIcon({ status }: { status: string }) {
   if (status === "failed") return <CircleX className="text-destructive" />;
   if (status === "running")
     return <RefreshCw className="animate-spin text-primary" />;
+  if (status === "waiting") return <Clock className="text-warning" />;
   return <CircleDashed className="text-muted-foreground" />;
 }
 
@@ -210,7 +212,10 @@ export default function CaseDetailPage({
         ["queued", "running"].includes(run.status),
       )
         ? 3000
-        : false,
+        : // Put off because the AI engine is busy: it resumes by itself in minutes.
+          query.state.data?.pipeline.some((run) => run.status === "waiting")
+          ? 15000
+          : false,
   });
   const portalLinks = useQuery({
     queryKey: ["portal-links", id],

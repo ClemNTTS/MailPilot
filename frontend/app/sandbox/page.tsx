@@ -113,6 +113,7 @@ type AttachmentInput = {
 
 const resultLabel: Record<string, string> = {
   pass: "Conforme",
+  warning: "À vérifier",
   missing: "Manquant",
   optional_missing: "Optionnel",
   human_review: "Revue humaine",
@@ -476,15 +477,42 @@ export default function SandboxPage() {
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <p className="font-semibold">{value.label}</p>
                           <Badge
-                            variant={value.found ? "default" : "secondary"}
+                            variant={
+                              !value.found
+                                ? "secondary"
+                                : value.result === "pass"
+                                  ? "success"
+                                  : "warning"
+                            }
                           >
-                            {resultLabel[value.result] || value.result} ·{" "}
-                            {Math.round(value.confidence * 100)} %
+                            {resultLabel[value.result] || value.result}
                           </Badge>
                         </div>
                         <p className="mt-2 break-words text-sm">
                           {value.raw_value || "Aucune valeur détectée"}
                         </p>
+                        {value.found && (
+                          // Two different questions: is the value right, and was it
+                          // read faithfully? A typo copied to the letter is the latter.
+                          <dl className="mt-2 grid gap-1 text-xs text-muted-foreground">
+                            <div className="flex gap-1.5">
+                              <dt className="shrink-0 font-medium">
+                                Contrôle :
+                              </dt>
+                              <dd>{value.explanation || "Aucun contrôle."}</dd>
+                            </div>
+                            <div className="flex gap-1.5">
+                              <dt className="shrink-0 font-medium">
+                                Lecture :
+                              </dt>
+                              <dd>
+                                {value.confidence >= 0.95
+                                  ? "valeur retrouvée telle quelle dans le message"
+                                  : `fidélité estimée à ${Math.round(value.confidence * 100)} %`}
+                              </dd>
+                            </div>
+                          </dl>
+                        )}
                         {value.source?.excerpt && (
                           <blockquote className="mt-3 border-l-2 pl-3 text-xs text-muted-foreground">
                             « {value.source.excerpt} »

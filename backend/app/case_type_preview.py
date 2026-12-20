@@ -138,7 +138,11 @@ def preview_email(
                 ),
                 "confidence": item.confidence,
                 "result": (
-                    "pass" if deterministic.valid and item.confidence >= 0.85 else "human_review"
+                    "human_review"
+                    if not deterministic.valid or item.confidence < 0.85
+                    else "warning"
+                    if deterministic.uncertain
+                    else "pass"
                 ),
                 "explanation": deterministic.explanation,
                 "source": {

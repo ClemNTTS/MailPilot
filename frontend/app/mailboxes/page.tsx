@@ -23,6 +23,7 @@ import { z } from "zod";
 
 import { apiJson, apiList } from "../api";
 import { PageHeader } from "@/components/page-header";
+import { IgnoredEmailsCard } from "@/components/mailboxes/ignored-emails-card";
 import { ProviderLogo } from "@/components/provider-logo";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -668,6 +669,8 @@ export default function MailboxesPage() {
           )}
         </CardContent>
       </Card>
+
+      <IgnoredEmailsCard />
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="max-h-[calc(100dvh-2rem)] sm:max-w-2xl overflow-y-auto">
