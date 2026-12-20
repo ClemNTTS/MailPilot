@@ -188,10 +188,18 @@ def validate_case(db: Session, case: models.Case) -> list[str]:
             else "human_review"
         )
         explanation = outcome.explanation
+        if outcome.valid and outcome.uncertain:
+            # Nothing proves the value wrong, nothing proves it right: seen, not blocking.
+            result = "warning"
         if outcome.valid and not value.manually_corrected and value.confidence < review_threshold:
             result = "human_review"
             explanation += f" Confiance insuffisante ({value.confidence:.0%}, seuil de revue {review_threshold:.0%})."
-        elif outcome.valid and not value.manually_corrected and value.confidence < high_threshold:
+        elif (
+            outcome.valid
+            and not outcome.uncertain
+            and not value.manually_corrected
+            and value.confidence < high_threshold
+        ):
             result = "warning"
             explanation += (
                 f" Confiance modérée ({value.confidence:.0%}, seuil élevé {high_threshold:.0%})."

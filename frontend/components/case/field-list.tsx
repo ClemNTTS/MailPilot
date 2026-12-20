@@ -80,8 +80,14 @@ export function FieldList({
                   </span>
                   {value && (
                     <span className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                      <Badge variant={confidenceTone(value.confidence)}>
-                        Confiance {Math.round(value.confidence * 100)} %
+                      {value.status === "invalid" && (
+                        <Badge variant="destructive">Format invalide</Badge>
+                      )}
+                      <Badge
+                        variant={confidenceTone(value.confidence)}
+                        title="Fidélité de la lecture dans le document. Elle ne dit pas si la valeur est juste : voir les contrôles."
+                      >
+                        Lecture {Math.round(value.confidence * 100)} %
                       </Badge>
                       <span className="inline-flex items-center gap-1">
                         <SourceIcon className="size-3.5" />
