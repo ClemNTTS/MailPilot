@@ -1,5 +1,15 @@
-from datetime import datetime
-from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
+from datetime import date, datetime
+from sqlalchemy import (
+    Boolean,
+    Date,
+    DateTime,
+    Float,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.types import JSON
 from pgvector.sqlalchemy import Vector
@@ -498,6 +508,9 @@ class OAuthAppCredential(Timestamped, Base):
     client_id: Mapped[str] = mapped_column(String(300))
     encrypted_client_secret: Mapped[str] = mapped_column(Text)
     tenant: Mapped[str | None] = mapped_column(String(100))
+    # Typed by the administrator: the provider does not tell an application when its
+    # secret ends, and every mailbox signed in through it stops on that day.
+    secret_expires_on: Mapped[date | None] = mapped_column(Date)
 
 
 class OAuthConnection(Timestamped, Base):

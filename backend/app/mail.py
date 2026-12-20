@@ -831,6 +831,7 @@ def send_missing_information(
         event_type = {
             "warning": "warning_sent",
             "complete": "completion_notice_sent",
+            "rejected": "rejection_notice_sent",
             "acknowledgement": "acknowledgement_sent",
         }.get(notification_type, "information_request_sent")
         audit(

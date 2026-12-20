@@ -48,6 +48,10 @@ RECOMMENDATIONS: dict[str, list[str]] = {
         "Lancer le diagnostic de la boîte.",
         "Corriger la connexion puis reprendre la synchronisation.",
     ],
+    "credential_expiring": [
+        "Créer un nouveau secret dans la console du fournisseur.",
+        "Le coller dans Paramètres, section Connexion Google et Microsoft, avec sa date de fin.",
+    ],
     "automatic_reply_blocked": [
         "Vérifier la raison du blocage et le destinataire.",
         "Envoyer manuellement uniquement après validation.",
@@ -149,6 +153,68 @@ def _validation_type(validation: models.ValidationResult) -> str:
     if any(word in key for word in ("coherence", "cohérence", "match", "incoh")):
         return "source_inconsistency"
     return "low_confidence"
+
+
+SECRET_WARNING_DAYS = 30
+SECRET_RENEWED = "Résolu automatiquement : le secret a été renouvelé ou sa date de fin corrigée."
+PROVIDER_NAMES = {"microsoft": "Microsoft", "gmail": "Google"}
+
+
+def _secret_expiry(db: Session, organization_id: str) -> None:
+    """Warn a month ahead: on the day a secret ends, every mailbox signed in through that
+    application stops receiving, and nothing in the product explains why."""
+    today = utcnow().date()
+    alerting: set[str] = set()
+    for app in db.scalars(
+        select(models.OAuthAppCredential).where(
+            models.OAuthAppCredential.organization_id == organization_id,
+            models.OAuthAppCredential.secret_expires_on.is_not(None),
+        )
+    ).all():
+        expires = app.secret_expires_on
+        if expires is None or (expires - today).days > SECRET_WARNING_DAYS:
+            continue
+        days = (expires - today).days
+        name = PROVIDER_NAMES.get(app.provider, app.provider)
+        source_key = f"oauth-secret:{app.id}:{expires.isoformat()}"
+        alerting.add(source_key)
+        when = (
+            f"a expiré le {expires:%d/%m/%Y} : les boîtes {name} ne se relèvent plus"
+            if days < 0
+            else "expire aujourd’hui"
+            if days == 0
+            else f"expire dans {days} jour{'s' if days > 1 else ''}, le {expires:%d/%m/%Y}"
+        )
+        item = upsert_exception(
+            db,
+            organization_id=organization_id,
+            source_key=source_key,
+            exception_type="credential_expiring",
+            cause=f"Le secret de l’application de connexion {name} {when}.",
+            risk_level="high" if days <= 7 else "medium",
+            evidence={
+                "provider": app.provider,
+                "expires_on": expires.isoformat(),
+                "days_left": days,
+            },
+            pipeline_step="mailbox_sync",
+            priority="urgent" if days <= 7 else "high",
+        )
+        if days <= 7 and item.status != "resolved":
+            item.priority = "urgent"
+    for stale in db.scalars(
+        select(models.OperationalException).where(
+            models.OperationalException.organization_id == organization_id,
+            models.OperationalException.source_key.like("oauth-secret:%"),
+            models.OperationalException.status != "resolved",
+        )
+    ).all():
+        if stale.source_key not in alerting:
+            stale.status = "resolved"
+            stale.resolution = SECRET_RENEWED
+            stale.resolved_at = utcnow()
+            stale.locked_by = None
+            stale.locked_at = None
 
 
 def refresh_organization(db: Session, organization_id: str) -> int:
@@ -301,6 +367,7 @@ def refresh_organization(db: Session, organization_id: str) -> int:
             pipeline_step="mailbox_sync",
             priority="high",
         )
+    _secret_expiry(db, organization_id)
     now = utcnow()
     for case in cases.values():
         if case.status in {"complete", "completed", "closed"}:

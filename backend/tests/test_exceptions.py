@@ -19,6 +19,7 @@ EXPECTED_EXCEPTION_TYPES = {
     "prompt_injection",
     "pipeline_error",
     "sync_error",
+    "credential_expiring",
     "automatic_reply_blocked",
     "sla_breach",
 }

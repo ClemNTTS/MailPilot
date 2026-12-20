@@ -40,6 +40,8 @@ type OAuthApp = {
   source: "organization" | "environment" | "none";
   client_id: string;
   has_secret: boolean;
+  secret_expires_on: string | null;
+  secret_days_left: number | null;
   tenant: string | null;
   redirect_uri: string;
   console_label: string;
@@ -97,12 +99,14 @@ function AppSetup({ app }: { app: OAuthApp }) {
   const [clientId, setClientId] = useState(app.client_id);
   const [secret, setSecret] = useState("");
   const [tenant, setTenant] = useState("");
+  const [expiresOn, setExpiresOn] = useState(app.secret_expires_on ?? "");
   const [notice, setNotice] = useState<Notice>();
 
   useEffect(() => {
     setClientId(app.client_id);
     setTenant(app.tenant && app.tenant !== "common" ? app.tenant : "");
-  }, [app.client_id, app.tenant]);
+    setExpiresOn(app.secret_expires_on ?? "");
+  }, [app.client_id, app.tenant, app.secret_expires_on]);
 
   const send = <T,>(path: string, method: string) =>
     apiJson<T>(`/api/v1/settings/oauth/${app.provider}${path}`, {
@@ -115,6 +119,7 @@ function AppSetup({ app }: { app: OAuthApp }) {
               client_id: clientId.trim(),
               client_secret: secret.trim() || undefined,
               tenant: microsoft ? tenant.trim() || undefined : undefined,
+              secret_expires_on: microsoft ? expiresOn || null : null,
             }),
     });
   const fail = (error: Error) => setNotice({ ok: false, text: error.message });
@@ -176,6 +181,17 @@ function AppSetup({ app }: { app: OAuthApp }) {
                 : "Non préparée : la connexion en un clic n’est pas proposée."}
           </span>
         </div>
+        {app.secret_days_left !== null && app.secret_days_left <= 30 && (
+          <Badge
+            variant={app.secret_days_left <= 7 ? "destructive" : "warning"}
+          >
+            {app.secret_days_left < 0
+              ? "Secret expiré"
+              : app.secret_days_left === 0
+                ? "Secret expire aujourd’hui"
+                : `Secret expire dans ${app.secret_days_left} j`}
+          </Badge>
+        )}
         <Badge variant={app.configured ? "default" : "secondary"}>
           {app.configured ? "Prête" : "À préparer"}
         </Badge>
@@ -272,6 +288,24 @@ function AppSetup({ app }: { app: OAuthApp }) {
                 onChange={(event) => setSecret(event.target.value)}
               />
             </div>
+            {microsoft && (
+              <div className="flex flex-col gap-2">
+                <Label htmlFor={field("expires")}>
+                  Date de fin du secret (facultatif)
+                </Label>
+                <Input
+                  id={field("expires")}
+                  type="date"
+                  value={expiresOn}
+                  onChange={(event) => setExpiresOn(event.target.value)}
+                />
+                <p className="text-xs text-muted-foreground">
+                  Microsoft l’affiche dans la colonne « Expire le ». MailPilot
+                  vous préviendra un mois avant, dans Incidents : ce jour-là,
+                  les boîtes Microsoft cessent d’être relevées.
+                </p>
+              </div>
+            )}
           </div>
 
           {notice && (

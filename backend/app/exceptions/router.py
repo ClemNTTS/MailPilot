@@ -23,6 +23,7 @@ TYPE_LABELS = {
     "prompt_injection": "Instruction malveillante",
     "pipeline_error": "Pipeline en erreur",
     "sync_error": "Synchronisation en erreur",
+    "credential_expiring": "Secret de connexion bientôt expiré",
     "automatic_reply_blocked": "Réponse automatique bloquée",
     "sla_breach": "Dépassement de SLA",
 }
