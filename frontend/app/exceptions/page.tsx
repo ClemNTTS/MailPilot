@@ -280,7 +280,7 @@ export default function ExceptionsPage() {
       <PageHeader
         eyebrow="Cockpit opérationnel"
         title="Incidents à traiter"
-        description="Chaque ligne est un problème précis à régler : pièce illisible, valeur douteuse, envoi bloqué, boîte en erreur, délai dépassé. Un dossier peut en avoir plusieurs. La décision finale sur le dossier se prend dans « À valider »."
+        description="Ce qui n’a pas fonctionné et que personne ne suit encore : pièce illisible, réponse non remise, boîte en erreur, panne, délai dépassé, tentative de manipulation. Les dossiers qui attendent votre décision sont dans « À valider », pas ici."
         actions={
           <Button
             variant="outline"

@@ -65,6 +65,24 @@ STALE_RESOLUTION = (
 )
 
 
+HANDLED_ELSEWHERE = (
+    "Clos automatiquement : ce point est suivi ailleurs, dans la décision à prendre sur le "
+    "dossier (« À valider ») ou dans la relance envoyée au correspondant."
+)
+
+
+def _handled_elsewhere(validation: models.ValidationResult, under_review: set[str]) -> bool:
+    """An incident is something that went wrong and that nobody is already looking at.
+
+    Missing information is the normal life of a case: the correspondent has been asked,
+    and a late answer becomes a delay incident. And when a person must decide on the
+    case, every one of its checks is in front of them: listing them again as incidents
+    made the same case appear in two queues. A manipulation attempt is always reported."""
+    if _validation_type(validation) == "prompt_injection":
+        return False
+    return validation.rule_key == "required_fields" or validation.case_id in under_review
+
+
 def upsert_exception(
     db: Session,
     *,
@@ -141,12 +159,24 @@ def refresh_organization(db: Session, organization_id: str) -> int:
         ).all()
     }
     alerting: set[str] = set()
+    handled: set[str] = set()
+    under_review = set(
+        db.scalars(
+            select(models.HumanReview.case_id).where(
+                models.HumanReview.case_id.in_(list(cases) or [""]),
+                models.HumanReview.status.in_(["open", "in_progress"]),
+            )
+        )
+    )
     for validation in db.scalars(
         select(models.ValidationResult).where(
             models.ValidationResult.case_id.in_(list(cases) or [""])
         )
     ).all():
         if validation.result == "pass":
+            continue
+        if _handled_elsewhere(validation, under_review):
+            handled.add(f"validation:{validation.id}")
             continue
         alerting.add(f"validation:{validation.id}")
         kind = _validation_type(validation)
@@ -179,7 +209,7 @@ def refresh_organization(db: Session, organization_id: str) -> int:
         if stale.source_key in alerting:
             continue
         stale.status = "resolved"
-        stale.resolution = STALE_RESOLUTION
+        stale.resolution = HANDLED_ELSEWHERE if stale.source_key in handled else STALE_RESOLUTION
         stale.resolved_at = utcnow()
         stale.locked_by = None
         stale.locked_at = None

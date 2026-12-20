@@ -153,7 +153,7 @@ export default function ReviewsPage() {
       <PageHeader
         eyebrow="Validation humaine"
         title="Dossiers à valider"
-        description="MailPilot n’a pas voulu conclure seul sur ces dossiers. Pour chacun, vous prenez une seule décision : approuver ou rejeter le dossier entier. Les problèmes à corriger un par un sont dans Incidents."
+        description="MailPilot n’a pas voulu conclure seul sur ces dossiers. Pour chacun, vous prenez une seule décision : approuver ou rejeter le dossier entier. Tous ses contrôles sont sur sa fiche ; ils ne sont pas répétés dans Incidents."
       />
       {(message || error) && (
         <Alert variant={error ? "destructive" : "default"}>

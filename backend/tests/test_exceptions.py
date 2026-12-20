@@ -135,12 +135,12 @@ def test_an_incident_closes_itself_once_its_control_no_longer_alerts() -> None:
         def control(result: str) -> models.ValidationResult:
             item = models.ValidationResult(
                 case_id=case.id,
-                validation_type="completeness",
-                rule_key="required_fields",
+                validation_type="format",
+                rule_key="format:iban",
                 result=result,
                 severity="medium",
-                title="Informations manquantes",
-                explanation="Champs obligatoires manquants : IBAN",
+                title="Contrôle IBAN",
+                explanation="Confiance modérée sur l’IBAN.",
             )
             db.add(item)
             db.flush()
