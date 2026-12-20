@@ -6,6 +6,8 @@ const MARK_OF: Record<string, string> = {
   // e-mail services
   gmail: "gmail",
   google_workspace: "google",
+  outlook: "microsoft",
+  microsoft: "microsoft",
   ovh: "ovh",
   infomaniak: "infomaniak",
   ionos: "ionos",
@@ -48,7 +50,13 @@ export function ProviderLogo({
     >
       {mark ? (
         <svg viewBox="0 0 24 24" className="size-[60%]" fill={mark.hex}>
-          <path d={mark.path} />
+          {mark.shapes ? (
+            mark.shapes.map((shape) => (
+              <path key={shape.path} d={shape.path} fill={shape.hex} />
+            ))
+          ) : (
+            <path d={mark.path} />
+          )}
         </svg>
       ) : (
         (label || provider).trim().charAt(0).toUpperCase()
