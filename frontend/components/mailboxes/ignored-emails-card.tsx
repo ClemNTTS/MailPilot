@@ -80,7 +80,6 @@ export function IgnoredEmailsCard() {
             <TableHeader>
               <TableRow>
                 <TableHead>Reçu le</TableHead>
-                <TableHead>Boîte</TableHead>
                 <TableHead>Expéditeur et objet</TableHead>
                 <TableHead>Motif</TableHead>
               </TableRow>
@@ -96,18 +95,15 @@ export function IgnoredEmailsCard() {
                         timeStyle: "short",
                       })}
                     </TableCell>
-                    <TableCell className="text-sm">
-                      {item.mailbox_name}
-                    </TableCell>
-                    <TableCell className="max-w-md">
+                    <TableCell className="max-w-56 lg:max-w-xs xl:max-w-md">
                       <p className="truncate text-sm font-medium">
                         {item.subject || "(sans objet)"}
                       </p>
-                      {item.sender && (
-                        <p className="truncate text-xs text-muted-foreground">
-                          {item.sender}
-                        </p>
-                      )}
+                      <p className="truncate text-xs text-muted-foreground">
+                        {[item.sender, item.mailbox_name]
+                          .filter(Boolean)
+                          .join(" · reçu sur ")}
+                      </p>
                     </TableCell>
                     <TableCell>
                       <Badge
