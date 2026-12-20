@@ -222,6 +222,13 @@ def _secret_expiry(db: Session, organization_id: str) -> None:
             stale.locked_at = None
 
 
+def _validation_priority(validation: models.ValidationResult, kind: str) -> str:
+    if validation.result == "blocked":
+        return "urgent"
+    # Someone tried to steer the processing: a security signal, never routine.
+    return "high" if kind == "prompt_injection" else "normal"
+
+
 def refresh_organization(db: Session, organization_id: str) -> int:
     created_before = len(
         db.scalars(
@@ -282,7 +289,7 @@ def refresh_organization(db: Session, organization_id: str) -> int:
                 **(validation.evidence or {}),
             },
             pipeline_step="validation",
-            priority=("urgent" if validation.result == "blocked" else "normal"),
+            priority=_validation_priority(validation, kind),
         )
     # Each analysis replaces the controls of a case. An incident raised by a control that
     # is gone, or that now passes, would stay open on a case that has nothing left to fix.

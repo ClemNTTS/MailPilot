@@ -522,23 +522,21 @@ export default function CaseDetailPage({
       )}
 
       <Tabs defaultValue="data">
-        <div className="overflow-x-auto pb-1">
-          <TabsList className="w-max">
-            <TabsTrigger value="data">Données</TabsTrigger>
-            <TabsTrigger value="validations">
-              Validations
-              {failedChecks.length > 0 && (
-                <Badge variant="warning">{failedChecks.length}</Badge>
-              )}
-            </TabsTrigger>
-            <TabsTrigger value="procedures">Procédures</TabsTrigger>
-            <TabsTrigger value="emails">E-mails</TabsTrigger>
-            <TabsTrigger value="attachments">Pièces jointes</TabsTrigger>
-            <TabsTrigger value="documents">Documents</TabsTrigger>
-            <TabsTrigger value="pipeline">Pipeline</TabsTrigger>
-            <TabsTrigger value="audit">Audit</TabsTrigger>
-          </TabsList>
-        </div>
+        <TabsList>
+          <TabsTrigger value="data">Données</TabsTrigger>
+          <TabsTrigger value="validations">
+            Validations
+            {failedChecks.length > 0 && (
+              <Badge variant="warning">{failedChecks.length}</Badge>
+            )}
+          </TabsTrigger>
+          <TabsTrigger value="procedures">Procédures</TabsTrigger>
+          <TabsTrigger value="emails">E-mails</TabsTrigger>
+          <TabsTrigger value="attachments">Pièces jointes</TabsTrigger>
+          <TabsTrigger value="documents">Documents</TabsTrigger>
+          <TabsTrigger value="pipeline">Pipeline</TabsTrigger>
+          <TabsTrigger value="audit">Audit</TabsTrigger>
+        </TabsList>
 
         <TabsContent value="data">
           <div className="grid items-start gap-4 lg:grid-cols-2">

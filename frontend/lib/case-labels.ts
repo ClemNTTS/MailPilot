@@ -37,7 +37,9 @@ const validationResults: Record<string, Entry> = {
   fail: { label: "Non conforme", tone: "destructive" },
   failed: { label: "Non conforme", tone: "destructive" },
   blocked: { label: "Bloquant", tone: "destructive" },
-  human_review: { label: "Revue requise", tone: "warning" },
+  human_review: { label: "À valider", tone: "warning" },
+  missing: { label: "Manquant" },
+  optional_missing: { label: "Optionnel" },
 };
 const severities: Record<string, Entry> = {
   info: { label: "information" },
@@ -81,7 +83,7 @@ const steps: Record<string, Entry> = {
   decision: { label: "Décision" },
   automatic_response: { label: "Réponse automatique" },
   rag: { label: "Analyse des procédures" },
-  review: { label: "Revue humaine" },
+  review: { label: "Validation humaine" },
   indexing: { label: "Indexation" },
 };
 const sources: Record<string, Entry> = {

@@ -152,3 +152,24 @@
     cursor: pointer;
   }
 }
+
+/* Horizontal scroll areas (wide tables): a thin, quiet bar instead of the
+   platform's thick one. Tabs wrap instead of scrolling. */
+@utility scrollbar-thin {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+
+  @supports not (scrollbar-width: thin) {
+    &::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    &::-webkit-scrollbar-thumb {
+      border-radius: 9999px;
+      background: var(--border);
+    }
+    &::-webkit-scrollbar-track {
+      background: transparent;
+    }
+  }
+}

@@ -91,11 +91,15 @@ def simulate(
         else ("incomplete" if preview["missing_fields"] else "complete")
     )
     missing = ", ".join(preview["missing_fields"])
-    reply = (
-        f"Bonjour,\n\nMerci de nous transmettre : {missing}.\n\nCordialement,"
-        if missing
-        else "Bonjour,\n\nVotre dossier est complet et peut être analysé.\n\nCordialement,"
-    )
+    if missing:
+        reply = f"Bonjour,\n\nMerci de nous transmettre : {missing}.\n\nCordialement,"
+    elif needs_review:
+        reply = (
+            "Bonjour,\n\nNous avons bien reçu votre dossier. "
+            "Il est en cours de vérification par notre équipe.\n\nCordialement,"
+        )
+    else:
+        reply = "Bonjour,\n\nVotre dossier est complet et peut être analysé.\n\nCordialement,"
     total_duration = round((time.perf_counter() - started) * 1000, 3)
     extraction_duration = float(preview.get("metrics", {}).get("duration_ms", 0) or 0)
     simulated = body.service_mode == "simulated"

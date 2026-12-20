@@ -6,7 +6,7 @@ export const statusLabels: Record<string, string> = {
   processing: "En traitement",
   incomplete: "Incomplet",
   complete: "Complet",
-  human_review: "Revue humaine",
+  human_review: "À valider",
   blocked: "Bloqué",
   approved: "Approuvé",
   rejected: "Rejeté",

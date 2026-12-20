@@ -29,8 +29,8 @@ export default function Login() {
   const form = useForm<LoginValues>({
     resolver: zodResolver(schema),
     defaultValues: {
-      email: "admin@demo.mailpilot.fr",
-      password: "ChangeMe123!",
+      email: "",
+      password: "",
     },
   });
 

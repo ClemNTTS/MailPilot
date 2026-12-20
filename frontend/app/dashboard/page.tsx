@@ -12,6 +12,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
+import { cn } from "cn";
 
 import { apiJson } from "../api";
 import { PageHeader } from "@/components/page-header";
@@ -56,13 +57,15 @@ type Metrics = {
     average_latency_ms: number;
     extraction_success_rate: number;
   };
-  ai: { tokens: number; estimated_cost: number };
+  /** `cost_known` is false when the engine has no configured price. */
+  ai: { tokens: number; estimated_cost: number; cost_known?: boolean };
   files: { count: number; bytes: number; quarantined: number };
   reviews: { total: number; open: number };
   mailboxes: Array<{
     id: string;
     name: string;
     status: string;
+    send_only?: boolean;
     last_sync_at?: string;
     last_uid_processed?: number;
   }>;
@@ -103,6 +106,7 @@ function Kpi({
   icon: Icon,
   loading,
   href,
+  unavailable = false,
 }: {
   label: string;
   value: string;
@@ -110,6 +114,8 @@ function Kpi({
   icon: React.ComponentType<{ className?: string }>;
   loading: boolean;
   href?: string;
+  /** The value is a "not available" notice, not a figure. */
+  unavailable?: boolean;
 }) {
   return (
     <Card>
@@ -118,7 +124,14 @@ function Kpi({
           <Icon className="size-4" />
           {label}
         </CardDescription>
-        <CardTitle className="text-3xl font-semibold tabular-nums">
+        <CardTitle
+          className={cn(
+            "font-semibold tabular-nums",
+            unavailable
+              ? "text-xl leading-9 text-muted-foreground"
+              : "text-3xl",
+          )}
+        >
           {loading ? <Skeleton className="h-9 w-20" /> : value}
         </CardTitle>
         {href && (
@@ -138,10 +151,21 @@ function Kpi({
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
+function Stat({
+  label,
+  value,
+  hint,
+}: {
+  label: string;
+  value: string;
+  hint?: string;
+}) {
   return (
     <div className="flex items-baseline justify-between gap-4 border-b py-2.5 last:border-b-0">
-      <dt className="text-sm text-muted-foreground">{label}</dt>
+      <dt className="text-sm text-muted-foreground">
+        {label}
+        {hint && <span className="block text-xs">{hint}</span>}
+      </dt>
       <dd className="text-sm font-medium tabular-nums">{value}</dd>
     </div>
   );
@@ -170,6 +194,9 @@ export default function Dashboard() {
   );
   const largestStatus = statuses[0]?.[1] ?? 0;
   const costPerCase = total ? (data?.ai.estimated_cost ?? 0) / total : 0;
+  // Older API versions do not send the flag: a cost was always computed then.
+  const costKnown = data?.ai.cost_known ?? true;
+  const tokens = `${number.format(data?.ai.tokens ?? 0)} tokens consommés`;
 
   return (
     <>
@@ -216,17 +243,20 @@ export default function Dashboard() {
         <Kpi
           label="Dossiers à valider"
           value={number.format(data?.reviews.open ?? 0)}
-          detail={`${data?.human_review_rate ?? 0} % des dossiers en revue humaine`}
+          detail={`${data?.human_review_rate ?? 0} % des dossiers passent par « À valider »`}
           icon={FileCheck2}
           loading={loading}
           href="/reviews"
         />
         <Kpi
           label="Coût IA par dossier"
-          value={`${costPerCase.toFixed(4)} €`}
-          detail={`${number.format(data?.ai.tokens ?? 0)} tokens consommés`}
+          value={costKnown ? `${costPerCase.toFixed(4)} €` : "Non renseigné"}
+          detail={
+            costKnown ? tokens : `${tokens} · tarif du moteur non configuré`
+          }
           icon={Wallet}
           loading={loading}
+          unavailable={!costKnown}
         />
       </section>
 
@@ -399,7 +429,12 @@ export default function Dashboard() {
               />
               <Stat
                 label="Coût IA total"
-                value={`${(data?.ai.estimated_cost ?? 0).toFixed(4)} €`}
+                value={
+                  costKnown
+                    ? `${(data?.ai.estimated_cost ?? 0).toFixed(4)} €`
+                    : "Non renseigné"
+                }
+                hint={costKnown ? undefined : "Tarif du moteur non configuré"}
               />
             </dl>
           </CardContent>
@@ -425,10 +460,15 @@ export default function Dashboard() {
             ) : (
               <ul className="flex flex-col">
                 {data?.mailboxes.map((mailbox) => {
-                  const state = mailboxStatus[mailbox.status] ?? {
-                    label: mailbox.status,
-                    tone: "warning" as const,
-                  };
+                  // A send-only box is never collected: "pending" is its normal state.
+                  const sendOnly =
+                    mailbox.send_only && mailbox.status === "pending";
+                  const state = sendOnly
+                    ? { label: "Envoi seul", tone: "secondary" as const }
+                    : (mailboxStatus[mailbox.status] ?? {
+                        label: mailbox.status,
+                        tone: "warning" as const,
+                      });
                   return (
                     <li
                       key={mailbox.id}
@@ -439,9 +479,11 @@ export default function Dashboard() {
                           {mailbox.name}
                         </p>
                         <p className="truncate text-xs text-muted-foreground">
-                          {mailbox.last_sync_at
-                            ? `Synchronisée le ${new Date(mailbox.last_sync_at).toLocaleString("fr-FR")}`
-                            : "Jamais synchronisée"}
+                          {sendOnly
+                            ? "Sert aux envois, aucun message relevé"
+                            : mailbox.last_sync_at
+                              ? `Synchronisée le ${new Date(mailbox.last_sync_at).toLocaleString("fr-FR")}`
+                              : "Jamais synchronisée"}
                         </p>
                       </div>
                       <Badge variant={state.tone}>{state.label}</Badge>

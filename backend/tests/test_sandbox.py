@@ -104,3 +104,26 @@ def test_real_mode_never_silently_falls_back_to_the_test_double(monkeypatch) -> 
             ocr_enabled=False,
             ocr_languages="fra",
         )
+
+
+def test_sandbox_reply_does_not_announce_a_complete_case_under_review() -> None:
+    result = simulate(
+        SandboxRunIn(
+            case_type_id="type-1",
+            name="Clé fausse",
+            sender="vendor@example.com",
+            subject="Création fournisseur",
+            body="Raison sociale : Exemple SAS\nSIREN : 349 992 835",
+        ),
+        [
+            field("company_name", "Raison sociale", "text"),
+            field("registration_number", "SIREN", "registration_number"),
+        ],
+        maximum_attachment_bytes=1_000_000,
+        ocr_enabled=False,
+        ocr_languages="fra",
+    )
+
+    assert result["decision"] == "human_review"
+    assert "complet" not in result["reply_preview"]["body"]
+    assert "vérification" in result["reply_preview"]["body"]
