@@ -77,6 +77,8 @@ export default function ReviewsPage() {
   const [decision, setDecision] = useState<"approved" | "rejected">("approved");
   const [comment, setComment] = useState("");
   const [notifySender, setNotifySender] = useState(true);
+  const [notifyRejection, setNotifyRejection] = useState(false);
+  const [senderMessage, setSenderMessage] = useState("");
   const [message, setMessage] = useState<string>();
   const query = new URLSearchParams();
   if (status) query.set("status", status);
@@ -131,13 +133,20 @@ export default function ReviewsPage() {
         body: JSON.stringify({
           decision,
           comment,
-          notify_sender: notifySender,
+          notify_sender:
+            decision === "approved" ? notifySender : notifyRejection,
+          sender_message:
+            decision === "rejected" && notifyRejection
+              ? senderMessage.trim()
+              : undefined,
         }),
       }),
     onSuccess: async () => {
       setMessage("Décision enregistrée et dossier mis à jour.");
       setDeciding(undefined);
       setComment("");
+      setNotifyRejection(false);
+      setSenderMessage("");
       await refresh();
     },
   });
@@ -396,14 +405,52 @@ export default function ReviewsPage() {
               />
             </div>
           ) : (
-            <p className="text-xs text-muted-foreground">
-              Aucun e-mail n’est envoyé pour un rejet : prévenez le
-              correspondant vous-même.
-            </p>
+            <div className="space-y-3 rounded-xl border p-4">
+              <div className="flex items-center justify-between gap-4">
+                <div className="flex flex-col gap-0.5">
+                  <Label htmlFor="notify-rejection">
+                    Prévenir le correspondant
+                  </Label>
+                  <p className="text-xs text-muted-foreground">
+                    Sans cela, aucun e-mail ne part : c’est à vous de le
+                    prévenir.
+                  </p>
+                </div>
+                <Switch
+                  id="notify-rejection"
+                  aria-label="Prévenir le correspondant du rejet"
+                  checked={notifyRejection}
+                  onCheckedChange={setNotifyRejection}
+                />
+              </div>
+              {notifyRejection && (
+                <div className="space-y-2">
+                  <Label htmlFor="sender-message">
+                    Message au correspondant
+                  </Label>
+                  <Textarea
+                    id="sender-message"
+                    value={senderMessage}
+                    onChange={(event) => setSenderMessage(event.target.value)}
+                    placeholder="Expliquez-lui pourquoi le dossier n’est pas accepté et ce qu’il peut faire."
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    Seul ce message lui est envoyé. La justification ci-dessus
+                    reste interne.
+                  </p>
+                </div>
+              )}
+            </div>
           )}
           <DialogFooter>
             <Button
-              disabled={resolve.isPending || comment.trim().length < 3}
+              disabled={
+                resolve.isPending ||
+                comment.trim().length < 3 ||
+                (decision === "rejected" &&
+                  notifyRejection &&
+                  senderMessage.trim().length < 3)
+              }
               onClick={() => resolve.mutate()}
             >
               Enregistrer la décision

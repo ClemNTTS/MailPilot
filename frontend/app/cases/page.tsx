@@ -8,6 +8,7 @@ import {
   ArrowUp,
   ChevronsUpDown,
   CircleAlert,
+  Clock,
   Download,
   Save,
   Search,
@@ -81,6 +82,7 @@ type Case = {
   completeness_score: number;
   risk_level: string;
   received_at: string;
+  retry_scheduled?: boolean;
 };
 type Page<T> = { items: T[]; page: number; page_size: number; total: number };
 type Filters = {
@@ -523,6 +525,15 @@ function CasesWorkspace() {
                     <Badge variant={statusTone(item.status)}>
                       {statusLabel(item.status)}
                     </Badge>
+                    {item.retry_scheduled && (
+                      <p
+                        className="mt-1 flex items-center gap-1 text-xs text-muted-foreground"
+                        title="Le moteur d’IA était saturé : MailPilot réessaie tout seul."
+                      >
+                        <Clock className="size-3" />
+                        Nouvel essai programmé
+                      </p>
+                    )}
                   </TableCell>
                   <TableCell>
                     <div className="flex w-32 items-center gap-2">

@@ -389,6 +389,16 @@ class MailboxOut(BaseModel):
     model_config = {"from_attributes": True}
 
 
+class IgnoredEmailOut(BaseModel):
+    id: str
+    mailbox_id: str
+    mailbox_name: str
+    reason: str
+    subject: str
+    sender: str | None = None
+    received_at: datetime
+
+
 class MailboxPage(BaseModel):
     items: list[MailboxOut]
     page: int
@@ -507,8 +517,10 @@ class CaseValueCorrection(ValueCorrection):
 class ResolveReview(BaseModel):
     decision: str = Field(pattern="^(approved|rejected)$")
     comment: str = Field(min_length=3, max_length=2000)
-    # Only an approval is announced; a refusal needs words a template cannot write.
     notify_sender: bool = True
+    # A refusal needs words a template cannot write: it is announced only with a message
+    # the reviewer wrote for the correspondent. The justification above stays internal.
+    sender_message: str | None = Field(default=None, max_length=2000)
 
 
 class DecisionComment(BaseModel):

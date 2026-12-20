@@ -207,6 +207,13 @@ DEFAULT_RESPONSE_TEMPLATES = {
             "d’analyse.\n\nCordialement,"
         ),
     },
+    "rejected": {
+        "subject": "[{{reference}}] Votre dossier n’a pas pu être accepté",
+        "body": (
+            "Bonjour,\n\nAprès examen, nous ne pouvons pas donner suite à votre dossier "
+            "{{reference}}.\n\n{{reason}}\n\nCordialement,"
+        ),
+    },
     "warning": {
         "subject": "[{{reference}}] Vérification complémentaire requise",
         "body": (
@@ -236,6 +243,16 @@ def queue_completion_notice(case: models.Case, user_id: str) -> bool:
     return True
 
 
+def queue_rejection_notice(case: models.Case, user_id: str, message: str) -> bool:
+    """Tell the correspondent their case was refused, in the reviewer's own words."""
+    if not case.mailbox_id or not message.strip():
+        return False
+    from .workers import request_missing_information
+
+    request_missing_information.delay(case.id, [], user_id, message.strip(), "rejected")
+    return True
+
+
 def render_response_template(
     template: dict[str, str],
     case: models.Case,
@@ -246,6 +263,7 @@ def render_response_template(
         "reference": case.external_reference,
         "missing_fields": ", ".join(sorted(missing)),
         "comment": f"\n\nPrécision : {comment}" if comment else "",
+        "reason": comment or "",
         "sender_email": case.sender_email,
         "case_title": case.title,
     }
@@ -404,7 +422,11 @@ def ingest_raw_message(
             "mailbox",
             mailbox.id,
             "E-mail automatique écarté, sans dossier",
-            after={"reason": reason, "subject": _header(msg.get("Subject"))[:200]},
+            after={
+                "reason": reason,
+                "subject": _header(msg.get("Subject"))[:200],
+                "sender": parseaddr(msg.get("From", ""))[1][:320],
+            },
         )
         return None, False
 
@@ -722,7 +744,7 @@ def send_missing_information(
     )
     # The limit stops two robots from answering each other for ever, so it counts the
     # reminders. The closing notice cannot loop: its key lets it out once per case.
-    closing = notification_type == "complete"
+    closing = notification_type in {"complete", "rejected"}
     maximum = org_settings.max_auto_replies_per_case if org_settings else 1
     if not closing and case.auto_reply_count >= maximum:
         return {"status": "skipped", "reason": "limit_reached"}
@@ -789,9 +811,7 @@ def send_missing_information(
             from .oauth.service import access_token
 
             token, connection = access_token(db, mailbox.id)
-            provider_of(db, connection).send(
-                token, msg
-            )
+            provider_of(db, connection).send(token, msg)
         else:
             password = cipher().decrypt(mailbox.encrypted_password.encode()).decode()
             with _smtp_login(
@@ -860,9 +880,7 @@ def send_system_message(
         from .oauth.service import access_token
 
         token, connection = access_token(db, mailbox.id)
-        provider_of(db, connection).send(
-            token, message
-        )
+        provider_of(db, connection).send(token, message)
         return
     password = cipher().decrypt(mailbox.encrypted_password.encode()).decode()
     with _smtp_login(
@@ -926,9 +944,7 @@ def send_portal_notification(
             from .oauth.service import access_token
 
             token, connection = access_token(db, mailbox.id)
-            provider_of(db, connection).send(
-                token, message
-            )
+            provider_of(db, connection).send(token, message)
         else:
             password = cipher().decrypt(mailbox.encrypted_password.encode()).decode()
             with _smtp_login(

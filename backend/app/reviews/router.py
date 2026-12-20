@@ -268,4 +268,8 @@ def resolve_review(
         from ..mail import queue_completion_notice
 
         queue_completion_notice(case, user.id)
+    if body.decision == "rejected" and body.notify_sender and (body.sender_message or "").strip():
+        from ..mail import queue_rejection_notice
+
+        queue_rejection_notice(case, user.id, body.sender_message or "")
     return item
