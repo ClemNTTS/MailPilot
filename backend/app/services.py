@@ -62,6 +62,26 @@ def _normalized_subject(subject: str) -> str:
     return re.sub(r"\s+", " ", cleaned)
 
 
+# Addresses on these domains belong to unrelated people; elsewhere a domain is a company.
+SHARED_DOMAINS = {
+    "gmail.com", "googlemail.com", "outlook.com", "hotmail.com", "hotmail.fr", "live.com",
+    "live.fr", "msn.com", "yahoo.com", "yahoo.fr", "icloud.com", "me.com", "orange.fr",
+    "wanadoo.fr", "free.fr", "laposte.net", "sfr.fr", "gmx.fr", "gmx.com", "proton.me",
+    "protonmail.com",
+}  # fmt: skip
+
+
+def _same_correspondent(known: str | None, sender: str) -> bool:
+    """The same address, or a colleague: another address of the same company domain."""
+    first, second = (known or "").strip().lower(), sender.strip().lower()
+    if not first or not second:
+        return False
+    if first == second:
+        return True
+    domain = first.rsplit("@", 1)[-1]
+    return domain not in SHARED_DOMAINS and domain == second.rsplit("@", 1)[-1]
+
+
 def find_case_for_email(
     db: Session,
     org_id: str,
@@ -99,7 +119,9 @@ def find_case_for_email(
                 models.Case.external_reference == reference.group(0).upper(),
             )
         )
-        if hit:
+        # A reference is printed in every message we send and is easy to guess: on its
+        # own it must not let a stranger write into somebody else's case.
+        if hit and _same_correspondent(hit.sender_email, sender):
             return hit
     normalized = _normalized_subject(subject)
     candidates = db.scalars(

@@ -100,15 +100,19 @@ type ProviderPreset = {
   help_url?: string;
   requires_app_password: boolean;
   oauth_ready: boolean;
+  oauth_demo: boolean;
+  oauth_provider?: "gmail" | "microsoft" | null;
+  password_supported: boolean;
+  setup_steps: string[];
+  setup_url?: string | null;
+  notice?: string | null;
   domains: string[];
 };
+type Detection = { provider: ProviderPreset; confidence: number };
 
 const schema = z.object({
   provider: z.string().min(2),
-  name: z
-    .string()
-    .trim()
-    .min(2, "Indiquez un nom pour reconnaître cette boîte."),
+  name: z.string().trim(),
   email_address: z.string().trim().email("L’adresse e-mail n’est pas valide."),
   host: z.string().trim().min(3, "Indiquez le serveur IMAP."),
   port: z.coerce.number<number>().int().min(1).max(65535),
@@ -159,6 +163,11 @@ export default function MailboxesPage() {
   >("password");
   const [oauthMailbox, setOauthMailbox] = useState<Mailbox>();
   const [detectionMessage, setDetectionMessage] = useState("");
+  const [chooserOpen, setChooserOpen] = useState(false);
+  const [recognised, setRecognised] = useState(false);
+  const [detecting, setDetecting] = useState(false);
+  // Once someone picks a service by hand, the address no longer overrides it.
+  const [manualChoice, setManualChoice] = useState(false);
   const [diagnostic, setDiagnostic] = useState<{
     mailbox: Mailbox;
     checks: Diagnostic[];
@@ -189,24 +198,66 @@ export default function MailboxesPage() {
   );
 
   useEffect(() => {
-    if (editing || !providers.data || !emailAddress.includes("@")) return;
-    const domain = emailAddress.split("@").pop()?.toLowerCase();
-    const detected = providers.data.find((provider) =>
-      provider.domains.includes(domain ?? ""),
+    if (editing || manualChoice || !providers.data) return;
+    const domain = emailAddress.split("@")[1]?.trim().toLowerCase() ?? "";
+    if (!/^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/.test(domain)) return;
+    const known = providers.data.find((provider) =>
+      provider.domains.includes(domain),
     );
-    if (!detected || form.getValues("provider") === detected.id) return;
-    form.setValue("provider", detected.id, { shouldDirty: true });
-    form.setValue("host", detected.imap_host, { shouldValidate: true });
-    form.setValue("port", detected.imap_port);
-    form.setValue("use_tls", detected.imap_tls);
-    form.setValue("smtp_host", detected.smtp_host, { shouldValidate: true });
-    form.setValue("smtp_port", detected.smtp_port);
-    form.setValue("smtp_security", detected.smtp_security);
-    form.setValue("username", emailAddress);
-    setDetectionMessage(`${detected.label} détecté automatiquement.`);
-    setShowAdvanced(false);
-    setConnectionMethod(detected.oauth_ready ? "oauth" : "password");
-  }, [editing, emailAddress, form, providers.data]);
+    if (known) {
+      fillFrom(known, "Reconnu à partir de l’adresse.");
+      return;
+    }
+    // A company address says nothing by its name: ask who hosts the domain's mail.
+    let cancelled = false;
+    setDetecting(true);
+    const timer = setTimeout(async () => {
+      try {
+        const found = await apiJson<Detection>(
+          `/api/v1/mailboxes/providers/detect?domain=${encodeURIComponent(domain)}`,
+        );
+        if (cancelled) return;
+        if (found.confidence > 0)
+          fillFrom(found.provider, `Reconnu d’après le domaine ${domain}.`);
+        else setRecognised(false);
+      } catch {
+        if (!cancelled) setRecognised(false);
+      } finally {
+        if (!cancelled) setDetecting(false);
+      }
+    }, 600);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+    // fillFrom only writes form values and state setters.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editing, emailAddress, manualChoice, providers.data]);
+
+  useEffect(() => {
+    // One type of case: no need to make anyone choose it.
+    if (editing || !dialogOpen || caseTypes.data?.length !== 1) return;
+    if (!form.getValues("case_type_id"))
+      form.setValue("case_type_id", caseTypes.data[0].id);
+  }, [caseTypes.data, dialogOpen, editing, form]);
+
+  function fillFrom(provider: ProviderPreset, message: string) {
+    form.setValue("provider", provider.id, { shouldDirty: true });
+    form.setValue("host", provider.imap_host, { shouldValidate: true });
+    form.setValue("port", provider.imap_port);
+    form.setValue("use_tls", provider.imap_tls);
+    form.setValue("smtp_host", provider.smtp_host, { shouldValidate: true });
+    form.setValue("smtp_port", provider.smtp_port);
+    form.setValue("smtp_security", provider.smtp_security);
+    if (provider.id === "mailpit") {
+      form.setValue("username", "");
+      form.setValue("password", "");
+    }
+    setDetectionMessage(message);
+    setRecognised(true);
+    setShowAdvanced(provider.id === "custom");
+    setConnectionMethod(provider.oauth_ready ? "oauth" : "password");
+  }
 
   const save = useMutation({
     mutationFn: async (values: FormValues) => {
@@ -217,14 +268,10 @@ export default function MailboxesPage() {
         !values.password
       )
         throw new Error("Le mot de passe est requis pour une nouvelle boîte.");
-      if (
-        values.provider !== "mailpit" &&
-        connectionMethod === "password" &&
-        !values.username
-      )
-        throw new Error("L’identifiant de connexion est requis.");
       const payload: Record<string, unknown> = {
         ...values,
+        name: values.name || values.email_address,
+        username: values.username || values.email_address,
         case_type_id: values.case_type_id || null,
         auth_mode: connectionMethod,
       };
@@ -250,9 +297,10 @@ export default function MailboxesPage() {
         setDiagnostic({
           mailbox,
           checks: [],
-          message:
-            "Boîte enregistrée. Lancez maintenant le diagnostic de connexion.",
+          message: "Boîte enregistrée. Test de la connexion…",
         });
+        // Nobody should have to ask for the test: it is the point of connecting.
+        test.mutate(mailbox);
       }
     },
   });
@@ -318,6 +366,9 @@ export default function MailboxesPage() {
     form.reset(defaults);
     setShowAdvanced(false);
     setDetectionMessage("");
+    setChooserOpen(false);
+    setRecognised(false);
+    setManualChoice(false);
     setConnectionMethod("password");
     setDialogOpen(true);
   }
@@ -346,29 +397,22 @@ export default function MailboxesPage() {
       mailbox.provider === "custom" || mailbox.provider === "imap",
     );
     setDetectionMessage("");
+    setChooserOpen(false);
+    setRecognised(true);
+    setManualChoice(true);
     setConnectionMethod(mailbox.auth_mode === "oauth" ? "oauth" : "password");
     setDialogOpen(true);
   }
 
   function applyProvider(provider: ProviderPreset) {
-    form.setValue("provider", provider.id, { shouldDirty: true });
-    form.setValue("host", provider.imap_host, { shouldValidate: true });
-    form.setValue("port", provider.imap_port);
-    form.setValue("use_tls", provider.imap_tls);
-    form.setValue("smtp_host", provider.smtp_host, { shouldValidate: true });
-    form.setValue("smtp_port", provider.smtp_port);
-    form.setValue("smtp_security", provider.smtp_security);
-    const address = form.getValues("email_address");
-    if (address && provider.id !== "mailpit")
-      form.setValue("username", address);
-    if (provider.id === "mailpit") {
-      form.setValue("username", "");
-      form.setValue("password", "");
-    }
-    setShowAdvanced(provider.id === "custom");
-    setDetectionMessage("");
-    setConnectionMethod(provider.oauth_ready ? "oauth" : "password");
+    setManualChoice(true);
+    setChooserOpen(false);
+    fillFrom(provider, "");
   }
+
+  const oauthPreset = providers.data?.find(
+    (provider) => provider.id === oauthMailbox?.provider,
+  );
 
   return (
     <div className="space-y-6">
@@ -624,279 +668,330 @@ export default function MailboxesPage() {
       </Card>
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="max-h-[calc(100dvh-2rem)] sm:max-w-3xl overflow-y-auto">
+        <DialogContent className="max-h-[calc(100dvh-2rem)] sm:max-w-2xl overflow-y-auto">
           <form
             onSubmit={form.handleSubmit((values) => save.mutate(values))}
             className="space-y-5"
           >
             <DialogHeader>
               <DialogTitle>
-                {editing ? "Modifier la boîte" : "Assistant de connexion"}
+                {editing ? "Modifier la boîte" : "Connecter une boîte e-mail"}
               </DialogTitle>
               <DialogDescription>
-                Étape 1 sur 3 — renseignez les accès. Après l’enregistrement,
-                MailPilot testera séparément IMAP et SMTP.
+                Indiquez l’adresse : MailPilot reconnaît le service et remplit
+                les réglages techniques. La connexion est testée dès
+                l’enregistrement.
               </DialogDescription>
             </DialogHeader>
-            <section className="space-y-3">
-              <div>
-                <Label>Quel service héberge cette boîte ?</Label>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Les réglages techniques seront remplis automatiquement.
-                </p>
-              </div>
-              {providers.isPending ? (
-                <div className="grid gap-2 sm:grid-cols-3">
-                  {[0, 1, 2].map((item) => (
-                    <Skeleton className="h-20 rounded-xl" key={item} />
-                  ))}
-                </div>
-              ) : (
-                <div className="grid gap-2 sm:grid-cols-3">
-                  {providers.data?.map((provider) => (
-                    <button
-                      type="button"
-                      key={provider.id}
-                      aria-label={`Choisir ${provider.label}`}
-                      aria-pressed={selectedProviderId === provider.id}
-                      onClick={() => applyProvider(provider)}
-                      className={`rounded-xl border p-3 text-left transition-all ${
-                        selectedProviderId === provider.id
-                          ? "border-primary bg-primary/8 ring-2 ring-primary/15"
-                          : "bg-background/70 hover:border-primary/40 hover:bg-accent/40"
-                      }`}
-                    >
-                      <span className="flex items-center justify-between gap-2">
-                        <span className="text-sm font-semibold">
-                          {provider.label}
-                        </span>
-                        {provider.oauth_ready && (
-                          <Badge variant="secondary">OAuth prêt</Badge>
-                        )}
-                      </span>
-                      <span className="mt-1 block text-xs leading-relaxed text-muted-foreground">
-                        {provider.description}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </section>
-            {detectionMessage && (
-              <Alert>
-                <CheckCircle2 className="size-4" />
-                <AlertTitle>Service reconnu</AlertTitle>
-                <AlertDescription>{detectionMessage}</AlertDescription>
-              </Alert>
-            )}
-            {selectedProvider && (
-              <Alert>
-                <CircleAlert className="size-4" />
-                <AlertTitle>{selectedProvider.label}</AlertTitle>
-                <AlertDescription>
-                  <span>{selectedProvider.credential_hint}</span>
-                  {selectedProvider.help_url && (
-                    <a
-                      href={selectedProvider.help_url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="mt-2 inline-flex items-center gap-1 font-medium text-primary hover:underline"
-                    >
-                      Ouvrir le guide officiel
-                      <ExternalLink className="size-3.5" />
-                    </a>
+            <input type="hidden" {...form.register("provider")} />
+            <Field
+              label="Adresse e-mail de la boîte"
+              error={form.formState.errors.email_address?.message}
+            >
+              <Input
+                type="email"
+                autoFocus={!editing}
+                placeholder="facturation@entreprise.fr"
+                {...form.register("email_address")}
+              />
+            </Field>
+
+            {recognised && selectedProvider ? (
+              <div
+                role="status"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-muted/30 px-3 py-2 text-sm"
+              >
+                <span className="flex items-center gap-2">
+                  <CheckCircle2 className="size-4 text-success" />
+                  Service : <strong>{selectedProvider.label}</strong>
+                  {detectionMessage && (
+                    <span className="text-xs text-muted-foreground">
+                      {detectionMessage}
+                    </span>
                   )}
-                </AlertDescription>
-              </Alert>
+                </span>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setChooserOpen((value) => !value)}
+                >
+                  Ce n’est pas le bon service
+                </Button>
+              </div>
+            ) : (
+              emailAddress.includes("@") &&
+              !detecting && (
+                <p className="text-sm text-muted-foreground">
+                  MailPilot n’a pas reconnu ce service : choisissez-le
+                  ci-dessous.
+                </p>
+              )
             )}
-            {selectedProvider?.oauth_ready && (
-              <div className="space-y-2 rounded-xl border bg-primary/5 p-4">
-                <Label htmlFor="connection-method">Méthode de connexion</Label>
-                <NativeSelect
-                  id="connection-method"
-                  value={connectionMethod}
-                  onChange={(event) =>
-                    setConnectionMethod(
-                      event.target.value as "password" | "oauth",
-                    )
+
+            {(chooserOpen ||
+              (!recognised && emailAddress.includes("@") && !detecting)) && (
+              <section className="space-y-2">
+                <Label>Quel service héberge cette boîte ?</Label>
+                {providers.isPending ? (
+                  <Skeleton className="h-20 rounded-xl" />
+                ) : (
+                  <div className="grid gap-2 sm:grid-cols-3">
+                    {providers.data?.map((provider) => (
+                      <button
+                        type="button"
+                        key={provider.id}
+                        aria-label={`Choisir ${provider.label}`}
+                        aria-pressed={selectedProviderId === provider.id}
+                        onClick={() => applyProvider(provider)}
+                        className={`rounded-xl border px-3 py-2 text-left text-sm font-medium transition-all ${
+                          selectedProviderId === provider.id && recognised
+                            ? "border-primary bg-primary/8 ring-2 ring-primary/15"
+                            : "bg-background/70 hover:border-primary/40 hover:bg-accent/40"
+                        }`}
+                      >
+                        {provider.id === "custom"
+                          ? "Autre service"
+                          : provider.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </section>
+            )}
+
+            {recognised && selectedProvider && (
+              <>
+                {(selectedProvider.oauth_ready ||
+                  selectedProvider.oauth_demo) && (
+                  <div className="space-y-2">
+                    <Label htmlFor="connection-method">
+                      Méthode de connexion
+                    </Label>
+                    <NativeSelect
+                      id="connection-method"
+                      value={connectionMethod}
+                      onChange={(event) =>
+                        setConnectionMethod(
+                          event.target.value as "password" | "oauth",
+                        )
+                      }
+                    >
+                      <option value="oauth">
+                        {selectedProvider.oauth_ready
+                          ? `Se connecter avec ${selectedProvider.oauth_provider === "gmail" ? "Google" : "Microsoft"} — sans mot de passe`
+                          : "Connexion simulée — développement uniquement"}
+                      </option>
+                      <option value="password">Mot de passe de la boîte</option>
+                    </NativeSelect>
+                  </div>
+                )}
+
+                {connectionMethod === "oauth" ? (
+                  <div className="rounded-xl border border-success/30 bg-success/10 p-3 text-sm text-success">
+                    Aucun mot de passe à saisir : après l’enregistrement, vous
+                    autoriserez MailPilot sur la page officielle du fournisseur.
+                  </div>
+                ) : selectedProviderId === "mailpit" ? (
+                  <div className="rounded-xl border border-success/30 bg-success/10 p-3 text-sm text-success">
+                    Mailpit local ne demande ni identifiant ni mot de passe.
+                  </div>
+                ) : (
+                  <>
+                    {selectedProvider.notice && (
+                      <Alert>
+                        <CircleAlert className="size-4" />
+                        <AlertTitle>À savoir</AlertTitle>
+                        <AlertDescription>
+                          {selectedProvider.notice}
+                        </AlertDescription>
+                      </Alert>
+                    )}
+                    {selectedProvider.setup_steps.length > 0 && !editing && (
+                      <div className="rounded-xl border bg-primary/5 p-4">
+                        <p className="text-sm font-medium">
+                          {selectedProvider.setup_steps.length > 1
+                            ? "Avant de continuer"
+                            : "Ce qu’il vous faut"}
+                        </p>
+                        <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
+                          {selectedProvider.setup_steps.map((step) => (
+                            <li key={step}>{step}</li>
+                          ))}
+                        </ol>
+                        {selectedProvider.setup_url && (
+                          <Button
+                            asChild
+                            size="sm"
+                            variant="outline"
+                            className="mt-3"
+                          >
+                            <a
+                              href={selectedProvider.setup_url}
+                              target="_blank"
+                              rel="noreferrer"
+                            >
+                              {selectedProvider.requires_app_password
+                                ? "Créer le mot de passe d’application"
+                                : "Ouvrir la page du fournisseur"}
+                              <ExternalLink />
+                            </a>
+                          </Button>
+                        )}
+                      </div>
+                    )}
+                    <Field
+                      label={`${selectedProvider.requires_app_password ? "Mot de passe d’application" : "Mot de passe de la boîte"}${editing ? " (laisser vide pour conserver)" : ""}`}
+                    >
+                      <Input
+                        type="password"
+                        autoComplete="new-password"
+                        {...form.register("password")}
+                      />
+                    </Field>
+                  </>
+                )}
+
+                <div className="space-y-2">
+                  <Label htmlFor="mailbox-case-type">
+                    Les e-mails de cette boîte créent des dossiers de type
+                  </Label>
+                  <NativeSelect
+                    id="mailbox-case-type"
+                    {...form.register("case_type_id")}
+                  >
+                    <option value="">Aucun pour l’instant</option>
+                    {caseTypes.data?.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.name}
+                      </option>
+                    ))}
+                  </NativeSelect>
+                </div>
+
+                <details
+                  className="rounded-xl border bg-muted/30 p-3"
+                  open={showAdvanced}
+                  onToggle={(event) =>
+                    setShowAdvanced(event.currentTarget.open)
                   }
                 >
-                  <option value="oauth">
-                    OAuth sécurisé — recommandé, aucun mot de passe
-                  </option>
-                  <option value="password">
-                    Mot de passe d’application (IMAP/SMTP)
-                  </option>
-                </NativeSelect>
-                <p className="text-xs text-muted-foreground">
-                  OAuth ouvre la page officielle du fournisseur. MailPilot ne
-                  voit jamais votre mot de passe.
-                </p>
-              </div>
+                  <summary className="cursor-pointer text-sm font-medium">
+                    Réglages avancés
+                    {selectedProviderId !== "custom" && (
+                      <span className="ml-2 text-xs font-normal text-muted-foreground">
+                        IMAP {form.watch("host")}:{form.watch("port")} · SMTP{" "}
+                        {form.watch("smtp_host")}:{form.watch("smtp_port")}
+                      </span>
+                    )}
+                  </summary>
+                  <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                    <Field
+                      label="Nom affiché dans MailPilot"
+                      error={form.formState.errors.name?.message}
+                    >
+                      <Input
+                        placeholder="Ex. Facturation"
+                        {...form.register("name")}
+                      />
+                    </Field>
+                    {selectedProviderId !== "mailpit" &&
+                      connectionMethod === "password" && (
+                        <Field
+                          label="Identifiant de connexion"
+                          error={form.formState.errors.username?.message}
+                        >
+                          <Input
+                            autoComplete="username"
+                            placeholder="L’adresse e-mail, le plus souvent"
+                            {...form.register("username")}
+                          />
+                        </Field>
+                      )}
+                    <Field
+                      label="Serveur IMAP"
+                      error={form.formState.errors.host?.message}
+                    >
+                      <Input {...form.register("host")} />
+                    </Field>
+                    <Field
+                      label="Port IMAP"
+                      error={form.formState.errors.port?.message}
+                    >
+                      <Input type="number" {...form.register("port")} />
+                    </Field>
+                    <Field
+                      label="Serveur SMTP"
+                      error={form.formState.errors.smtp_host?.message}
+                    >
+                      <Input {...form.register("smtp_host")} />
+                    </Field>
+                    <Field
+                      label="Port SMTP"
+                      error={form.formState.errors.smtp_port?.message}
+                    >
+                      <Input type="number" {...form.register("smtp_port")} />
+                    </Field>
+                    <div className="space-y-2 sm:col-span-2">
+                      <Label htmlFor="smtp-security">Sécurité SMTP</Label>
+                      <NativeSelect
+                        id="smtp-security"
+                        {...form.register("smtp_security")}
+                      >
+                        <option value="auto">Détection automatique</option>
+                        <option value="ssl">SSL/TLS direct — port 465</option>
+                        <option value="starttls">STARTTLS — port 587</option>
+                        <option value="plain">
+                          Sans TLS ni authentification — local uniquement
+                        </option>
+                      </NativeSelect>
+                    </div>
+                    <label className="flex cursor-pointer items-center gap-3 text-sm">
+                      <input
+                        type="checkbox"
+                        className="size-4 accent-primary"
+                        {...form.register("use_tls")}
+                      />
+                      Connexion IMAP sécurisée
+                    </label>
+                    <label className="flex cursor-pointer items-center gap-3 text-sm">
+                      <input
+                        type="checkbox"
+                        className="size-4 accent-primary"
+                        {...form.register("sync_enabled")}
+                      />
+                      Relever la boîte automatiquement
+                    </label>
+                    <label className="flex cursor-pointer items-center gap-3 text-sm sm:col-span-2">
+                      <input
+                        type="checkbox"
+                        className="size-4 accent-primary"
+                        {...form.register("auto_reply_enabled")}
+                      />
+                      Autoriser MailPilot à répondre depuis cette boîte
+                    </label>
+                  </div>
+                </details>
+              </>
             )}
+
             {save.error && (
               <Alert variant="destructive">
                 <AlertDescription>{save.error.message}</AlertDescription>
               </Alert>
             )}
-            <div className="grid gap-4 sm:grid-cols-2">
-              <input type="hidden" {...form.register("provider")} />
-              <Field
-                label="Nom affiché"
-                error={form.formState.errors.name?.message}
-              >
-                <Input
-                  placeholder="Ex. Facturation"
-                  {...form.register("name")}
-                />
-              </Field>
-              <Field
-                label="Adresse e-mail"
-                error={form.formState.errors.email_address?.message}
-              >
-                <Input
-                  type="email"
-                  placeholder="facturation@entreprise.fr"
-                  {...form.register("email_address")}
-                />
-              </Field>
-              {selectedProviderId !== "custom" && selectedProvider && (
-                <div className="flex items-center justify-between gap-3 rounded-xl border bg-muted/30 p-3 sm:col-span-2">
-                  <div className="text-xs text-muted-foreground">
-                    IMAP {selectedProvider.imap_host}:
-                    {selectedProvider.imap_port} · SMTP{" "}
-                    {selectedProvider.smtp_host}:{selectedProvider.smtp_port}
-                  </div>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => setShowAdvanced((value) => !value)}
-                  >
-                    Réglages avancés
-                    <ChevronDown
-                      className={`transition-transform ${showAdvanced ? "rotate-180" : ""}`}
-                    />
-                  </Button>
-                </div>
-              )}
-              {(!selectedProvider ||
-                selectedProviderId === "custom" ||
-                showAdvanced) && (
-                <>
-                  <Field
-                    label="Serveur IMAP"
-                    error={form.formState.errors.host?.message}
-                  >
-                    <Input {...form.register("host")} />
-                  </Field>
-                  <Field
-                    label="Port IMAP"
-                    error={form.formState.errors.port?.message}
-                  >
-                    <Input type="number" {...form.register("port")} />
-                  </Field>
-                  <Field
-                    label="Serveur SMTP"
-                    error={form.formState.errors.smtp_host?.message}
-                  >
-                    <Input {...form.register("smtp_host")} />
-                  </Field>
-                  <Field
-                    label="Port SMTP"
-                    error={form.formState.errors.smtp_port?.message}
-                  >
-                    <Input type="number" {...form.register("smtp_port")} />
-                  </Field>
-                  <div className="space-y-2 sm:col-span-2">
-                    <Label htmlFor="smtp-security">Sécurité SMTP</Label>
-                    <NativeSelect
-                      id="smtp-security"
-                      {...form.register("smtp_security")}
-                    >
-                      <option value="auto">Détection automatique</option>
-                      <option value="ssl">SSL/TLS direct — port 465</option>
-                      <option value="starttls">STARTTLS — port 587</option>
-                      <option value="plain">
-                        Sans TLS ni authentification — local uniquement
-                      </option>
-                    </NativeSelect>
-                  </div>
-                </>
-              )}
-              {selectedProviderId !== "mailpit" &&
-              connectionMethod === "password" ? (
-                <>
-                  <Field
-                    label="Identifiant"
-                    error={form.formState.errors.username?.message}
-                  >
-                    <Input
-                      autoComplete="username"
-                      placeholder={selectedProvider?.username_hint}
-                      {...form.register("username")}
-                    />
-                  </Field>
-                  <Field
-                    label={`${selectedProvider?.requires_app_password ? "Mot de passe d’application" : "Mot de passe"}${editing ? " (laisser vide pour conserver)" : ""}`}
-                  >
-                    <Input
-                      type="password"
-                      autoComplete="new-password"
-                      {...form.register("password")}
-                    />
-                  </Field>
-                </>
-              ) : (
-                <div className="rounded-xl border border-success/30 bg-success/10 p-3 text-sm text-success sm:col-span-2">
-                  {connectionMethod === "oauth"
-                    ? "OAuth ne demande aucun mot de passe. Le consentement officiel sera proposé après l’enregistrement."
-                    : "Mailpit local ne demande ni identifiant ni mot de passe."}
-                </div>
-              )}
-              <div className="space-y-2 sm:col-span-2">
-                <Label>Type de dossier associé</Label>
-                <NativeSelect {...form.register("case_type_id")}>
-                  <option value="">Non associé</option>
-                  {caseTypes.data?.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.name}
-                    </option>
-                  ))}
-                </NativeSelect>
-              </div>
-            </div>
-            <div className="grid gap-3 rounded-xl border bg-muted/30 p-4 sm:grid-cols-3">
-              <label className="flex cursor-pointer items-center gap-3 text-sm">
-                <input
-                  type="checkbox"
-                  className="size-4 accent-primary"
-                  {...form.register("use_tls")}
-                />
-                Connexion IMAP sécurisée
-              </label>
-              <label className="flex cursor-pointer items-center gap-3 text-sm">
-                <input
-                  type="checkbox"
-                  className="size-4 accent-primary"
-                  {...form.register("sync_enabled")}
-                />
-                Synchronisation automatique
-              </label>
-              <label className="flex cursor-pointer items-center gap-3 text-sm">
-                <input
-                  type="checkbox"
-                  className="size-4 accent-primary"
-                  {...form.register("auto_reply_enabled")}
-                />
-                Réponses automatiques
-              </label>
-            </div>
+            {Object.keys(form.formState.errors).length > 0 && !showAdvanced && (
+              <p className="text-sm text-destructive">
+                Un réglage est incomplet : ouvrez « Réglages avancés ».
+              </p>
+            )}
             <DialogFooter>
-              <Button type="submit" disabled={save.isPending}>
+              <Button type="submit" disabled={save.isPending || !recognised}>
                 {save.isPending
                   ? "Enregistrement…"
-                  : "Enregistrer et poursuivre"}
+                  : connectionMethod === "oauth"
+                    ? "Enregistrer et autoriser"
+                    : "Enregistrer et tester la connexion"}
                 <Play className="size-4" />
               </Button>
             </DialogFooter>
@@ -924,32 +1019,66 @@ export default function MailboxesPage() {
               chiffrés et ne sont jamais affichés ni journalisés.
             </AlertDescription>
           </Alert>
+          {oauthPreset && !oauthPreset.oauth_ready && (
+            <Alert variant="destructive">
+              <AlertTitle>
+                Connexion non activée sur cette installation
+              </AlertTitle>
+              <AlertDescription>
+                La personne qui a installé MailPilot doit d’abord activer la
+                connexion{" "}
+                {oauthPreset.oauth_provider === "gmail"
+                  ? "Google"
+                  : "Microsoft"}{" "}
+                (guide d’installation). En attendant, modifiez la boîte pour
+                utiliser son mot de passe.
+              </AlertDescription>
+            </Alert>
+          )}
           {oauthStart.error && (
             <Alert variant="destructive">
               <AlertDescription>{oauthStart.error.message}</AlertDescription>
             </Alert>
           )}
           <DialogFooter className="gap-2 sm:justify-between">
-            <Button
-              variant="outline"
-              disabled={oauthStart.isPending}
-              onClick={() =>
-                oauthMailbox &&
-                oauthStart.mutate({ mailbox: oauthMailbox, simulated: true })
-              }
-            >
-              Connexion de démonstration
-            </Button>
-            <Button
-              disabled={oauthStart.isPending}
-              onClick={() =>
-                oauthMailbox &&
-                oauthStart.mutate({ mailbox: oauthMailbox, simulated: false })
-              }
-            >
-              <KeyRound className="size-4" />
-              Continuer chez le fournisseur
-            </Button>
+            {oauthPreset?.oauth_demo ? (
+              <Button
+                variant="outline"
+                disabled={oauthStart.isPending}
+                onClick={() =>
+                  oauthMailbox &&
+                  oauthStart.mutate({ mailbox: oauthMailbox, simulated: true })
+                }
+              >
+                Connexion de démonstration
+              </Button>
+            ) : (
+              <span />
+            )}
+            {oauthPreset && !oauthPreset.oauth_ready ? (
+              <Button
+                variant="outline"
+                onClick={() => {
+                  const mailbox = oauthMailbox;
+                  setOauthMailbox(undefined);
+                  if (mailbox) openEdit(mailbox);
+                }}
+              >
+                <Pencil className="size-4" />
+                Utiliser un mot de passe
+              </Button>
+            ) : (
+              <Button
+                disabled={oauthStart.isPending}
+                onClick={() =>
+                  oauthMailbox &&
+                  oauthStart.mutate({ mailbox: oauthMailbox, simulated: false })
+                }
+              >
+                <KeyRound className="size-4" />
+                Continuer chez le fournisseur
+              </Button>
+            )}
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -1022,7 +1151,7 @@ export default function MailboxesPage() {
                   onClick={() => test.mutate(diagnostic.mailbox)}
                 >
                   <ShieldCheck className="size-4" />
-                  Lancer le diagnostic
+                  Relancer le test
                 </Button>
               </>
             )}
@@ -1044,8 +1173,11 @@ function Field({
 }) {
   return (
     <div className="space-y-2">
-      <Label>{label}</Label>
-      {children}
+      {/* The control sits inside its label, so assistive tools announce it by name. */}
+      <Label className="flex flex-col items-stretch gap-2">
+        <span>{label}</span>
+        {children}
+      </Label>
       {error && <p className="text-sm text-destructive">{error}</p>}
     </div>
   );

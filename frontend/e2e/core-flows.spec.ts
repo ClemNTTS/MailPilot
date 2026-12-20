@@ -222,33 +222,41 @@ test("mailbox assistant opens and existing configuration remains editable", asyn
   const assertNoErrors = rejectConsoleErrors(page);
   await page.goto("/mailboxes");
   await page.getByRole("button", { name: "Connecter une boîte" }).click();
-  await expect(
-    page.getByRole("dialog", { name: "Assistant de connexion" }),
-  ).toBeVisible();
-  await expect(page.getByPlaceholder("Ex. Facturation")).toBeVisible();
-  await expect(page.getByLabel("Sécurité SMTP")).toHaveValue("auto");
+  const assistant = page.getByRole("dialog", {
+    name: "Connecter une boîte e-mail",
+  });
+  await expect(assistant).toBeVisible();
+  // The address is the only thing asked first: the service follows from it.
   await page
     .getByPlaceholder("facturation@entreprise.fr")
     .fill("recette@gmail.com");
+  await expect(assistant.getByRole("status")).toContainText("Service : Gmail");
+  // No real Google sign-in is configured here, so the guided password is the default.
+  await expect(page.getByLabel("Méthode de connexion")).toHaveValue("password");
   await expect(
-    page.getByRole("button", { name: "Choisir Gmail" }),
-  ).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByText("Gmail détecté automatiquement.")).toBeVisible();
-  await expect(
-    page
-      .getByRole("dialog", { name: "Assistant de connexion" })
-      .getByText(/IMAP imap\.gmail\.com:993/),
+    assistant.getByText(/Créez un mot de passe d’application/),
   ).toBeVisible();
+  await expect(
+    assistant.getByRole("link", {
+      name: "Créer le mot de passe d’application",
+    }),
+  ).toHaveAttribute("href", "https://myaccount.google.com/apppasswords");
+  await expect(page.getByLabel("Serveur IMAP")).toBeHidden();
+  await assistant.getByText("Réglages avancés").click();
+  await expect(page.getByLabel("Sécurité SMTP")).toHaveValue("ssl");
+  await expect(
+    page.getByRole("checkbox", { name: "Connexion IMAP sécurisée" }),
+  ).toBeChecked();
+  await page
+    .getByRole("button", { name: "Ce n’est pas le bon service" })
+    .click();
   await page.getByRole("button", { name: "Choisir Mailpit local" }).click();
   await expect(
     page.getByText("Mailpit local ne demande ni identifiant ni mot de passe."),
   ).toBeVisible();
   await expect(
-    page.getByRole("button", { name: "Enregistrer et poursuivre" }),
+    page.getByRole("button", { name: "Enregistrer et tester la connexion" }),
   ).toBeVisible();
-  await expect(
-    page.getByRole("checkbox", { name: "Connexion IMAP sécurisée" }),
-  ).toBeChecked();
   await page.getByRole("button", { name: "Fermer" }).click();
   const editButtons = page.getByRole("button", { name: /Modifier / });
   if (await editButtons.count()) {
@@ -268,17 +276,12 @@ test("Gmail OAuth demo connects without exposing a password", async ({
   await page.goto("/mailboxes");
   await page.getByRole("button", { name: "Connecter une boîte" }).click();
   const suffix = Date.now();
-  await page.getByPlaceholder("Ex. Facturation").fill(`OAuth ${suffix}`);
   await page
     .getByPlaceholder("facturation@entreprise.fr")
     .fill(`oauth-${suffix}@gmail.com`);
-  await expect(page.getByLabel("Méthode de connexion")).toHaveValue("oauth");
-  await expect(
-    page.getByText(
-      "OAuth ne demande aucun mot de passe. Le consentement officiel sera proposé après l’enregistrement.",
-    ),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "Enregistrer et poursuivre" }).click();
+  await page.getByLabel("Méthode de connexion").selectOption("oauth");
+  await expect(page.getByText(/Aucun mot de passe à saisir/)).toBeVisible();
+  await page.getByRole("button", { name: "Enregistrer et autoriser" }).click();
   await expect(
     page.getByRole("dialog", { name: "Autoriser la boîte avec OAuth" }),
   ).toBeVisible();
