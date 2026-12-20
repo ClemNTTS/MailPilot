@@ -166,9 +166,23 @@ L’adresse de retour découle de `FRONTEND_ORIGIN` : réglez-le d’abord sur l
 laquelle les utilisateurs ouvrent MailPilot (voir HTTPS ci-dessous). Les variables
 `GOOGLE_OAUTH_*` et `MICROSOFT_OAUTH_*` restent acceptées et servent de repli.
 
-Limites : le secret Microsoft expire (24 mois au plus) et doit être renouvelé dans
-Entra puis recollé ; la préparation proposée vise les comptes de l’entreprise, pas les
-adresses personnelles @outlook.com.
+Le secret Microsoft expire (24 mois au plus) : ce jour-là, les boîtes Microsoft cessent
+d’être relevées. Notez sa date de fin à côté du secret : MailPilot ouvre un incident
+30 jours avant, urgent à 7 jours, et le referme une fois le nouveau secret collé.
+MailPilot ne peut pas lire cette date chez Microsoft ; sans elle, aucune alerte.
+
+Limite : la préparation proposée vise les comptes de l’entreprise, pas les adresses
+personnelles @outlook.com.
+
+### Cadence d’analyse
+
+Avec un moteur d’IA hébergé, MailPilot démarre au plus 5 analyses de dossier par
+minute et par organisation (Paramètres, « Dossiers analysés par minute », 0 = sans
+limite). Une rafale d’e-mails attend son tour au lieu de faire refuser une partie des
+appels par le fournisseur. Si le moteur répond malgré tout qu’il est saturé, le
+dossier est remis à 1, 5 puis 15 minutes avant d’être signalé en incident. Les règles
+sans IA et un modèle local ne sont pas cadencés. Vérifiez le quota de votre offre :
+un dossier consomme plusieurs appels.
 
 ## HTTPS
 
