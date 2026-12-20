@@ -177,7 +177,7 @@ def apply_retention_policy():
 def run_pipeline(case_id: str, execution_id: str | None = None):
     from .database import SessionLocal
     from .models import Case, PipelineExecution
-    from .pipeline import create_execution, run
+    from .pipeline import create_execution, run, superseded, waiting_delay
 
     db = SessionLocal()
     try:
@@ -189,7 +189,12 @@ def run_pipeline(case_id: str, execution_id: str | None = None):
         )
         if not execution:
             return {"status": "missing_execution"}
+        if execution.status == "waiting" and superseded(db, execution):
+            return {"status": execution.status, "execution_id": execution.id}
         result = run(db, case, execution)
+        if result.status == "waiting":
+            # The AI engine is busy: come back by ourselves instead of failing the case.
+            run_pipeline.apply_async((case_id, result.id), countdown=waiting_delay(db, result))
         return {"status": result.status, "execution_id": result.id}
     finally:
         db.close()

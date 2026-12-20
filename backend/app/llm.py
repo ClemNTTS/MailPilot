@@ -132,6 +132,22 @@ busy_retries = 2
 busy_max_wait = 20.0
 
 
+# What may clear up by itself: a quota, an overloaded or restarting service, a network cut.
+PASSING_STATUSES = BUSY_STATUSES | {500, 502, 504}
+
+
+def passing_failure(error: BaseException | None) -> bool:
+    """Whether trying again later can succeed, as opposed to a wrong key or request."""
+    seen = 0
+    while error is not None and seen < 5:
+        if isinstance(error, httpx.HTTPStatusError):
+            return error.response.status_code in PASSING_STATUSES
+        if isinstance(error, httpx.TransportError):
+            return True
+        error, seen = error.__cause__ or error.__context__, seen + 1
+    return False
+
+
 def _busy_wait(response: httpx.Response, attempt: int) -> float:
     try:
         named = float(response.headers.get("retry-after", ""))

@@ -732,6 +732,56 @@ STAGE_HANDLERS: dict[str, Callable[[Session, models.Case, dict], dict]] = {
 }
 
 
+# A quota counted per minute, or an overloaded model, outlasts the few seconds a single
+# call waits. The step is then put off instead of failing: one minute, five, fifteen.
+# Only after that does the case fail and reach the incident centre.
+RETRY_DELAYS = (60, 300, 900)
+
+
+def retry_delay(error: BaseException, attempts: int) -> int | None:
+    from .llm import passing_failure
+
+    if attempts > len(RETRY_DELAYS) or not passing_failure(error):
+        return None
+    return RETRY_DELAYS[attempts - 1]
+
+
+def waiting_delay(db: Session, execution: models.PipelineExecution) -> int:
+    """Seconds before a put-off execution must be resumed."""
+    step = db.scalar(
+        select(models.PipelineStep).where(
+            models.PipelineStep.execution_id == execution.id,
+            models.PipelineStep.status == "waiting",
+        )
+    )
+    return int((step.metrics or {}).get("retry_in_seconds", RETRY_DELAYS[0])) if step else 0
+
+
+def superseded(db: Session, execution: models.PipelineExecution) -> bool:
+    """A newer processing of the same case makes a put-off one pointless."""
+    newer = db.scalar(
+        select(models.PipelineExecution.id).where(
+            models.PipelineExecution.case_id == execution.case_id,
+            models.PipelineExecution.created_at > execution.created_at,
+        )
+    )
+    if not newer:
+        return False
+    for step in db.scalars(
+        select(models.PipelineStep).where(
+            models.PipelineStep.execution_id == execution.id,
+            models.PipelineStep.status.in_(["waiting", "queued"]),
+        )
+    ):
+        step.status = "skipped"
+        step.error = None
+    execution.status = "skipped"
+    execution.error = "Remplacé par un traitement plus récent du dossier."
+    execution.finished_at = utcnow()
+    db.commit()
+    return True
+
+
 def run(
     db: Session, case: models.Case, execution: models.PipelineExecution
 ) -> models.PipelineExecution:
@@ -785,6 +835,19 @@ def _run(
             failed_execution = db.get(models.PipelineExecution, execution.id)
             if not failed_step or not failed_execution:
                 raise RuntimeError("Exécution de pipeline introuvable après l’échec") from exc
+            delay = retry_delay(exc, failed_step.attempts)
+            if delay:
+                failed_step.status = "waiting"
+                failed_step.error = (
+                    "Moteur d’IA momentanément indisponible ou saturé : nouvel essai "
+                    f"automatique dans {delay // 60} min."
+                )
+                failed_step.metrics = {"retry_in_seconds": delay}
+                failed_step.finished_at = utcnow()
+                failed_execution.status = "waiting"
+                failed_execution.error = None
+                db.commit()
+                return failed_execution
             failed_step.status = "failed"
             failed_step.error = str(exc)[:1000]
             failed_step.finished_at = utcnow()
