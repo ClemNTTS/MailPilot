@@ -15,7 +15,11 @@ const MARK_OF: Record<string, string> = {
   zoho: "zoho",
   orange: "orange",
   icloud: "icloud",
+  yahoo: "yahoo",
+  free: "free",
+  laposte: "laposte",
   // AI engines
+  openai: "openai",
   gemini: "googlegemini",
   anthropic: "anthropic",
   mistral: "mistralai",
@@ -43,16 +47,33 @@ export function ProviderLogo({
     <span
       aria-hidden="true"
       className={cn(
-        "flex size-7 shrink-0 items-center justify-center rounded-md border text-xs font-semibold",
+        "flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-md border text-xs font-semibold",
         mark ? "bg-white" : "bg-muted text-muted-foreground",
         className,
       )}
     >
       {mark ? (
-        <svg viewBox="0 0 24 24" className="size-[60%]" fill={mark.hex}>
+        <svg
+          viewBox={mark.viewBox ?? "0 0 24 24"}
+          className={
+            mark.fit === "full"
+              ? "size-full"
+              : mark.fit === "wide"
+                ? "size-[80%]"
+                : "size-[60%]"
+          }
+          fill={mark.hex}
+        >
           {mark.shapes ? (
             mark.shapes.map((shape) => (
-              <path key={shape.path} d={shape.path} fill={shape.hex} />
+              <path
+                key={shape.path}
+                d={shape.path}
+                fill={shape.hex}
+                transform={
+                  shape.shift ? `translate(${shape.shift} 0)` : undefined
+                }
+              />
             ))
           ) : (
             <path d={mark.path} />
