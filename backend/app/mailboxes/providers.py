@@ -302,8 +302,8 @@ GOOGLE_STEPS = [
 ]
 MICROSOFT_NOTICE = (
     "Microsoft refuse le plus souvent la connexion par mot de passe. Si le test échoue, "
-    "la connexion Microsoft doit être activée une fois par la personne qui a installé "
-    "MailPilot (guide d’installation, « Connexion Google et Microsoft »)."
+    "la connexion Microsoft doit être préparée une fois par votre informatique, dans "
+    "Paramètres > Connexion Google et Microsoft."
 )
 OWN_PASSWORD = ["Saisissez le mot de passe de la boîte, celui que vous utilisez sur le webmail."]
 
@@ -381,24 +381,31 @@ GUIDANCE: dict[str, dict[str, Any]] = {
 }
 
 
-def _oauth_state(oauth_provider: str | None) -> tuple[bool, bool]:
-    """(really usable, demonstration only) for the OAuth sign-in of a service."""
+def _oauth_state(oauth_provider: str | None, ready: set[str] | None) -> tuple[bool, bool]:
+    """(really usable, demonstration only) for the OAuth sign-in of a service.
+
+    ``ready`` lists the sign-ins this organization has prepared; without it only the
+    environment variables are looked at."""
     if not oauth_provider:
         return False, False
-    from ..oauth.providers import provider_for
+    from ..oauth.credentials import environment_credentials
     from ..oauth.service import simulation_allowed
 
-    ready = provider_for(oauth_provider).configured
-    return ready, simulation_allowed() and not ready
+    usable = (
+        oauth_provider in ready
+        if ready is not None
+        else environment_credentials(oauth_provider).configured
+    )
+    return usable, simulation_allowed() and not usable
 
 
-def _live(preset: dict[str, Any]) -> dict[str, Any]:
+def _live(preset: dict[str, Any], ready: set[str] | None = None) -> dict[str, Any]:
     item = deepcopy(preset)
     guidance = GUIDANCE.get(item["id"], {})
     item["oauth_provider"] = guidance.get("oauth_provider")
     # Offering a sign-in that this installation cannot complete only leads to an error
     # at the last step, so readiness follows the configuration, not the service.
-    item["oauth_ready"], item["oauth_demo"] = _oauth_state(item["oauth_provider"])
+    item["oauth_ready"], item["oauth_demo"] = _oauth_state(item["oauth_provider"], ready)
     item["password_supported"] = guidance.get("password_supported", True)
     item["setup_steps"] = list(guidance.get("setup_steps", []))
     item["setup_url"] = guidance.get("setup_url")
@@ -406,12 +413,12 @@ def _live(preset: dict[str, Any]) -> dict[str, Any]:
     return item
 
 
-def list_provider_presets() -> list[dict[str, Any]]:
+def list_provider_presets(ready: set[str] | None = None) -> list[dict[str, Any]]:
     from ..database import settings
 
     # Mailpit only exists in the development stack: nobody connects it by hand elsewhere.
     hidden = {"mailpit"} if settings.environment == "production" else set()
-    return [_live(item) for item in PROVIDER_PRESETS if item["id"] not in hidden]
+    return [_live(item, ready) for item in PROVIDER_PRESETS if item["id"] not in hidden]
 
 
 def provider_preset(provider_id: str) -> dict[str, Any] | None:
@@ -433,7 +440,9 @@ def mx_hosts(domain: str) -> list[str]:
 
 
 def detect_provider(
-    email_address: str, mx_lookup: Callable[[str], list[str]] | None = None
+    email_address: str,
+    mx_lookup: Callable[[str], list[str]] | None = None,
+    ready: set[str] | None = None,
 ) -> dict[str, Any]:
     """Find the service behind an address or a domain. A company address says nothing by
     its name, so ``mx_lookup`` lets the domain's own mail servers answer."""
@@ -445,7 +454,7 @@ def detect_provider(
     )
     if preset:
         return {
-            "provider": _live(preset),
+            "provider": _live(preset, ready),
             "confidence": 1.0,
             "reason": f"Le domaine {domain} correspond à {preset['label']}.",
         }
@@ -454,7 +463,7 @@ def detect_provider(
         suffixes = GUIDANCE.get(item["id"], {}).get("mx_suffixes", [])
         if any(server == s or server.endswith("." + s) for server in servers for s in suffixes):
             return {
-                "provider": _live(item),
+                "provider": _live(item, ready),
                 "confidence": 0.9,
                 "reason": f"Les e-mails de {domain} sont hébergés par {item['label']}.",
             }

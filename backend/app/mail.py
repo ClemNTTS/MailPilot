@@ -614,11 +614,11 @@ def sync_mailbox(mailbox_id: str) -> int:
         # open a case, and send an answer, for every old message it holds.
         connected_at = calendar.timegm(mailbox.created_at.timetuple())
         if mailbox.auth_mode == "oauth":
-            from .oauth.providers import provider_for
+            from .oauth.providers import provider_of
             from .oauth.service import access_token
 
             token, connection = access_token(db, mailbox.id)
-            provider = provider_for(connection.provider, deterministic=connection.is_simulated)
+            provider = provider_of(db, connection)
             cursor = str(
                 calendar.timegm(mailbox.last_sync_at.timetuple())
                 if mailbox.last_sync_at
@@ -785,11 +785,11 @@ def send_missing_information(
     msg.set_content(body)
     try:
         if mailbox.auth_mode == "oauth":
-            from .oauth.providers import provider_for
+            from .oauth.providers import provider_of
             from .oauth.service import access_token
 
             token, connection = access_token(db, mailbox.id)
-            provider_for(connection.provider, deterministic=connection.is_simulated).send(
+            provider_of(db, connection).send(
                 token, msg
             )
         else:
@@ -856,11 +856,11 @@ def send_system_message(
     message["Auto-Submitted"] = "auto-generated"
     message.set_content(body)
     if mailbox.auth_mode == "oauth":
-        from .oauth.providers import provider_for
+        from .oauth.providers import provider_of
         from .oauth.service import access_token
 
         token, connection = access_token(db, mailbox.id)
-        provider_for(connection.provider, deterministic=connection.is_simulated).send(
+        provider_of(db, connection).send(
             token, message
         )
         return
@@ -922,11 +922,11 @@ def send_portal_notification(
     message.set_content(body)
     try:
         if mailbox.auth_mode == "oauth":
-            from .oauth.providers import provider_for
+            from .oauth.providers import provider_of
             from .oauth.service import access_token
 
             token, connection = access_token(db, mailbox.id)
-            provider_for(connection.provider, deterministic=connection.is_simulated).send(
+            provider_of(db, connection).send(
                 token, message
             )
         else:

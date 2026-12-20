@@ -9,6 +9,7 @@ from ..mail import diagnose_connections
 from ..security import cipher
 from ..services import audit
 from ..workers import sync_one_mailbox
+from ..oauth.credentials import configured_providers
 from .providers import detect_provider, list_provider_presets, mx_hosts
 
 router = APIRouter(prefix="/api/v1/mailboxes", tags=["mailboxes"])
@@ -16,19 +17,25 @@ router = APIRouter(prefix="/api/v1/mailboxes", tags=["mailboxes"])
 
 @router.get("/providers", response_model=list[schemas.MailProviderPreset])
 def list_mail_providers(
-    _: models.User = Depends(allow("admin")),
+    user: models.User = Depends(allow("admin")),
+    db: Session = Depends(get_db),
 ) -> list[dict]:
-    return list_provider_presets()
+    return list_provider_presets(configured_providers(db, user.organization_id))
 
 
 @router.get("/providers/detect", response_model=schemas.MailProviderDetection)
 def detect_mail_provider(
     email: str | None = None,
     domain: str | None = None,
-    _: models.User = Depends(allow("admin")),
+    user: models.User = Depends(allow("admin")),
+    db: Session = Depends(get_db),
 ) -> dict:
     # The assistant sends the domain alone: the address itself has no place in a URL.
-    return detect_provider(domain or email or "", mx_lookup=mx_hosts)
+    return detect_provider(
+        domain or email or "",
+        mx_lookup=mx_hosts,
+        ready=configured_providers(db, user.organization_id),
+    )
 
 
 @router.get("", response_model=schemas.MailboxPage)
@@ -137,14 +144,12 @@ def test_mailbox(
 ) -> dict:
     item = tenant_item(db, models.Mailbox, mailbox_id, user)
     if item.auth_mode == "oauth":
-        from ..oauth.providers import provider_for
+        from ..oauth.providers import provider_of
         from ..oauth.service import access_token
 
         try:
             token, connection = access_token(db, item.id)
-            check = provider_for(
-                connection.provider, deterministic=connection.is_simulated
-            ).diagnose(token)
+            check = provider_of(db, connection).diagnose(token)
             result = {
                 "ok": bool(check["ok"]),
                 "message": "Connexion OAuth et permissions validées.",

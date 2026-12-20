@@ -72,7 +72,7 @@ def test_only_a_plain_domain_is_ever_looked_up() -> None:
 
 def test_oauth_is_offered_only_when_this_installation_can_complete_it(monkeypatch) -> None:
     from app.mailboxes.providers import provider_preset
-    from app.oauth import providers as oauth
+    from app.oauth import credentials as oauth
 
     monkeypatch.setattr(oauth.settings, "google_oauth_client_id", "")
     monkeypatch.setattr(oauth.settings, "google_oauth_client_secret", "")

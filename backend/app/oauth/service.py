@@ -11,7 +11,8 @@ from .. import models
 from ..database import settings, utcnow
 from ..security import cipher
 from ..services import audit
-from .providers import OAuthProvider, TokenBundle, provider_for
+from .credentials import credentials_for
+from .providers import OAuthProvider, TokenBundle, provider_for, provider_of
 
 
 def _encrypt(value: str | None) -> str | None:
@@ -28,7 +29,9 @@ def create_authorization(
     user: models.User,
     provider_id: str,
 ) -> tuple[str, str, bool]:
-    provider = provider_for(provider_id)
+    provider = provider_for(
+        provider_id, credentials=credentials_for(db, user.organization_id, provider_id)
+    )
     state = secrets.token_urlsafe(32)
     db.add(
         models.OAuthAuthorizationState(
@@ -74,9 +77,7 @@ def store_connection(
     simulated: bool = False,
 ) -> models.OAuthConnection:
     connection = db.scalar(
-        select(models.OAuthConnection).where(
-            models.OAuthConnection.mailbox_id == state.mailbox_id
-        )
+        select(models.OAuthConnection).where(models.OAuthConnection.mailbox_id == state.mailbox_id)
     )
     if not connection:
         connection = models.OAuthConnection(
@@ -140,9 +141,7 @@ def access_token(
         connection.status = "reconnect_required"
         db.commit()
         raise ValueError("Reconnexion OAuth nécessaire")
-    provider = provider_override or provider_for(
-        connection.provider, deterministic=connection.is_simulated
-    )
+    provider = provider_override or provider_of(db, connection)
     bundle = provider.refresh(refresh)
     connection.encrypted_access_token = _encrypt(bundle.access_token) or ""
     if bundle.refresh_token:
@@ -162,9 +161,7 @@ def revoke(
     provider_override: OAuthProvider | None = None,
 ) -> None:
     token = _decrypt(connection.encrypted_access_token) or ""
-    provider = provider_override or provider_for(
-        connection.provider, deterministic=connection.is_simulated
-    )
+    provider = provider_override or provider_of(db, connection)
     try:
         provider.revoke(token)
     finally:

@@ -147,18 +147,28 @@ autres préréglages reprennent les réglages publiés par chaque service.
 
 ### Connexion Google et Microsoft (facultatif)
 
-La connexion « sans mot de passe » passe par un compte développeur que chaque
-installation doit créer : MailPilot ne peut pas en embarquer un. Tant que les variables
-ci-dessous sont vides, l’assistant ne la propose pas.
+La connexion « sans mot de passe » demande une préparation unique, par un
+administrateur Microsoft 365 ou Google Workspace : chaque installation enregistre sa
+propre application chez le fournisseur, MailPilot ne peut pas en embarquer une. Comptez
+une dizaine de minutes.
 
-1. Google : dans Google Cloud, créer un projet, activer l’API Gmail, configurer l’écran
-   de consentement et créer un identifiant « application Web ». Microsoft : dans
-   Microsoft Entra, enregistrer une application avec les permissions IMAP et SMTP.
-2. Y déclarer l’adresse de retour, par exemple
-   `http://localhost:3000/api/v1/oauth/gmail/callback` (ou `/microsoft/callback`).
-3. Renseigner dans `.env` `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` et
-   `GOOGLE_OAUTH_REDIRECT_URI` (ou les équivalents `MICROSOFT_OAUTH_*`), puis
-   `docker compose up -d`.
+Tout se fait dans **Paramètres > Connexion Google et Microsoft** :
+
+1. cliquer sur « Préparer » : l’écran donne les étapes à suivre chez le fournisseur et
+   les valeurs à y copier (adresse de retour, autorisations) ;
+2. coller l’identifiant de l’application et son secret (plus l’ID de l’annuaire pour
+   Microsoft), puis « Vérifier » et « Enregistrer ».
+
+Aucun fichier à modifier, aucun redémarrage. Le secret est chiffré et n’est plus jamais
+affiché. Le bouton « Se connecter » apparaît alors dans **Boîtes e-mail**.
+
+L’adresse de retour découle de `FRONTEND_ORIGIN` : réglez-le d’abord sur l’adresse à
+laquelle les utilisateurs ouvrent MailPilot (voir HTTPS ci-dessous). Les variables
+`GOOGLE_OAUTH_*` et `MICROSOFT_OAUTH_*` restent acceptées et servent de repli.
+
+Limites : le secret Microsoft expire (24 mois au plus) et doit être renouvelé dans
+Entra puis recollé ; la préparation proposée vise les comptes de l’entreprise, pas les
+adresses personnelles @outlook.com.
 
 ## HTTPS
 

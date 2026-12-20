@@ -296,6 +296,48 @@ test("Gmail OAuth demo connects without exposing a password", async ({
   assertNoErrors();
 });
 
+test("Microsoft sign-in is prepared from the settings, then offered to mailboxes", async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  const assertNoErrors = rejectConsoleErrors(page);
+  await page.goto("/settings");
+  const microsoft = page
+    .getByRole("listitem")
+    .filter({ hasText: "Microsoft 365 et Outlook" });
+  await expect(microsoft.getByText("À préparer")).toBeVisible();
+  await microsoft.getByRole("button", { name: "Préparer" }).click();
+  // The address to declare at Microsoft is the one people open MailPilot at.
+  await expect(
+    microsoft.getByText(
+      "http://localhost:3000/api/v1/oauth/microsoft/callback",
+    ),
+  ).toBeVisible();
+  const save = microsoft.getByRole("button", { name: "Enregistrer" });
+  await expect(save).toBeDisabled();
+  await microsoft.getByLabel("ID d’application (client)").fill("e2e-app-id");
+  await microsoft.getByLabel("ID de l’annuaire (locataire)").fill("e2e-tenant");
+  await microsoft.getByLabel("Valeur du secret client").fill("e2e-secret");
+  await save.click();
+  await expect(microsoft.getByText("Prête", { exact: true })).toBeVisible();
+  // The secret is write-only: it never comes back to the browser.
+  await expect(microsoft.getByLabel("Valeur du secret client")).toHaveValue("");
+
+  await page.goto("/mailboxes");
+  await page.getByRole("button", { name: "Connecter une boîte" }).click();
+  await page
+    .getByPlaceholder("facturation@entreprise.fr")
+    .fill("compta@cabinet.onmicrosoft.com");
+  await expect(page.getByLabel("Méthode de connexion")).toHaveValue("oauth");
+
+  await page.goto("/settings");
+  await microsoft.getByRole("button", { name: "Modifier" }).click();
+  page.once("dialog", (dialog) => dialog.accept());
+  await microsoft.getByRole("button", { name: "Retirer" }).click();
+  await expect(microsoft.getByText("À préparer")).toBeVisible();
+  assertNoErrors();
+});
+
 test("secure public portal accepts a controlled document once", async ({
   page,
 }) => {

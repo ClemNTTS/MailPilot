@@ -144,12 +144,14 @@ Les serveurs, ports et options restent modifiables sous **Réglages avancés** ;
 
 ## OAuth Gmail et Microsoft 365
 
-La connexion sans mot de passe n’est proposée dans **Boîtes e-mail** que si les
-identifiants ci-dessous sont renseignés ; sinon l’assistant guide vers le mot de passe
-d’application. Après l’enregistrement, MailPilot ouvre le consentement officiel du
-fournisseur.
+La connexion sans mot de passe se prépare une fois dans **Paramètres > Connexion
+Google et Microsoft** : l’écran guide l’administrateur chez le fournisseur, donne les
+valeurs à copier, puis enregistre l’identifiant et le secret (chiffré) sans fichier à
+modifier ni redémarrage. Le bouton « Se connecter » apparaît ensuite dans **Boîtes
+e-mail** ; tant que rien n’est préparé, l’assistant guide vers le mot de passe
+d’application.
 
-Configuration développeur :
+Les variables d’environnement restent acceptées, en repli :
 
 ```env
 GOOGLE_OAUTH_CLIENT_ID=

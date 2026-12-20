@@ -5,6 +5,7 @@ import { Bot, Download, FlaskConical, RefreshCw, Save } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { apiJson } from "@/app/api";
+import { ProviderLogo } from "@/components/provider-logo";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -169,9 +170,14 @@ export function AIEngineCard() {
             chiffrée et n’est jamais renvoyée au navigateur.
           </CardDescription>
         </div>
-        <Badge variant={current.usable ? "success" : "secondary"}>
-          {current.label}
-        </Badge>
+        <div className="flex items-center gap-2">
+          {current.usable && (
+            <ProviderLogo provider={current.provider} label={current.label} />
+          )}
+          <Badge variant={current.usable ? "success" : "secondary"}>
+            {current.label}
+          </Badge>
+        </div>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         {current.locked_by_environment && (
@@ -186,28 +192,39 @@ export function AIEngineCard() {
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="flex flex-col gap-2">
             <Label htmlFor="ai-provider">Fournisseur</Label>
-            <NativeSelect
-              id="ai-provider"
-              value={provider}
-              onChange={(event) => {
-                const next = remote.data.providers.find(
-                  (item) => item.id === event.target.value,
-                );
-                setProvider(event.target.value);
-                setBaseUrl(next?.custom_url ? next.base_url : "");
-                setApiKey("");
-                setModel("");
-                setNotice(undefined);
-                models.reset();
-              }}
-            >
-              <option value="">Choisir…</option>
-              {remote.data.providers.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.label}
-                </option>
-              ))}
-            </NativeSelect>
+            <div className="flex items-center gap-2">
+              {selected && (
+                <ProviderLogo
+                  provider={selected.id}
+                  label={selected.label}
+                  className="size-9"
+                />
+              )}
+              <div className="min-w-0 flex-1">
+                <NativeSelect
+                  id="ai-provider"
+                  value={provider}
+                  onChange={(event) => {
+                    const next = remote.data.providers.find(
+                      (item) => item.id === event.target.value,
+                    );
+                    setProvider(event.target.value);
+                    setBaseUrl(next?.custom_url ? next.base_url : "");
+                    setApiKey("");
+                    setModel("");
+                    setNotice(undefined);
+                    models.reset();
+                  }}
+                >
+                  <option value="">Choisir…</option>
+                  {remote.data.providers.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.label}
+                    </option>
+                  ))}
+                </NativeSelect>
+              </div>
+            </div>
           </div>
           {selected?.custom_url && (
             <div className="flex flex-col gap-2">
