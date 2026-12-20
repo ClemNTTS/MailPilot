@@ -28,7 +28,8 @@ def _luhn(digits: str) -> bool:
         if index % 2:
             digit = digit * 2 - 9 if digit > 4 else digit * 2
         total += digit
-    return total % 10 == 0
+    # A run of zeros satisfies the key and identifies nobody.
+    return total % 10 == 0 and digits.strip("0") != ""
 
 
 LA_POSTE = "356000000"  # its establishments follow another rule than Luhn
@@ -66,6 +67,15 @@ def _registration(normalized: str) -> ValidationOutcome:
         key, siren = vat.groups()
         if not _luhn(siren) or (key.isdigit() and int(key) != (12 + 3 * (int(siren) % 97)) % 97):
             raise wrong("numéro de TVA français")
+        if not key.isdigit():
+            return ValidationOutcome(
+                True,
+                normalized,
+                "Numéro de TVA français : le SIREN est vérifié, mais la clé en lettres ne "
+                "peut pas être contrôlée ici : à vérifier.",
+                {"kind": "vat_fr", "siren": siren},
+                uncertain=True,
+            )
         return right("vat_fr", "Numéro de TVA français valide (clé vérifiée).", siren)
     rcs = re.fullmatch(r"RCS[A-Z]*?[AB]?(\d{9})", normalized)
     if rcs:
@@ -142,6 +152,8 @@ def validate_value(
         if field_type == "registration_number":
             normalized = re.sub(r"[ .-]", "", raw).upper()
             if not rules.get("regex"):
+                # Foreign registers write theirs with slashes or underscores ("HRB 12345/B").
+                normalized = re.sub(r"[\s/_]", "", normalized)
                 if not re.fullmatch(r"[A-Z0-9]{4,31}", normalized):
                     raise ValueError("Numéro d’immatriculation invalide")
                 return _registration(normalized)
