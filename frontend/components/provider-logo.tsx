@@ -8,6 +8,7 @@ const MARK_OF: Record<string, string> = {
   google_workspace: "google",
   outlook: "microsoft",
   microsoft: "microsoft",
+  microsoft365: "microsoft",
   ovh: "ovh",
   infomaniak: "infomaniak",
   ionos: "ionos",

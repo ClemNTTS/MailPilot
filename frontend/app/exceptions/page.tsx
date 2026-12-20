@@ -631,7 +631,7 @@ export default function ExceptionsPage() {
                 </NativeSelect>
               </div>
               <Tabs defaultValue="analysis">
-                <TabsList className="max-w-full overflow-x-auto">
+                <TabsList>
                   <TabsTrigger value="analysis">Analyse</TabsTrigger>
                   <TabsTrigger value="evidence">Preuves</TabsTrigger>
                   <TabsTrigger value="comments">Commentaires</TabsTrigger>

@@ -1,5 +1,6 @@
 from collections.abc import Sequence
 from typing import Callable
+import logging
 import time
 
 from sqlalchemy import select
@@ -19,6 +20,8 @@ from .rag import hybrid_search
 from .schemas import LLMExtraction
 from .services import audit, ensure_safe_document, normalize_iban, validate_case
 from .storage import get
+
+logger = logging.getLogger(__name__)
 
 PIPELINE_STEPS = [
     "ingestion",
@@ -782,6 +785,22 @@ def superseded(db: Session, execution: models.PipelineExecution) -> bool:
     return True
 
 
+def _raise_incidents(db: Session, organization_id: str) -> None:
+    """Open the incidents of a case as soon as it is analysed.
+
+    The periodic detection would find them too, minutes later: too late for a
+    manipulation attempt. A failure here must never fail the analysis itself.
+    """
+    from .exceptions.service import refresh_organization
+
+    try:
+        refresh_organization(db, organization_id)
+        db.commit()
+    except Exception:
+        db.rollback()
+        logger.exception("Incident detection failed after the analysis")
+
+
 def run(
     db: Session, case: models.Case, execution: models.PipelineExecution
 ) -> models.PipelineExecution:
@@ -875,4 +894,5 @@ def _run(
     elif case.status == "incomplete":
         queue_event(db, case, "case.incomplete")
     db.commit()
+    _raise_incidents(db, case.organization_id)
     return completed_execution

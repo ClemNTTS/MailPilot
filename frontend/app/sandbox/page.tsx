@@ -116,7 +116,7 @@ const resultLabel: Record<string, string> = {
   warning: "À vérifier",
   missing: "Manquant",
   optional_missing: "Optionnel",
-  human_review: "Revue humaine",
+  human_review: "À valider",
   complete: "Complet",
   incomplete: "Incomplet",
 };
@@ -428,7 +428,7 @@ export default function SandboxPage() {
                   </Alert>
                 )}
                 <Tabs defaultValue="timeline">
-                  <TabsList className="max-w-full overflow-x-auto">
+                  <TabsList>
                     <TabsTrigger value="timeline">Étapes</TabsTrigger>
                     <TabsTrigger value="values">Données</TabsTrigger>
                     <TabsTrigger value="validations">Contrôles</TabsTrigger>

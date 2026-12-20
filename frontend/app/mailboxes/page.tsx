@@ -146,6 +146,14 @@ const defaults: FormValues = {
   case_type_id: "",
 };
 
+/**
+ * A box that only sends: its IMAP host is under `.invalid`, a name reserved to
+ * never resolve, and it is not collected. The demo Mailpit box is one.
+ */
+function isSendOnly(mailbox: Mailbox) {
+  return mailbox.host.endsWith(".invalid") && !mailbox.sync_enabled;
+}
+
 function statusLabel(status: string) {
   if (status === "connected_simulated") return "OAuth de démonstration";
   if (status === "connected") return "Connectée";
@@ -411,6 +419,13 @@ export default function MailboxesPage() {
     fillFrom(provider, "");
   }
 
+  // Send-only boxes are not expected to connect: they stay out of the ratio.
+  const sendOnlyCount = mailboxes.data?.filter(isSendOnly).length ?? 0;
+  const collected = mailboxes.data?.filter((item) => !isSendOnly(item)) ?? [];
+  const connectedCount = collected.filter((item) =>
+    item.status.startsWith("connected"),
+  ).length;
+
   const oauthPreset = providers.data?.find(
     (provider) => provider.id === oauthMailbox?.provider,
   );
@@ -442,11 +457,18 @@ export default function MailboxesPage() {
           <CardHeader className="pb-3">
             <CardDescription>Connexions opérationnelles</CardDescription>
             <CardTitle className="text-3xl">
-              {mailboxes.data?.filter((item) =>
-                item.status.startsWith("connected"),
-              ).length ?? "—"}
+              {mailboxes.data && collected.length
+                ? `${connectedCount} / ${collected.length}`
+                : "—"}
             </CardTitle>
           </CardHeader>
+          {mailboxes.data && (sendOnlyCount > 0 || !collected.length) && (
+            <CardContent className="text-xs text-muted-foreground">
+              {sendOnlyCount > 0
+                ? `${collected.length ? "" : "Aucune boîte à relever. "}${sendOnlyCount} boîte(s) en envoi seul, hors décompte.`
+                : "Aucune boîte à relever."}
+            </CardContent>
+          )}
         </Card>
         <Card>
           <CardHeader className="pb-3">
@@ -545,18 +567,28 @@ export default function MailboxesPage() {
                       </TableCell>
                       <TableCell>
                         <div className="space-y-1.5">
-                          <Badge
-                            variant={
-                              mailbox.status.startsWith("connected")
-                                ? "default"
-                                : mailbox.status === "failed"
-                                  ? "destructive"
-                                  : "secondary"
-                            }
-                          >
-                            {statusLabel(mailbox.status)}
-                          </Badge>
-                          {!mailbox.sync_enabled && (
+                          {isSendOnly(mailbox) && (
+                            <Badge variant="outline">
+                              Envoi seul · démonstration
+                            </Badge>
+                          )}
+                          {/* "À tester" would read as a pending fault here. */}
+                          {!(
+                            isSendOnly(mailbox) && mailbox.status === "pending"
+                          ) && (
+                            <Badge
+                              variant={
+                                mailbox.status.startsWith("connected")
+                                  ? "default"
+                                  : mailbox.status === "failed"
+                                    ? "destructive"
+                                    : "secondary"
+                              }
+                            >
+                              {statusLabel(mailbox.status)}
+                            </Badge>
+                          )}
+                          {!mailbox.sync_enabled && !isSendOnly(mailbox) && (
                             <Badge variant="secondary">
                               Synchronisation en pause
                             </Badge>
@@ -568,15 +600,22 @@ export default function MailboxesPage() {
                                 : "OAuth sécurisé"}
                             </Badge>
                           )}
-                          <p className="text-xs text-muted-foreground">
-                            {mailbox.last_sync_at
-                              ? new Date(mailbox.last_sync_at).toLocaleString(
-                                  "fr-FR",
-                                )
-                              : "Jamais synchronisée"}
-                            {" · UID "}
-                            {mailbox.last_uid_processed ?? "—"}
-                          </p>
+                          {isSendOnly(mailbox) && !mailbox.last_sync_at ? (
+                            <p className="text-xs text-muted-foreground">
+                              Aucun message relevé : cette boîte sert aux
+                              envois.
+                            </p>
+                          ) : (
+                            <p className="text-xs text-muted-foreground">
+                              {mailbox.last_sync_at
+                                ? new Date(mailbox.last_sync_at).toLocaleString(
+                                    "fr-FR",
+                                  )
+                                : "Jamais synchronisée"}
+                              {" · UID "}
+                              {mailbox.last_uid_processed ?? "—"}
+                            </p>
+                          )}
                           {mailbox.last_sync_duration_ms !== undefined && (
                             <p className="text-xs text-muted-foreground">
                               {mailbox.last_sync_message_count ?? 0} message(s)
@@ -633,16 +672,18 @@ export default function MailboxesPage() {
                             <ShieldCheck className="size-4" />
                             Tester
                           </Button>
-                          <Button
-                            size="sm"
-                            disabled={sync.isPending}
-                            onClick={() => sync.mutate(mailbox.id)}
-                          >
-                            <RefreshCw
-                              className={`size-4 ${sync.isPending ? "animate-spin" : ""}`}
-                            />
-                            Synchroniser
-                          </Button>
+                          {!isSendOnly(mailbox) && (
+                            <Button
+                              size="sm"
+                              disabled={sync.isPending}
+                              onClick={() => sync.mutate(mailbox.id)}
+                            >
+                              <RefreshCw
+                                className={`size-4 ${sync.isPending ? "animate-spin" : ""}`}
+                              />
+                              Synchroniser
+                            </Button>
+                          )}
                         </div>
                       </TableCell>
                     </TableRow>

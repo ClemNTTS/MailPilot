@@ -1,4 +1,4 @@
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from datetime import UTC, date, datetime, timedelta
 
 from fastapi import APIRouter, Depends
@@ -31,6 +31,19 @@ def daily_activity(
         bucket["received"] += 1
         bucket["settled"] += status in SETTLED_STATUSES
     return [{"date": day.isoformat(), **counts} for day, counts in buckets.items()]
+
+
+def _cost_known(steps: Sequence[models.PipelineStep]) -> bool:
+    """Whether the summed AI cost is a real figure.
+
+    An engine without a configured price reports tokens and no cost: the total is then
+    unknown, and showing it as zero euros would be false.
+    """
+    return not any(
+        int((step.metrics or {}).get("tokens", 0) or 0) > 0
+        and not (step.metrics or {}).get("cost_known", bool(step.ai_cost))
+        for step in steps
+    )
 
 
 @router.get("")
@@ -76,6 +89,7 @@ def metrics(
     ]
     tokens = sum(int((step.metrics or {}).get("tokens", 0) or 0) for step in steps)
     cost = sum(step.ai_cost or 0 for step in steps)
+    cost_known = _cost_known(steps)
     failed_steps = sum(step.status == "failed" for step in steps)
     extractions = [step for step in steps if step.name == "structured_extraction"]
     costs_by_case: dict[str, float] = {}
@@ -132,6 +146,7 @@ def metrics(
         "ai": {
             "tokens": tokens,
             "estimated_cost": round(cost, 8),
+            "cost_known": cost_known,
             "cost_by_case": costs_by_case,
             "cost_by_type": costs_by_type,
         },
@@ -154,6 +169,8 @@ def metrics(
                 "id": item.id,
                 "name": item.name,
                 "status": item.status,
+                # A box that only sends: its IMAP host is a reserved placeholder name.
+                "send_only": item.host.endswith(".invalid") and not item.sync_enabled,
                 "last_sync_at": item.last_sync_at,
                 "last_uid_processed": item.last_uid_processed,
                 "last_sync_duration_ms": item.last_sync_duration_ms,

@@ -917,7 +917,8 @@ function EmailPreviewResult({ preview }: { preview: EmailPreview }) {
                         : "secondary"
                   }
                 >
-                  {value.result} · {Math.round(value.confidence * 100)}%
+                  {validationLabel(value.result).label} · lecture{" "}
+                  {Math.round(value.confidence * 100)} %
                 </Badge>
               </div>
             </div>
