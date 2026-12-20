@@ -474,6 +474,7 @@ class OrganizationSettingsIn(BaseModel):
     high_confidence_threshold: float = Field(default=0.9, ge=0, le=1)
     human_review_threshold: float = Field(default=0.7, ge=0, le=1)
     max_auto_replies_per_case: int = Field(default=1, ge=0, le=10)
+    ai_max_cases_per_minute: int = Field(default=5, ge=0, le=600)
     attachment_max_size_mb: int = Field(default=15, ge=1, le=100)
     automatic_responses_enabled: bool = True
     ocr_enabled: bool = True

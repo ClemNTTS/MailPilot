@@ -27,6 +27,7 @@ type OperationalSettings = {
   high_confidence_threshold: number;
   human_review_threshold: number;
   max_auto_replies_per_case: number;
+  ai_max_cases_per_minute: number;
   attachment_max_size_mb: number;
   automatic_responses_enabled: boolean;
   ocr_enabled: boolean;
@@ -40,6 +41,7 @@ const defaults: OperationalSettings = {
   high_confidence_threshold: 0.9,
   human_review_threshold: 0.7,
   max_auto_replies_per_case: 1,
+  ai_max_cases_per_minute: 5,
   attachment_max_size_mb: 15,
   automatic_responses_enabled: true,
   ocr_enabled: true,
@@ -238,6 +240,13 @@ export default function SettingsPage() {
               min={0}
               max={10}
               onChange={(value) => number("max_auto_replies_per_case", value)}
+            />
+            <NumberField
+              label="Dossiers analysés par minute (0 = sans limite)"
+              value={settings.ai_max_cases_per_minute}
+              min={0}
+              max={600}
+              onChange={(value) => number("ai_max_cases_per_minute", value)}
             />
             <NumberField
               label="Taille maximale des pièces jointes (Mo)"

@@ -32,6 +32,8 @@ class OrganizationSettings(Timestamped, Base):
     ai_base_url: Mapped[str | None] = mapped_column(String(500))
     ai_model: Mapped[str | None] = mapped_column(String(200))
     ai_api_key_encrypted: Mapped[str | None] = mapped_column(Text)
+    # Analyses started per minute with a hosted engine, to stay under its quota; 0 = no limit.
+    ai_max_cases_per_minute: Mapped[int] = mapped_column(Integer, default=5, server_default="5")
 
 
 class User(Timestamped, Base):
