@@ -9,7 +9,6 @@ import {
   ExternalLink,
   KeyRound,
   Link2Off,
-  Mail,
   Pencil,
   Play,
   Plus,
@@ -24,6 +23,7 @@ import { z } from "zod";
 
 import { apiJson, apiList } from "../api";
 import { PageHeader } from "@/components/page-header";
+import { ProviderLogo } from "@/components/provider-logo";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -507,9 +507,11 @@ export default function MailboxesPage() {
                     <TableRow key={mailbox.id}>
                       <TableCell>
                         <div className="flex items-center gap-3">
-                          <div className="flex size-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                            <Mail className="size-4" />
-                          </div>
+                          <ProviderLogo
+                            provider={mailbox.provider}
+                            label={mailbox.name}
+                            className="size-9 rounded-lg"
+                          />
                           <div>
                             <p className="font-medium">{mailbox.name}</p>
                             <p className="text-xs text-muted-foreground">
@@ -703,7 +705,13 @@ export default function MailboxesPage() {
               >
                 <span className="flex items-center gap-2">
                   <CheckCircle2 className="size-4 text-success" />
-                  Service : <strong>{selectedProvider.label}</strong>
+                  Service :{" "}
+                  <ProviderLogo
+                    provider={selectedProvider.id}
+                    label={selectedProvider.label}
+                    className="size-6"
+                  />
+                  <strong>{selectedProvider.label}</strong>
                   {detectionMessage && (
                     <span className="text-xs text-muted-foreground">
                       {detectionMessage}
@@ -744,12 +752,19 @@ export default function MailboxesPage() {
                         aria-label={`Choisir ${provider.label}`}
                         aria-pressed={selectedProviderId === provider.id}
                         onClick={() => applyProvider(provider)}
-                        className={`rounded-xl border px-3 py-2 text-left text-sm font-medium transition-all ${
+                        className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-left text-sm font-medium transition-all ${
                           selectedProviderId === provider.id && recognised
                             ? "border-primary bg-primary/8 ring-2 ring-primary/15"
                             : "bg-background/70 hover:border-primary/40 hover:bg-accent/40"
                         }`}
                       >
+                        <ProviderLogo
+                          provider={provider.id}
+                          label={
+                            provider.id === "custom" ? "…" : provider.label
+                          }
+                          className="size-6"
+                        />
                         {provider.id === "custom"
                           ? "Autre service"
                           : provider.label}
@@ -804,6 +819,18 @@ export default function MailboxesPage() {
                         <AlertTitle>À savoir</AlertTitle>
                         <AlertDescription>
                           {selectedProvider.notice}
+                          {selectedProvider.oauth_provider &&
+                            !selectedProvider.oauth_ready && (
+                              <a
+                                className="mt-1 block font-medium underline"
+                                href="/settings#connexions"
+                              >
+                                Préparer la connexion{" "}
+                                {selectedProvider.oauth_provider === "gmail"
+                                  ? "Google"
+                                  : "Microsoft"}
+                              </a>
+                            )}
                         </AlertDescription>
                       </Alert>
                     )}
@@ -1025,13 +1052,19 @@ export default function MailboxesPage() {
                 Connexion non activée sur cette installation
               </AlertTitle>
               <AlertDescription>
-                La personne qui a installé MailPilot doit d’abord activer la
-                connexion{" "}
+                La connexion{" "}
                 {oauthPreset.oauth_provider === "gmail"
                   ? "Google"
                   : "Microsoft"}{" "}
-                (guide d’installation). En attendant, modifiez la boîte pour
-                utiliser son mot de passe.
+                doit d’abord être préparée, une fois, dans{" "}
+                <a
+                  className="font-medium underline"
+                  href="/settings#connexions"
+                >
+                  Paramètres
+                </a>
+                . En attendant, modifiez la boîte pour utiliser son mot de
+                passe.
               </AlertDescription>
             </Alert>
           )}

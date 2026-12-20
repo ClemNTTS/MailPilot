@@ -8,6 +8,7 @@ import { apiJson } from "../api";
 import { PageHeader } from "@/components/page-header";
 import { AIEngineCard } from "@/components/settings/ai-engine-card";
 import { ApiKeysCard } from "@/components/settings/api-keys-card";
+import { OAuthAppsCard } from "@/components/settings/oauth-apps-card";
 import { VersionCard } from "@/components/settings/version-card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -203,6 +204,7 @@ export default function SettingsPage() {
         </Card>
       </div>
       <AIEngineCard />
+      <OAuthAppsCard />
       <ApiKeysCard />
       <Card>
         <CardHeader>

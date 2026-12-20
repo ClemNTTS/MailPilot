@@ -2,13 +2,14 @@ from __future__ import annotations
 
 import base64
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from email.message import EmailMessage
 from typing import Any, Protocol
 from urllib.parse import urlencode
 
 import httpx
 
-from ..database import settings
+from .credentials import AppCredentials, environment_credentials
 
 GOOGLE_SCOPES = [
     "openid",
@@ -54,15 +55,18 @@ class GmailProvider:
     id = "gmail"
     scopes = GOOGLE_SCOPES
 
+    def __init__(self, credentials: AppCredentials | None = None) -> None:
+        self.credentials = credentials or environment_credentials(self.id)
+
     @property
     def configured(self) -> bool:
-        return bool(settings.google_oauth_client_id and settings.google_oauth_client_secret)
+        return self.credentials.configured
 
     def authorization_url(self, state: str) -> str:
         return "https://accounts.google.com/o/oauth2/v2/auth?" + urlencode(
             {
-                "client_id": settings.google_oauth_client_id,
-                "redirect_uri": settings.google_oauth_redirect_uri,
+                "client_id": self.credentials.client_id,
+                "redirect_uri": self.credentials.redirect_uri,
                 "response_type": "code",
                 "scope": " ".join(self.scopes),
                 "access_type": "offline",
@@ -72,9 +76,7 @@ class GmailProvider:
         )
 
     def _token(self, payload: dict[str, str]) -> TokenBundle:
-        response = httpx.post(
-            "https://oauth2.googleapis.com/token", data=payload, timeout=20
-        )
+        response = httpx.post("https://oauth2.googleapis.com/token", data=payload, timeout=20)
         response.raise_for_status()
         data = response.json()
         return TokenBundle(
@@ -88,9 +90,9 @@ class GmailProvider:
         return self._token(
             {
                 "code": code,
-                "client_id": settings.google_oauth_client_id,
-                "client_secret": settings.google_oauth_client_secret,
-                "redirect_uri": settings.google_oauth_redirect_uri,
+                "client_id": self.credentials.client_id,
+                "client_secret": self.credentials.client_secret,
+                "redirect_uri": self.credentials.redirect_uri,
                 "grant_type": "authorization_code",
             }
         )
@@ -99,8 +101,8 @@ class GmailProvider:
         return self._token(
             {
                 "refresh_token": refresh_token,
-                "client_id": settings.google_oauth_client_id,
-                "client_secret": settings.google_oauth_client_secret,
+                "client_id": self.credentials.client_id,
+                "client_secret": self.credentials.client_secret,
                 "grant_type": "refresh_token",
             }
         )
@@ -163,24 +165,31 @@ class MicrosoftProvider:
     id = "microsoft"
     scopes = MICROSOFT_SCOPES
 
+    def __init__(self, credentials: AppCredentials | None = None) -> None:
+        self.credentials = credentials or environment_credentials(self.id)
+
     @property
     def configured(self) -> bool:
-        return bool(settings.microsoft_oauth_client_id and settings.microsoft_oauth_client_secret)
+        return self.credentials.configured
 
     @property
     def _base(self) -> str:
-        return f"https://login.microsoftonline.com/{settings.microsoft_oauth_tenant}/oauth2/v2.0"
+        return f"https://login.microsoftonline.com/{self.credentials.tenant}/oauth2/v2.0"
 
     def authorization_url(self, state: str) -> str:
-        return self._base + "/authorize?" + urlencode(
-            {
-                "client_id": settings.microsoft_oauth_client_id,
-                "redirect_uri": settings.microsoft_oauth_redirect_uri,
-                "response_type": "code",
-                "response_mode": "query",
-                "scope": " ".join(self.scopes),
-                "state": state,
-            }
+        return (
+            self._base
+            + "/authorize?"
+            + urlencode(
+                {
+                    "client_id": self.credentials.client_id,
+                    "redirect_uri": self.credentials.redirect_uri,
+                    "response_type": "code",
+                    "response_mode": "query",
+                    "scope": " ".join(self.scopes),
+                    "state": state,
+                }
+            )
         )
 
     def _token(self, payload: dict[str, str]) -> TokenBundle:
@@ -198,9 +207,9 @@ class MicrosoftProvider:
         return self._token(
             {
                 "code": code,
-                "client_id": settings.microsoft_oauth_client_id,
-                "client_secret": settings.microsoft_oauth_client_secret,
-                "redirect_uri": settings.microsoft_oauth_redirect_uri,
+                "client_id": self.credentials.client_id,
+                "client_secret": self.credentials.client_secret,
+                "redirect_uri": self.credentials.redirect_uri,
                 "grant_type": "authorization_code",
                 "scope": " ".join(self.scopes),
             }
@@ -210,8 +219,8 @@ class MicrosoftProvider:
         return self._token(
             {
                 "refresh_token": refresh_token,
-                "client_id": settings.microsoft_oauth_client_id,
-                "client_secret": settings.microsoft_oauth_client_secret,
+                "client_id": self.credentials.client_id,
+                "client_secret": self.credentials.client_secret,
                 "grant_type": "refresh_token",
                 "scope": " ".join(self.scopes),
             }
@@ -237,12 +246,21 @@ class MicrosoftProvider:
         }
 
     def messages(self, access_token: str, cursor: str | None, limit: int) -> list[bytes]:
-        del cursor
         headers = {"Authorization": f"Bearer {access_token}"}
+        params: dict[str, Any] = {
+            "$top": limit,
+            "$orderby": "receivedDateTime asc",
+            "$select": "id",
+        }
+        if cursor:
+            # Without a starting point the oldest messages of the inbox come back on
+            # every reading, and the recent ones are never reached.
+            since = datetime.fromtimestamp(int(cursor), UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+            params["$filter"] = f"receivedDateTime ge {since}"
         listing = httpx.get(
             "https://graph.microsoft.com/v1.0/me/mailFolders/inbox/messages",
             headers=headers,
-            params={"$top": limit, "$orderby": "receivedDateTime asc", "$select": "id"},
+            params=params,
             timeout=30,
         )
         listing.raise_for_status()
@@ -316,9 +334,25 @@ class DeterministicProvider:
         return message.get("Message-ID", "deterministic")
 
 
-def provider_for(provider_id: str, deterministic: bool = False) -> OAuthProvider:
+def provider_for(
+    provider_id: str,
+    deterministic: bool = False,
+    credentials: AppCredentials | None = None,
+) -> OAuthProvider:
     if provider_id not in {"gmail", "microsoft"}:
         raise ValueError("Fournisseur OAuth non pris en charge")
     if deterministic:
         return DeterministicProvider(provider_id)
-    return GmailProvider() if provider_id == "gmail" else MicrosoftProvider()
+    return GmailProvider(credentials) if provider_id == "gmail" else MicrosoftProvider(credentials)
+
+
+def provider_of(db: Any, connection: Any) -> OAuthProvider:
+    """The provider of a stored connection, with its organization's own application."""
+    from .credentials import credentials_for
+
+    if connection.is_simulated:
+        return DeterministicProvider(connection.provider)
+    return provider_for(
+        connection.provider,
+        credentials=credentials_for(db, connection.organization_id, connection.provider),
+    )

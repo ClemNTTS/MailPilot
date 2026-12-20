@@ -24,6 +24,7 @@ from .case_types.router import router as case_types_router
 from .catalog.router import router as catalog_router
 from .cases.router import router as cases_router
 from .config.ai_router import router as ai_settings_router
+from .oauth.setup_router import router as oauth_setup_router
 from .updates import router as updates_router
 from .config.router import router as config_router
 from .database import get_db, settings, unsafe_production_settings, utcnow
@@ -152,6 +153,7 @@ for router in (
     catalog_router,
     mailboxes_router,
     config_router,
+    oauth_setup_router,
     ai_settings_router,
     api_keys_router,
     updates_router,

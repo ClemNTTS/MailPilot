@@ -9,7 +9,8 @@ from .. import models, schemas
 from ..api.dependencies import allow, error, tenant_item
 from ..database import get_db, settings, utcnow
 from ..services import audit
-from .providers import provider_for
+from .credentials import credentials_for
+from .providers import provider_for, provider_of
 from .service import (
     access_token,
     consume_state,
@@ -88,7 +89,10 @@ def callback(
             raise ValueError("Le fournisseur ne correspond pas à la demande")
         if oauth_error or not code:
             raise ValueError("Consentement refusé ou code absent")
-        provider = provider_for(provider_id)
+        provider = provider_for(
+            provider_id,
+            credentials=credentials_for(db, state_row.organization_id, provider_id),
+        )
         if not provider.configured:
             raise ValueError("Fournisseur OAuth non configuré")
         store_connection(db, state_row, provider.exchange(code))
@@ -138,9 +142,7 @@ def diagnose(
         error("oauth_not_connected", "Aucune connexion OAuth active", 409)
     try:
         token, connection = access_token(db, mailbox.id)
-        result = provider_for(
-            connection.provider, deterministic=connection.is_simulated
-        ).diagnose(token)
+        result = provider_of(db, connection).diagnose(token)
     except Exception:
         connection.status = "reconnect_required"
         db.commit()

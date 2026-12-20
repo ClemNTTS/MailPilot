@@ -486,6 +486,18 @@ class ExceptionSavedView(Timestamped, Base):
     is_shared: Mapped[bool] = mapped_column(Boolean, default=False)
 
 
+class OAuthAppCredential(Timestamped, Base):
+    """The application an installation registered with Google or Microsoft."""
+
+    __tablename__ = "oauth_app_credentials"
+    __table_args__ = (UniqueConstraint("organization_id", "provider"),)
+    organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), index=True)
+    provider: Mapped[str] = mapped_column(String(30))
+    client_id: Mapped[str] = mapped_column(String(300))
+    encrypted_client_secret: Mapped[str] = mapped_column(Text)
+    tenant: Mapped[str | None] = mapped_column(String(100))
+
+
 class OAuthConnection(Timestamped, Base):
     __tablename__ = "oauth_connections"
     organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), index=True)
