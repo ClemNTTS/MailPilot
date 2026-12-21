@@ -1,9 +1,11 @@
-FROM node:22-alpine AS deps
+# Les deux premières étapes tournent sur la machine de build : leur résultat ne dépend pas
+# du processeur visé, et `npm ci` ne termine pas sous émulation ARM.
+FROM --platform=$BUILDPLATFORM node:22-alpine AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 
-FROM node:22-alpine AS build
+FROM --platform=$BUILDPLATFORM node:22-alpine AS build
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
