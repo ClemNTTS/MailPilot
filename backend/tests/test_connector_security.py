@@ -96,7 +96,7 @@ def test_a_delivery_to_a_refused_address_is_cancelled_without_any_request(db, mo
     def post(*args, **kwargs):
         raise AssertionError("no request may leave")
 
-    monkeypatch.setattr(service.httpx, "post", post)
+    monkeypatch.setattr(service, "_post", post)
     delivery = service.deliver(db, _delivery(db, "http://169.254.169.254/latest"))
     assert delivery.status == "cancelled" and "refusée" in delivery.error
 
@@ -104,18 +104,11 @@ def test_a_delivery_to_a_refused_address_is_cancelled_without_any_request(db, mo
 def test_signature_covers_the_timestamp_and_the_body(db, monkeypatch) -> None:
     sent: dict = {}
 
-    class Accepted:
-        status_code = 200
-        text = "ok"
+    def post(url, body, headers):
+        sent.update(content=body, headers=headers)
+        return 200, "ok"
 
-        def raise_for_status(self) -> None:
-            return None
-
-    def post(url, content, headers, timeout):
-        sent.update(content=content, headers=headers)
-        return Accepted()
-
-    monkeypatch.setattr(service.httpx, "post", post)
+    monkeypatch.setattr(service, "_post", post)
     monkeypatch.setattr("app.integrations.security.resolve", lambda host: PUBLIC)
     monkeypatch.setattr(service.time, "time", lambda: 1_800_000_000)
     delivery = service.deliver(db, _delivery(db, "https://erp.example.com/hook", "s3cret"))

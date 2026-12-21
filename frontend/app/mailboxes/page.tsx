@@ -25,6 +25,7 @@ import { apiJson, apiList } from "../api";
 import { PageHeader } from "@/components/page-header";
 import { IgnoredEmailsCard } from "@/components/mailboxes/ignored-emails-card";
 import { ProviderLogo } from "@/components/provider-logo";
+import { plural } from "@/lib/case-groups";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -455,18 +456,26 @@ export default function MailboxesPage() {
         </Card>
         <Card>
           <CardHeader className="pb-3">
-            <CardDescription>Connexions opérationnelles</CardDescription>
-            <CardTitle className="text-3xl">
-              {mailboxes.data && collected.length
-                ? `${connectedCount} / ${collected.length}`
-                : "—"}
-            </CardTitle>
+            <CardDescription>Boîtes relevées</CardDescription>
+            {!mailboxes.data ? (
+              <CardTitle className="text-3xl">—</CardTitle>
+            ) : collected.length ? (
+              <CardTitle className="text-3xl">
+                {connectedCount} / {collected.length}
+              </CardTitle>
+            ) : (
+              <CardTitle className="text-xl">Aucune pour l’instant</CardTitle>
+            )}
           </CardHeader>
-          {mailboxes.data && (sendOnlyCount > 0 || !collected.length) && (
+          {mailboxes.data && (
             <CardContent className="text-xs text-muted-foreground">
-              {sendOnlyCount > 0
-                ? `${collected.length ? "" : "Aucune boîte à relever. "}${sendOnlyCount} boîte(s) en envoi seul, hors décompte.`
-                : "Aucune boîte à relever."}
+              {collected.length
+                ? `${connectedCount < 2 ? "connectée" : "connectées"} sur ${plural(collected.length, "boîte à relever", "boîtes à relever")}. `
+                : sendOnlyCount > 0
+                  ? ""
+                  : "Connectez une boîte pour recevoir vos premiers dossiers."}
+              {sendOnlyCount > 0 &&
+                `${plural(sendOnlyCount, "boîte sert", "boîtes servent")} uniquement aux envois : MailPilot n’y relève aucun message.`}
             </CardContent>
           )}
         </Card>
@@ -618,7 +627,11 @@ export default function MailboxesPage() {
                           )}
                           {mailbox.last_sync_duration_ms !== undefined && (
                             <p className="text-xs text-muted-foreground">
-                              {mailbox.last_sync_message_count ?? 0} message(s)
+                              {plural(
+                                mailbox.last_sync_message_count ?? 0,
+                                "message",
+                                "messages",
+                              )}{" "}
                               · {Math.round(mailbox.last_sync_duration_ms)} ms
                             </p>
                           )}

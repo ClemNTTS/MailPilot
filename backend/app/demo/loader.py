@@ -221,6 +221,34 @@ def ensure_templates(
     return published
 
 
+# The two other roles of the demonstration, so each screen can be seen as its real user.
+# They take the password of the account that loads the demonstration: no known password
+# is shipped.
+DEMO_ACCOUNTS = (
+    ("relecteur", "Camille Relecteur", "reviewer"),
+    ("operateur", "Sacha Opérateur", "operator"),
+)
+
+
+def ensure_accounts(
+    client: httpx.Client, headers: dict[str, str], admin: str, password: str
+) -> list[str]:
+    """Create the demonstration accounts that are missing; return every address."""
+    domain = admin.rpartition("@")[2]
+    addresses = []
+    for name, full_name, role in DEMO_ACCOUNTS:
+        email = f"{name}@{domain}"
+        response = client.post(
+            "/users",
+            headers=headers,
+            json={"email": email, "full_name": full_name, "role": role, "password": password},
+        )
+        if response.status_code != 409:
+            require_ok(response, f"Création du compte {role}")
+        addresses.append(email)
+    return addresses
+
+
 def main(argv: list[str] | None = None, defaults: dict[str, object] | None = None) -> int:
     args = parse_args(argv, defaults)
     manifest_path = DATA / "manifest.json"
@@ -352,6 +380,11 @@ def main(argv: list[str] | None = None, defaults: dict[str, object] | None = Non
         procedure_id = ensure_procedure(client, headers, args.wait)
         templates = ensure_templates(client, headers)
         print(f"Connecté comme {login['email']} — boîte : {mailbox['name']}")
+        accounts = ensure_accounts(client, headers, args.email, args.password)
+        print(
+            f"Comptes de démonstration : {', '.join(accounts)} "
+            "(même mot de passe que le compte initial)"
+        )
         print(
             f"Procédure indexée : {procedure_id} — "
             f"templates publiés : {', '.join(sorted(templates))}"

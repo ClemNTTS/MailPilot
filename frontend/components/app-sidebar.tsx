@@ -36,7 +36,9 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useWorkSummary } from "@/components/work/use-work";
 import { cn } from "@/lib/utils";
+import { workTotal } from "@/lib/work";
 import {
   isActivePath,
   roleLabels,
@@ -46,7 +48,6 @@ import {
 
 export type SessionUser = { full_name: string; email: string; role: Role };
 type Organization = { name: string };
-type Counters = { reviews?: { waiting?: number } };
 
 function initials(name: string): string {
   return name
@@ -73,13 +74,8 @@ export function AppSidebar() {
     queryKey: ["organization"],
     queryFn: () => apiJson<Organization>("/api/v1/organization"),
   });
-  const counters = useQuery({
-    queryKey: ["metrics"],
-    queryFn: () => apiJson<Counters>("/api/v1/metrics"),
-    refetchInterval: 30_000,
-    retry: false,
-  });
-  const openReviews = counters.data?.reviews?.waiting ?? 0;
+  // Decisions and problems waiting for this user, whatever the role.
+  const openWork = workTotal(useWorkSummary(user.data?.role).data);
   const groups = visibleNavigation(user.data?.role);
 
   async function logout() {
@@ -150,8 +146,8 @@ export function AppSidebar() {
                           <span>{item.label}</span>
                         </Link>
                       </SidebarMenuButton>
-                      {item.href === "/reviews" && openReviews > 0 && (
-                        <SidebarMenuBadge>{openReviews}</SidebarMenuBadge>
+                      {item.href === "/work" && openWork > 0 && (
+                        <SidebarMenuBadge>{openWork}</SidebarMenuBadge>
                       )}
                     </SidebarMenuItem>
                   ))}

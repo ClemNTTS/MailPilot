@@ -1,7 +1,9 @@
 import re
 from datetime import UTC, datetime
 
-from sqlalchemy import select
+from collections.abc import Sequence
+
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from . import models
@@ -382,12 +384,57 @@ def validate_case(db: Session, case: models.Case) -> list[str]:
         case.risk_level = (
             "medium" if any(result.result == "warning" for result in results) else "low"
         )
+    elif _warning_to_decide(db, case, results):
+        # A warning on a business check is a question put to a person: the case is not
+        # complete before someone has answered it.
+        case.status = "human_review"
+        case.risk_level = "medium"
+        if not db.scalar(
+            select(models.HumanReview).where(
+                models.HumanReview.case_id == case.id,
+                models.HumanReview.status.in_(["open", "in_progress"]),
+            )
+        ):
+            db.add(
+                models.HumanReview(
+                    case_id=case.id,
+                    reason="Un avertissement demande votre décision.",
+                    priority="normal",
+                )
+            )
     else:
         case.status = "complete"
         case.risk_level = (
             "medium" if any(result.result == "warning" for result in results) else "low"
         )
     return missing
+
+
+def _warning_to_decide(
+    db: Session, case: models.Case, results: Sequence[models.ValidationResult]
+) -> bool:
+    """A business warning the case type has not softened and nobody has answered yet."""
+    from .schemas import is_security_rule, settled_result
+
+    case_type = db.get(models.CaseType, case.case_type_id)
+    outcomes = (case_type.decision_rules or {}).get("rule_outcomes", {}) if case_type else {}
+    pending = [
+        result
+        for result in results
+        if not is_security_rule(result.rule_key)
+        and settled_result(outcomes, result.rule_key, result.result) == "warning"
+    ]
+    if not pending:
+        return False
+    answered = db.scalar(
+        select(func.max(models.HumanReview.resolved_at)).where(
+            models.HumanReview.case_id == case.id,
+            models.HumanReview.status == "resolved",
+            models.HumanReview.decision.in_(["approved", "rejected"]),
+        )
+    )
+    # A check written after the last decision is a new question.
+    return answered is None or any(result.created_at > answered for result in pending)
 
 
 def ensure_safe_document(text: str) -> bool:

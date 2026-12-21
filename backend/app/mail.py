@@ -253,6 +253,20 @@ def queue_rejection_notice(case: models.Case, user_id: str, message: str) -> boo
     return True
 
 
+def signed(db: Session, organization_id: str, body: str) -> str:
+    """Put the organization's name under a closing formula left without one.
+
+    The shipped replies end on « Cordialement, » and nothing else, so a correspondent could
+    not tell who was writing. A reply whose author already signed it is left as it is.
+    """
+    stripped = body.rstrip()
+    if not stripped.endswith(","):
+        return body
+    organization = db.get(models.Organization, organization_id)
+    name = (organization.name if organization else "").strip()
+    return f"{stripped}\n{name}" if name else body
+
+
 def render_response_template(
     template: dict[str, str],
     case: models.Case,
@@ -772,6 +786,7 @@ def send_missing_information(
     )
     provider_id = make_msgid(domain=mailbox.email_address.split("@")[-1])
     subject, body = render_response_template(template, case, missing, comment)
+    body = signed(db, case.organization_id, body)
     outbound = models.EmailMessage(
         case_id=case.id,
         mailbox_id=mailbox.id,
@@ -909,6 +924,7 @@ def send_portal_notification(
     )
     if existing:
         return {"status": "skipped", "reason": "duplicate", "message_id": existing.id}
+    body = signed(db, case.organization_id, body)
     provider_id = make_msgid(domain=mailbox.email_address.split("@")[-1])
     outbound = models.EmailMessage(
         case_id=case.id,

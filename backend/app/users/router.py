@@ -1,4 +1,6 @@
-from fastapi import APIRouter, Depends
+from typing import Literal
+
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -27,6 +29,28 @@ def users(
         .order_by(models.User.full_name)
     ).all()
     return paginated(list(items), page, page_size)
+
+
+@router.get("/assignable", response_model=schemas.AssignableUsers)
+def assignable_users(
+    purpose: Literal["decisions", "problems"] | None = Query(None, alias="for"),
+    user: models.User = Depends(allow("admin", "reviewer", "operator")),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Who work can be given to. Names and roles only: the directory stays with admins.
+
+    A decision only goes to someone who may take it: `?for=decisions` leaves operators out.
+    """
+    roles = ["admin", "reviewer"] if purpose == "decisions" else ["admin", "reviewer", "operator"]
+    items = db.scalars(
+        select(models.User).where(
+            models.User.organization_id == user.organization_id,
+            models.User.is_active.is_(True),
+            models.User.is_service.is_(False),
+            models.User.role.in_(roles),
+        )
+    ).all()
+    return {"items": sorted(items, key=lambda item: (item.full_name.casefold(), item.id))}
 
 
 @router.post("", response_model=schemas.UserOut)

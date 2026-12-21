@@ -85,8 +85,11 @@ services:
     healthcheck:
       test: ["CMD-SHELL", "mc alias set local http://localhost:9000 mailpilot \"$$(cat /run/mailpilot/minio_password)\" >/dev/null && mc ready local"]
       interval: 5s
-      timeout: 3s
-      retries: 20
+      timeout: 10s
+      retries: 30
+      # Sur une machine lente, MinIO met parfois plus d'une minute à répondre au premier
+      # démarrage : les échecs de cette période ne comptent pas.
+      start_period: 60s
 
   backend:
     <<: *app

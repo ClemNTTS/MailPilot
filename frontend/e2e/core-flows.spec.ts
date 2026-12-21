@@ -50,9 +50,10 @@ test("all application routes render without client errors", async ({
   const assertNoErrors = rejectConsoleErrors(page);
   const routes = [
     ["/dashboard", "Tableau de bord"],
-    ["/cases", "Tous les dossiers"],
-    ["/reviews", "Dossiers à valider"],
-    ["/exceptions", "Incidents à traiter"],
+    ["/cases", "Dossiers"],
+    ["/work", "À traiter"],
+    ["/work?tab=decisions", "À traiter"],
+    ["/work?tab=problems", "À traiter"],
     ["/sandbox", "Sandbox de traitement"],
     ["/case-types", "Types de dossier"],
     ["/catalog", "Catalogue de types de dossiers"],
@@ -61,7 +62,7 @@ test("all application routes render without client errors", async ({
     ["/templates", "Templates Office"],
     ["/users", "Utilisateurs et rôles"],
     ["/integrations", "Connecteurs sortants"],
-    ["/audit", "Journal d’audit"],
+    ["/audit", "Journal d’activité"],
     ["/settings", "Paramètres"],
   ] as const;
 
@@ -80,8 +81,8 @@ test("all pages remain responsive without horizontal overflow", async ({
   const routes = [
     "/dashboard",
     "/cases",
-    "/reviews",
-    "/exceptions",
+    "/work?tab=decisions",
+    "/work?tab=problems",
     "/sandbox",
     "/case-types",
     "/catalog",
@@ -127,8 +128,36 @@ test("mobile navigation keeps every workspace reachable", async ({ page }) => {
 
   await expect(page).toHaveURL(/\/cases/);
   await expect(
-    page.getByRole("heading", { name: "Tous les dossiers" }),
+    page.getByRole("heading", { name: "Dossiers", exact: true }),
   ).toBeVisible();
+
+  // Decisions and problems share one entry; the two former addresses still lead there.
+  await menu.click();
+  const navigation = page.getByRole("navigation", {
+    name: "Navigation principale",
+  });
+  await expect(navigation.getByRole("link", { name: "À valider" })).toHaveCount(
+    0,
+  );
+  await expect(navigation.getByRole("link", { name: "Incidents" })).toHaveCount(
+    0,
+  );
+  await navigation.getByRole("link", { name: "À traiter" }).click();
+  await expect(page).toHaveURL(/\/work/);
+  await expect(
+    page.getByRole("heading", { name: "À traiter", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("tab", { name: /Décisions à prendre/ }),
+  ).toBeVisible();
+  await page.getByRole("tab", { name: /Problèmes à régler/ }).click();
+  await expect(page).toHaveURL(/tab=problems/);
+  await expectNoPageOverflow(page);
+
+  await page.goto("/reviews?q=recette");
+  await expect(page).toHaveURL(/\/work\?tab=decisions&q=recette/);
+  await page.goto("/exceptions?q=recette");
+  await expect(page).toHaveURL(/\/work\?tab=problems&q=recette/);
   assertNoErrors();
 });
 
@@ -409,21 +438,36 @@ test("catalog preset installs as a new editable draft", async ({ page }) => {
   const updateButton = preset.getByRole("button", {
     name: "Créer une mise à jour de Traitement de factures",
   });
+  // An installed, up-to-date preset offers neither: it only links to its case type.
+  const editLink = preset.getByRole("link", { name: "Modifier" });
   // isVisible() does not wait: let the list settle after the preview closes.
-  await expect(installButton.or(updateButton)).toBeVisible();
-  if (await installButton.isVisible()) {
-    await installButton.click();
+  await expect(
+    installButton.or(updateButton).or(editLink).first(),
+  ).toBeVisible();
+  const fresh = await installButton.isVisible();
+  const outdated = !fresh && (await updateButton.isVisible());
+  if (fresh || outdated) {
+    // Fresh base (or a newer preset): install, read the confirmation, open the draft.
+    await (fresh ? installButton : updateButton).click();
+    await expect(
+      page.getByRole("heading", { name: "Le brouillon est prêt" }),
+    ).toBeVisible();
+    await page.getByRole("link", { name: "Ouvrir le brouillon" }).click();
+    await expect(page).toHaveURL(/\/case-types\/[^/]+/);
+    await expect(
+      page.getByRole("heading", { name: "Traitement de factures" }),
+    ).toBeVisible();
+    await expect(page.getByText("Brouillon", { exact: true })).toBeVisible();
   } else {
-    await updateButton.click();
+    // Already installed and up to date: the only thing offered is its edit link, which
+    // must lead to the installed case type.
+    await expect(installButton).toHaveCount(0);
+    await editLink.click();
+    await expect(page).toHaveURL(/\/case-types\/[^/]+/);
+    await expect(
+      page.getByRole("heading", { name: "Traitement de factures" }),
+    ).toBeVisible();
   }
-  await expect(
-    page.getByRole("heading", { name: "Le brouillon est prêt" }),
-  ).toBeVisible();
-  await page.getByRole("link", { name: "Ouvrir le brouillon" }).click();
-  await expect(
-    page.getByRole("heading", { name: "Traitement de factures" }),
-  ).toBeVisible();
-  await expect(page.getByText("Brouillon", { exact: true })).toBeVisible();
   assertNoErrors();
 });
 
@@ -432,30 +476,47 @@ test("an operational exception can be locked, commented and resolved with audit"
 }) => {
   test.setTimeout(60_000);
   const assertNoErrors = rejectConsoleErrors(page);
-  await page.goto("/exceptions");
+  await page.goto("/work?tab=problems");
   await Promise.all([
     page.waitForResponse(
       (response) =>
         response.url().includes("/api/v1/exceptions/refresh") && response.ok(),
     ),
-    page.getByRole("button", { name: "Actualiser les détections" }).click(),
+    page
+      .getByRole("button", { name: "Rechercher de nouveaux problèmes" })
+      .click(),
   ]);
+  // The demo data always holds manipulation attempts; other kinds may be decisions instead.
+  await page.getByLabel("Type de problème").selectOption("prompt_injection");
   const examiners = page.getByRole("button", { name: "Examiner" });
-  await expect(examiners.first()).toBeVisible();
+  await expect(
+    examiners.first(),
+    "Aucun problème « Tentative de manipulation » à régler : ce test en règle un à chaque passage, rechargez le jeu de démonstration avant de relancer la recette.",
+  ).toBeVisible();
   await examiners.first().click();
-  const take = page.getByRole("button", { name: "Prendre en charge" });
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("tab", { name: "Preuves" })).toBeVisible();
+  // Left in charge by an interrupted run: the button then reads « Rendre ».
+  const take = dialog.getByRole("button", { name: "Prendre en charge" });
   if (await take.isVisible()) await take.click();
-  await page.getByRole("tab", { name: "Commentaires" }).click();
-  await page
+  await expect(dialog.getByRole("button", { name: "Rendre" })).toBeVisible();
+  // The proofs are a list anyone can read, never raw technical data.
+  await dialog.getByRole("tab", { name: "Preuves" }).click();
+  await expect(dialog.locator("pre")).toHaveCount(0);
+  await expect(dialog.getByText(/[{}]|rule_key|format:/)).toHaveCount(0);
+  await dialog.getByRole("tab", { name: "Commentaires" }).click();
+  await dialog
     .getByLabel("Ajouter un commentaire")
     .fill("Vérification effectuée par la recette Playwright.");
-  await page.getByRole("button", { name: "Publier le commentaire" }).click();
+  await dialog.getByRole("button", { name: "Publier le commentaire" }).click();
   await expect(
-    page.getByText("Vérification effectuée par la recette Playwright."),
+    dialog.getByText("Vérification effectuée par la recette Playwright."),
   ).toBeVisible();
-  await page.getByRole("tab", { name: "Résoudre" }).click();
-  await page
-    .getByLabel("Décision et justification")
+  await dialog.getByRole("tab", { name: "Historique" }).click();
+  await expect(dialog.getByText("Commentaire ajouté").first()).toBeVisible();
+  await dialog.getByRole("tab", { name: "Régler" }).click();
+  await dialog
+    .getByLabel("Ce que vous avez fait")
     .fill("Preuves contrôlées, anomalie traitée.");
   await Promise.all([
     page.waitForResponse(
@@ -464,13 +525,13 @@ test("an operational exception can be locked, commented and resolved with audit"
         response.request().method() === "POST" &&
         response.ok(),
     ),
-    page.getByRole("button", { name: "Résoudre et recalculer" }).click(),
+    dialog.getByRole("button", { name: "Marquer comme réglé" }).click(),
   ]);
+  await expect(dialog.getByText("Problème réglé")).toBeVisible();
   await page.keyboard.press("Escape");
   await page.goto("/audit");
-  await expect(
-    page.getByText("Exception résolue et dossier recalculé").first(),
-  ).toBeVisible();
+  // The server words this line; only its meaning is checked.
+  await expect(page.getByText(/réglé|résolu/i).first()).toBeVisible();
   assertNoErrors();
 });
 
@@ -481,7 +542,7 @@ test("sandbox explains a simulated pipeline without production effects", async (
   await page.goto("/sandbox");
   await page
     .getByLabel("Type et version du dossier")
-    .selectOption({ label: "Onboarding fournisseur · v1 · published" });
+    .selectOption({ label: "Onboarding fournisseur · v1 · publié" });
   await page.getByRole("button", { name: "Lancer la simulation" }).click();
   await expect(page.getByText("Aucun", { exact: true })).toBeVisible();
   await expect(
@@ -502,10 +563,11 @@ test("sandbox explains a simulated pipeline without production effects", async (
 
 test("case search and procedure search remain usable", async ({ page }) => {
   const assertNoErrors = rejectConsoleErrors(page);
-  await page.goto("/cases");
+  // Finished cases are hidden by default: the search must still find them on request.
+  await page.goto("/cases?scope=all");
   await page.getByRole("textbox", { name: "Recherche" }).fill("SUP-2026");
   await expect(page).toHaveURL(/q=SUP-2026/);
-  await expect(page.getByText(/\d+ résultat\(s\)/)).toBeVisible();
+  await expect(page.getByText(/\d+ résultats?/)).toBeVisible();
 
   await page.goto("/procedures");
   await page
@@ -570,14 +632,30 @@ test("supplier case supports correction, document generation and human review", 
     page.getByRole("link", { name: "Télécharger" }).first(),
   ).toBeVisible();
 
-  await page.goto("/reviews");
+  await page.goto("/work?tab=decisions");
   const claimButton = page
     .getByRole("button", { name: "Prendre en charge" })
     .first();
-  await expect(claimButton).toBeVisible();
-  await claimButton.click();
-  await expect(page.getByText(/Revue verrouillée/)).toBeVisible();
   const decideButton = page.getByRole("button", { name: "Décider" }).first();
+  const releaseButton = page.getByRole("button", { name: "Rendre" }).first();
+  await expect(
+    claimButton.or(decideButton).first(),
+    "Aucune décision à prendre : ce test en prend une à chaque passage (le jeu de démonstration en fournit deux), rechargez-le avant de relancer la recette.",
+  ).toBeVisible();
+  // Left in charge by an interrupted run: give it back first, so the whole path is played.
+  if (await decideButton.isVisible()) {
+    await releaseButton.click();
+    await expect(page.getByText(/Dossier rendu/)).toBeVisible();
+  }
+  await claimButton.click();
+  await expect(page.getByText(/pris ce dossier en charge/)).toBeVisible();
+  // « Rendre » gives the case back without deciding; it can then be taken again.
+  await expect(decideButton).toBeVisible();
+  await releaseButton.click();
+  await expect(page.getByText(/Dossier rendu/)).toBeVisible();
+  await expect(decideButton).toHaveCount(0);
+  await claimButton.click();
+  await expect(page.getByText(/pris ce dossier en charge/)).toBeVisible();
   await expect(decideButton).toBeEnabled();
   await decideButton.click();
   await page

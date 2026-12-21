@@ -52,7 +52,7 @@ def add_validation(
     case: models.Case,
     *,
     rule_key: str = "format:iban",
-    result: str = "warning",
+    result: str = "human_review",
     title: str = "Contrôle IBAN",
 ) -> models.ValidationResult:
     item = models.ValidationResult(
@@ -95,9 +95,9 @@ def test_missing_required_fields_never_raise_an_incident(db: Session, result: st
     assert incidents(db, case.organization_id) == []
 
 
-def test_a_warning_on_a_case_without_review_raises_an_incident(db: Session) -> None:
+def test_a_check_to_review_on_a_case_without_review_raises_an_incident(db: Session) -> None:
     case = make_case(db, "no-review")
-    validation = add_validation(db, case, result="warning")
+    validation = add_validation(db, case, result="human_review")
 
     assert refresh_organization(db, case.organization_id) == 1
     (incident,) = incidents(db, case.organization_id)
@@ -227,7 +227,7 @@ def test_only_the_manipulation_attempt_is_reported_on_a_case_under_review(db: Se
 
 def test_an_open_incident_is_closed_as_handled_elsewhere_when_a_review_opens(db: Session) -> None:
     case = make_case(db, "handled-elsewhere")
-    add_validation(db, case, result="warning")
+    add_validation(db, case)
     refresh_organization(db, case.organization_id)
     (incident,) = incidents(db, case.organization_id)
     incident.locked_by = "someone"
@@ -246,7 +246,7 @@ def test_an_open_incident_is_closed_as_handled_elsewhere_when_a_review_opens(db:
 
 def test_an_open_incident_is_closed_as_stale_when_its_check_passes(db: Session) -> None:
     case = make_case(db, "stale-pass")
-    validation = add_validation(db, case, result="warning")
+    validation = add_validation(db, case)
     refresh_organization(db, case.organization_id)
     (incident,) = incidents(db, case.organization_id)
 
@@ -261,7 +261,7 @@ def test_an_open_incident_is_closed_as_stale_when_its_check_passes(db: Session) 
 
 def test_an_open_incident_is_closed_as_stale_when_its_check_is_gone(db: Session) -> None:
     case = make_case(db, "stale-gone")
-    validation = add_validation(db, case, result="warning")
+    validation = add_validation(db, case)
     refresh_organization(db, case.organization_id)
     (incident,) = incidents(db, case.organization_id)
 
@@ -276,7 +276,7 @@ def test_an_open_incident_is_closed_as_stale_when_its_check_is_gone(db: Session)
 
 def test_a_check_that_passes_under_review_closes_its_incident_as_stale(db: Session) -> None:
     case = make_case(db, "stale-under-review")
-    validation = add_validation(db, case, result="warning")
+    validation = add_validation(db, case)
     refresh_organization(db, case.organization_id)
     (incident,) = incidents(db, case.organization_id)
 
@@ -289,7 +289,7 @@ def test_a_check_that_passes_under_review_closes_its_incident_as_stale(db: Sessi
 
 def test_an_incident_already_resolved_by_hand_keeps_its_resolution(db: Session) -> None:
     case = make_case(db, "manual-resolution")
-    add_validation(db, case, result="warning")
+    add_validation(db, case)
     refresh_organization(db, case.organization_id)
     (incident,) = incidents(db, case.organization_id)
     incident.status = "resolved"
@@ -305,8 +305,8 @@ def test_an_incident_already_resolved_by_hand_keeps_its_resolution(db: Session) 
 def test_a_review_in_one_organization_does_not_hide_incidents_of_another(db: Session) -> None:
     reviewed = make_case(db, "org-reviewed")
     other = make_case(db, "org-other")
-    add_validation(db, reviewed, result="warning")
-    other_validation = add_validation(db, other, result="warning")
+    add_validation(db, reviewed)
+    other_validation = add_validation(db, other)
     add_review(db, reviewed, "open")
 
     assert refresh_organization(db, reviewed.organization_id) == 0
@@ -321,8 +321,8 @@ def test_a_review_in_one_organization_does_not_hide_incidents_of_another(db: Ses
 def test_refreshing_one_organization_leaves_the_incidents_of_another_open(db: Session) -> None:
     first = make_case(db, "org-first")
     second = make_case(db, "org-second")
-    add_validation(db, first, result="warning")
-    add_validation(db, second, result="warning")
+    add_validation(db, first)
+    add_validation(db, second)
     refresh_organization(db, first.organization_id)
     refresh_organization(db, second.organization_id)
 
@@ -363,7 +363,7 @@ def test_delay_and_failed_step_incidents_are_still_raised_under_review(db: Sessi
 
 def test_other_incident_sources_survive_the_opening_of_a_review(db: Session) -> None:
     case = make_case(db, "other-sources-kept", age=timedelta(days=3))
-    add_validation(db, case, result="warning")
+    add_validation(db, case)
     db.add(
         models.PipelineStep(
             execution_id="execution",

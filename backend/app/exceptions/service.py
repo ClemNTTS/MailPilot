@@ -6,6 +6,8 @@ from sqlalchemy.orm import Session
 
 from .. import models
 from ..database import utcnow
+from ..schemas import is_security_rule, settled_result
+from ..services import audit
 
 RECOMMENDATIONS: dict[str, list[str]] = {
     "low_confidence": [
@@ -64,15 +66,40 @@ RECOMMENDATIONS: dict[str, list[str]] = {
 
 
 STALE_RESOLUTION = (
-    "Résolu automatiquement : le contrôle à l’origine de cet incident n’est plus en alerte "
+    "Résolu automatiquement : le contrôle à l’origine de ce problème n’est plus en alerte "
     "depuis la dernière analyse du dossier."
 )
 
 
 HANDLED_ELSEWHERE = (
     "Clos automatiquement : ce point est suivi ailleurs, dans la décision à prendre sur le "
-    "dossier (« À valider ») ou dans la relance envoyée au correspondant."
+    "dossier (« À traiter ») ou dans la relance envoyée au correspondant."
 )
+
+
+CASE_FINISHED = "Clos automatiquement : le dossier a déjà été décidé ou terminé."
+SLA_NO_LONGER_LATE = (
+    "Clos automatiquement : le dossier est prêt, décidé ou terminé, le délai ne court plus."
+)
+
+WARNING_WAITS = (
+    "Clos automatiquement : un avertissement devient une décision à prendre une fois le "
+    "dossier prêt."
+)
+WARNING_GONE = "Retirée automatiquement : le dossier ne porte plus aucun avertissement."
+
+# Nothing is left to decide on a case that has reached its outcome.
+FINISHED_STATUSES = {"approved", "rejected", "completed", "closed"}
+# A warning is put to a person once the case is otherwise ready, not while it is still
+# being completed or while a harder check already asks for a review.
+DECISION_STATUSES = {"ready", "complete"}
+# Nothing is late on a case that is ready, decided or over.
+SLA_EXEMPT_STATUSES = FINISHED_STATUSES | DECISION_STATUSES
+
+WARNING_REVIEW_REASON = (
+    "Un contrôle a émis un avertissement : confirmez que le dossier peut être traité."
+)
+REVIEW_PRIORITY_RANK = {"low": 0, "normal": 1, "high": 2}
 
 
 def _handled_elsewhere(
@@ -222,8 +249,198 @@ def _secret_expiry(db: Session, organization_id: str) -> None:
             stale.locked_at = None
 
 
-def _validation_priority(validation: models.ValidationResult, kind: str) -> str:
-    if validation.result == "blocked":
+def effective_results(
+    db: Session, cases: dict[str, models.Case], validations: list[models.ValidationResult]
+) -> dict[str, str]:
+    """The result of each check once the settings of its case type are applied, exactly as
+    the pipeline decides the status of the case: a business check may be softened or
+    hardened, a security one keeps the result the control gave it."""
+    overrides: dict[str, dict[str, str]] = {}
+    type_ids = {case.case_type_id for case in cases.values()}
+    for case_type in db.scalars(
+        select(models.CaseType).where(models.CaseType.id.in_(list(type_ids) or [""]))
+    ):
+        outcomes = (case_type.decision_rules or {}).get("rule_outcomes", {})
+        overrides[case_type.id] = {
+            str(key): str(outcome)
+            for key, outcome in (outcomes if isinstance(outcomes, dict) else {}).items()
+            if not is_security_rule(key)
+        }
+    return {
+        validation.id: settled_result(
+            overrides.get(cases[validation.case_id].case_type_id, {}),
+            validation.rule_key,
+            validation.result,
+        )
+        for validation in validations
+    }
+
+
+def is_warning_review(review: models.HumanReview) -> bool:
+    """A review opened here for a warning, as opposed to one the pipeline asked for."""
+    return review.reason == WARNING_REVIEW_REASON
+
+
+def _decision_priority(results: list[str]) -> str:
+    # The review shows every check of the case: a harder one raises its priority.
+    if "blocked" in results:
+        return "high"
+    return "normal" if any(result != "warning" for result in results) else "low"
+
+
+def _open_warning_review(db: Session, organization_id: str, case_id: str, priority: str) -> None:
+    # Two refreshes at once would each open a review: the second waits here for the first,
+    # then finds its review. SQLite has no row lock and ignores the clause.
+    db.execute(select(models.Case.id).where(models.Case.id == case_id).with_for_update())
+    if db.scalar(
+        select(models.HumanReview.id)
+        .where(
+            models.HumanReview.case_id == case_id,
+            models.HumanReview.status.in_(["open", "in_progress"]),
+        )
+        .limit(1)
+    ):
+        return
+    review = models.HumanReview(case_id=case_id, reason=WARNING_REVIEW_REASON, priority=priority)
+    db.add(review)
+    db.flush()
+    audit(
+        db,
+        organization_id,
+        "review_created",
+        "review",
+        review.id,
+        "Décision demandée à la suite d’un avertissement",
+        case_id=case_id,
+        after={"priority": priority, "origin": "warning"},
+    )
+
+
+def _warnings_to_decide(
+    db: Session,
+    organization_id: str,
+    cases: dict[str, models.Case],
+    validations: list[models.ValidationResult],
+    effective: dict[str, str],
+    under_review: set[str],
+    decided: dict[str, datetime],
+) -> dict[str, str | None]:
+    """A warning is a question put to a person, not a breakdown: it belongs to the decisions.
+
+    A case that only carries warnings ends `ready` and never got a review, so its warning
+    was listed among the incidents. Here it gets an open review of low priority instead;
+    the status of the case is left alone. Returns the warnings that need neither a review
+    nor an incident, with the reason that closes an incident already raised for them.
+    """
+    # What a person deciding on the case would have in front of them.
+    to_decide: dict[str, list[str]] = {}
+    warnings: list[models.ValidationResult] = []
+    for validation in validations:
+        result = effective[validation.id]
+        if result == "pass" or validation.rule_key == "required_fields":
+            continue
+        verdict = decided.get(validation.case_id)
+        if verdict is not None and validation.created_at <= verdict:
+            continue
+        to_decide.setdefault(validation.case_id, []).append(result)
+        if result == "warning" and _validation_type(validation) != "prompt_injection":
+            warnings.append(validation)
+
+    opened = list(
+        db.scalars(
+            select(models.HumanReview).where(
+                models.HumanReview.case_id.in_(list(cases) or [""]),
+                models.HumanReview.status.in_(["open", "in_progress"]),
+            )
+        )
+    )
+    mine = [review for review in opened if is_warning_review(review)]
+    set_by_hand = set(
+        db.scalars(
+            select(models.AuditEvent.entity_id).where(
+                models.AuditEvent.organization_id == organization_id,
+                models.AuditEvent.event_type == "review_priority_changed",
+                models.AuditEvent.entity_id.in_([review.id for review in mine] or [""]),
+            )
+        )
+    )
+    for review in mine:
+        results = to_decide.get(review.case_id, [])
+        if results:
+            priority = _decision_priority(results)
+            if priority != review.priority and review.id not in set_by_hand:
+                audit(
+                    db,
+                    organization_id,
+                    "review_priority_recomputed",
+                    "review",
+                    review.id,
+                    "Priorité de la décision recalculée",
+                    case_id=review.case_id,
+                    before={"priority": review.priority},
+                    after={"priority": priority},
+                )
+                review.priority = priority
+            continue
+        if review.locked_by or cases[review.case_id].status in {"human_review", "blocked"}:
+            # Someone is on it, or the case itself still waits for a person.
+            continue
+        before = {"status": review.status}
+        review.status = "resolved"
+        review.decision = "withdrawn"
+        review.comment = WARNING_GONE
+        review.resolved_at = utcnow()
+        audit(
+            db,
+            organization_id,
+            "review_withdrawn",
+            "review",
+            review.id,
+            "Décision retirée : le dossier ne porte plus d’avertissement",
+            case_id=review.case_id,
+            before=before,
+            after={"status": "resolved", "decision": "withdrawn"},
+        )
+        if not any(
+            other.case_id == review.case_id and other.status != "resolved" for other in opened
+        ):
+            under_review.discard(review.case_id)
+
+    settled_by_hand = set(
+        db.scalars(
+            select(models.OperationalException.source_key).where(
+                models.OperationalException.organization_id == organization_id,
+                models.OperationalException.source_key.like("validation:%"),
+                models.OperationalException.status == "resolved",
+                models.OperationalException.resolved_by.is_not(None),
+            )
+        )
+    )
+    dismissed: dict[str, str | None] = {}
+    wanted: set[str] = set()
+    for validation in warnings:
+        if validation.case_id in under_review:
+            continue
+        source_key = f"validation:{validation.id}"
+        status = cases[validation.case_id].status
+        if source_key in settled_by_hand:
+            dismissed[source_key] = None
+        elif status in FINISHED_STATUSES:
+            dismissed[source_key] = CASE_FINISHED
+        elif status not in DECISION_STATUSES:
+            dismissed[source_key] = WARNING_WAITS
+        else:
+            wanted.add(validation.case_id)
+    for case_id in sorted(wanted):
+        _open_warning_review(db, organization_id, case_id, _decision_priority(to_decide[case_id]))
+        under_review.add(case_id)
+    return dismissed
+
+
+def _validation_priority(
+    validation: models.ValidationResult, kind: str, result: str | None = None
+) -> str:
+    if (result or validation.result) == "blocked":
         return "urgent"
     # Someone tried to steer the processing: a security signal, never routine.
     return "high" if kind == "prompt_injection" else "normal"
@@ -244,7 +461,7 @@ def refresh_organization(db: Session, organization_id: str) -> int:
         ).all()
     }
     alerting: set[str] = set()
-    handled: set[str] = set()
+    closing: dict[str, str] = {}
     under_review = set(
         db.scalars(
             select(models.HumanReview.case_id).where(
@@ -260,17 +477,33 @@ def refresh_organization(db: Session, organization_id: str) -> int:
             models.HumanReview.resolved_at.is_not(None),
         )
     ):
+        if review.decision == "withdrawn":
+            # Nobody judged anything: the review was taken back when its warning went away.
+            continue
         if review.resolved_at and review.resolved_at > decided.get(review.case_id, datetime.min):
             decided[review.case_id] = review.resolved_at
-    for validation in db.scalars(
-        select(models.ValidationResult).where(
-            models.ValidationResult.case_id.in_(list(cases) or [""])
-        )
-    ).all():
-        if validation.result == "pass":
+    validations = list(
+        db.scalars(
+            select(models.ValidationResult).where(
+                models.ValidationResult.case_id.in_(list(cases) or [""])
+            )
+        ).all()
+    )
+    effective = effective_results(db, cases, validations)
+    dismissed = _warnings_to_decide(
+        db, organization_id, cases, validations, effective, under_review, decided
+    )
+    for validation in validations:
+        result = effective[validation.id]
+        if result == "pass":
             continue
         if _handled_elsewhere(validation, under_review, decided):
-            handled.add(f"validation:{validation.id}")
+            closing[f"validation:{validation.id}"] = HANDLED_ELSEWHERE
+            continue
+        if f"validation:{validation.id}" in dismissed:
+            reason = dismissed[f"validation:{validation.id}"]
+            if reason:
+                closing[f"validation:{validation.id}"] = reason
             continue
         alerting.add(f"validation:{validation.id}")
         kind = _validation_type(validation)
@@ -281,7 +514,7 @@ def refresh_organization(db: Session, organization_id: str) -> int:
             exception_type=kind,
             cause=validation.explanation or validation.title,
             case_id=validation.case_id,
-            risk_level=("high" if validation.result == "blocked" else "medium"),
+            risk_level=("high" if result == "blocked" else "medium"),
             evidence={
                 "validation_id": validation.id,
                 "title": validation.title,
@@ -289,7 +522,7 @@ def refresh_organization(db: Session, organization_id: str) -> int:
                 **(validation.evidence or {}),
             },
             pipeline_step="validation",
-            priority=_validation_priority(validation, kind),
+            priority=_validation_priority(validation, kind, result),
         )
     # Each analysis replaces the controls of a case. An incident raised by a control that
     # is gone, or that now passes, would stay open on a case that has nothing left to fix.
@@ -303,7 +536,7 @@ def refresh_organization(db: Session, organization_id: str) -> int:
         if stale.source_key in alerting:
             continue
         stale.status = "resolved"
-        stale.resolution = HANDLED_ELSEWHERE if stale.source_key in handled else STALE_RESOLUTION
+        stale.resolution = closing.get(stale.source_key, STALE_RESOLUTION)
         stale.resolved_at = utcnow()
         stale.locked_by = None
         stale.locked_at = None
@@ -381,12 +614,14 @@ def refresh_organization(db: Session, organization_id: str) -> int:
         )
     _secret_expiry(db, organization_id)
     now = utcnow()
+    late: set[str] = set()
     for case in cases.values():
-        if case.status in {"complete", "completed", "closed"}:
+        if case.status in SLA_EXEMPT_STATUSES:
             continue
         due_at = case.received_at + timedelta(hours=48)
         if due_at >= now:
             continue
+        late.add(f"sla:{case.id}:48h")
         upsert_exception(
             db,
             organization_id=organization_id,
@@ -403,6 +638,21 @@ def refresh_organization(db: Session, organization_id: str) -> int:
             priority="urgent",
             sla_due_at=due_at,
         )
+    # A delay incident raised before the case was decided has nothing left to chase.
+    for stale in db.scalars(
+        select(models.OperationalException).where(
+            models.OperationalException.organization_id == organization_id,
+            models.OperationalException.source_key.like("sla:%"),
+            models.OperationalException.status != "resolved",
+        )
+    ).all():
+        if stale.source_key in late:
+            continue
+        stale.status = "resolved"
+        stale.resolution = SLA_NO_LONGER_LATE
+        stale.resolved_at = utcnow()
+        stale.locked_by = None
+        stale.locked_at = None
     db.flush()
     total = len(
         db.scalars(

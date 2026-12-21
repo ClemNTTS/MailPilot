@@ -8,6 +8,7 @@ import {
   ArrowUp,
   ChevronsUpDown,
   CircleAlert,
+  CircleCheck,
   Clock,
   Download,
   Save,
@@ -43,6 +44,7 @@ import {
 } from "@/components/ui/empty";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   InputGroup,
   InputGroupAddon,
@@ -59,10 +61,13 @@ import {
   SelectContent,
   SelectGroup,
   SelectItem,
+  SelectLabel,
+  SelectSeparator,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Switch } from "@/components/ui/switch";
 import {
   Table,
   TableBody,
@@ -71,6 +76,12 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import {
+  type CaseGroup,
+  caseGroups,
+  groupFilter,
+  plural,
+} from "@/lib/case-groups";
 import { statusLabel, statusLabels, statusTone } from "@/lib/case-status";
 
 type Case = {
@@ -84,13 +95,22 @@ type Case = {
   received_at: string;
   retry_scheduled?: boolean;
 };
-type Page<T> = { items: T[]; page: number; page_size: number; total: number };
+type Page<T> = {
+  items: T[];
+  page: number;
+  page_size: number;
+  total: number;
+  /** Finished cases that match the filters and were left out of the work list. */
+  finished_hidden?: number;
+};
 type Filters = {
   q: string;
   status: string;
   risk_level: string;
   completeness_min: string;
   completeness_max: string;
+  /** "" lists the cases still in progress; "all" adds the finished ones. */
+  scope: string;
   sort_by: string;
   sort_direction: string;
 };
@@ -109,6 +129,7 @@ const defaults: Filters = {
   risk_level: "",
   completeness_min: "",
   completeness_max: "",
+  scope: "",
   sort_by: "updated_at",
   sort_direction: "desc",
 };
@@ -127,6 +148,7 @@ const riskLabels: Record<string, string> = {
 const riskTone = (risk: string) =>
   risk === "high" ? "destructive" : risk === "medium" ? "warning" : "success";
 const ALL = "all";
+const groupOrder: CaseGroup[] = ["to_review", "waiting", "finished"];
 const PAGE_SIZE = 20;
 const receivedFormat = new Intl.DateTimeFormat("fr-FR", {
   day: "numeric",
@@ -195,10 +217,20 @@ function CasesWorkspace() {
 
   const apiQuery = useMemo(() => {
     const query = toQuery(filters, true);
+    // The work list: finished cases stay out unless asked for. A chosen status says
+    // exactly what to list, so it is never narrowed.
+    query.delete("scope");
+    if (!filters.status && filters.scope !== ALL) query.set("scope", "open");
     query.set("page", String(page));
     query.set("page_size", String(PAGE_SIZE));
     return query.toString();
   }, [filters, page]);
+  const exportQuery = useMemo(() => {
+    const query = new URLSearchParams(apiQuery);
+    query.delete("page");
+    query.delete("page_size");
+    return query.toString();
+  }, [apiQuery]);
 
   const cases = useQuery({
     queryKey: ["cases", apiQuery],
@@ -247,6 +279,8 @@ function CasesWorkspace() {
     if (!view) return;
     const next = {
       ...defaults,
+      // A view saved before finished cases were hidden listed them: it still does.
+      scope: ALL,
       ...view.filters,
       sort_by: view.sort_by,
       sort_direction: view.sort_direction,
@@ -273,6 +307,12 @@ function CasesWorkspace() {
     filters.completeness_max,
   ].filter(Boolean).length;
   const error = cases.error || saveView.error || removeView.error;
+  const openOnly = !filters.status && filters.scope !== ALL;
+  const finishedHidden = openOnly ? (result?.finished_hidden ?? 0) : 0;
+  const hiddenNotice = `${plural(finishedHidden, "dossier terminé", "dossiers terminés")} ${
+    finishedHidden > 1 ? "ne sont pas affichés" : "n’est pas affiché"
+  }.`;
+  const showFinished = () => update({ scope: ALL });
 
   function SortableHead({
     column,
@@ -313,8 +353,14 @@ function CasesWorkspace() {
   return (
     <>
       <PageHeader
-        title="Tous les dossiers"
-        description={`${total} dossier${total > 1 ? "s" : ""} correspondant aux critères.`}
+        title="Dossiers"
+        description={`${plural(total, "dossier", "dossiers")}${openOnly ? " en cours" : ""}${
+          activeFilters > 0
+            ? " correspondant aux critères"
+            : openOnly
+              ? ""
+              : " au total"
+        }.`}
         actions={
           <>
             <Button variant="outline" onClick={() => setSaveDialog(true)}>
@@ -324,7 +370,8 @@ function CasesWorkspace() {
             <Button
               onClick={() =>
                 window.location.assign(
-                  `/api/v1/integrations/export?format=csv&${toQuery(filters, true)}`,
+                  // Same cases as the list: page and page size do not apply to a file.
+                  `/api/v1/integrations/export?format=csv&${exportQuery}`,
                 )
               }
             >
@@ -361,12 +408,25 @@ function CasesWorkspace() {
             update({ status: value === ALL ? "" : value })
           }
         >
-          <SelectTrigger aria-label="Statut" className="w-44">
+          <SelectTrigger aria-label="Statut" className="w-52">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
             <SelectGroup>
               <SelectItem value={ALL}>Tous les statuts</SelectItem>
+            </SelectGroup>
+            <SelectSeparator />
+            <SelectGroup>
+              <SelectLabel>Par situation</SelectLabel>
+              {groupOrder.map((group) => (
+                <SelectItem key={group} value={groupFilter(group)}>
+                  {caseGroups[group].label}
+                </SelectItem>
+              ))}
+            </SelectGroup>
+            <SelectSeparator />
+            <SelectGroup>
+              <SelectLabel>Par statut</SelectLabel>
               {Object.entries(statusLabels).map(([value, label]) => (
                 <SelectItem key={value} value={value}>
                   {label}
@@ -443,6 +503,21 @@ function CasesWorkspace() {
           </PopoverContent>
         </Popover>
 
+        {!filters.status && (
+          <div className="flex h-9 items-center gap-2 px-1">
+            <Switch
+              id="show-finished"
+              checked={filters.scope === ALL}
+              onCheckedChange={(checked) =>
+                update({ scope: checked ? ALL : "" })
+              }
+            />
+            <Label htmlFor="show-finished" className="font-normal">
+              Afficher les dossiers terminés
+            </Label>
+          </div>
+        )}
+
         {activeFilters > 0 && (
           <Button variant="ghost" onClick={reset}>
             <X data-icon="inline-start" />
@@ -479,6 +554,15 @@ function CasesWorkspace() {
           </div>
         )}
       </div>
+
+      {finishedHidden > 0 && (result?.items.length ?? 0) > 0 && (
+        <p className="mb-3 text-sm text-muted-foreground">
+          {hiddenNotice}{" "}
+          <Button variant="link" className="h-auto p-0" onClick={showFinished}>
+            Les afficher
+          </Button>
+        </p>
+      )}
 
       <Card className="gap-0 overflow-hidden py-0">
         {cases.isPending ? (
@@ -572,25 +656,39 @@ function CasesWorkspace() {
           <Empty>
             <EmptyHeader>
               <EmptyMedia variant="icon">
-                <SearchX />
+                {finishedHidden > 0 ? <CircleCheck /> : <SearchX />}
               </EmptyMedia>
-              <EmptyTitle>Aucun dossier trouvé</EmptyTitle>
+              <EmptyTitle>
+                {finishedHidden > 0
+                  ? "Aucun dossier en cours"
+                  : "Aucun dossier trouvé"}
+              </EmptyTitle>
               <EmptyDescription>
-                Essayez de modifier ou de réinitialiser les filtres.
+                {finishedHidden > 0
+                  ? hiddenNotice
+                  : "Essayez de modifier ou de réinitialiser les filtres."}
               </EmptyDescription>
             </EmptyHeader>
-            {activeFilters > 0 && (
+            {(finishedHidden > 0 || activeFilters > 0) && (
               <EmptyContent>
-                <Button variant="outline" onClick={reset}>
-                  Réinitialiser les filtres
-                </Button>
+                {finishedHidden > 0 && (
+                  <Button onClick={showFinished}>
+                    Afficher les dossiers terminés
+                  </Button>
+                )}
+                {activeFilters > 0 && (
+                  <Button variant="outline" onClick={reset}>
+                    Réinitialiser les filtres
+                  </Button>
+                )}
               </EmptyContent>
             )}
           </Empty>
         )}
         <div className="flex items-center justify-between gap-4 border-t px-4 py-3">
           <p className="text-sm text-muted-foreground">
-            Page {result?.page || page} sur {pages} · {total} résultat(s)
+            Page {result?.page || page} sur {pages} · {total}{" "}
+            {total > 1 ? "résultats" : "résultat"}
           </p>
           <div className="flex gap-2">
             <Button

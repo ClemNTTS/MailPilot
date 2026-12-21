@@ -7,14 +7,14 @@ import {
   CircleAlert,
   FileCheck2,
   FileStack,
+  Hourglass,
   Inbox,
   Sparkles,
-  Wallet,
 } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
-import { cn } from "cn";
 
 import { apiJson } from "../api";
+import { useSession } from "@/components/app-sidebar";
 import { PageHeader } from "@/components/page-header";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -41,7 +41,10 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
-import { settledStatuses, statusLabel } from "@/lib/case-status";
+import { useWorkSummary } from "@/components/work/use-work";
+import { groupCounts, groupHref, groupShares, plural } from "@/lib/case-groups";
+import { statusLabel } from "@/lib/case-status";
+import { canSeeWork, workTotal } from "@/lib/work";
 
 type Metrics = {
   activity?: Array<{ date: string; received: number; settled: number }>;
@@ -57,8 +60,7 @@ type Metrics = {
     average_latency_ms: number;
     extraction_success_rate: number;
   };
-  /** `cost_known` is false when the engine has no configured price. */
-  ai: { tokens: number; estimated_cost: number; cost_known?: boolean };
+  ai: { tokens: number };
   files: { count: number; bytes: number; quarantined: number };
   reviews: { total: number; open: number };
   mailboxes: Array<{
@@ -106,7 +108,6 @@ function Kpi({
   icon: Icon,
   loading,
   href,
-  unavailable = false,
 }: {
   label: string;
   value: string;
@@ -114,8 +115,6 @@ function Kpi({
   icon: React.ComponentType<{ className?: string }>;
   loading: boolean;
   href?: string;
-  /** The value is a "not available" notice, not a figure. */
-  unavailable?: boolean;
 }) {
   return (
     <Card>
@@ -124,14 +123,7 @@ function Kpi({
           <Icon className="size-4" />
           {label}
         </CardDescription>
-        <CardTitle
-          className={cn(
-            "font-semibold tabular-nums",
-            unavailable
-              ? "text-xl leading-9 text-muted-foreground"
-              : "text-3xl",
-          )}
-        >
+        <CardTitle className="text-3xl font-semibold tabular-nums">
           {loading ? <Skeleton className="h-9 w-20" /> : value}
         </CardTitle>
         {href && (
@@ -177,13 +169,19 @@ export default function Dashboard() {
     queryFn: () => apiJson<Metrics>("/api/v1/metrics"),
     refetchInterval: 30_000,
   });
+  const role = useSession().data?.role;
+  const openWork = workTotal(useWorkSummary(role).data);
   const data = query.data;
   const loading = query.isLoading;
   const total = data?.total ?? 0;
-  const settled = settledStatuses.reduce(
-    (sum, status) => sum + (data?.by_status[status] ?? 0),
-    0,
-  );
+  // The three cards after "Dossiers reçus" split every case: their shares add up to 100 %.
+  const byStatus = data?.by_status ?? {};
+  const counts = groupCounts(byStatus);
+  const shares = groupShares(counts);
+  const awaitingSender =
+    (byStatus.incomplete ?? 0) + (byStatus.warning_sent ?? 0);
+  const inProgress = counts.waiting - awaitingSender;
+  const decided = (byStatus.approved ?? 0) + (byStatus.rejected ?? 0);
   const activity = data?.activity ?? [];
   const receivedOverPeriod = activity.reduce(
     (sum, day) => sum + day.received,
@@ -193,23 +191,31 @@ export default function Dashboard() {
     (left, right) => right[1] - left[1],
   );
   const largestStatus = statuses[0]?.[1] ?? 0;
-  const costPerCase = total ? (data?.ai.estimated_cost ?? 0) / total : 0;
-  // Older API versions do not send the flag: a cost was always computed then.
-  const costKnown = data?.ai.cost_known ?? true;
-  const tokens = `${number.format(data?.ai.tokens ?? 0)} tokens consommés`;
 
   return (
     <>
       <PageHeader
         title="Tableau de bord"
-        description="Suivez les dossiers, l’automatisation et les coûts IA de votre organisation."
+        description="Voyez d’un coup d’œil les dossiers reçus, ce qui attend votre équipe et ce qui est terminé."
         actions={
-          <Button asChild variant="outline">
-            <Link href="/cases">
-              Voir les dossiers
-              <ArrowRight data-icon="inline-end" />
-            </Link>
-          </Button>
+          <>
+            {canSeeWork(role) && (
+              <Button asChild>
+                <Link href="/work">
+                  À traiter
+                  {openWork > 0 && (
+                    <Badge variant="secondary">{openWork}</Badge>
+                  )}
+                </Link>
+              </Button>
+            )}
+            <Button asChild variant="outline">
+              <Link href="/cases">
+                Voir les dossiers
+                <ArrowRight data-icon="inline-end" />
+              </Link>
+            </Button>
+          </>
         }
       />
       {query.isError && (
@@ -228,35 +234,36 @@ export default function Dashboard() {
         <Kpi
           label="Dossiers reçus"
           value={number.format(total)}
-          detail="Tous statuts confondus"
+          detail="Tous les dossiers, terminés compris"
           icon={FileStack}
           loading={loading}
-          href="/cases"
-        />
-        <Kpi
-          label="Traités sans intervention"
-          value={`${percent(settled, total)} %`}
-          detail={`${number.format(settled)} dossier(s) complets ou approuvés`}
-          icon={Sparkles}
-          loading={loading}
+          href="/cases?scope=all"
         />
         <Kpi
           label="Dossiers à valider"
-          value={number.format(data?.reviews.open ?? 0)}
-          detail={`${data?.human_review_rate ?? 0} % des dossiers passent par « À valider »`}
+          value={number.format(counts.to_review)}
+          detail={`${shares.to_review} % des dossiers · à valider ou bloqués, votre équipe doit décider`}
           icon={FileCheck2}
           loading={loading}
-          href="/reviews"
+          href={groupHref("to_review")}
         />
         <Kpi
-          label="Coût IA par dossier"
-          value={costKnown ? `${costPerCase.toFixed(4)} €` : "Non renseigné"}
-          detail={
-            costKnown ? tokens : `${tokens} · tarif du moteur non configuré`
-          }
-          icon={Wallet}
+          label="Dossiers en attente"
+          value={number.format(counts.waiting)}
+          detail={`${shares.waiting} % des dossiers · ${plural(awaitingSender, "attend", "attendent")} la réponse du correspondant${
+            inProgress > 0 ? `, ${inProgress} en cours d’analyse` : ""
+          }`}
+          icon={Hourglass}
           loading={loading}
-          unavailable={!costKnown}
+          href={groupHref("waiting")}
+        />
+        <Kpi
+          label="Dossiers terminés"
+          value={number.format(counts.finished)}
+          detail={`${shares.finished} % des dossiers · ${plural(counts.finished - decided, "complet", "complets")}, ${plural(decided, "approuvé ou rejeté", "approuvés ou rejetés")}`}
+          icon={Sparkles}
+          loading={loading}
+          href={groupHref("finished")}
         />
       </section>
 
@@ -404,6 +411,11 @@ export default function Dashboard() {
                 label="Exécutions en échec"
                 value={number.format(data?.pipeline.failed_executions ?? 0)}
               />
+              <Stat
+                label="Volume traité par l’IA"
+                hint="En tokens, l’unité de mesure du moteur d’IA"
+                value={number.format(data?.ai.tokens ?? 0)}
+              />
             </dl>
           </CardContent>
         </Card>
@@ -426,15 +438,6 @@ export default function Dashboard() {
               <Stat
                 label="En quarantaine"
                 value={number.format(data?.files.quarantined ?? 0)}
-              />
-              <Stat
-                label="Coût IA total"
-                value={
-                  costKnown
-                    ? `${(data?.ai.estimated_cost ?? 0).toFixed(4)} €`
-                    : "Non renseigné"
-                }
-                hint={costKnown ? undefined : "Tarif du moteur non configuré"}
               />
             </dl>
           </CardContent>

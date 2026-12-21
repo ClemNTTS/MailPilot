@@ -151,11 +151,11 @@ async function showEngine(page) {
     await shot(name);
   }
 
-  await page.goto(`${base}/reviews`);
+  await page.goto(`${base}/work?tab=decisions`);
   await settle(page);
   await shot("reviews");
 
-  await page.goto(`${base}/exceptions`);
+  await page.goto(`${base}/work?tab=problems`);
   await settle(page);
   await shot("incidents");
 
@@ -209,10 +209,10 @@ async function showEngine(page) {
     await settle(page, 2200);
   }
 
-  await page.goto(`${base}/reviews`);
+  await page.goto(`${base}/work?tab=decisions`);
   await settle(page, 2400);
 
-  await page.goto(`${base}/exceptions`);
+  await page.goto(`${base}/work?tab=problems`);
   await settle(page, 2200);
 
   const typeId = await draftType(page);

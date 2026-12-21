@@ -47,3 +47,17 @@ def test_tokens_without_cost_or_flag_are_not_shown_as_free() -> None:
 
 def test_one_unpriced_step_makes_the_total_unknown() -> None:
     assert not _cost_known([_step(900, 0.0003, known=True), _step(300, 0.0, known=False)])
+
+
+def test_a_setting_cannot_soften_a_security_control() -> None:
+    import pytest
+    from pydantic import ValidationError
+
+    from app.schemas import CaseTypeIn, is_security_rule
+
+    assert is_security_rule("malware_detected")
+    assert is_security_rule("security:prompt_injection")
+    assert not is_security_rule("rib_holder_company_match")
+    with pytest.raises(ValidationError, match="sécurité"):
+        CaseTypeIn(name="Type", decision_rules={"rule_outcomes": {"malware_detected": "pass"}})
+    CaseTypeIn(name="Type", decision_rules={"rule_outcomes": {"required_fields": "warning"}})

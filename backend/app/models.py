@@ -359,6 +359,13 @@ class IntegrationConnector(Timestamped, Base):
     status: Mapped[str] = mapped_column(String(30), default="disabled")
     last_delivery_at: Mapped[datetime | None] = mapped_column(DateTime)
     last_delivery_error: Mapped[str | None] = mapped_column(Text)
+    # What a delivery carries: "case" (the case data) or "document" (the case data plus a
+    # document generated from ``template_id``).
+    payload_kind: Mapped[str] = mapped_column(String(20), default="case", server_default="case")
+    template_id: Mapped[str | None] = mapped_column(ForeignKey("document_templates.id"))
+    # A case type is versioned: the family is what stays stable. No foreign key, so that
+    # deleting a case type never fails because of a connector.
+    case_type_family: Mapped[str | None] = mapped_column(String(100))
 
 
 class IntegrationDelivery(Timestamped, Base):
@@ -374,6 +381,9 @@ class IntegrationDelivery(Timestamped, Base):
     response_body: Mapped[str | None] = mapped_column(Text)
     error: Mapped[str | None] = mapped_column(Text)
     delivered_at: Mapped[datetime | None] = mapped_column(DateTime)
+    generated_document_id: Mapped[str | None] = mapped_column(
+        ForeignKey("generated_documents.id")
+    )
 
 
 class AuditEvent(Timestamped, Base):

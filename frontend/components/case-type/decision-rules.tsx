@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 
+import { readRules } from "@/components/case-types/validation-rules";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/select-native";
@@ -13,7 +15,15 @@ export type DecisionRulesValue = Record<string, unknown>;
 const urgencies: Array<[key: string, fallback: string, label: string]> = [
   ["blocked_risk", "high", "Un contrôle bloque le dossier"],
   ["review_risk", "high", "Quelqu’un doit vérifier le dossier"],
-  ["warning_risk", "medium", "Le dossier est prêt, avec un avertissement"],
+  ["warning_risk", "medium", "Un avertissement demande une décision"],
+];
+// The only keys the server accepts (schemas.CaseTypeIn.valid_decision_rules).
+const knownKeys = [
+  "minimum_completeness",
+  "rule_outcomes",
+  "blocked_risk",
+  "review_risk",
+  "warning_risk",
 ];
 const levels: Array<[value: string, label: string]> = [
   ["low", "Faible"],
@@ -25,31 +35,34 @@ export function DecisionRules({
   value,
   onChange,
   disabled,
+  fields = [],
 }: {
   value: DecisionRulesValue;
   onChange: (value: DecisionRulesValue) => void;
   disabled?: boolean;
+  /** The fields of the case type, to show a real example of a per-check consequence. */
+  fields?: Array<{ key: string; label: string }>;
 }) {
   const [advanced, setAdvanced] = useState<string>();
-  const [invalid, setInvalid] = useState(false);
+  const [invalid, setInvalid] = useState<string>();
   const completeness = Number(value.minimum_completeness ?? 100);
   const set = (key: string, next: unknown) => {
     setAdvanced(undefined);
-    setInvalid(false);
+    setInvalid(undefined);
     onChange({ ...value, [key]: next });
   };
   const editAdvanced = (text: string) => {
     setAdvanced(text);
-    try {
-      const parsed = JSON.parse(text) as unknown;
-      if (!parsed || Array.isArray(parsed) || typeof parsed !== "object")
-        throw new Error("not an object");
-      setInvalid(false);
-      onChange(parsed as DecisionRulesValue);
-    } catch {
-      setInvalid(true);
-    }
+    const reading = readRules(text);
+    setInvalid(reading.error);
+    if (reading.rules) onChange(reading.rules);
   };
+  const unknown = Object.keys(value).filter((key) => !knownKeys.includes(key));
+  const example = fields[0];
+  const outcomes =
+    value.rule_outcomes && typeof value.rule_outcomes === "object"
+      ? (value.rule_outcomes as Record<string, unknown>)
+      : {};
 
   return (
     <div className="flex flex-col gap-5">
@@ -126,20 +139,76 @@ export function DecisionRules({
             className="min-h-40 font-mono text-xs"
             spellCheck={false}
             disabled={disabled}
-            aria-invalid={invalid}
+            aria-invalid={Boolean(invalid)}
             value={advanced ?? JSON.stringify(value, null, 2)}
             onChange={(event) => editAdvanced(event.target.value)}
           />
-          <p className="text-xs text-muted-foreground">
-            Sert notamment à changer la conséquence d’un contrôle précis
-            (rule_outcomes).
-          </p>
           {invalid && (
-            <p className="text-xs text-destructive">
-              Ce texte n’est pas valide : il n’est pas pris en compte tant qu’il
-              n’est pas corrigé.
+            <p role="alert" className="text-xs text-destructive">
+              {invalid} Tant que ce n’est pas corrigé, ce texte n’est pas pris
+              en compte.
             </p>
           )}
+          {unknown.length > 0 && (
+            <p role="alert" className="text-xs text-destructive">
+              Règle inconnue : {unknown.join(", ")}. L’enregistrement sera
+              refusé tant qu’elle est présente.
+            </p>
+          )}
+          <div className="flex flex-col gap-2 text-xs text-muted-foreground">
+            <p>
+              Ce cadre montre, sous forme de texte codé, les réglages ci-dessus
+              : le seuil de complétude (minimum_completeness, de 0 à 100) et les
+              trois urgences (blocked_risk, review_risk, warning_risk, qui
+              valent « low », « medium » ou « high »). Vous n’avez pas besoin
+              d’y toucher pour les changer.
+            </p>
+            <p>
+              Il ne sert qu’à une chose sans bouton : changer la conséquence
+              d’un contrôle précis, avec « rule_outcomes ». À gauche le nom du
+              contrôle, à droite sa nouvelle conséquence : « pass » (ne plus en
+              tenir compte), « warning » (signaler), « human_review » (faire
+              vérifier) ou « blocked » (bloquer). Les noms de contrôle : «
+              format:
+              <em>identifiant du champ</em> » pour le format d’un champ, «
+              required_fields » pour les informations indispensables manquantes,
+              « rib_holder_company_match » pour le titulaire du RIB. Les
+              contrôles de sécurité (fichier infecté, tentative de manipulation)
+              ne peuvent pas être assouplis.
+            </p>
+            {example && (
+              <div className="flex flex-wrap items-center gap-2">
+                <span>
+                  Exemple : un format incorrect de « {example.label} » est
+                  seulement signalé.
+                </span>
+                <code className="rounded-md bg-muted px-2 py-1 font-mono break-all">
+                  {JSON.stringify({
+                    rule_outcomes: { [`format:${example.key}`]: "warning" },
+                  })}
+                </code>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  aria-label="Insérer l’exemple de conséquence d’un contrôle"
+                  disabled={disabled || Boolean(invalid)}
+                  onClick={() => {
+                    setAdvanced(undefined);
+                    onChange({
+                      ...value,
+                      rule_outcomes: {
+                        ...outcomes,
+                        [`format:${example.key}`]: "warning",
+                      },
+                    });
+                  }}
+                >
+                  Insérer
+                </Button>
+              </div>
+            )}
+          </div>
         </div>
       </details>
     </div>

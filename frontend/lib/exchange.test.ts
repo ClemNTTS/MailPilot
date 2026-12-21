@@ -69,3 +69,18 @@ describe("exchangeState", () => {
     expect(state("processing", [inbound(20)]).key).toBe("in_progress");
   });
 });
+
+describe("exchangeState for someone who cannot decide", () => {
+  it("names the reviewer instead of the reader", () => {
+    const result = exchangeState({
+      status: "human_review",
+      emails: [],
+      missing: 0,
+      openReview: true,
+      canDecide: false,
+    });
+    expect(result.turn).toBe("Un relecteur");
+    expect(result.title).toBe("En attente de la décision d’un relecteur");
+    expect(result.next).toBeUndefined();
+  });
+});

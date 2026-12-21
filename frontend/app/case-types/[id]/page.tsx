@@ -25,6 +25,19 @@ import {
   type DecisionRulesValue,
 } from "@/components/case-type/decision-rules";
 import { FieldForm } from "@/components/case-type/field-form";
+import {
+  FieldPicker,
+  fieldSuggestionsKey,
+} from "@/components/case-types/field-picker";
+import {
+  type FieldSuggestion,
+  fieldFromSuggestion,
+  originLabel,
+} from "@/components/case-types/field-suggestions";
+import {
+  readRules,
+  ruleErrors,
+} from "@/components/case-types/validation-rules";
 import { validationLabel } from "@/lib/case-labels";
 import { PageHeader } from "@/components/page-header";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -180,6 +193,9 @@ export default function CaseTypeDetailPage({
   const [editingId, setEditingId] = useState<string>();
   const [draft, setDraft] = useState<FieldDraft>(emptyField);
   const [rulesText, setRulesText] = useState("{}");
+  // Set when the form was opened from a template variable: where it comes from.
+  const [reusedFrom, setReusedFrom] = useState<string>();
+  const [formSeed, setFormSeed] = useState(0);
   const [testDialog, setTestDialog] = useState(false);
   const [testValues, setTestValues] = useState<Record<string, string>>({});
   const [testEmailFile, setTestEmailFile] = useState<File>();
@@ -203,6 +219,7 @@ export default function CaseTypeDetailPage({
       queryClient.invalidateQueries({ queryKey: ["case-type-fields", id] }),
       queryClient.invalidateQueries({ queryKey: ["case-type-versions", id] }),
       queryClient.invalidateQueries({ queryKey: ["case-types"] }),
+      queryClient.invalidateQueries({ queryKey: fieldSuggestionsKey(id) }),
     ]);
   };
 
@@ -241,10 +258,20 @@ export default function CaseTypeDetailPage({
   });
   const saveField = useMutation({
     mutationFn: async () => {
-      const rules = JSON.parse(rulesText) as unknown;
-      if (!rules || Array.isArray(rules) || typeof rules !== "object") {
+      const reading = readRules(rulesText);
+      if (!reading.rules) {
         throw new Error(
-          "Les règles de contrôle (Réglages avancés) ne sont pas valides.",
+          `Les règles de contrôle (Réglages avancés) ne sont pas enregistrables. ${reading.error}`,
+        );
+      }
+      const rules = reading.rules;
+      const problems = ruleErrors(rules, [
+        draft.key,
+        ...(fields.data ?? []).map((item) => item.key),
+      ]);
+      if (problems.length) {
+        throw new Error(
+          `Les règles de contrôle (Réglages avancés) sont à corriger. ${problems.join(" ")}`,
         );
       }
       if (!draft.label.trim() || !/^[a-z][a-z0-9_]*$/.test(draft.key)) {
@@ -268,6 +295,32 @@ export default function CaseTypeDetailPage({
     onSuccess: async () => {
       setFieldDialog(false);
       setMessage(editingId ? "Champ modifié." : "Champ ajouté.");
+      await refresh();
+    },
+  });
+  // A field already defined in another type is copied as is, through the same creation
+  // call as the form: it stays editable in the list like any other field of the draft.
+  const addSuggestion = useMutation({
+    mutationFn: async (suggestion: FieldSuggestion) => {
+      const { field, droppedChecks } = fieldFromSuggestion(
+        suggestion,
+        (fields.data ?? []).map((item) => item.key),
+      );
+      await apiJson(`/api/v1/case-types/${id}/fields`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(field),
+      });
+      return { suggestion, droppedChecks };
+    },
+    onSuccess: async ({ suggestion, droppedChecks }) => {
+      setMessage(
+        `Champ « ${suggestion.label} » ajouté, repris de « ${suggestion.origins[0]?.name ?? "un autre type"} ». Vous pouvez le modifier dans la liste.${
+          droppedChecks
+            ? " Une comparaison avec une information absente de ce type de dossier n’a pas été reprise."
+            : ""
+        }`,
+      );
       await refresh();
     },
   });
@@ -317,7 +370,30 @@ export default function CaseTypeDetailPage({
   const current = caseType.data;
   const editable = current?.status === "draft";
 
+  function pickSuggestion(suggestion: FieldSuggestion): boolean {
+    if (!suggestion.from_template_only) {
+      addSuggestion.mutate(suggestion);
+      return false;
+    }
+    // A template only gives a name: the form opens so the type and description are checked.
+    const { field } = fieldFromSuggestion(
+      suggestion,
+      (fields.data ?? []).map((item) => item.key),
+    );
+    setEditingId(undefined);
+    setDraft(field);
+    setRulesText("{}");
+    setReusedFrom(suggestion.origins.map(originLabel).join(" · "));
+    setFormSeed((seed) => seed + 1);
+    saveField.reset();
+    optimize.reset();
+    setFieldDialog(true);
+    return true;
+  }
+
   function openField(field?: Field) {
+    setReusedFrom(undefined);
+    setFormSeed((seed) => seed + 1);
     setEditingId(field?.id);
     setDraft(
       field
@@ -389,7 +465,11 @@ export default function CaseTypeDetailPage({
     );
   }
 
-  const mutationError = publish.error || createVersion.error || duplicate.error;
+  const mutationError =
+    publish.error ||
+    createVersion.error ||
+    duplicate.error ||
+    addSuggestion.error;
 
   return (
     <div className="space-y-6">
@@ -408,7 +488,7 @@ export default function CaseTypeDetailPage({
             : "Cette version est immuable afin de préserver les dossiers qui l’utilisent."
         }
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Badge variant={editable ? "secondary" : "success"}>
               {editable ? "Brouillon" : "Publié"}
             </Badge>
@@ -494,6 +574,10 @@ export default function CaseTypeDetailPage({
       <GeneralInformation
         current={current}
         editable={editable}
+        fields={(fields.data ?? []).map((item) => ({
+          key: item.key,
+          label: item.label,
+        }))}
         onSaved={refresh}
       />
 
@@ -506,10 +590,17 @@ export default function CaseTypeDetailPage({
             </CardDescription>
           </div>
           {editable && (
-            <Button onClick={() => openField()}>
-              <Plus className="size-4" />
-              Ajouter un champ
-            </Button>
+            <div className="flex flex-wrap justify-end gap-2">
+              <FieldPicker
+                caseTypeId={id}
+                onPick={pickSuggestion}
+                busy={addSuggestion.isPending}
+              />
+              <Button onClick={() => openField()}>
+                <Plus className="size-4" />
+                Ajouter un champ
+              </Button>
+            </div>
           )}
         </CardHeader>
         <CardContent>
@@ -609,7 +700,10 @@ export default function CaseTypeDetailPage({
             </div>
           ) : (
             <p className="py-10 text-center text-sm text-muted-foreground">
-              Ajoutez un premier champ pour décrire les informations attendues.
+              Ajoutez un premier champ pour décrire les informations attendues
+              {editable
+                ? ", ou reprenez un champ que vous avez déjà défini ailleurs."
+                : "."}
             </p>
           )}
         </CardContent>
@@ -669,8 +763,21 @@ export default function CaseTypeDetailPage({
               <AlertDescription>{saveField.error.message}</AlertDescription>
             </Alert>
           )}
+          {reusedFrom && (
+            <Alert>
+              <AlertDescription>
+                Repris de « {reusedFrom} ». Un template ne donne que le nom :
+                vérifiez le libellé, le type et la description avant
+                d’enregistrer.
+              </AlertDescription>
+            </Alert>
+          )}
           <FieldForm
-            key={editingId ?? "new"}
+            key={`${editingId ?? "new"}-${formSeed}`}
+            keyLocked={Boolean(reusedFrom)}
+            otherFields={(fields.data ?? [])
+              .filter((item) => item.id !== editingId)
+              .map((item) => ({ key: item.key, label: item.label }))}
             draft={draft}
             setDraft={setDraft}
             rulesText={rulesText}
@@ -955,10 +1062,12 @@ function EmailPreviewResult({ preview }: { preview: EmailPreview }) {
 function GeneralInformation({
   current,
   editable,
+  fields,
   onSaved,
 }: {
   current: CaseType;
   editable: boolean;
+  fields: Array<{ key: string; label: string }>;
   onSaved: () => Promise<void>;
 }) {
   const [name, setName] = useState(current.name);
@@ -1072,6 +1181,7 @@ function GeneralInformation({
             value={decisionRules}
             onChange={setDecisionRules}
             disabled={!editable}
+            fields={fields}
           />
         </CardContent>
       </Card>

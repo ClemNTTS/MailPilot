@@ -1,13 +1,70 @@
 from fastapi import APIRouter, Depends
-from sqlalchemy import select
+from sqlalchemy import Select, or_, select
 from sqlalchemy.orm import Session
 
 from .. import models, schemas
 from ..api.dependencies import allow, error, paginated, tenant_item
 from ..database import get_db, utcnow
+from ..exceptions.router import DECIDING_ROLES, assignee_for, person
+from ..exceptions.service import DECISION_STATUSES, is_warning_review
 from ..services import audit
 
 router = APIRouter(prefix="/api/v1/reviews", tags=["reviews"])
+
+ALREADY_ANNOUNCED = (
+    "Le dossier était déjà prêt : son correspondant et les connecteurs ont déjà été "
+    "prévenus, rien n’est renvoyé."
+)
+
+
+def visible_to(stmt: Select, user: models.User) -> Select:
+    """A reviewer works on what is theirs and on what nobody has taken yet."""
+    if user.role == "reviewer":
+        return stmt.where(
+            or_(
+                models.HumanReview.assigned_to == user.id,
+                models.HumanReview.assigned_to.is_(None),
+            )
+        )
+    return stmt
+
+
+def is_visible(review: models.HumanReview, user: models.User) -> bool:
+    return user.role != "reviewer" or review.assigned_to in {None, user.id}
+
+
+def already_announced(
+    previous_status: str, decision: str, reviews: list[models.HumanReview]
+) -> bool:
+    """Approving a warning on a case that was already ready changes nothing for the outside:
+    `case.completed` went to the connectors and the correspondent got « Dossier complet »
+    when the case became ready. Saying it again would be a duplicate. A rejection is news."""
+    return (
+        decision == "approved"
+        and previous_status in DECISION_STATUSES
+        and bool(reviews)
+        and all(is_warning_review(review) for review in reviews)
+    )
+
+
+def can_claim(review: models.HumanReview, user: models.User) -> bool:
+    """True when `claim` would be accepted and would change something."""
+    return (
+        user.role in DECIDING_ROLES
+        and review.status != "resolved"
+        and is_visible(review, user)
+        and review.locked_by is None
+    )
+
+
+def can_decide(review: models.HumanReview, user: models.User) -> bool:
+    """True when `resolve` would be accepted right now: the user holds the review."""
+    return (
+        user.role in DECIDING_ROLES
+        and review.status != "resolved"
+        and review.locked_by == user.id
+        and (user.role == "admin" or review.assigned_to == user.id)
+    )
 
 
 @router.get("")
@@ -15,6 +72,8 @@ def list_reviews(
     status: str | None = None,
     priority: str | None = None,
     assigned_to: str | None = None,
+    q: str = "",
+    case_id: str | None = None,
     page: int = 1,
     page_size: int = 25,
     user: models.User = Depends(allow("admin", "reviewer", "operator")),
@@ -25,15 +84,27 @@ def list_reviews(
         .join(models.Case)
         .where(models.Case.organization_id == user.organization_id)
     )
-    if user.role == "reviewer":
-        stmt = stmt.where(models.HumanReview.assigned_to == user.id)
+    stmt = visible_to(stmt, user)
+    if assigned_to == "unassigned":
+        stmt = stmt.where(models.HumanReview.assigned_to.is_(None))
     elif assigned_to:
         stmt = stmt.where(models.HumanReview.assigned_to == assigned_to)
-    if status:
+    if status == "todo":
+        stmt = stmt.where(models.HumanReview.status != "resolved")
+    elif status:
         stmt = stmt.where(models.HumanReview.status == status)
     if priority:
         stmt = stmt.where(models.HumanReview.priority == priority)
-    rows = db.execute(stmt.order_by(models.HumanReview.created_at.desc())).all()
+    if case_id:
+        stmt = stmt.where(models.HumanReview.case_id == case_id)
+    rows = list(db.execute(stmt.order_by(models.HumanReview.created_at.desc())).all())
+    if q.strip():
+        needle = q.strip().casefold()
+        rows = [
+            row
+            for row in rows
+            if needle in f"{row[1].external_reference} {row[1].title}".casefold()
+        ]
     users = {
         item.id: item.full_name
         for item in db.scalars(
@@ -65,6 +136,8 @@ def list_reviews(
                 "comment": review.comment,
                 "created_at": review.created_at,
                 "evidence": evidence,
+                "can_decide": can_decide(review, user),
+                "can_claim": can_claim(review, user),
             }
         )
     return paginated(items, page, page_size)
@@ -77,8 +150,8 @@ def review_detail(
     db: Session = Depends(get_db),
 ):
     review = tenant_item(db, models.HumanReview, review_id, user)
-    if user.role == "reviewer" and review.assigned_to != user.id:
-        error("unauthorized_action", "Cette revue ne vous est pas affectée", 403)
+    if not is_visible(review, user):
+        error("unauthorized_action", "Cette décision ne vous est pas affectée", 403)
     case = tenant_item(db, models.Case, review.case_id, user)
     evidence = db.scalars(
         select(models.ValidationResult)
@@ -106,6 +179,8 @@ def review_detail(
         },
         "evidence": evidence,
         "history": history,
+        "can_decide": can_decide(review, user),
+        "can_claim": can_claim(review, user),
     }
 
 
@@ -117,30 +192,37 @@ def assign_review(
     db: Session = Depends(get_db),
 ):
     item = tenant_item(db, models.HumanReview, review_id, user)
-    assignee = tenant_item(db, models.User, body.assigned_to, user)
-    if assignee.role not in {"reviewer", "operator", "admin"} or not assignee.is_active:
-        error(
-            "invalid_assignee",
-            "Sélectionnez un utilisateur actif autorisé à revoir un dossier",
-        )
-    before = {"assigned_to": item.assigned_to}
+    # Whoever receives a decision must be able to take it: given to an operator, it could be
+    # neither claimed nor decided, and reviewers would no longer see it.
+    assignee = assignee_for(
+        db,
+        body.assigned_to,
+        user,
+        DECIDING_ROLES,
+        "Sélectionnez une personne active habilitée à décider.",
+    )
+    before = {"assigned_to": item.assigned_to, "locked_by": item.locked_by}
     item.assigned_to = assignee.id
     item.assigned_at = utcnow()
     item.due_at = body.due_at
     item.locked_by = None
     item.locked_at = None
+    if item.status == "in_progress":
+        # The lock is gone: nobody is working on it until the new assignee takes it.
+        item.status = "open"
     audit(
         db,
         user.organization_id,
         "review_assigned",
         "review",
         item.id,
-        "Revue affectée",
+        "Décision affectée",
         case_id=item.case_id,
         user_id=user.id,
         before=before,
         after={
             "assigned_to": assignee.id,
+            "locked_by": None,
             "due_at": body.due_at.isoformat() if body.due_at else None,
         },
     )
@@ -156,7 +238,7 @@ def assign_review(
 @router.post("/{review_id}/claim")
 def claim_review(
     review_id: str,
-    user: models.User = Depends(allow("admin", "reviewer", "operator")),
+    user: models.User = Depends(allow("admin", "reviewer")),
     db: Session = Depends(get_db),
 ):
     item = db.scalar(
@@ -169,21 +251,22 @@ def claim_review(
         .with_for_update()
     )
     if not item:
-        error("not_found", "Revue introuvable", 404)
+        error("not_found", "Décision introuvable", 404)
     if item.status == "resolved":
-        error("review_already_resolved", "Cette revue est déjà terminée", 409)
+        error("review_already_resolved", "Cette décision est déjà prise", 409)
     if item.assigned_to and item.assigned_to != user.id and user.role == "reviewer":
         error(
             "review_assigned_to_another",
-            "Cette revue est affectée à un autre utilisateur",
+            f"Cette décision est affectée à {person(db, item.assigned_to)}",
             409,
         )
     if item.locked_by and item.locked_by != user.id:
         error(
             "review_locked",
-            "Cette revue est déjà en cours de traitement par un autre utilisateur",
+            f"Cette décision est déjà prise en charge par {person(db, item.locked_by)}",
             409,
         )
+    before = {"assigned_to": item.assigned_to, "locked_by": item.locked_by, "status": item.status}
     if not item.assigned_to:
         item.assigned_to = user.id
         item.assigned_at = utcnow()
@@ -196,12 +279,83 @@ def claim_review(
         "review_claimed",
         "review",
         item.id,
-        "Revue prise en charge",
+        "Décision prise en charge",
         case_id=item.case_id,
         user_id=user.id,
+        before=before,
+        after={"assigned_to": item.assigned_to, "locked_by": user.id, "status": item.status},
     )
     db.commit()
     return {"id": item.id, "status": item.status, "locked_by": item.locked_by}
+
+
+@router.post("/{review_id}/release")
+def release_review(
+    review_id: str,
+    user: models.User = Depends(allow("admin", "reviewer")),
+    db: Session = Depends(get_db),
+):
+    """Give a review back without deciding, so that it does not stay blocked."""
+    item = tenant_item(db, models.HumanReview, review_id, user)
+    if not is_visible(item, user):
+        error("unauthorized_action", "Cette décision ne vous est pas affectée", 403)
+    if item.status == "resolved":
+        error("review_already_resolved", "Cette décision est déjà prise", 409)
+    if item.locked_by not in {None, user.id} and user.role != "admin":
+        error(
+            "review_locked",
+            f"Cette décision est prise en charge par {person(db, item.locked_by)} : "
+            "seule cette personne peut la rendre",
+            409,
+        )
+    before = {"locked_by": item.locked_by, "status": item.status}
+    item.locked_by = None
+    item.locked_at = None
+    item.status = "open"
+    if before["locked_by"]:
+        audit(
+            db,
+            user.organization_id,
+            "review_released",
+            "review",
+            item.id,
+            "Décision rendue disponible",
+            case_id=item.case_id,
+            user_id=user.id,
+            before=before,
+            after={"locked_by": None, "status": item.status},
+        )
+    db.commit()
+    return {"id": item.id, "status": item.status, "locked_by": item.locked_by}
+
+
+@router.patch("/{review_id}/priority")
+def prioritize_review(
+    review_id: str,
+    body: schemas.ReviewPriorityIn,
+    user: models.User = Depends(allow("admin", "operator")),
+    db: Session = Depends(get_db),
+):
+    item = tenant_item(db, models.HumanReview, review_id, user)
+    if item.status == "resolved":
+        error("review_already_resolved", "Cette décision est déjà prise", 409)
+    before = {"priority": item.priority}
+    item.priority = body.priority
+    if before["priority"] != body.priority:
+        audit(
+            db,
+            user.organization_id,
+            "review_priority_changed",
+            "review",
+            item.id,
+            "Priorité de la décision modifiée",
+            case_id=item.case_id,
+            user_id=user.id,
+            before=before,
+            after={"priority": body.priority},
+        )
+    db.commit()
+    return {"id": item.id, "priority": item.priority, "status": item.status}
 
 
 @router.post("/{review_id}/resolve")
@@ -221,28 +375,29 @@ def resolve_review(
         .with_for_update()
     )
     if not item:
-        error("not_found", "Revue introuvable", 404)
+        error("not_found", "Décision introuvable", 404)
     if item.status == "resolved":
-        error("review_already_resolved", "Cette revue est déjà terminée", 409)
+        error("review_already_resolved", "Cette décision est déjà prise", 409)
     if user.role == "reviewer" and item.assigned_to != user.id:
-        error("review_not_assigned", "Cette revue ne vous est pas affectée", 403)
+        error("review_not_assigned", "Cette décision ne vous est pas affectée", 403)
     if item.locked_by != user.id:
         error(
             "review_not_claimed",
-            "Prenez d'abord la revue en charge avant de décider",
+            "Prenez d’abord cette décision en charge avant de trancher",
             409,
         )
+    case = db.get(models.Case, item.case_id)
+    if not case:
+        error("not_found", "Dossier introuvable", 404)
+    quiet = already_announced(case.status, body.decision, [item])
     item.status = "resolved"
     item.decision = body.decision
     item.comment = body.comment
     item.resolved_at = utcnow()
     item.locked_by = user.id
     item.locked_at = utcnow()
-    case = db.get(models.Case, item.case_id)
-    if not case:
-        error("not_found", "Dossier introuvable", 404)
     case.status = body.decision
-    case.completed_at = utcnow()
+    case.completed_at = (case.completed_at if quiet else None) or utcnow()
     case.current_step = "human_decision"
     audit(
         db,
@@ -253,23 +408,29 @@ def resolve_review(
         "Décision humaine",
         case_id=case.id,
         user_id=user.id,
-        after=body.model_dump(),
+        after={**body.model_dump(), "already_announced": quiet},
     )
     from ..integrations.service import queue_event
 
-    deliveries = queue_event(db, case, f"case.{body.decision}")
+    deliveries = [] if quiet else queue_event(db, case, f"case.{body.decision}")
     db.commit()
     if deliveries:
         from ..workers import deliver_integration_event
 
         for delivery in deliveries:
             deliver_integration_event.delay(delivery.id)
-    if body.decision == "approved" and body.notify_sender:
+    notified = False
+    if body.decision == "approved" and body.notify_sender and not quiet:
         from ..mail import queue_completion_notice
 
-        queue_completion_notice(case, user.id)
+        notified = queue_completion_notice(case, user.id)
     if body.decision == "rejected" and body.notify_sender and (body.sender_message or "").strip():
         from ..mail import queue_rejection_notice
 
-        queue_rejection_notice(case, user.id, body.sender_message or "")
-    return item
+        notified = queue_rejection_notice(case, user.id, body.sender_message or "")
+    return {
+        **{column.name: getattr(item, column.name) for column in item.__table__.columns},
+        "sender_notified": bool(notified),
+        "already_announced": quiet,
+        "notice": ALREADY_ANNOUNCED if quiet else None,
+    }

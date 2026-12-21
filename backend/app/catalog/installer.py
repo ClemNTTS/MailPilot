@@ -41,7 +41,7 @@ def _supporting_content(
     procedure = models.ProcedureDocument(
         organization_id=organization_id,
         name=f"Procédure — {preset['name']}",
-        description="Procédure fictive installée depuis le catalogue MailPilot.",
+        description="Procédure type installée depuis le catalogue MailPilot, à adapter.",
         filename=f"{preset['key']}-procedure.txt",
         mime_type="text/plain",
         storage_key=f"catalog/{organization_id}/{case_type.id}/procedure.txt",
@@ -52,6 +52,13 @@ def _supporting_content(
     )
     db.add(procedure)
     db.flush()
+    # Like an upload under the same name: the previous version is no longer cited.
+    db.query(models.ProcedureDocument).filter(
+        models.ProcedureDocument.organization_id == organization_id,
+        models.ProcedureDocument.name == procedure.name,
+        models.ProcedureDocument.id != procedure.id,
+        models.ProcedureDocument.status == "indexed",
+    ).update({"status": "superseded"}, synchronize_session=False)
     procedure_text = (
         f"{preset['procedure']}\n\nDocuments attendus : "
         + ", ".join(preset["expected_documents"])
@@ -103,6 +110,11 @@ def _supporting_content(
     )
 
 
+def response_templates(preset: dict) -> dict:
+    """Common replies, overridden by the wording a preset provides for its own process."""
+    return deepcopy({**COMMON_RESPONSES, **preset.get("responses", {})})
+
+
 def install_preset(
     db: Session,
     *,
@@ -118,14 +130,10 @@ def install_preset(
         organization_id=organization_id,
         name=preset["name"],
         description=preset["summary"],
-        response_templates=deepcopy(COMMON_RESPONSES),
-        decision_rules={
-            "expected_documents": preset["expected_documents"],
-            "coherence_rules": preset["coherence_rules"],
-            "confidence_thresholds": preset["thresholds"],
-            "demo_scenarios": preset["demo"],
-            "catalog": {"key": preset["key"], "version": preset["version"]},
-        },
+        response_templates=response_templates(preset),
+        # Only keys the case-type editor accepts: anything else makes the draft unsavable.
+        # Expected documents and checks live in the procedure; the origin in catalog_key.
+        decision_rules={},
         version=(source.version + 1) if source else 1,
         status="draft",
         is_active=False,

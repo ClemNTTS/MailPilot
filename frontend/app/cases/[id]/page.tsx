@@ -25,7 +25,8 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
-import { apiJson } from "../../api";
+import { apiJson, apiList } from "../../api";
+import { useSession } from "@/components/app-sidebar";
 import { FieldList } from "@/components/case/field-list";
 import { SourceViewer } from "@/components/case/source-viewer";
 import type {
@@ -81,6 +82,7 @@ import {
 } from "@/lib/case-labels";
 import { exchangeState } from "@/lib/exchange";
 import { statusLabel, statusTone } from "@/lib/case-status";
+import { canDecideCases, canSeeWork, workHref } from "@/lib/work";
 
 type PipelineStep = {
   id: string;
@@ -204,6 +206,8 @@ export default function CaseDetailPage({
   const [portalFields, setPortalFields] = useState<string[]>([]);
   const [portalDocuments, setPortalDocuments] = useState("RIB");
   const [createdPortalUrl, setCreatedPortalUrl] = useState("");
+  const role = useSession().data?.role;
+  const staff = canSeeWork(role);
   const detail = useQuery({
     queryKey: ["case-detail", id],
     queryFn: () => apiJson<Detail>(`/api/v1/cases/${id}`),
@@ -216,6 +220,20 @@ export default function CaseDetailPage({
           query.state.data?.pipeline.some((run) => run.status === "waiting")
           ? 15000
           : false,
+  });
+  // Problems of this case still to settle, for the banner.
+  const problems = useQuery({
+    queryKey: ["exceptions", "case", id],
+    queryFn: () =>
+      apiList<{ id: string; case_id?: string; cause: string }>(
+        `/api/v1/exceptions?${new URLSearchParams({
+          status: "todo",
+          case_id: id,
+          page_size: "100",
+        })}`,
+      ),
+    enabled: staff,
+    retry: false,
   });
   const portalLinks = useQuery({
     queryKey: ["portal-links", id],
@@ -333,11 +351,15 @@ export default function CaseDetailPage({
       item.value.confidence < 0.85,
   );
   const openReviews = data.reviews.filter((item) => item.status !== "resolved");
+  const openProblems = (problems.data ?? []).filter(
+    (item) => item.case_id === id,
+  );
   const exchange = exchangeState({
     status: data.case.status,
     emails: data.emails,
     missing: missing.length,
     openReview: openReviews.length > 0,
+    canDecide: canDecideCases(role),
   });
   const received = data.emails.filter((item) => item.direction === "inbound");
   const failedChecks = data.validations.filter(
@@ -421,6 +443,64 @@ export default function CaseDetailPage({
           <AlertDescription>{error.message}</AlertDescription>
         </Alert>
       )}
+      {openReviews.length > 0 && (
+        <Alert className="mb-4">
+          <TriangleAlert />
+          <AlertTitle>Ce dossier attend une décision</AlertTitle>
+          <AlertDescription className="min-w-0">
+            <ul className="flex flex-col gap-1">
+              {openReviews.map((review) => (
+                <li key={review.id} className="break-words">
+                  {review.reason} ({priorityLabel(review.priority).label})
+                </li>
+              ))}
+            </ul>
+            {canDecideCases(role) ? (
+              <Button asChild variant="outline" size="sm" className="mt-2">
+                <Link
+                  href={workHref("decisions", {
+                    q: data.case.external_reference,
+                  })}
+                >
+                  Décider dans « À traiter »
+                </Link>
+              </Button>
+            ) : (
+              <p className="mt-2 text-muted-foreground">
+                En attente de la décision d’un relecteur.
+              </p>
+            )}
+          </AlertDescription>
+        </Alert>
+      )}
+      {openProblems.length > 0 && (
+        <Alert className="mb-4">
+          <TriangleAlert />
+          <AlertTitle>
+            {openProblems.length > 1
+              ? `${openProblems.length} problèmes empêchent de traiter ce dossier`
+              : "Un problème empêche de traiter ce dossier"}
+          </AlertTitle>
+          <AlertDescription className="min-w-0">
+            <ul className="flex flex-col gap-1">
+              {openProblems.map((problem) => (
+                <li key={problem.id} className="break-words">
+                  {problem.cause}
+                </li>
+              ))}
+            </ul>
+            <Button asChild variant="outline" size="sm" className="mt-2">
+              <Link
+                href={workHref("problems", {
+                  q: data.case.external_reference,
+                })}
+              >
+                Régler dans « À traiter »
+              </Link>
+            </Button>
+          </AlertDescription>
+        </Alert>
+      )}
 
       <Card className="mb-4">
         <CardContent className="grid gap-x-8 gap-y-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -501,25 +581,6 @@ export default function CaseDetailPage({
           </div>
         </CardContent>
       </Card>
-
-      {openReviews.length > 0 && (
-        <Alert className="mb-4">
-          <TriangleAlert />
-          <AlertTitle>Ce dossier attend une décision humaine</AlertTitle>
-          <AlertDescription>
-            <ul className="flex flex-col gap-1">
-              {openReviews.map((review) => (
-                <li key={review.id}>
-                  {review.reason} ({priorityLabel(review.priority).label})
-                </li>
-              ))}
-            </ul>
-            <Button asChild variant="outline" size="sm" className="mt-2">
-              <Link href="/reviews">Décider dans « À valider »</Link>
-            </Button>
-          </AlertDescription>
-        </Alert>
-      )}
 
       <Tabs defaultValue="data">
         <TabsList>
