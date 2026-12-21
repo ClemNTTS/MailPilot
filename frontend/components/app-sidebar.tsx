@@ -2,9 +2,16 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Fragment } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronsUpDown, LogOut, Monitor, Moon, Sun } from "lucide-react";
-import { useTheme } from "next-themes";
+import {
+  ChevronsUpDown,
+  LogOut,
+  Monitor,
+  Moon,
+  Palette,
+  Sun,
+} from "lucide-react";
 
 import { apiJson } from "@/app/api";
 import { MailPilotMark } from "@/components/mailpilot-mark";
@@ -18,6 +25,9 @@ import {
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
@@ -41,6 +51,8 @@ import { cn } from "@/lib/utils";
 import { workTotal } from "@/lib/work";
 import { isActivePath, visibleNavigation } from "@/lib/navigation";
 import { useCan, useSession } from "@/components/session";
+import { useThemeChoice } from "@/components/theme-choice";
+import { colourThemes } from "@/lib/themes";
 
 export { useCan, useSession, type SessionUser } from "@/components/session";
 
@@ -55,10 +67,60 @@ function initials(name: string): string {
     .join("");
 }
 
+function ThemeChoices({
+  theme,
+  choose,
+}: {
+  theme: string;
+  choose: (value: string) => void;
+}) {
+  return (
+    <DropdownMenuRadioGroup value={theme} onValueChange={choose}>
+      <DropdownMenuRadioItem value="light">
+        <Sun />
+        Clair
+      </DropdownMenuRadioItem>
+      <DropdownMenuRadioItem value="dark">
+        <Moon />
+        Sombre
+      </DropdownMenuRadioItem>
+      <DropdownMenuRadioItem value="system">
+        <Monitor />
+        Système
+      </DropdownMenuRadioItem>
+      <DropdownMenuSeparator />
+      {[false, true].map((dark) => (
+        <Fragment key={String(dark)}>
+          <DropdownMenuLabel className="text-xs text-muted-foreground">
+            {dark ? "Couleurs sombres" : "Couleurs claires"}
+          </DropdownMenuLabel>
+          {colourThemes
+            .filter((item) => item.dark === dark)
+            .map((item) => (
+              <DropdownMenuRadioItem key={item.key} value={item.key}>
+                {/* The theme's own class on the dot: it shows its colours. */}
+                <span
+                  aria-hidden
+                  className={cn(
+                    item.key,
+                    "size-4 shrink-0 rounded-full border border-border bg-background p-0.5",
+                  )}
+                >
+                  <span className="block size-full rounded-full bg-primary" />
+                </span>
+                {item.label}
+              </DropdownMenuRadioItem>
+            ))}
+        </Fragment>
+      ))}
+    </DropdownMenuRadioGroup>
+  );
+}
+
 export function AppSidebar() {
   const pathname = usePathname();
   const { isMobile, setOpenMobile } = useSidebar();
-  const { theme, setTheme } = useTheme();
+  const { theme, choose } = useThemeChoice();
   const user = useSession();
   const organization = useQuery({
     queryKey: ["organization"],
@@ -190,26 +252,27 @@ export function AppSidebar() {
                     </span>
                   </DropdownMenuLabel>
                   <DropdownMenuSeparator />
-                  <DropdownMenuLabel className="text-xs text-muted-foreground">
-                    Apparence
-                  </DropdownMenuLabel>
-                  <DropdownMenuRadioGroup
-                    value={theme ?? "system"}
-                    onValueChange={setTheme}
-                  >
-                    <DropdownMenuRadioItem value="light">
-                      <Sun />
-                      Clair
-                    </DropdownMenuRadioItem>
-                    <DropdownMenuRadioItem value="dark">
-                      <Moon />
-                      Sombre
-                    </DropdownMenuRadioItem>
-                    <DropdownMenuRadioItem value="system">
-                      <Monitor />
-                      Système
-                    </DropdownMenuRadioItem>
-                  </DropdownMenuRadioGroup>
+                  {isMobile ? (
+                    <>
+                      <DropdownMenuLabel className="text-xs text-muted-foreground">
+                        Thème
+                      </DropdownMenuLabel>
+                      {/* A side menu has no room on a phone: the choices sit in the menu. */}
+                      <div className="max-h-56 overflow-y-auto">
+                        <ThemeChoices theme={theme} choose={choose} />
+                      </div>
+                    </>
+                  ) : (
+                    <DropdownMenuSub>
+                      <DropdownMenuSubTrigger>
+                        <Palette />
+                        Thème
+                      </DropdownMenuSubTrigger>
+                      <DropdownMenuSubContent className="max-h-(--radix-dropdown-menu-content-available-height) min-w-48 overflow-y-auto">
+                        <ThemeChoices theme={theme} choose={choose} />
+                      </DropdownMenuSubContent>
+                    </DropdownMenuSub>
+                  )}
                   <DropdownMenuSeparator />
                   <DropdownMenuGroup>
                     <DropdownMenuItem onSelect={() => void logout()}>

@@ -10,12 +10,16 @@ import {
   Loader2Icon,
 } from "lucide-react";
 
+import { isDarkTheme } from "@/lib/themes";
+
 const Toaster = ({ ...props }: ToasterProps) => {
-  const { theme = "system" } = useTheme();
+  const { theme, resolvedTheme } = useTheme();
+  // The toasts only know light and dark: a colour theme is one or the other.
+  const tone = isDarkTheme(theme, resolvedTheme) ? "dark" : "light";
 
   return (
     <Sonner
-      theme={theme as ToasterProps["theme"]}
+      theme={tone}
       className="toaster group"
       icons={{
         success: <CircleCheckIcon className="size-4" />,

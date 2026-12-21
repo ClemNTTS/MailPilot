@@ -18,6 +18,28 @@ class OrganizationUpdate(BaseModel):
     name: str = Field(min_length=2, max_length=200)
 
 
+# The colour themes of the screens; the stylesheet holds one class per coloured theme.
+Theme = Literal[
+    "system",
+    "light",
+    "dark",
+    "theme-ocean",
+    "theme-forest",
+    "theme-coral",
+    "theme-lavender",
+    "theme-amber",
+    "theme-peony",
+    "theme-midnight",
+    "theme-aurora",
+    "theme-emerald",
+    "theme-ember",
+]
+
+
+class PreferencesIn(BaseModel):
+    theme: Theme
+
+
 class UserOut(BaseModel):
     id: str
     email: EmailStr
@@ -33,6 +55,7 @@ class SessionUser(UserOut):
     """The signed-in account, with what it may do: the screens show or hide from this."""
 
     permissions: list[str]
+    theme: str = "system"
 
 
 class UserPage(BaseModel):

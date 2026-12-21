@@ -15,6 +15,8 @@ export type SessionUser = {
   role_name: string;
   is_active: boolean;
   permissions: string[];
+  /** Colour theme kept with the account; see `lib/themes`. */
+  theme: string;
 };
 
 export function useSession() {

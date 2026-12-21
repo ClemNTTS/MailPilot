@@ -6,6 +6,9 @@ import { useState } from "react";
 
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { colourThemes } from "@/lib/themes";
+
+const themes = ["light", "dark", ...colourThemes.map((theme) => theme.key)];
 
 export function Providers({ children }: { children: React.ReactNode }) {
   const [client] = useState(
@@ -20,6 +23,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
     <ThemeProvider
       attribute="class"
       defaultTheme="system"
+      themes={themes}
       enableSystem
       disableTransitionOnChange
     >

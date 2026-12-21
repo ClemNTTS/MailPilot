@@ -43,6 +43,7 @@ PUBLIC = {
 SIGNED_IN = {
     ("GET", "/api/v1/auth/me"),
     ("POST", "/api/v1/auth/password"),
+    ("PATCH", "/api/v1/auth/preferences"),
     ("GET", "/api/v1/organization"),
 }
 

@@ -27,6 +27,7 @@ import {
   SidebarTrigger,
 } from "@/components/ui/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ThemeSync } from "@/components/theme-choice";
 import {
   breadcrumbFor,
   pagePermission,
@@ -64,7 +65,14 @@ function Workspace({
   return (
     <SidebarProvider>
       <AppSidebar />
-      <SidebarInset className="min-w-0">
+      <ThemeSync />
+      <SidebarInset className="isolate min-w-0">
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0 -z-10 overflow-clip"
+        >
+          <div className="app-backdrop sticky top-0 h-svh" />
+        </div>
         <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 border-b bg-background/85 px-4 backdrop-blur">
           <SidebarTrigger className="-ml-1" />
           <Separator
