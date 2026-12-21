@@ -542,7 +542,7 @@ test("sandbox explains a simulated pipeline without production effects", async (
   await page.goto("/sandbox");
   await page
     .getByLabel("Type et version du dossier")
-    .selectOption({ label: "Onboarding fournisseur · v1 · published" });
+    .selectOption({ label: "Onboarding fournisseur · v1 · publié" });
   await page.getByRole("button", { name: "Lancer la simulation" }).click();
   await expect(page.getByText("Aucun", { exact: true })).toBeVisible();
   await expect(
