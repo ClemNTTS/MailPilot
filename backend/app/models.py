@@ -56,6 +56,8 @@ class User(Timestamped, Base):
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     # Identity behind an API key: never signs in, hidden from user management.
     is_service: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Colour theme of the screens, chosen by the person: one of `schemas.THEMES`.
+    theme: Mapped[str] = mapped_column(String(30), default="system", server_default="system")
 
     @property
     def role_name(self) -> str:
@@ -401,9 +403,7 @@ class IntegrationDelivery(Timestamped, Base):
     response_body: Mapped[str | None] = mapped_column(Text)
     error: Mapped[str | None] = mapped_column(Text)
     delivered_at: Mapped[datetime | None] = mapped_column(DateTime)
-    generated_document_id: Mapped[str | None] = mapped_column(
-        ForeignKey("generated_documents.id")
-    )
+    generated_document_id: Mapped[str | None] = mapped_column(ForeignKey("generated_documents.id"))
 
 
 class AuditEvent(Timestamped, Base):

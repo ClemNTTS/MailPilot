@@ -159,7 +159,20 @@ def me(user: models.User = Depends(current_user)) -> dict:
         "role_name": user.role_name,
         "is_active": user.is_active,
         "permissions": [key for key in PERMISSIONS if key in granted],
+        "theme": user.theme,
     }
+
+
+@router.patch("/preferences")
+def set_preferences(
+    body: schemas.PreferencesIn,
+    user: models.User = Depends(current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, str]:
+    """What a person chooses for their own screens. Not a right: nothing to journal."""
+    user.theme = body.theme
+    db.commit()
+    return {"theme": user.theme}
 
 
 @router.post("/password")
