@@ -3,10 +3,11 @@ from sqlalchemy import Select, or_, select
 from sqlalchemy.orm import Session
 
 from .. import models, schemas
-from ..api.dependencies import allow, error, paginated, tenant_item
+from ..api.dependencies import require, error, paginated, tenant_item
 from ..database import get_db, utcnow
-from ..exceptions.router import DECIDING_ROLES, assignee_for, person
+from ..exceptions.router import assignee_for, person
 from ..exceptions.service import DECISION_STATUSES, is_warning_review
+from ..permissions import can
 from ..services import audit
 
 router = APIRouter(prefix="/api/v1/reviews", tags=["reviews"])
@@ -18,8 +19,9 @@ ALREADY_ANNOUNCED = (
 
 
 def visible_to(stmt: Select, user: models.User) -> Select:
-    """A reviewer works on what is theirs and on what nobody has taken yet."""
-    if user.role == "reviewer":
+    """Without the right to see everything, one works on what is theirs and on what
+    nobody has taken yet."""
+    if not can(user, "decisions.see_all"):
         return stmt.where(
             or_(
                 models.HumanReview.assigned_to == user.id,
@@ -30,7 +32,7 @@ def visible_to(stmt: Select, user: models.User) -> Select:
 
 
 def is_visible(review: models.HumanReview, user: models.User) -> bool:
-    return user.role != "reviewer" or review.assigned_to in {None, user.id}
+    return can(user, "decisions.see_all") or review.assigned_to in {None, user.id}
 
 
 def already_announced(
@@ -50,7 +52,7 @@ def already_announced(
 def can_claim(review: models.HumanReview, user: models.User) -> bool:
     """True when `claim` would be accepted and would change something."""
     return (
-        user.role in DECIDING_ROLES
+        can(user, "decisions.decide")
         and review.status != "resolved"
         and is_visible(review, user)
         and review.locked_by is None
@@ -60,10 +62,10 @@ def can_claim(review: models.HumanReview, user: models.User) -> bool:
 def can_decide(review: models.HumanReview, user: models.User) -> bool:
     """True when `resolve` would be accepted right now: the user holds the review."""
     return (
-        user.role in DECIDING_ROLES
+        can(user, "decisions.decide")
         and review.status != "resolved"
         and review.locked_by == user.id
-        and (user.role == "admin" or review.assigned_to == user.id)
+        and (can(user, "decisions.override") or review.assigned_to == user.id)
     )
 
 
@@ -76,7 +78,7 @@ def list_reviews(
     case_id: str | None = None,
     page: int = 1,
     page_size: int = 25,
-    user: models.User = Depends(allow("admin", "reviewer", "operator")),
+    user: models.User = Depends(require("work.view")),
     db: Session = Depends(get_db),
 ):
     stmt = (
@@ -146,7 +148,7 @@ def list_reviews(
 @router.get("/{review_id}")
 def review_detail(
     review_id: str,
-    user: models.User = Depends(allow("admin", "reviewer", "operator")),
+    user: models.User = Depends(require("work.view")),
     db: Session = Depends(get_db),
 ):
     review = tenant_item(db, models.HumanReview, review_id, user)
@@ -188,17 +190,19 @@ def review_detail(
 def assign_review(
     review_id: str,
     body: schemas.AssignReview,
-    user: models.User = Depends(allow("admin", "operator")),
+    user: models.User = Depends(require("decisions.assign")),
     db: Session = Depends(get_db),
 ):
     item = tenant_item(db, models.HumanReview, review_id, user)
+    if not is_visible(item, user):
+        error("unauthorized_action", "Cette décision ne vous est pas affectée", 403)
     # Whoever receives a decision must be able to take it: given to an operator, it could be
     # neither claimed nor decided, and reviewers would no longer see it.
     assignee = assignee_for(
         db,
         body.assigned_to,
         user,
-        DECIDING_ROLES,
+        "decisions.decide",
         "Sélectionnez une personne active habilitée à décider.",
     )
     before = {"assigned_to": item.assigned_to, "locked_by": item.locked_by}
@@ -238,7 +242,7 @@ def assign_review(
 @router.post("/{review_id}/claim")
 def claim_review(
     review_id: str,
-    user: models.User = Depends(allow("admin", "reviewer")),
+    user: models.User = Depends(require("decisions.decide")),
     db: Session = Depends(get_db),
 ):
     item = db.scalar(
@@ -254,7 +258,7 @@ def claim_review(
         error("not_found", "Décision introuvable", 404)
     if item.status == "resolved":
         error("review_already_resolved", "Cette décision est déjà prise", 409)
-    if item.assigned_to and item.assigned_to != user.id and user.role == "reviewer":
+    if item.assigned_to and item.assigned_to != user.id and not can(user, "decisions.override"):
         error(
             "review_assigned_to_another",
             f"Cette décision est affectée à {person(db, item.assigned_to)}",
@@ -292,7 +296,7 @@ def claim_review(
 @router.post("/{review_id}/release")
 def release_review(
     review_id: str,
-    user: models.User = Depends(allow("admin", "reviewer")),
+    user: models.User = Depends(require("decisions.decide")),
     db: Session = Depends(get_db),
 ):
     """Give a review back without deciding, so that it does not stay blocked."""
@@ -301,7 +305,7 @@ def release_review(
         error("unauthorized_action", "Cette décision ne vous est pas affectée", 403)
     if item.status == "resolved":
         error("review_already_resolved", "Cette décision est déjà prise", 409)
-    if item.locked_by not in {None, user.id} and user.role != "admin":
+    if item.locked_by not in {None, user.id} and not can(user, "decisions.override"):
         error(
             "review_locked",
             f"Cette décision est prise en charge par {person(db, item.locked_by)} : "
@@ -333,10 +337,12 @@ def release_review(
 def prioritize_review(
     review_id: str,
     body: schemas.ReviewPriorityIn,
-    user: models.User = Depends(allow("admin", "operator")),
+    user: models.User = Depends(require("decisions.assign")),
     db: Session = Depends(get_db),
 ):
     item = tenant_item(db, models.HumanReview, review_id, user)
+    if not is_visible(item, user):
+        error("unauthorized_action", "Cette décision ne vous est pas affectée", 403)
     if item.status == "resolved":
         error("review_already_resolved", "Cette décision est déjà prise", 409)
     before = {"priority": item.priority}
@@ -362,7 +368,7 @@ def prioritize_review(
 def resolve_review(
     review_id: str,
     body: schemas.ResolveReview,
-    user: models.User = Depends(allow("admin", "reviewer")),
+    user: models.User = Depends(require("decisions.decide")),
     db: Session = Depends(get_db),
 ):
     item = db.scalar(
@@ -378,7 +384,7 @@ def resolve_review(
         error("not_found", "Décision introuvable", 404)
     if item.status == "resolved":
         error("review_already_resolved", "Cette décision est déjà prise", 409)
-    if user.role == "reviewer" and item.assigned_to != user.id:
+    if not can(user, "decisions.override") and item.assigned_to != user.id:
         error("review_not_assigned", "Cette décision ne vous est pas affectée", 403)
     if item.locked_by != user.id:
         error(

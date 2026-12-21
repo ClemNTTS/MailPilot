@@ -8,6 +8,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import { apiJson } from "../../api";
 import { PageHeader } from "@/components/page-header";
+import { useCan } from "@/components/session";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -49,6 +50,10 @@ export default function TemplateDetailPage({
 }) {
   const { id } = use(params);
   const queryClient = useQueryClient();
+  const can = useCan();
+  const manage = can("templates.manage");
+  // The test renders a document from a case: both rights are needed.
+  const mayTest = can("documents.generate") && can("cases.view");
   const [mapping, setMapping] = useState<Record<string, string>>({});
   const [testCaseId, setTestCaseId] = useState("");
   const [message, setMessage] = useState<string>();
@@ -62,6 +67,7 @@ export default function TemplateDetailPage({
       apiJson<CasePage>(
         "/api/v1/cases?page_size=100&sort_by=updated_at&sort_direction=desc",
       ),
+    enabled: mayTest,
   });
   useEffect(() => {
     if (detail.data) setMapping(detail.data.template.variable_mapping || {});
@@ -130,7 +136,8 @@ export default function TemplateDetailPage({
         </AlertDescription>
       </Alert>
     );
-  const editable = item.status === "draft";
+  const draftVersion = item.status === "draft";
+  const editable = manage && draftVersion;
   const busy =
     save.isPending ||
     publish.isPending ||
@@ -150,10 +157,10 @@ export default function TemplateDetailPage({
         description={`${item.original_filename} · ${item.file_type.toUpperCase()}`}
         actions={
           <>
-            <Badge variant={editable ? "secondary" : "success"}>
-              {editable ? "Brouillon" : "Publié"}
+            <Badge variant={draftVersion ? "secondary" : "success"}>
+              {draftVersion ? "Brouillon" : "Publié"}
             </Badge>
-            {editable ? (
+            {!manage ? null : editable ? (
               <Button
                 disabled={busy || unmapped.length > 0}
                 onClick={() => publish.mutate()}
@@ -217,7 +224,7 @@ export default function TemplateDetailPage({
           )}
         </CardHeader>
         <CardContent className="space-y-3">
-          {unmapped.length > 0 && (
+          {editable && unmapped.length > 0 && (
             <Alert variant="destructive">
               <AlertDescription>
                 Variables à mapper : {unmapped.join(", ")}
@@ -257,37 +264,39 @@ export default function TemplateDetailPage({
           )}
         </CardContent>
       </Card>
-      <Card>
-        <CardHeader>
-          <CardTitle>Tester avec un dossier</CardTitle>
-          <CardDescription>
-            Le rendu est produit en arrière-plan sans publier le brouillon.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-3 sm:flex-row sm:items-end">
-          <div className="flex-1 space-y-2">
-            <Label>Dossier de test</Label>
-            <NativeSelect
-              value={testCaseId}
-              onChange={(event) => setTestCaseId(event.target.value)}
+      {mayTest && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Tester avec un dossier</CardTitle>
+            <CardDescription>
+              Le rendu est produit en arrière-plan sans publier le brouillon.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-3 sm:flex-row sm:items-end">
+            <div className="flex-1 space-y-2">
+              <Label>Dossier de test</Label>
+              <NativeSelect
+                value={testCaseId}
+                onChange={(event) => setTestCaseId(event.target.value)}
+              >
+                <option value="">Choisir un dossier…</option>
+                {cases.data?.items.map((caseItem) => (
+                  <option key={caseItem.id} value={caseItem.id}>
+                    {caseItem.external_reference} · {caseItem.title}
+                  </option>
+                ))}
+              </NativeSelect>
+            </div>
+            <Button
+              disabled={busy || !testCaseId || unmapped.length > 0}
+              onClick={() => test.mutate()}
             >
-              <option value="">Choisir un dossier…</option>
-              {cases.data?.items.map((caseItem) => (
-                <option key={caseItem.id} value={caseItem.id}>
-                  {caseItem.external_reference} · {caseItem.title}
-                </option>
-              ))}
-            </NativeSelect>
-          </div>
-          <Button
-            disabled={busy || !testCaseId || unmapped.length > 0}
-            onClick={() => test.mutate()}
-          >
-            <Beaker />
-            Tester la génération
-          </Button>
-        </CardContent>
-      </Card>
+              <Beaker />
+              Tester la génération
+            </Button>
+          </CardContent>
+        </Card>
+      )}
       <Card>
         <CardHeader>
           <CardTitle>Syntaxe prise en charge</CardTitle>

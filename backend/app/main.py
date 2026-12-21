@@ -40,6 +40,7 @@ from .procedures.router import router as procedures_router
 from .portal.router import router as portal_router
 from .rate_limit import FixedWindowRateLimiter, RedisCounterStore
 from .reviews.router import router as reviews_router
+from .roles.router import router as roles_router
 from .sandbox.router import router as sandbox_router
 from .security import hash_password
 from .services import audit
@@ -150,6 +151,7 @@ for router in (
     auth_router,
     organizations_router,
     users_router,
+    roles_router,
     case_types_router,
     catalog_router,
     mailboxes_router,

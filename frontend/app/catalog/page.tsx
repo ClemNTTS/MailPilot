@@ -17,6 +17,7 @@ import { useState } from "react";
 
 import { apiJson, apiList } from "../api";
 import { PageHeader } from "@/components/page-header";
+import { useCan } from "@/components/session";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -82,6 +83,7 @@ type InstalledType = {
 
 export default function CatalogPage() {
   const queryClient = useQueryClient();
+  const manage = useCan()("case_types.manage");
   const [selected, setSelected] = useState<Preset>();
   const [installed, setInstalled] = useState<InstalledType>();
   const catalog = useQuery({
@@ -121,7 +123,11 @@ export default function CatalogPage() {
       <PageHeader
         eyebrow="Configuration guidée"
         title="Catalogue de types de dossiers"
-        description="Installez un parcours métier complet en brouillon, puis adaptez-le à votre organisation avant de le publier."
+        description={
+          manage
+            ? "Installez un parcours métier complet en brouillon, puis adaptez-le à votre organisation avant de le publier."
+            : "Les parcours métier prêts à l’emploi. Leur installation revient à une personne qui gère les types de dossier."
+        }
       />
 
       <Alert className="mb-6 border-primary/30 bg-primary/10">
@@ -220,24 +226,28 @@ export default function CatalogPage() {
                   Aperçu
                 </Button>
                 {!preset.installed ? (
-                  <Button
-                    disabled={install.isPending}
-                    onClick={() => install.mutate(preset.key)}
-                  >
-                    <Download className="size-4" />
-                    {pendingKey === preset.key ? "Installation…" : "Installer"}
-                  </Button>
+                  manage && (
+                    <Button
+                      disabled={install.isPending}
+                      onClick={() => install.mutate(preset.key)}
+                    >
+                      <Download className="size-4" />
+                      {pendingKey === preset.key
+                        ? "Installation…"
+                        : "Installer"}
+                    </Button>
+                  )
                 ) : (
                   <>
                     <Button asChild>
                       <Link
                         href={`/case-types/${preset.installed_case_type_id}`}
                       >
-                        Modifier
+                        {manage ? "Modifier" : "Consulter"}
                         <ArrowRight className="size-4" />
                       </Link>
                     </Button>
-                    {preset.update_available && (
+                    {manage && preset.update_available && (
                       <Button
                         aria-label={`Créer une mise à jour de ${preset.name}`}
                         disabled={update.isPending}
@@ -357,7 +367,7 @@ export default function CatalogPage() {
                 >
                   Fermer
                 </Button>
-                {!selected.installed && (
+                {manage && !selected.installed && (
                   <Button
                     disabled={install.isPending}
                     onClick={() => install.mutate(selected.key)}

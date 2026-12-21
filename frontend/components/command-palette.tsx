@@ -13,9 +13,10 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
-import { visibleNavigation, type Role } from "@/lib/navigation";
+import { visibleNavigation } from "@/lib/navigation";
+import type { Can } from "@/lib/permissions";
 
-export function CommandPalette({ role }: { role: Role | undefined }) {
+export function CommandPalette({ can }: { can: Can }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -67,7 +68,7 @@ export function CommandPalette({ role }: { role: Role | undefined }) {
         />
         <CommandList>
           <CommandEmpty>Aucun résultat.</CommandEmpty>
-          {search.length > 1 && (
+          {search.length > 1 && can("cases.view") && (
             <CommandGroup heading="Dossiers">
               <CommandItem
                 value={`rechercher dossiers ${search}`}
@@ -81,7 +82,7 @@ export function CommandPalette({ role }: { role: Role | undefined }) {
               </CommandItem>
             </CommandGroup>
           )}
-          {visibleNavigation(role).map((group) => (
+          {visibleNavigation(can).map((group) => (
             <CommandGroup key={group.label} heading={group.label}>
               {group.items.map((item) => (
                 <CommandItem

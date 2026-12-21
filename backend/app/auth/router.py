@@ -67,7 +67,13 @@ def login(
     db: Session = Depends(get_db),
 ) -> models.User:
     user = db.scalar(select(models.User).where(models.User.email == body.email))
-    if not user or not user.is_active or not verify_password(body.password, user.password_hash):
+    if (
+        not user
+        or not user.is_active
+        # The identity behind an API key never signs in, whatever its password became.
+        or user.is_service
+        or not verify_password(body.password, user.password_hash)
+    ):
         error("invalid_credentials", "Identifiants incorrects", 401)
     issue_tokens(response, user, db)
     audit(
@@ -140,9 +146,20 @@ def logout(
     return {"ok": True}
 
 
-@router.get("/me", response_model=schemas.UserOut)
-def me(user: models.User = Depends(current_user)) -> models.User:
-    return user
+@router.get("/me", response_model=schemas.SessionUser)
+def me(user: models.User = Depends(current_user)) -> dict:
+    from ..permissions import PERMISSIONS, permissions_of
+
+    granted = permissions_of(user)
+    return {
+        "id": user.id,
+        "email": user.email,
+        "full_name": user.full_name,
+        "role": user.role,
+        "role_name": user.role_name,
+        "is_active": user.is_active,
+        "permissions": [key for key in PERMISSIONS if key in granted],
+    }
 
 
 @router.post("/password")

@@ -57,6 +57,26 @@ class User(Timestamped, Base):
     # Identity behind an API key: never signs in, hidden from user management.
     is_service: Mapped[bool] = mapped_column(Boolean, default=False)
 
+    @property
+    def role_name(self) -> str:
+        """The role as people read it; `role` holds its key."""
+        from .permissions import role_name
+
+        return role_name(self)
+
+
+class Role(Timestamped, Base):
+    """A role an organization defined itself. The four shipped roles live in the code."""
+
+    __tablename__ = "roles"
+    __table_args__ = (UniqueConstraint("organization_id", "key", name="uq_roles_org_key"),)
+    organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), index=True)
+    # What `users.role` holds for the accounts that carry this role.
+    key: Mapped[str] = mapped_column(String(30))
+    name: Mapped[str] = mapped_column(String(80))
+    description: Mapped[str] = mapped_column(String(300), default="")
+    permissions: Mapped[list[str]] = mapped_column(JSON, default=list)
+
 
 class ApiKey(Timestamped, Base):
     __tablename__ = "api_keys"

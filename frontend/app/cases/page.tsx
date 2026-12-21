@@ -22,6 +22,7 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 
 import { apiJson, apiList } from "../api";
 import { PageHeader } from "@/components/page-header";
+import { useCan, useSession } from "@/components/session";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -42,7 +43,13 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty";
-import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
+import {
+  Field,
+  FieldContent,
+  FieldDescription,
+  FieldGroup,
+  FieldLabel,
+} from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -121,6 +128,7 @@ type SavedView = {
   sort_by: string;
   sort_direction: string;
   is_shared: boolean;
+  user_id?: string;
 };
 
 const defaults: Filters = {
@@ -195,6 +203,9 @@ function CasesWorkspace() {
   const [viewName, setViewName] = useState("");
   const [saveDialog, setSaveDialog] = useState(false);
   const [selectedView, setSelectedView] = useState("");
+  const [shareView, setShareView] = useState(false);
+  const can = useCan();
+  const userId = useSession().data?.id;
 
   function update(patch: Partial<Filters>) {
     setFilters((current) => ({ ...current, ...patch }));
@@ -251,11 +262,13 @@ function CasesWorkspace() {
           filters,
           sort_by: filters.sort_by,
           sort_direction: filters.sort_direction,
+          is_shared: can("views.share") && shareView,
         }),
       }),
     onSuccess: async () => {
       setSaveDialog(false);
       setViewName("");
+      setShareView(false);
       await queryClient.invalidateQueries({ queryKey: ["case-views"] });
     },
   });
@@ -313,6 +326,14 @@ function CasesWorkspace() {
     finishedHidden > 1 ? "ne sont pas affichés" : "n’est pas affiché"
   }.`;
   const showFinished = () => update({ scope: ALL });
+  const chosenView = views.data?.find((item) => item.id === selectedView);
+  // Someone else's shared view can only be removed by who may share views.
+  const canRemoveView =
+    !chosenView ||
+    can("views.share") ||
+    (chosenView.user_id
+      ? chosenView.user_id === userId
+      : !chosenView.is_shared);
 
   function SortableHead({
     column,
@@ -367,17 +388,19 @@ function CasesWorkspace() {
               <Save data-icon="inline-start" />
               Enregistrer la vue
             </Button>
-            <Button
-              onClick={() =>
-                window.location.assign(
-                  // Same cases as the list: page and page size do not apply to a file.
-                  `/api/v1/integrations/export?format=csv&${exportQuery}`,
-                )
-              }
-            >
-              <Download data-icon="inline-start" />
-              Exporter les données CSV
-            </Button>
+            {can("cases.export") && (
+              <Button
+                onClick={() =>
+                  window.location.assign(
+                    // Same cases as the list: page and page size do not apply to a file.
+                    `/api/v1/integrations/export?format=csv&${exportQuery}`,
+                  )
+                }
+              >
+                <Download data-icon="inline-start" />
+                Exporter les données CSV
+              </Button>
+            )}
           </>
         }
       />
@@ -542,15 +565,17 @@ function CasesWorkspace() {
                 </SelectGroup>
               </SelectContent>
             </Select>
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label="Supprimer la vue sélectionnée"
-              disabled={!selectedView || removeView.isPending}
-              onClick={() => selectedView && removeView.mutate(selectedView)}
-            >
-              <Trash2 />
-            </Button>
+            {canRemoveView && (
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label="Supprimer la vue sélectionnée"
+                disabled={!selectedView || removeView.isPending}
+                onClick={() => selectedView && removeView.mutate(selectedView)}
+              >
+                <Trash2 />
+              </Button>
+            )}
           </div>
         )}
       </div>
@@ -730,6 +755,24 @@ function CasesWorkspace() {
               placeholder="Ex. Dossiers à risque élevé"
             />
           </Field>
+          {can("views.share") && (
+            <Field orientation="horizontal" className="rounded-xl border p-4">
+              <FieldContent>
+                <FieldLabel htmlFor="view-shared">
+                  Partager avec l’équipe
+                </FieldLabel>
+                <FieldDescription>
+                  Tous les comptes qui voient les dossiers retrouveront cette
+                  vue.
+                </FieldDescription>
+              </FieldContent>
+              <Switch
+                id="view-shared"
+                checked={shareView}
+                onCheckedChange={setShareView}
+              />
+            </Field>
+          )}
           <DialogFooter>
             <Button
               disabled={viewName.trim().length < 2 || saveView.isPending}

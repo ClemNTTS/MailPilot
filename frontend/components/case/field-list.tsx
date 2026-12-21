@@ -31,7 +31,8 @@ export function FieldList({
   values: CaseValue[];
   selectedKey?: string;
   onSelect: (field: CaseValue) => void;
-  onEdit: (field: CaseValue) => void;
+  /** Left out for a reader who may not correct a value: no button is shown. */
+  onEdit?: (field: CaseValue) => void;
 }) {
   const filled = values.filter((item) => item.value).length;
   return (
@@ -100,15 +101,17 @@ export function FieldList({
                     </span>
                   )}
                 </button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => onEdit(item)}
-                  aria-label={`${value ? "Corriger" : "Renseigner"} ${item.label}`}
-                >
-                  <Pencil data-icon="inline-start" />
-                  {value ? "Corriger" : "Renseigner"}
-                </Button>
+                {onEdit && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => onEdit(item)}
+                    aria-label={`${value ? "Corriger" : "Renseigner"} ${item.label}`}
+                  >
+                    <Pencil data-icon="inline-start" />
+                    {value ? "Corriger" : "Renseigner"}
+                  </Button>
+                )}
               </li>
             );
           })}

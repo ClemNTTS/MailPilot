@@ -19,6 +19,7 @@ import { z } from "zod";
 
 import { apiJson, apiList } from "../api";
 import { PageHeader } from "@/components/page-header";
+import { useCan } from "@/components/session";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -125,6 +126,9 @@ const resultLabel: Record<string, string> = {
 
 export default function SandboxPage() {
   const queryClient = useQueryClient();
+  const can = useCan();
+  // Without this right the page shows past trials only.
+  const run = can("sandbox.run");
   const [attachments, setAttachments] = useState<AttachmentInput[]>([]);
   const [selected, setSelected] = useState<SandboxRun>();
   const [compareIds, setCompareIds] = useState<string[]>([]);
@@ -146,6 +150,7 @@ export default function SandboxPage() {
       apiList<CaseType>(
         "/api/v1/case-types?include_history=true&page_size=100",
       ),
+    enabled: run && can("case_types.view"),
   });
   const runs = useQuery({
     queryKey: ["sandbox-runs"],
@@ -219,7 +224,11 @@ export default function SandboxPage() {
       <PageHeader
         eyebrow="Laboratoire"
         title="Sandbox de traitement"
-        description="Testez un e-mail et observez chaque décision sans toucher aux dossiers, aux boîtes ni aux destinataires réels."
+        description={
+          run
+            ? "Testez un e-mail et observez chaque décision sans toucher aux dossiers, aux boîtes ni aux destinataires réels."
+            : "Consultez les essais déjà réalisés et ce que MailPilot en a conclu."
+        }
       />
 
       <Alert className="mb-6 border-success/30 bg-success/10">
@@ -232,131 +241,139 @@ export default function SandboxPage() {
         </AlertDescription>
       </Alert>
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(21rem,0.8fr)_minmax(0,1.2fr)]">
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <FlaskConical className="h-5 w-5 text-primary" />
-              Préparer un essai
-            </CardTitle>
-            <CardDescription>
-              Utilisez les services simulés pour un résultat reproductible ou le
-              moteur d’IA réglé dans Paramètres.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form
-              className="space-y-4"
-              onSubmit={form.handleSubmit((values) => create.mutate(values))}
-            >
-              <div className="space-y-2">
-                <Label htmlFor="sandbox-case-type">
-                  Type et version du dossier
-                </Label>
-                <NativeSelect
-                  id="sandbox-case-type"
-                  {...form.register("case_type_id")}
-                >
-                  <option value="">Choisir une configuration</option>
-                  {caseTypes.data?.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.name} · v{item.version} ·{" "}
-                      {versionStatusLabel(item.status)}
-                    </option>
-                  ))}
-                </NativeSelect>
-                {form.formState.errors.case_type_id && (
-                  <p className="text-xs text-destructive">
-                    {form.formState.errors.case_type_id.message}
-                  </p>
-                )}
-              </div>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div className="space-y-2">
-                  <Label htmlFor="sandbox-name">Nom de l’essai</Label>
-                  <Input id="sandbox-name" {...form.register("name")} />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="sandbox-mode">Services utilisés</Label>
-                  <NativeSelect
-                    id="sandbox-mode"
-                    {...form.register("service_mode")}
-                  >
-                    <option value="simulated">Simulés — recommandé</option>
-                    <option value="real">Moteur d’IA configuré</option>
-                  </NativeSelect>
-                </div>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="sandbox-sender">Expéditeur</Label>
-                <Input id="sandbox-sender" {...form.register("sender")} />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="sandbox-subject">Objet</Label>
-                <Input id="sandbox-subject" {...form.register("subject")} />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="sandbox-body">Corps de l’e-mail</Label>
-                <Textarea
-                  id="sandbox-body"
-                  className="min-h-36"
-                  {...form.register("body")}
-                />
-              </div>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed p-3 text-sm font-medium hover:bg-muted/50">
-                  <Mail className="h-4 w-4" />
-                  Importer un .eml
-                  <input
-                    className="sr-only"
-                    type="file"
-                    accept=".eml,message/rfc822"
-                    onChange={(event) =>
-                      void importEml(event.target.files?.[0])
-                    }
-                  />
-                </label>
-                <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed p-3 text-sm font-medium hover:bg-muted/50">
-                  <Upload className="h-4 w-4" />
-                  Ajouter des pièces
-                  <input
-                    className="sr-only"
-                    type="file"
-                    multiple
-                    onChange={(event) =>
-                      void importAttachments(event.target.files)
-                    }
-                  />
-                </label>
-              </div>
-              {attachments.length > 0 && (
-                <div className="flex flex-wrap gap-2">
-                  {attachments.map((item) => (
-                    <Badge key={item.filename} variant="secondary">
-                      {item.filename}
-                    </Badge>
-                  ))}
-                </div>
-              )}
-              {create.error && (
-                <Alert variant="destructive">
-                  <AlertTriangle className="h-4 w-4" />
-                  <AlertDescription>{create.error.message}</AlertDescription>
-                </Alert>
-              )}
-              <Button
-                className="w-full"
-                disabled={create.isPending}
-                type="submit"
+      <div
+        className={
+          run
+            ? "grid gap-6 xl:grid-cols-[minmax(21rem,0.8fr)_minmax(0,1.2fr)]"
+            : "grid gap-6"
+        }
+      >
+        {run && (
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <FlaskConical className="h-5 w-5 text-primary" />
+                Préparer un essai
+              </CardTitle>
+              <CardDescription>
+                Utilisez les services simulés pour un résultat reproductible ou
+                le moteur d’IA réglé dans Paramètres.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <form
+                className="space-y-4"
+                onSubmit={form.handleSubmit((values) => create.mutate(values))}
               >
-                <Play className="h-4 w-4" />
-                {create.isPending
-                  ? "Simulation en cours…"
-                  : "Lancer la simulation"}
-              </Button>
-            </form>
-          </CardContent>
-        </Card>
+                <div className="space-y-2">
+                  <Label htmlFor="sandbox-case-type">
+                    Type et version du dossier
+                  </Label>
+                  <NativeSelect
+                    id="sandbox-case-type"
+                    {...form.register("case_type_id")}
+                  >
+                    <option value="">Choisir une configuration</option>
+                    {caseTypes.data?.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.name} · v{item.version} ·{" "}
+                        {versionStatusLabel(item.status)}
+                      </option>
+                    ))}
+                  </NativeSelect>
+                  {form.formState.errors.case_type_id && (
+                    <p className="text-xs text-destructive">
+                      {form.formState.errors.case_type_id.message}
+                    </p>
+                  )}
+                </div>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="space-y-2">
+                    <Label htmlFor="sandbox-name">Nom de l’essai</Label>
+                    <Input id="sandbox-name" {...form.register("name")} />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="sandbox-mode">Services utilisés</Label>
+                    <NativeSelect
+                      id="sandbox-mode"
+                      {...form.register("service_mode")}
+                    >
+                      <option value="simulated">Simulés — recommandé</option>
+                      <option value="real">Moteur d’IA configuré</option>
+                    </NativeSelect>
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="sandbox-sender">Expéditeur</Label>
+                  <Input id="sandbox-sender" {...form.register("sender")} />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="sandbox-subject">Objet</Label>
+                  <Input id="sandbox-subject" {...form.register("subject")} />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="sandbox-body">Corps de l’e-mail</Label>
+                  <Textarea
+                    id="sandbox-body"
+                    className="min-h-36"
+                    {...form.register("body")}
+                  />
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed p-3 text-sm font-medium hover:bg-muted/50">
+                    <Mail className="h-4 w-4" />
+                    Importer un .eml
+                    <input
+                      className="sr-only"
+                      type="file"
+                      accept=".eml,message/rfc822"
+                      onChange={(event) =>
+                        void importEml(event.target.files?.[0])
+                      }
+                    />
+                  </label>
+                  <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed p-3 text-sm font-medium hover:bg-muted/50">
+                    <Upload className="h-4 w-4" />
+                    Ajouter des pièces
+                    <input
+                      className="sr-only"
+                      type="file"
+                      multiple
+                      onChange={(event) =>
+                        void importAttachments(event.target.files)
+                      }
+                    />
+                  </label>
+                </div>
+                {attachments.length > 0 && (
+                  <div className="flex flex-wrap gap-2">
+                    {attachments.map((item) => (
+                      <Badge key={item.filename} variant="secondary">
+                        {item.filename}
+                      </Badge>
+                    ))}
+                  </div>
+                )}
+                {create.error && (
+                  <Alert variant="destructive">
+                    <AlertTriangle className="h-4 w-4" />
+                    <AlertDescription>{create.error.message}</AlertDescription>
+                  </Alert>
+                )}
+                <Button
+                  className="w-full"
+                  disabled={create.isPending}
+                  type="submit"
+                >
+                  <Play className="h-4 w-4" />
+                  {create.isPending
+                    ? "Simulation en cours…"
+                    : "Lancer la simulation"}
+                </Button>
+              </form>
+            </CardContent>
+          </Card>
+        )}
 
         <Card className="min-w-0">
           <CardHeader>
@@ -585,40 +602,42 @@ export default function SandboxPage() {
         </CardHeader>
         <CardContent>
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-            {runs.data?.map((run) => (
+            {runs.data?.map((item) => (
               <div
-                key={run.id}
+                key={item.id}
                 className={`rounded-xl border p-4 ${
-                  selected?.id === run.id ? "border-primary bg-primary/5" : ""
+                  selected?.id === item.id ? "border-primary bg-primary/5" : ""
                 }`}
               >
                 <button
                   className="w-full text-left"
-                  onClick={() => setSelected(run)}
+                  onClick={() => setSelected(item)}
                 >
-                  <p className="font-semibold">{run.name}</p>
+                  <p className="font-semibold">{item.name}</p>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    {new Date(run.created_at).toLocaleString("fr-FR")} ·{" "}
-                    {run.result_snapshot.completeness} %
+                    {new Date(item.created_at).toLocaleString("fr-FR")} ·{" "}
+                    {item.result_snapshot.completeness} %
                   </p>
                 </button>
                 <div className="mt-3 flex items-center justify-between gap-2">
                   <label className="flex items-center gap-2 text-xs">
                     <input
                       type="checkbox"
-                      checked={compareIds.includes(run.id)}
-                      onChange={() => toggleCompare(run.id)}
+                      checked={compareIds.includes(item.id)}
+                      onChange={() => toggleCompare(item.id)}
                     />
                     Comparer
                   </label>
-                  <Button
-                    aria-label={`Supprimer ${run.name}`}
-                    size="icon"
-                    variant="ghost"
-                    onClick={() => remove.mutate(run.id)}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
+                  {run && (
+                    <Button
+                      aria-label={`Supprimer ${item.name}`}
+                      size="icon"
+                      variant="ghost"
+                      onClick={() => remove.mutate(item.id)}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  )}
                 </div>
               </div>
             ))}

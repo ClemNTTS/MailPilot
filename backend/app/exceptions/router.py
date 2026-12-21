@@ -5,8 +5,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .. import models, schemas
-from ..api.dependencies import allow, current_user, error, paginated, tenant_item
+from ..api.dependencies import require, error, paginated, tenant_item
 from ..database import get_db, utcnow
+from ..permissions import can
 from ..services import audit, validate_case
 from .evidence import evidence_lines
 from .service import refresh_organization
@@ -30,9 +31,6 @@ TYPE_LABELS = {
 }
 
 
-ASSIGNABLE_ROLES = {"admin", "reviewer", "operator"}
-DECIDING_ROLES = {"admin", "reviewer"}
-
 PRIORITY_LABELS = {"low": "Basse", "normal": "Normale", "high": "Haute", "urgent": "Urgente"}
 
 
@@ -44,8 +42,8 @@ def person(db: Session, user_id: str | None) -> str:
 
 def is_visible(item: models.OperationalException, user: models.User) -> bool:
     """An incident without a case is a matter of installation (a mailbox that fails, a
-    secret that expires): only an administrator can act on it, so only they see it."""
-    return user.role == "admin" or item.case_id is not None
+    secret that expires): only who administers the installation can act on it."""
+    return can(user, "incidents.see_technical") or item.case_id is not None
 
 
 def _visible_item(db: Session, exception_id: str, user: models.User) -> models.OperationalException:
@@ -59,13 +57,13 @@ def assignee_for(
     db: Session,
     user_id: str,
     user: models.User,
-    roles: set[str] = ASSIGNABLE_ROLES,
+    permission: str = "incidents.handle",
     message: str = "Sélectionnez une personne active habilitée à régler un problème.",
 ) -> models.User:
     assignee = db.get(models.User, user_id)
     if not assignee or assignee.organization_id != user.organization_id:
         error("not_found", "Utilisateur introuvable", 404)
-    if not assignee.is_active or assignee.is_service or assignee.role not in roles:
+    if not assignee.is_active or assignee.is_service or not can(assignee, permission):
         error("invalid_assignee", message, 422)
     return assignee
 
@@ -118,7 +116,7 @@ def list_exceptions(
     sort_direction: str = "desc",
     page: int = 1,
     page_size: int = 25,
-    user: models.User = Depends(current_user),
+    user: models.User = Depends(require("work.view")),
     db: Session = Depends(get_db),
 ) -> dict:
     items = list(
@@ -187,7 +185,7 @@ def list_exceptions(
 
 @router.post("/refresh")
 def refresh(
-    user: models.User = Depends(allow("admin", "operator", "reviewer")),
+    user: models.User = Depends(require("incidents.handle")),
     db: Session = Depends(get_db),
 ) -> dict:
     known = set(
@@ -223,7 +221,7 @@ def refresh(
 
 @router.get("/views", response_model=list[schemas.ExceptionSavedViewOut])
 def list_views(
-    user: models.User = Depends(current_user),
+    user: models.User = Depends(require("work.view")),
     db: Session = Depends(get_db),
 ) -> list[models.ExceptionSavedView]:
     return list(
@@ -244,7 +242,7 @@ def list_views(
 @router.post("/views", response_model=schemas.ExceptionSavedViewOut)
 def save_view(
     body: schemas.ExceptionSavedViewIn,
-    user: models.User = Depends(allow("admin", "operator", "reviewer")),
+    user: models.User = Depends(require("incidents.handle")),
     db: Session = Depends(get_db),
 ) -> models.ExceptionSavedView:
     item = models.ExceptionSavedView(
@@ -271,11 +269,11 @@ def save_view(
 @router.delete("/views/{view_id}", status_code=204)
 def delete_view(
     view_id: str,
-    user: models.User = Depends(allow("admin", "operator", "reviewer")),
+    user: models.User = Depends(require("incidents.handle")),
     db: Session = Depends(get_db),
 ) -> Response:
     item = tenant_item(db, models.ExceptionSavedView, view_id, user)
-    if item.user_id != user.id and user.role != "admin":
+    if item.user_id != user.id and not can(user, "views.share"):
         error("unauthorized_action", "Seul le propriétaire peut supprimer cette vue.", 403)
     db.delete(item)
     db.commit()
@@ -285,7 +283,7 @@ def delete_view(
 @router.post("/bulk")
 def bulk_action(
     body: schemas.ExceptionBulkIn,
-    user: models.User = Depends(allow("admin", "operator", "reviewer")),
+    user: models.User = Depends(require("incidents.handle")),
     db: Session = Depends(get_db),
 ) -> dict:
     items = [_visible_item(db, item_id, user) for item_id in dict.fromkeys(body.ids)]
@@ -331,7 +329,7 @@ def bulk_action(
 @router.get("/{exception_id}", response_model=schemas.OperationalExceptionOut)
 def get_exception(
     exception_id: str,
-    user: models.User = Depends(current_user),
+    user: models.User = Depends(require("work.view")),
     db: Session = Depends(get_db),
 ) -> dict:
     return _out(db, _visible_item(db, exception_id, user))
@@ -340,7 +338,7 @@ def get_exception(
 @router.post("/{exception_id}/lock", response_model=schemas.OperationalExceptionOut)
 def lock_exception(
     exception_id: str,
-    user: models.User = Depends(allow("admin", "operator", "reviewer")),
+    user: models.User = Depends(require("incidents.handle")),
     db: Session = Depends(get_db),
 ) -> dict:
     item = _visible_item(db, exception_id, user)
@@ -378,11 +376,11 @@ def lock_exception(
 @router.post("/{exception_id}/unlock", response_model=schemas.OperationalExceptionOut)
 def unlock_exception(
     exception_id: str,
-    user: models.User = Depends(allow("admin", "operator", "reviewer")),
+    user: models.User = Depends(require("incidents.handle")),
     db: Session = Depends(get_db),
 ) -> dict:
     item = _visible_item(db, exception_id, user)
-    if item.locked_by not in {None, user.id} and user.role != "admin":
+    if item.locked_by not in {None, user.id} and not can(user, "incidents.override"):
         error(
             "exception_locked",
             f"Ce problème est pris en charge par {person(db, item.locked_by)} : "
@@ -413,7 +411,7 @@ def unlock_exception(
 def assign_exception(
     exception_id: str,
     body: schemas.ExceptionAssignIn,
-    user: models.User = Depends(allow("admin", "operator", "reviewer")),
+    user: models.User = Depends(require("incidents.handle")),
     db: Session = Depends(get_db),
 ) -> dict:
     item = _visible_item(db, exception_id, user)
@@ -441,7 +439,7 @@ def assign_exception(
 def prioritize_exception(
     exception_id: str,
     body: schemas.ExceptionPriorityIn,
-    user: models.User = Depends(allow("admin", "operator", "reviewer")),
+    user: models.User = Depends(require("incidents.handle")),
     db: Session = Depends(get_db),
 ) -> dict:
     item = _visible_item(db, exception_id, user)
@@ -468,7 +466,7 @@ def prioritize_exception(
 def comment_exception(
     exception_id: str,
     body: schemas.ExceptionCommentIn,
-    user: models.User = Depends(allow("admin", "operator", "reviewer")),
+    user: models.User = Depends(require("incidents.handle")),
     db: Session = Depends(get_db),
 ) -> models.ExceptionComment:
     item = _visible_item(db, exception_id, user)
@@ -517,11 +515,11 @@ def _resolve(
 def resolve_exception(
     exception_id: str,
     body: schemas.ExceptionResolutionIn,
-    user: models.User = Depends(allow("admin", "operator", "reviewer")),
+    user: models.User = Depends(require("incidents.handle")),
     db: Session = Depends(get_db),
 ) -> dict:
     item = _visible_item(db, exception_id, user)
-    if item.locked_by not in {None, user.id} and user.role != "admin":
+    if item.locked_by not in {None, user.id} and not can(user, "incidents.override"):
         error(
             "exception_locked",
             f"Ce problème est pris en charge par {person(db, item.locked_by)}.",

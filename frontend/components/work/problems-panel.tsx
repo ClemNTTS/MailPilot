@@ -22,7 +22,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 
 import { apiJson, apiList } from "@/app/api";
-import { useSession } from "@/components/app-sidebar";
+import { useCan, useSession } from "@/components/session";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -52,6 +52,7 @@ import { useAssignableUsers } from "@/components/work/use-work";
 import { riskLabel } from "@/lib/case-labels";
 import { cn } from "@/lib/utils";
 import {
+  canHandleIncidents,
   problemEventLabel,
   problemRepairLink,
   readableEvidence,
@@ -145,7 +146,10 @@ export function ProblemsPanel({
   initialQuery?: string;
 }) {
   const queryClient = useQueryClient();
-  const role = useSession().data?.role;
+  const can = useCan();
+  const userId = useSession().data?.id;
+  // Without this right the list is read-only: nothing below may change a problem.
+  const handle = canHandleIncidents(can);
   const [query, setQuery] = useState(initialQuery);
   const [status, setStatus] = useState(TODO);
   const [type, setType] = useState("");
@@ -292,8 +296,14 @@ export function ProblemsPanel({
   const dialogError = mutateItem.error || addComment.error;
   const evidence = readableEvidence(selected?.evidence_lines);
   const repairLink = selected
-    ? problemRepairLink(selected.exception_type, role)
+    ? problemRepairLink(selected.exception_type, can)
     : null;
+  // Someone else took it: only who may take over can give it back or close it.
+  const heldByOther = Boolean(
+    selected?.locked_by &&
+    selected.locked_by !== userId &&
+    !can("incidents.override"),
+  );
 
   function applyView(view: SavedView) {
     setQuery(view.filters.q || "");
@@ -321,17 +331,19 @@ export function ProblemsPanel({
           panne, réponse non envoyée, délai dépassé… Vous réglez la cause, puis
           vous indiquez que c’est réglé.
         </p>
-        <Button
-          variant="outline"
-          disabled={refresh.isPending}
-          onClick={() => refresh.mutate()}
-        >
-          <RefreshCw
-            data-icon="inline-start"
-            className={cn(refresh.isPending && "animate-spin")}
-          />
-          Rechercher de nouveaux problèmes
-        </Button>
+        {handle && (
+          <Button
+            variant="outline"
+            disabled={refresh.isPending}
+            onClick={() => refresh.mutate()}
+          >
+            <RefreshCw
+              data-icon="inline-start"
+              className={cn(refresh.isPending && "animate-spin")}
+            />
+            Rechercher de nouveaux problèmes
+          </Button>
+        )}
       </div>
 
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
@@ -443,31 +455,33 @@ export function ProblemsPanel({
                 {view.name}
               </Button>
             ))}
-            <div className="flex max-w-full min-w-0 gap-2 max-sm:w-full sm:ml-auto">
-              <Input
-                aria-label="Nom de ce jeu de filtres"
-                className="min-w-0 sm:w-48"
-                placeholder="Garder ces filtres sous…"
-                value={viewName}
-                onChange={(event) => setViewName(event.target.value)}
-              />
-              <Button
-                aria-label="Enregistrer ces filtres"
-                title="Enregistrer ces filtres"
-                disabled={viewName.trim().length < 2 || saveView.isPending}
-                size="icon"
-                variant="outline"
-                className="shrink-0"
-                onClick={() => saveView.mutate()}
-              >
-                <Save />
-              </Button>
-            </div>
+            {handle && (
+              <div className="flex max-w-full min-w-0 gap-2 max-sm:w-full sm:ml-auto">
+                <Input
+                  aria-label="Nom de ce jeu de filtres"
+                  className="min-w-0 sm:w-48"
+                  placeholder="Garder ces filtres sous…"
+                  value={viewName}
+                  onChange={(event) => setViewName(event.target.value)}
+                />
+                <Button
+                  aria-label="Enregistrer ces filtres"
+                  title="Enregistrer ces filtres"
+                  disabled={viewName.trim().length < 2 || saveView.isPending}
+                  size="icon"
+                  variant="outline"
+                  className="shrink-0"
+                  onClick={() => saveView.mutate()}
+                >
+                  <Save />
+                </Button>
+              </div>
+            )}
           </div>
         </CardContent>
       </Card>
 
-      {checked.length > 0 && (
+      {handle && checked.length > 0 && (
         <Alert>
           <CheckCircle2 />
           <AlertTitle>{checked.length} problème(s) sélectionné(s)</AlertTitle>
@@ -547,13 +561,22 @@ export function ProblemsPanel({
         <div className="flex flex-col gap-3">
           {problems.data.map((item) => (
             <Card key={item.id} className="min-w-0">
-              <CardContent className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-4 lg:grid-cols-[auto_minmax(0,1fr)_auto] lg:items-center">
-                <Checkbox
-                  aria-label={`Sélectionner : ${item.cause}`}
-                  className="mt-1 lg:mt-0"
-                  checked={checked.includes(item.id)}
-                  onCheckedChange={() => toggle(item.id)}
-                />
+              <CardContent
+                className={cn(
+                  "grid items-start gap-4 lg:items-center",
+                  handle
+                    ? "grid-cols-[auto_minmax(0,1fr)] lg:grid-cols-[auto_minmax(0,1fr)_auto]"
+                    : "grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_auto]",
+                )}
+              >
+                {handle && (
+                  <Checkbox
+                    aria-label={`Sélectionner : ${item.cause}`}
+                    className="mt-1 lg:mt-0"
+                    checked={checked.includes(item.id)}
+                    onCheckedChange={() => toggle(item.id)}
+                  />
+                )}
                 <button
                   type="button"
                   className="min-w-0 text-left"
@@ -584,7 +607,7 @@ export function ProblemsPanel({
                 </button>
                 <Button
                   variant="outline"
-                  className="max-lg:col-span-2"
+                  className={cn(handle && "max-lg:col-span-2")}
                   onClick={() => setSelected(item)}
                 >
                   Examiner
@@ -608,7 +631,9 @@ export function ProblemsPanel({
               <EmptyDescription>
                 {filtered
                   ? "Changez les filtres pour en voir d’autres."
-                  : "Tout fonctionne. « Rechercher de nouveaux problèmes » relance une vérification."}
+                  : handle
+                    ? "Tout fonctionne. « Rechercher de nouveaux problèmes » relance une vérification."
+                    : "Tout fonctionne."}
               </EmptyDescription>
             </EmptyHeader>
           </Empty>
@@ -663,71 +688,77 @@ export function ProblemsPanel({
                     </Link>
                   </Button>
                 )}
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={mutateItem.isPending}
-                  onClick={() =>
-                    mutateItem.mutate({
-                      id: selected.id,
-                      action: selected.locked_by ? "unlock" : "lock",
-                    })
-                  }
-                >
-                  {selected.locked_by ? (
-                    <UserMinus data-icon="inline-start" />
-                  ) : (
-                    <UserCheck data-icon="inline-start" />
-                  )}
-                  {selected.locked_by ? "Rendre" : "Prendre en charge"}
-                </Button>
+                {handle && !heldByOther && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={mutateItem.isPending}
+                    onClick={() =>
+                      mutateItem.mutate({
+                        id: selected.id,
+                        action: selected.locked_by ? "unlock" : "lock",
+                      })
+                    }
+                  >
+                    {selected.locked_by ? (
+                      <UserMinus data-icon="inline-start" />
+                    ) : (
+                      <UserCheck data-icon="inline-start" />
+                    )}
+                    {selected.locked_by ? "Rendre" : "Prendre en charge"}
+                  </Button>
+                )}
               </div>
-              <div className="grid min-w-0 gap-2 sm:grid-cols-2">
-                <NativeSelect
-                  aria-label="Confier le problème à"
-                  value={selected.assigned_to || ""}
-                  onChange={(event) =>
-                    mutateItem.mutate({
-                      id: selected.id,
-                      action: "assign",
-                      method: "PATCH",
-                      body: { user_id: event.target.value || null },
-                    })
-                  }
-                >
-                  <option value="">Confié à personne</option>
-                  {users.data?.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.full_name}
-                    </option>
-                  ))}
-                </NativeSelect>
-                <NativeSelect
-                  aria-label="Modifier la priorité"
-                  value={selected.priority}
-                  onChange={(event) =>
-                    mutateItem.mutate({
-                      id: selected.id,
-                      action: "priority",
-                      method: "PATCH",
-                      body: { priority: event.target.value },
-                    })
-                  }
-                >
-                  {Object.entries(priorityLabels).map(([value, label]) => (
-                    <option key={value} value={value}>
-                      Priorité : {label.toLowerCase()}
-                    </option>
-                  ))}
-                </NativeSelect>
-              </div>
+              {handle && (
+                <div className="grid min-w-0 gap-2 sm:grid-cols-2">
+                  <NativeSelect
+                    aria-label="Confier le problème à"
+                    value={selected.assigned_to || ""}
+                    onChange={(event) =>
+                      mutateItem.mutate({
+                        id: selected.id,
+                        action: "assign",
+                        method: "PATCH",
+                        body: { user_id: event.target.value || null },
+                      })
+                    }
+                  >
+                    <option value="">Confié à personne</option>
+                    {users.data?.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.full_name}
+                      </option>
+                    ))}
+                  </NativeSelect>
+                  <NativeSelect
+                    aria-label="Modifier la priorité"
+                    value={selected.priority}
+                    onChange={(event) =>
+                      mutateItem.mutate({
+                        id: selected.id,
+                        action: "priority",
+                        method: "PATCH",
+                        body: { priority: event.target.value },
+                      })
+                    }
+                  >
+                    {Object.entries(priorityLabels).map(([value, label]) => (
+                      <option key={value} value={value}>
+                        Priorité : {label.toLowerCase()}
+                      </option>
+                    ))}
+                  </NativeSelect>
+                </div>
+              )}
               <Tabs defaultValue="analysis" className="min-w-0">
                 <TabsList>
                   <TabsTrigger value="analysis">Analyse</TabsTrigger>
                   <TabsTrigger value="evidence">Preuves</TabsTrigger>
                   <TabsTrigger value="comments">Commentaires</TabsTrigger>
                   <TabsTrigger value="history">Historique</TabsTrigger>
-                  <TabsTrigger value="resolve">Régler</TabsTrigger>
+                  {(handle || selected.status === "resolved") && (
+                    <TabsTrigger value="resolve">Régler</TabsTrigger>
+                  )}
                 </TabsList>
                 <TabsContent
                   value="analysis"
@@ -811,27 +842,29 @@ export function ProblemsPanel({
                       Aucun commentaire pour le moment.
                     </p>
                   )}
-                  <div className="flex min-w-0 gap-2">
-                    <Input
-                      aria-label="Ajouter un commentaire"
-                      className="min-w-0"
-                      placeholder="Ajouter un commentaire utile…"
-                      value={comment}
-                      onChange={(event) => setComment(event.target.value)}
-                    />
-                    <Button
-                      aria-label="Publier le commentaire"
-                      title="Publier le commentaire"
-                      disabled={
-                        comment.trim().length < 2 || addComment.isPending
-                      }
-                      size="icon"
-                      className="shrink-0"
-                      onClick={() => addComment.mutate(selected.id)}
-                    >
-                      <MessageSquareText />
-                    </Button>
-                  </div>
+                  {handle && (
+                    <div className="flex min-w-0 gap-2">
+                      <Input
+                        aria-label="Ajouter un commentaire"
+                        className="min-w-0"
+                        placeholder="Ajouter un commentaire utile…"
+                        value={comment}
+                        onChange={(event) => setComment(event.target.value)}
+                      />
+                      <Button
+                        aria-label="Publier le commentaire"
+                        title="Publier le commentaire"
+                        disabled={
+                          comment.trim().length < 2 || addComment.isPending
+                        }
+                        size="icon"
+                        className="shrink-0"
+                        onClick={() => addComment.mutate(selected.id)}
+                      >
+                        <MessageSquareText />
+                      </Button>
+                    </div>
+                  )}
                 </TabsContent>
                 <TabsContent value="history" className="flex flex-col gap-3">
                   {selected.history.map((event) => (
@@ -865,6 +898,11 @@ export function ProblemsPanel({
                         {selected.resolution || "Aucune explication saisie."}
                       </AlertDescription>
                     </Alert>
+                  ) : !handle ? null : heldByOther ? (
+                    <p className="text-sm text-muted-foreground">
+                      Une autre personne s’occupe de ce problème : c’est à elle
+                      de dire qu’il est réglé.
+                    </p>
                   ) : (
                     <>
                       <Field>

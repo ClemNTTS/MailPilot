@@ -2,9 +2,11 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { CircleAlert } from "lucide-react";
 import { Fragment } from "react";
 
-import { AppSidebar, useSession } from "@/components/app-sidebar";
+import { AppSidebar } from "@/components/app-sidebar";
+import { useCan, useSession } from "@/components/session";
 import { CommandPalette } from "@/components/command-palette";
 import { AiEngineBanner } from "@/components/ai-engine-banner";
 import { UpdateBanner } from "@/components/update-banner";
@@ -16,13 +18,20 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import {
   SidebarInset,
   SidebarProvider,
   SidebarTrigger,
 } from "@/components/ui/sidebar";
-import { breadcrumbFor } from "@/lib/navigation";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  breadcrumbFor,
+  pagePermission,
+  visibleNavigation,
+} from "@/lib/navigation";
 
 function isStandalone(pathname: string): boolean {
   return (
@@ -44,7 +53,13 @@ function Workspace({
   children: React.ReactNode;
 }) {
   const trail = breadcrumbFor(pathname);
-  const role = useSession().data?.role;
+  const can = useCan();
+  const session = useSession();
+  // A page reached by its address still needs the right that shows it in the menu.
+  const needed = pagePermission(pathname);
+  const waiting = Boolean(needed) && session.isPending;
+  const closed = Boolean(needed && session.data && !can(needed));
+  const fallback = visibleNavigation(can)[0]?.items[0];
 
   return (
     <SidebarProvider>
@@ -77,13 +92,37 @@ function Workspace({
             </BreadcrumbList>
           </Breadcrumb>
           <div className="ml-auto">
-            <CommandPalette role={role} />
+            <CommandPalette can={can} />
           </div>
         </header>
-        {role === "admin" && <AiEngineBanner />}
-        {role === "admin" && <UpdateBanner />}
+        {can("settings.manage") && <AiEngineBanner />}
+        {can("system.update") && <UpdateBanner />}
         <main className="mx-auto w-full max-w-[1600px] flex-1 px-4 py-6 sm:px-6 lg:px-8">
-          {children}
+          {waiting ? (
+            <div className="flex flex-col gap-4">
+              <Skeleton className="h-9 w-80 max-w-full" />
+              <Skeleton className="h-72 w-full" />
+            </div>
+          ) : closed ? (
+            <Alert>
+              <CircleAlert />
+              <AlertTitle>
+                Cette page n’est pas ouverte à votre profil
+              </AlertTitle>
+              <AlertDescription className="flex flex-col items-start gap-3">
+                Demandez à un administrateur si vous devez y accéder.
+                {fallback && (
+                  <Button asChild size="sm" variant="outline">
+                    <Link href={fallback.href}>
+                      Ouvrir « {fallback.label} »
+                    </Link>
+                  </Button>
+                )}
+              </AlertDescription>
+            </Alert>
+          ) : (
+            children
+          )}
         </main>
       </SidebarInset>
     </SidebarProvider>

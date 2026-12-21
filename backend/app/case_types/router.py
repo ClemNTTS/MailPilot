@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 import httpx
 
 from .. import ai_config, models, schemas
-from ..api.dependencies import allow, current_user, error, paginated, tenant_item
+from ..api.dependencies import require, error, paginated, tenant_item
 from ..case_type_config import configuration_errors, evaluate_configuration
 from ..ai import AIEngineMissing
 from ..case_type_preview import preview_email
@@ -25,7 +25,7 @@ def list_types(
     include_history: bool = False,
     page: int = 1,
     page_size: int = 25,
-    user: models.User = Depends(current_user),
+    user: models.User = Depends(require("case_types.view")),
     db: Session = Depends(get_db),
 ) -> dict:
     items = db.scalars(
@@ -44,7 +44,7 @@ def list_types(
 @router.get("/api/v1/case-types/{case_type_id}", response_model=schemas.CaseTypeOut)
 def get_type(
     case_type_id: str,
-    user: models.User = Depends(current_user),
+    user: models.User = Depends(require("case_types.view")),
     db: Session = Depends(get_db),
 ) -> models.CaseType:
     return tenant_item(db, models.CaseType, case_type_id, user)
@@ -53,7 +53,7 @@ def get_type(
 @router.post("/api/v1/case-types", response_model=schemas.CaseTypeOut)
 def create_type(
     body: schemas.CaseTypeIn,
-    user: models.User = Depends(allow("admin")),
+    user: models.User = Depends(require("case_types.manage")),
     db: Session = Depends(get_db),
 ) -> models.CaseType:
     item_id = str(uuid4())
@@ -87,7 +87,7 @@ def create_type(
 def update_type(
     case_type_id: str,
     body: schemas.CaseTypeIn,
-    user: models.User = Depends(allow("admin")),
+    user: models.User = Depends(require("case_types.manage")),
     db: Session = Depends(get_db),
 ) -> models.CaseType:
     item = tenant_item(db, models.CaseType, case_type_id, user)
@@ -130,7 +130,7 @@ def update_type(
 )
 def create_type_version(
     case_type_id: str,
-    user: models.User = Depends(allow("admin")),
+    user: models.User = Depends(require("case_types.manage")),
     db: Session = Depends(get_db),
 ) -> models.CaseType:
     source = tenant_item(db, models.CaseType, case_type_id, user)
@@ -157,7 +157,7 @@ def create_type_version(
 def duplicate_type(
     case_type_id: str,
     body: schemas.CaseTypeDuplicate,
-    user: models.User = Depends(allow("admin")),
+    user: models.User = Depends(require("case_types.manage")),
     db: Session = Depends(get_db),
 ):
     source = tenant_item(db, models.CaseType, case_type_id, user)
@@ -185,7 +185,7 @@ def type_versions(
     case_type_id: str,
     page: int = 1,
     page_size: int = 25,
-    user: models.User = Depends(current_user),
+    user: models.User = Depends(require("case_types.view")),
     db: Session = Depends(get_db),
 ) -> dict:
     item = tenant_item(db, models.CaseType, case_type_id, user)
@@ -207,7 +207,7 @@ def type_versions(
 )
 def publish(
     case_type_id: str,
-    user: models.User = Depends(allow("admin")),
+    user: models.User = Depends(require("case_types.manage")),
     db: Session = Depends(get_db),
 ) -> models.CaseType:
     item = tenant_item(db, models.CaseType, case_type_id, user)
@@ -242,7 +242,7 @@ def publish(
 def test_case_type(
     case_type_id: str,
     body: schemas.CaseTypeTestIn,
-    user: models.User = Depends(allow("admin")),
+    user: models.User = Depends(require("case_types.manage")),
     db: Session = Depends(get_db),
 ) -> dict:
     tenant_item(db, models.CaseType, case_type_id, user)
@@ -261,7 +261,7 @@ def test_case_type(
 async def test_case_type_email(
     case_type_id: str,
     file: UploadFile = File(...),
-    user: models.User = Depends(allow("admin")),
+    user: models.User = Depends(require("case_types.manage")),
     db: Session = Depends(get_db),
 ):
     case_type = tenant_item(db, models.CaseType, case_type_id, user)
@@ -323,7 +323,7 @@ def fields(
     case_type_id: str,
     page: int = 1,
     page_size: int = 100,
-    user: models.User = Depends(current_user),
+    user: models.User = Depends(require("case_types.view")),
     db: Session = Depends(get_db),
 ) -> dict:
     tenant_item(db, models.CaseType, case_type_id, user)
@@ -341,7 +341,7 @@ def fields(
 )
 def suggest_fields(
     case_type_id: str,
-    user: models.User = Depends(allow("admin")),
+    user: models.User = Depends(require("case_types.manage")),
     db: Session = Depends(get_db),
 ) -> dict:
     """Fields this type could reuse, from the organization's other types and templates.
@@ -359,7 +359,7 @@ def suggest_fields(
 def create_field(
     case_type_id: str,
     body: schemas.FieldIn,
-    user: models.User = Depends(allow("admin")),
+    user: models.User = Depends(require("case_types.manage")),
     db: Session = Depends(get_db),
 ) -> models.FieldDefinition:
     case_type = tenant_item(db, models.CaseType, case_type_id, user)
@@ -401,7 +401,7 @@ def create_field(
 def update_field(
     field_id: str,
     body: schemas.FieldIn,
-    user: models.User = Depends(allow("admin")),
+    user: models.User = Depends(require("case_types.manage")),
     db: Session = Depends(get_db),
 ) -> models.FieldDefinition:
     item = db.get(models.FieldDefinition, field_id)
@@ -432,7 +432,7 @@ def update_field(
 @router.delete("/api/v1/fields/{field_id}", status_code=204)
 def delete_field(
     field_id: str,
-    user: models.User = Depends(allow("admin")),
+    user: models.User = Depends(require("case_types.manage")),
     db: Session = Depends(get_db),
 ) -> Response:
     item = db.get(models.FieldDefinition, field_id)
@@ -478,7 +478,7 @@ REWRITE_SCHEMA = {
 @router.post("/api/v1/fields/optimize-description")
 def optimize_description(
     body: dict,
-    user: models.User = Depends(allow("admin")),
+    user: models.User = Depends(require("case_types.manage")),
     db: Session = Depends(get_db),
 ) -> dict[str, str]:
     """Rewrite a business description as an extraction instruction, with the configured engine."""
@@ -518,7 +518,7 @@ def optimize_description(
 def delete_type(
     case_type_id: str,
     family: bool = False,
-    user: models.User = Depends(allow("admin")),
+    user: models.User = Depends(require("case_types.manage")),
     db: Session = Depends(get_db),
 ) -> Response:
     """Delete one draft, or with ``family`` every version of the type.

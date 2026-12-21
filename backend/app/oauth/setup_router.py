@@ -12,7 +12,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from .. import models
-from ..api.dependencies import allow, error
+from ..api.dependencies import require, error
 from ..database import get_db, utcnow
 from ..security import cipher
 from ..services import audit
@@ -192,7 +192,7 @@ def _candidate(db: Session, organization_id: str, provider: str, payload: OAuthA
 
 @router.get("")
 def list_apps(
-    user: models.User = Depends(allow("admin")), db: Session = Depends(get_db)
+    user: models.User = Depends(require("settings.manage")), db: Session = Depends(get_db)
 ) -> list[dict]:
     return [_view(db, user.organization_id, provider) for provider in ("microsoft", "gmail")]
 
@@ -201,7 +201,7 @@ def list_apps(
 def test_app(
     provider: str,
     payload: OAuthAppIn,
-    user: models.User = Depends(allow("admin")),
+    user: models.User = Depends(require("settings.manage")),
     db: Session = Depends(get_db),
 ) -> dict:
     _check(provider)
@@ -213,7 +213,7 @@ def test_app(
 def save_app(
     provider: str,
     payload: OAuthAppIn,
-    user: models.User = Depends(allow("admin")),
+    user: models.User = Depends(require("settings.manage")),
     db: Session = Depends(get_db),
 ) -> dict:
     _check(provider)
@@ -249,7 +249,7 @@ def save_app(
 @router.delete("/{provider}")
 def remove_app(
     provider: str,
-    user: models.User = Depends(allow("admin")),
+    user: models.User = Depends(require("settings.manage")),
     db: Session = Depends(get_db),
 ) -> dict:
     _check(provider)

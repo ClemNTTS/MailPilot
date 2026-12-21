@@ -68,9 +68,12 @@ export function SourceViewer({
   sourceId,
   onSourceChange,
   field,
+  canDownload = true,
 }: {
   emails: CaseEmail[];
   attachments: CaseAttachment[];
+  /** False hides « Ouvrir l’original », which downloads the file. */
+  canDownload?: boolean;
   sourceId?: string;
   onSourceChange: (id: string) => void;
   field?: CaseValue;
@@ -135,7 +138,7 @@ export function SourceViewer({
             ? `Preuve du champ « ${field.label} »`
             : "Sélectionnez un champ pour localiser sa preuve."}
         </CardDescription>
-        {attachment && (
+        {attachment && canDownload && (
           <CardAction>
             <Button asChild variant="ghost" size="sm">
               <a

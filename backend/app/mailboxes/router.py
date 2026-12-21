@@ -3,7 +3,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .. import models, schemas
-from ..api.dependencies import allow, error, paginated, tenant_item
+from ..api.dependencies import require, error, paginated, tenant_item
 from ..database import get_db
 from ..mail import diagnose_connections
 from ..security import cipher
@@ -17,7 +17,7 @@ router = APIRouter(prefix="/api/v1/mailboxes", tags=["mailboxes"])
 
 @router.get("/providers", response_model=list[schemas.MailProviderPreset])
 def list_mail_providers(
-    user: models.User = Depends(allow("admin")),
+    user: models.User = Depends(require("mailboxes.manage")),
     db: Session = Depends(get_db),
 ) -> list[dict]:
     return list_provider_presets(configured_providers(db, user.organization_id))
@@ -27,7 +27,7 @@ def list_mail_providers(
 def detect_mail_provider(
     email: str | None = None,
     domain: str | None = None,
-    user: models.User = Depends(allow("admin")),
+    user: models.User = Depends(require("mailboxes.manage")),
     db: Session = Depends(get_db),
 ) -> dict:
     # The assistant sends the domain alone: the address itself has no place in a URL.
@@ -42,7 +42,7 @@ def detect_mail_provider(
 def list_mailboxes(
     page: int = 1,
     page_size: int = 25,
-    user: models.User = Depends(allow("admin")),
+    user: models.User = Depends(require("mailboxes.manage")),
     db: Session = Depends(get_db),
 ) -> dict:
     items = db.scalars(
@@ -55,7 +55,7 @@ def list_mailboxes(
 
 @router.get("/ignored", response_model=list[schemas.IgnoredEmailOut])
 def list_ignored_emails(
-    user: models.User = Depends(allow("admin")),
+    user: models.User = Depends(require("mailboxes.manage")),
     db: Session = Depends(get_db),
 ) -> list[dict]:
     """E-mails set aside without a case: the operator must be able to check that no real
@@ -92,7 +92,7 @@ def list_ignored_emails(
 @router.post("", response_model=schemas.MailboxOut)
 def create_mailbox(
     body: schemas.MailboxIn,
-    user: models.User = Depends(allow("admin")),
+    user: models.User = Depends(require("mailboxes.manage")),
     db: Session = Depends(get_db),
 ) -> schemas.MailboxOut:
     oauth_capable = body.provider in {
@@ -139,7 +139,7 @@ def create_mailbox(
 @router.get("/{mailbox_id}", response_model=schemas.MailboxOut)
 def get_mailbox(
     mailbox_id: str,
-    user: models.User = Depends(allow("admin")),
+    user: models.User = Depends(require("mailboxes.manage")),
     db: Session = Depends(get_db),
 ) -> models.Mailbox:
     return tenant_item(db, models.Mailbox, mailbox_id, user)
@@ -149,7 +149,7 @@ def get_mailbox(
 def update_mailbox(
     mailbox_id: str,
     body: schemas.MailboxUpdate,
-    user: models.User = Depends(allow("admin")),
+    user: models.User = Depends(require("mailboxes.manage")),
     db: Session = Depends(get_db),
 ) -> models.Mailbox:
     item = tenant_item(db, models.Mailbox, mailbox_id, user)
@@ -175,7 +175,7 @@ def update_mailbox(
 @router.post("/{mailbox_id}/test")
 def test_mailbox(
     mailbox_id: str,
-    user: models.User = Depends(allow("admin")),
+    user: models.User = Depends(require("mailboxes.manage")),
     db: Session = Depends(get_db),
 ) -> dict:
     item = tenant_item(db, models.Mailbox, mailbox_id, user)
@@ -239,7 +239,7 @@ def test_mailbox(
 @router.post("/{mailbox_id}/sync")
 def sync_mailbox_now(
     mailbox_id: str,
-    user: models.User = Depends(allow("admin")),
+    user: models.User = Depends(require("mailboxes.manage")),
     db: Session = Depends(get_db),
 ) -> dict[str, str]:
     item = tenant_item(db, models.Mailbox, mailbox_id, user)

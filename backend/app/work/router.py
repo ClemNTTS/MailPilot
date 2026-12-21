@@ -5,7 +5,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from .. import models, schemas
-from ..api.dependencies import allow
+from ..api.dependencies import require
 from ..database import get_db
 from ..exceptions.router import is_visible as exception_visible
 from ..reviews.router import visible_to as reviews_visible_to
@@ -15,7 +15,7 @@ router = APIRouter(prefix="/api/v1/work", tags=["work"])
 
 @router.get("/summary", response_model=schemas.WorkSummary)
 def work_summary(
-    user: models.User = Depends(allow("admin", "reviewer", "operator")),
+    user: models.User = Depends(require("work.view")),
     db: Session = Depends(get_db),
 ) -> dict:
     """What is left to do, counted exactly as the two lists show it to this user."""

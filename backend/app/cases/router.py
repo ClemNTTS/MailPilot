@@ -8,9 +8,10 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from .. import models, schemas
-from ..api.dependencies import allow, current_user, error, paginated, tenant_item
+from ..api.dependencies import require, error, paginated, tenant_item
 from ..case_search import FINISHED_STATUSES, CaseFilters, case_query
 from ..database import get_db, utcnow
+from ..permissions import can
 from ..services import audit, validate_case
 from ..storage import signed_url
 from ..workers import request_missing_information, run_pipeline
@@ -57,7 +58,7 @@ def list_cases(
     sort_by: str = "updated_at",
     sort_direction: str = "desc",
     scope: str | None = None,
-    user: models.User = Depends(current_user),
+    user: models.User = Depends(require("cases.view")),
     db: Session = Depends(get_db),
 ):
     page = max(page, 1)
@@ -123,7 +124,7 @@ def export_cases(
     completeness_max: float | None = None,
     sort_by: str = "updated_at",
     sort_direction: str = "desc",
-    user: models.User = Depends(current_user),
+    user: models.User = Depends(require("cases.export")),
     db: Session = Depends(get_db),
 ):
     filters = case_filters(
@@ -183,7 +184,7 @@ def export_cases(
 
 @router.get("/api/v1/cases/views")
 def saved_views(
-    user: models.User = Depends(current_user),
+    user: models.User = Depends(require("cases.view")),
     db: Session = Depends(get_db),
 ):
     items = db.scalars(
@@ -205,13 +206,13 @@ def saved_views(
 @router.post("/api/v1/cases/views")
 def create_saved_view(
     body: schemas.SavedViewIn,
-    user: models.User = Depends(current_user),
+    user: models.User = Depends(require("cases.view")),
     db: Session = Depends(get_db),
 ):
-    if body.is_shared and user.role != "admin":
+    if body.is_shared and not can(user, "views.share"):
         error(
             "unauthorized_action",
-            "Seul un administrateur peut partager une vue",
+            "Votre profil ne permet pas de partager une vue",
             403,
         )
     item = models.SavedView(
@@ -237,11 +238,11 @@ def create_saved_view(
 @router.delete("/api/v1/cases/views/{view_id}", status_code=204)
 def delete_saved_view(
     view_id: str,
-    user: models.User = Depends(current_user),
+    user: models.User = Depends(require("cases.view")),
     db: Session = Depends(get_db),
 ):
     item = tenant_item(db, models.SavedView, view_id, user)
-    if item.user_id != user.id and user.role != "admin":
+    if item.user_id != user.id and not can(user, "views.share"):
         error(
             "unauthorized_action",
             "Cette vue appartient à un autre utilisateur",
@@ -264,7 +265,7 @@ def delete_saved_view(
 @router.get("/api/v1/cases/{case_id}", response_model=schemas.CaseDetail)
 def case_detail(
     case_id: str,
-    user: models.User = Depends(current_user),
+    user: models.User = Depends(require("cases.view")),
     db: Session = Depends(get_db),
 ):
     case = tenant_item(db, models.Case, case_id, user)
@@ -423,7 +424,7 @@ def case_detail(
 def correct_value(
     value_id: str,
     body: schemas.ValueCorrection,
-    user: models.User = Depends(allow("admin", "operator", "reviewer")),
+    user: models.User = Depends(require("cases.edit")),
     db: Session = Depends(get_db),
 ):
     item = tenant_item(db, models.ExtractedFieldValue, value_id, user)
@@ -462,7 +463,7 @@ def upsert_case_value(
     case_id: str,
     field_id: str,
     body: schemas.CaseValueCorrection,
-    user: models.User = Depends(allow("admin", "operator", "reviewer")),
+    user: models.User = Depends(require("cases.edit")),
     db: Session = Depends(get_db),
 ):
     case = tenant_item(db, models.Case, case_id, user)
@@ -524,7 +525,7 @@ def upsert_case_value(
 @router.get("/api/v1/cases/{case_id}/attachments")
 def case_attachments(
     case_id: str,
-    user: models.User = Depends(current_user),
+    user: models.User = Depends(require("cases.view")),
     db: Session = Depends(get_db),
 ):
     tenant_item(db, models.Case, case_id, user)
@@ -553,7 +554,7 @@ def attachment_pages(item: models.Attachment) -> list[str]:
 @router.get("/api/v1/attachments/{attachment_id}/text")
 def attachment_text(
     attachment_id: str,
-    user: models.User = Depends(current_user),
+    user: models.User = Depends(require("cases.view")),
     db: Session = Depends(get_db),
 ):
     """Text the pipeline read from an attachment, so a reviewer can check the evidence.
@@ -573,7 +574,7 @@ def attachment_text(
 @router.get("/api/v1/attachments/{attachment_id}/download")
 def download_attachment(
     attachment_id: str,
-    user: models.User = Depends(current_user),
+    user: models.User = Depends(require("cases.download")),
     db: Session = Depends(get_db),
 ):
     item = tenant_item(db, models.Attachment, attachment_id, user)
@@ -615,7 +616,7 @@ def retry_pipeline(
     case_id: str,
     request: Request,
     step: str | None = None,
-    user: models.User = Depends(allow("admin", "operator")),
+    user: models.User = Depends(require("cases.reprocess")),
     db: Session = Depends(get_db),
 ):
     from ..pipeline import PIPELINE_STEPS, create_execution
@@ -656,7 +657,7 @@ def retry_pipeline(
 def request_information(
     case_id: str,
     body: schemas.InformationRequest,
-    user: models.User = Depends(allow("admin", "operator", "reviewer")),
+    user: models.User = Depends(require("cases.contact")),
     db: Session = Depends(get_db),
 ):
     case = tenant_item(db, models.Case, case_id, user)
@@ -709,7 +710,7 @@ def request_information(
 def send_warning(
     case_id: str,
     body: schemas.InformationRequest,
-    user: models.User = Depends(allow("admin", "operator", "reviewer")),
+    user: models.User = Depends(require("cases.contact")),
     db: Session = Depends(get_db),
 ):
     case = tenant_item(db, models.Case, case_id, user)
@@ -763,7 +764,7 @@ def decide_case(
             .with_for_update()
         ).all()
     )
-    if user.role == "reviewer":
+    if not can(user, "decisions.override"):
         # Deciding on the case closes its reviews: a reviewer only closes what the review
         # screen would let them decide, never what a colleague holds.
         for review in reviews:
@@ -845,7 +846,7 @@ def decide_case(
 def approve_case(
     case_id: str,
     body: schemas.DecisionComment,
-    user: models.User = Depends(allow("admin", "reviewer")),
+    user: models.User = Depends(require("decisions.decide")),
     db: Session = Depends(get_db),
 ):
     case = tenant_item(db, models.Case, case_id, user)
@@ -856,7 +857,7 @@ def approve_case(
 def reject_case(
     case_id: str,
     body: schemas.DecisionComment,
-    user: models.User = Depends(allow("admin", "reviewer")),
+    user: models.User = Depends(require("decisions.decide")),
     db: Session = Depends(get_db),
 ):
     case = tenant_item(db, models.Case, case_id, user)
@@ -871,7 +872,7 @@ def pipeline_runs(
     case_id: str,
     page: int = 1,
     page_size: int = 25,
-    user: models.User = Depends(current_user),
+    user: models.User = Depends(require("cases.view")),
     db: Session = Depends(get_db),
 ):
     tenant_item(db, models.Case, case_id, user)

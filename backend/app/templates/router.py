@@ -7,7 +7,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from .. import models, schemas
-from ..api.dependencies import allow, current_user, error, paginated, tenant_item
+from ..api.dependencies import require, error, paginated, tenant_item
 from ..database import get_db, settings
 from ..file_security import inspect_file
 from ..office import detect
@@ -83,7 +83,7 @@ def queue_generated_document(
 def list_templates(
     page: int = 1,
     page_size: int = 25,
-    user: models.User = Depends(current_user),
+    user: models.User = Depends(require("templates.view")),
     db: Session = Depends(get_db),
 ):
     items = db.scalars(
@@ -99,7 +99,7 @@ async def upload_template(
     name: str = Form(...),
     description: str = Form(""),
     file: UploadFile = File(...),
-    user: models.User = Depends(allow("admin")),
+    user: models.User = Depends(require("templates.manage")),
     db: Session = Depends(get_db),
 ):
     data = await file.read()
@@ -181,7 +181,7 @@ async def upload_template(
 @router.get("/api/v1/templates/{template_id}")
 def template_detail(
     template_id: str,
-    user: models.User = Depends(current_user),
+    user: models.User = Depends(require("templates.view")),
     db: Session = Depends(get_db),
 ):
     item = tenant_item(db, models.DocumentTemplate, template_id, user)
@@ -235,7 +235,7 @@ def template_detail(
 def update_template(
     template_id: str,
     body: schemas.TemplateUpdate,
-    user: models.User = Depends(allow("admin")),
+    user: models.User = Depends(require("templates.manage")),
     db: Session = Depends(get_db),
 ):
     item = tenant_item(db, models.DocumentTemplate, template_id, user)
@@ -294,7 +294,7 @@ def update_template(
 )
 def publish_template(
     template_id: str,
-    user: models.User = Depends(allow("admin")),
+    user: models.User = Depends(require("templates.manage")),
     db: Session = Depends(get_db),
 ):
     item = tenant_item(db, models.DocumentTemplate, template_id, user)
@@ -346,7 +346,7 @@ def publish_template(
 )
 def create_template_version(
     template_id: str,
-    user: models.User = Depends(allow("admin")),
+    user: models.User = Depends(require("templates.manage")),
     db: Session = Depends(get_db),
 ):
     source = tenant_item(db, models.DocumentTemplate, template_id, user)
@@ -394,7 +394,7 @@ def create_template_version(
 def test_template(
     template_id: str,
     body: schemas.TemplateTest,
-    user: models.User = Depends(allow("admin", "operator")),
+    user: models.User = Depends(require("documents.generate")),
     db: Session = Depends(get_db),
 ):
     template = tenant_item(db, models.DocumentTemplate, template_id, user)
@@ -414,7 +414,7 @@ def test_template(
 def generate(
     case_id: str,
     template_id: str,
-    user: models.User = Depends(allow("admin", "operator", "reviewer")),
+    user: models.User = Depends(require("documents.generate")),
     db: Session = Depends(get_db),
 ):
     case = tenant_item(db, models.Case, case_id, user)
@@ -439,7 +439,7 @@ def generate(
 @router.get("/api/v1/generated-documents/{document_id}/download")
 def download_generated_document(
     document_id: str,
-    user: models.User = Depends(current_user),
+    user: models.User = Depends(require("cases.download")),
     db: Session = Depends(get_db),
 ):
     item = tenant_item(db, models.GeneratedDocument, document_id, user)

@@ -14,6 +14,7 @@ import { FormEvent } from "react";
 
 import { apiJson, apiList } from "../api";
 import { PageHeader } from "@/components/page-header";
+import { useCan } from "@/components/session";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -42,6 +43,7 @@ const icons = { docx: FileText, pptx: Presentation, xlsx: FileSpreadsheet };
 
 export default function TemplatesPage() {
   const router = useRouter();
+  const manage = useCan()("templates.manage");
   const templates = useQuery({
     queryKey: ["templates"],
     queryFn: () => apiList<Template>("/api/v1/templates"),
@@ -60,50 +62,60 @@ export default function TemplatesPage() {
       <PageHeader
         eyebrow="Documents"
         title="Templates Office"
-        description="Importez, mappez, testez et publiez vos modèles DOCX, PPTX et XLSX."
+        description={
+          manage
+            ? "Importez, mappez, testez et publiez vos modèles DOCX, PPTX et XLSX."
+            : "Les modèles DOCX, PPTX et XLSX utilisés pour produire les documents."
+        }
       />
       {upload.error && (
         <Alert variant="destructive">
           <AlertDescription>{upload.error.message}</AlertDescription>
         </Alert>
       )}
-      <Card>
-        <CardHeader>
-          <CardTitle>Importer un nouveau template</CardTitle>
-          <CardDescription>
-            Seules les variables simples sont acceptées. Les blocs if et each
-            sont refusés explicitement.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-2">
-              <Label>Nom</Label>
-              <Input name="name" required placeholder="Ex. Fiche fournisseur" />
-            </div>
-            <div className="space-y-2 sm:col-span-2">
-              <Label>Description</Label>
-              <Textarea
-                name="description"
-                placeholder="Usage attendu et contexte de génération"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label>Fichier Office</Label>
-              <Input
-                name="file"
-                type="file"
-                accept=".docx,.pptx,.xlsx"
-                required
-              />
-            </div>
-            <Button className="sm:col-span-2" disabled={upload.isPending}>
-              <Upload />
-              {upload.isPending ? "Analyse…" : "Analyser"}
-            </Button>
-          </form>
-        </CardContent>
-      </Card>
+      {manage && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Importer un nouveau template</CardTitle>
+            <CardDescription>
+              Seules les variables simples sont acceptées. Les blocs if et each
+              sont refusés explicitement.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label>Nom</Label>
+                <Input
+                  name="name"
+                  required
+                  placeholder="Ex. Fiche fournisseur"
+                />
+              </div>
+              <div className="space-y-2 sm:col-span-2">
+                <Label>Description</Label>
+                <Textarea
+                  name="description"
+                  placeholder="Usage attendu et contexte de génération"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Fichier Office</Label>
+                <Input
+                  name="file"
+                  type="file"
+                  accept=".docx,.pptx,.xlsx"
+                  required
+                />
+              </div>
+              <Button className="sm:col-span-2" disabled={upload.isPending}>
+                <Upload />
+                {upload.isPending ? "Analyse…" : "Analyser"}
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+      )}
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {templates.isPending ? (
           [0, 1, 2].map((item) => (
@@ -179,7 +191,7 @@ export default function TemplatesPage() {
                     className="w-full justify-between"
                   >
                     <Link href={`/templates/${item.id}`}>
-                      Configurer
+                      {manage ? "Configurer" : "Consulter"}
                       <ArrowRight className="transition-transform group-hover:translate-x-0.5" />
                     </Link>
                   </Button>

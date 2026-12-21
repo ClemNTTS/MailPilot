@@ -14,7 +14,7 @@ import {
 import { useState } from "react";
 
 import { apiJson, apiList } from "@/app/api";
-import { useSession } from "@/components/app-sidebar";
+import { useCan } from "@/components/session";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -59,7 +59,6 @@ import {
   reviewStatusLabel,
   validationLabel,
 } from "@/lib/case-labels";
-import { roleLabels } from "@/lib/navigation";
 import {
   canAssignDecisions,
   canPrioritiseDecisions,
@@ -115,7 +114,9 @@ export function DecisionsPanel({
   initialQuery?: string;
 }) {
   const queryClient = useQueryClient();
-  const role = useSession().data?.role;
+  const can = useCan();
+  const canAssign = canAssignDecisions(can);
+  const canPrioritise = canPrioritiseDecisions(can);
   const [search, setSearch] = useState(initialQuery);
   const [status, setStatus] = useState(TODO);
   const [priority, setPriority] = useState("");
@@ -136,8 +137,8 @@ export function DecisionsPanel({
     queryKey: ["reviews", status, priority, search.trim()],
     queryFn: () => apiList<Review>(`/api/v1/reviews?${query}`),
   });
-  // Only people who may decide: an operator cannot be given a decision.
-  const users = useAssignableUsers("decisions");
+  // Only people who may decide, and only asked for by someone who hands decisions out.
+  const users = useAssignableUsers("decisions", canAssign);
   const refresh = async () => {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ["reviews"] }),
@@ -225,8 +226,6 @@ export function DecisionsPanel({
     claim.error ||
     release.error ||
     changePriority.error;
-  const canAssign = canAssignDecisions(role);
-  const canPrioritise = canPrioritiseDecisions(role);
   const items = reviews.data ?? [];
   const filtered = status !== TODO || priority !== "" || search.trim() !== "";
 
@@ -295,7 +294,7 @@ export function DecisionsPanel({
         <div className="grid gap-4 xl:grid-cols-2">
           {items.map((item) => {
             const actions = decisionActions(item);
-            const canRelease = canReleaseDecision(item, role);
+            const canRelease = canReleaseDecision(item, can);
             return (
               <Card key={item.id} className="min-w-0">
                 <CardHeader>
@@ -398,8 +397,7 @@ export function DecisionsPanel({
                             <option value="">Confier à…</option>
                             {users.data?.map((user) => (
                               <option key={user.id} value={user.id}>
-                                {user.full_name} (
-                                {roleLabels[user.role] ?? user.role})
+                                {user.full_name}
                               </option>
                             ))}
                           </NativeSelect>

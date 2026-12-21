@@ -15,6 +15,7 @@ import { FormEvent, useState } from "react";
 
 import { apiJson, apiList } from "../api";
 import { PageHeader } from "@/components/page-header";
+import { useCan } from "@/components/session";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -114,6 +115,8 @@ const steps = [
 
 export default function ProceduresPage() {
   const queryClient = useQueryClient();
+  const can = useCan();
+  const manage = can("procedures.manage");
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<Procedure>();
   const [message, setMessage] = useState<string>();
@@ -244,57 +247,59 @@ export default function ProceduresPage() {
           )}
         </CardContent>
       </Card>
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle>Importer une procédure</CardTitle>
-            <CardDescription>
-              PDF, Word (.docx), Excel (.xlsx), texte (.txt) ou CSV. Le fichier
-              est contrôlé avant d’être lu.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={submit}>
-              <FieldGroup>
-                <Field>
-                  <FieldLabel htmlFor="procedure-name">Nom</FieldLabel>
-                  <Input
-                    id="procedure-name"
-                    name="name"
-                    required
-                    placeholder="Ex. Contrôle des coordonnées bancaires"
-                  />
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor="procedure-description">
-                    Description
-                  </FieldLabel>
-                  <Textarea
-                    id="procedure-description"
-                    name="description"
-                    placeholder="Dans quels cas cette procédure s’applique"
-                  />
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor="procedure-file">Document</FieldLabel>
-                  <Input
-                    id="procedure-file"
-                    name="file"
-                    type="file"
-                    required
-                    accept=".pdf,.docx,.xlsx,.txt,.csv"
-                  />
-                </Field>
-                <Field orientation="horizontal">
-                  <Button disabled={upload.isPending}>
-                    <Upload data-icon="inline-start" />
-                    {upload.isPending ? "Import…" : "Importer la procédure"}
-                  </Button>
-                </Field>
-              </FieldGroup>
-            </form>
-          </CardContent>
-        </Card>
+      <div className={manage ? "grid gap-4 lg:grid-cols-2" : "grid gap-4"}>
+        {manage && (
+          <Card>
+            <CardHeader>
+              <CardTitle>Importer une procédure</CardTitle>
+              <CardDescription>
+                PDF, Word (.docx), Excel (.xlsx), texte (.txt) ou CSV. Le
+                fichier est contrôlé avant d’être lu.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <form onSubmit={submit}>
+                <FieldGroup>
+                  <Field>
+                    <FieldLabel htmlFor="procedure-name">Nom</FieldLabel>
+                    <Input
+                      id="procedure-name"
+                      name="name"
+                      required
+                      placeholder="Ex. Contrôle des coordonnées bancaires"
+                    />
+                  </Field>
+                  <Field>
+                    <FieldLabel htmlFor="procedure-description">
+                      Description
+                    </FieldLabel>
+                    <Textarea
+                      id="procedure-description"
+                      name="description"
+                      placeholder="Dans quels cas cette procédure s’applique"
+                    />
+                  </Field>
+                  <Field>
+                    <FieldLabel htmlFor="procedure-file">Document</FieldLabel>
+                    <Input
+                      id="procedure-file"
+                      name="file"
+                      type="file"
+                      required
+                      accept=".pdf,.docx,.xlsx,.txt,.csv"
+                    />
+                  </Field>
+                  <Field orientation="horizontal">
+                    <Button disabled={upload.isPending}>
+                      <Upload data-icon="inline-start" />
+                      {upload.isPending ? "Import…" : "Importer la procédure"}
+                    </Button>
+                  </Field>
+                </FieldGroup>
+              </form>
+            </CardContent>
+          </Card>
+        )}
         <Card>
           <CardHeader>
             <CardTitle>Tester une question</CardTitle>
@@ -405,31 +410,35 @@ export default function ProceduresPage() {
                     >
                       Voir les passages
                     </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={
-                        ["indexing", "queued"].includes(item.status) ||
-                        reindex.isPending
-                      }
-                      onClick={() => reindex.mutate(item.id)}
-                    >
-                      <RefreshCw data-icon="inline-start" />
-                      Relire
-                    </Button>
-                    <Button
-                      size="icon-sm"
-                      variant="ghost"
-                      className="text-destructive"
-                      aria-label={`Retirer la procédure ${item.name}`}
-                      onClick={() =>
-                        confirm(
-                          "Retirer cette procédure ? Elle ne sera plus citée dans les dossiers.",
-                        ) && remove.mutate(item.id)
-                      }
-                    >
-                      <Trash2 />
-                    </Button>
+                    {manage && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={
+                          ["indexing", "queued"].includes(item.status) ||
+                          reindex.isPending
+                        }
+                        onClick={() => reindex.mutate(item.id)}
+                      >
+                        <RefreshCw data-icon="inline-start" />
+                        Relire
+                      </Button>
+                    )}
+                    {can("procedures.delete") && (
+                      <Button
+                        size="icon-sm"
+                        variant="ghost"
+                        className="text-destructive"
+                        aria-label={`Retirer la procédure ${item.name}`}
+                        onClick={() =>
+                          confirm(
+                            "Retirer cette procédure ? Elle ne sera plus citée dans les dossiers.",
+                          ) && remove.mutate(item.id)
+                        }
+                      >
+                        <Trash2 />
+                      </Button>
+                    )}
                   </div>
                 </div>
               ))

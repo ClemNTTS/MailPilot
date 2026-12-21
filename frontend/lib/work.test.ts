@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
 
 import { navigation, visibleNavigation } from "./navigation";
+import { canFrom } from "./permissions";
+import { shippedRoles } from "./permissions.fixtures";
 import {
   canAssignDecisions,
   canDecideCases,
+  canHandleIncidents,
+  canOverrideDecisions,
   canReleaseDecision,
   canSeeWork,
   chooseWorkTab,
@@ -14,6 +18,12 @@ import {
   workHref,
   workTotal,
 } from "./work";
+
+const admin = canFrom(shippedRoles.admin);
+const operator = canFrom(shippedRoles.operator);
+const reviewer = canFrom(shippedRoles.reviewer);
+const viewer = canFrom(shippedRoles.viewer);
+const nobody = canFrom(undefined);
 
 const summary = (decisions: number, problems: number) => ({
   decisions: { open: decisions },
@@ -59,25 +69,31 @@ describe("work links", () => {
   });
 });
 
-describe("role visibility", () => {
-  it("shows a single « À traiter » entry to staff only", () => {
+describe("visibility by permission", () => {
+  it("shows a single « À traiter » entry to who may see the work", () => {
     const entries = navigation.flatMap((group) => group.items);
     expect(entries.filter((item) => item.href === "/work")).toHaveLength(1);
     expect(
       entries.some((item) => ["/reviews", "/exceptions"].includes(item.href)),
     ).toBe(false);
-    for (const role of ["admin", "operator", "reviewer"] as const) {
-      expect(canSeeWork(role)).toBe(true);
+    for (const can of [admin, operator, reviewer]) {
+      expect(canSeeWork(can)).toBe(true);
       expect(
-        visibleNavigation(role)
+        visibleNavigation(can)
           .flatMap((group) => group.items)
           .some((item) => item.href === "/work" && item.label === "À traiter"),
       ).toBe(true);
     }
-    expect(canSeeWork("viewer")).toBe(false);
-    expect(canSeeWork(undefined)).toBe(false);
+    expect(canSeeWork(viewer)).toBe(false);
+    expect(canSeeWork(nobody)).toBe(false);
+    // Whoever holds no right still reaches the page where they change their password.
     expect(
-      visibleNavigation("viewer")
+      visibleNavigation(nobody)
+        .flatMap((group) => group.items)
+        .map((item) => item.href),
+    ).toEqual(["/settings"]);
+    expect(
+      visibleNavigation(viewer)
         .flatMap((group) => group.items)
         .some((item) => item.href === "/work"),
     ).toBe(false);
@@ -111,7 +127,7 @@ describe("role visibility", () => {
     expect(
       decisionActions({ status: "open", can_decide: false, can_claim: false })
         .hint,
-    ).toBe("La décision revient à un relecteur ou à un administrateur.");
+    ).toBe("La décision revient à une personne autorisée à décider.");
     expect(
       decisionActions({
         status: "resolved",
@@ -122,41 +138,62 @@ describe("role visibility", () => {
   });
 
   it("lets administrators and operators hand a decision to someone", () => {
-    expect(canAssignDecisions("admin")).toBe(true);
-    expect(canAssignDecisions("operator")).toBe(true);
-    expect(canAssignDecisions("reviewer")).toBe(false);
-    expect(canAssignDecisions("viewer")).toBe(false);
+    expect(canAssignDecisions(admin)).toBe(true);
+    expect(canAssignDecisions(operator)).toBe(true);
+    expect(canAssignDecisions(reviewer)).toBe(false);
+    expect(canAssignDecisions(viewer)).toBe(false);
+    expect(canAssignDecisions(canFrom(["decisions.assign"]))).toBe(true);
   });
 
-  it("links only administrators to administration pages from a problem", () => {
-    expect(problemRepairLink("sync_error", "admin")?.href).toBe("/mailboxes");
-    expect(problemRepairLink("credential_expiring", "admin")?.href).toBe(
+  it("links a problem to an administration page only when that page is open", () => {
+    expect(problemRepairLink("sync_error", admin)?.href).toBe("/mailboxes");
+    expect(problemRepairLink("credential_expiring", admin)?.href).toBe(
       "/settings",
     );
-    expect(problemRepairLink("sync_error", "operator")).toBeNull();
-    expect(problemRepairLink("credential_expiring", "reviewer")).toBeNull();
-    expect(problemRepairLink("unreadable_document", "admin")).toBeNull();
+    expect(problemRepairLink("sync_error", operator)).toBeNull();
+    expect(problemRepairLink("credential_expiring", reviewer)).toBeNull();
+    expect(problemRepairLink("unreadable_document", admin)).toBeNull();
+    const mailboxes = canFrom(["mailboxes.manage"]);
+    expect(problemRepairLink("sync_error", mailboxes)?.href).toBe("/mailboxes");
+    expect(problemRepairLink("credential_expiring", mailboxes)).toBeNull();
   });
 });
 
 describe("decisions: who decides, who gives back", () => {
   it("never lets an operator decide", () => {
-    expect(canDecideCases("operator")).toBe(false);
-    expect(canDecideCases("viewer")).toBe(false);
-    expect(canDecideCases("reviewer")).toBe(true);
-    expect(canDecideCases("admin")).toBe(true);
+    expect(canDecideCases(operator)).toBe(false);
+    expect(canDecideCases(viewer)).toBe(false);
+    expect(canDecideCases(reviewer)).toBe(true);
+    expect(canDecideCases(admin)).toBe(true);
+  });
+
+  it("needs both rights to act on someone else’s decision", () => {
+    expect(canOverrideDecisions(admin)).toBe(true);
+    expect(canOverrideDecisions(reviewer)).toBe(false);
+    expect(canOverrideDecisions(operator)).toBe(false);
+    expect(
+      canOverrideDecisions(canFrom(["decisions.override", "decisions.decide"])),
+    ).toBe(true);
+  });
+
+  it("opens the actions on a problem with one right", () => {
+    expect(canHandleIncidents(admin)).toBe(true);
+    expect(canHandleIncidents(operator)).toBe(true);
+    expect(canHandleIncidents(reviewer)).toBe(true);
+    expect(canHandleIncidents(viewer)).toBe(false);
+    expect(canHandleIncidents(canFrom(["work.view"]))).toBe(false);
   });
 
   it("offers « Rendre » to the person in charge, and to an administrator", () => {
     const mine = { status: "in_progress", can_decide: true };
     const theirs = { status: "in_progress", can_decide: false };
-    expect(canReleaseDecision(mine, "reviewer")).toBe(true);
-    expect(canReleaseDecision(theirs, "reviewer")).toBe(false);
-    expect(canReleaseDecision(theirs, "admin")).toBe(true);
-    expect(canReleaseDecision(mine, "operator")).toBe(false);
-    expect(canReleaseDecision({ status: "open" }, "admin")).toBe(false);
+    expect(canReleaseDecision(mine, reviewer)).toBe(true);
+    expect(canReleaseDecision(theirs, reviewer)).toBe(false);
+    expect(canReleaseDecision(theirs, admin)).toBe(true);
+    expect(canReleaseDecision(mine, operator)).toBe(false);
+    expect(canReleaseDecision({ status: "open" }, admin)).toBe(false);
     expect(
-      canReleaseDecision({ status: "resolved", can_decide: true }, "admin"),
+      canReleaseDecision({ status: "resolved", can_decide: true }, admin),
     ).toBe(false);
   });
 });

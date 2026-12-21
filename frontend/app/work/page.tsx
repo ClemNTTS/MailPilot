@@ -4,7 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { CircleAlert } from "lucide-react";
 import { Suspense, useEffect } from "react";
 
-import { useSession } from "@/components/app-sidebar";
+import { useCan, useSession } from "@/components/session";
 import { PageHeader } from "@/components/page-header";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -34,9 +34,8 @@ function WorkWorkspace() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const session = useSession();
-  const role = session.data?.role;
-  const summary = useWorkSummary(role);
-  const allowed = canSeeWork(role);
+  const summary = useWorkSummary();
+  const allowed = canSeeWork(useCan());
   const tab = parseWorkTab(searchParams.get("tab"));
   // No tab asked for: wait for the counts, then write the chosen tab in the address once.
   const ready = !session.isPending && !summary.isLoading;

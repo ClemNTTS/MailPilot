@@ -6,7 +6,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .. import models
-from ..api.dependencies import allow
+from ..api.dependencies import require
+from ..permissions import can
 from ..database import get_db
 
 router = APIRouter(prefix="/api/v1/metrics", tags=["metrics"])
@@ -48,7 +49,7 @@ def _cost_known(steps: Sequence[models.PipelineStep]) -> bool:
 
 @router.get("")
 def metrics(
-    user: models.User = Depends(allow("admin")),
+    user: models.User = Depends(require("dashboard.view")),
     db: Session = Depends(get_db),
 ):
     cases = db.scalars(
@@ -143,13 +144,18 @@ def metrics(
                 else 0
             ),
         },
-        "ai": {
-            "tokens": tokens,
-            "estimated_cost": round(cost, 8),
-            "cost_known": cost_known,
-            "cost_by_case": costs_by_case,
-            "cost_by_type": costs_by_type,
-        },
+        # What the engine costs is a matter of administration, not of daily work.
+        "ai": (
+            {
+                "tokens": tokens,
+                "estimated_cost": round(cost, 8),
+                "cost_known": cost_known,
+                "cost_by_case": costs_by_case,
+                "cost_by_type": costs_by_type,
+            }
+            if can(user, "settings.manage")
+            else None
+        ),
         "files": {
             "count": len(attachments),
             "bytes": sum(item.size for item in attachments),

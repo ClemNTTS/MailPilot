@@ -15,22 +15,19 @@ import {
   Webhook,
 } from "lucide-react";
 
-export type Role = "admin" | "operator" | "reviewer" | "viewer";
+import type { Can, Permission } from "@/lib/permissions";
 
 export type NavItem = {
   href: string;
   label: string;
   icon: LucideIcon;
-  roles: Role[];
+  /** Permission that opens the page; none means every signed-in account. */
+  permission?: Permission;
   /** Other words the command palette matches on. */
   keywords?: string[];
 };
 
 export type NavGroup = { label: string; items: NavItem[] };
-
-const everyone: Role[] = ["admin", "operator", "reviewer", "viewer"];
-const staff: Role[] = ["admin", "operator", "reviewer"];
-const admin: Role[] = ["admin"];
 
 export const navigation: NavGroup[] = [
   {
@@ -40,14 +37,19 @@ export const navigation: NavGroup[] = [
         href: "/dashboard",
         label: "Tableau de bord",
         icon: Gauge,
-        roles: everyone,
+        permission: "dashboard.view",
       },
-      { href: "/cases", label: "Dossiers", icon: FileStack, roles: everyone },
+      {
+        href: "/cases",
+        label: "Dossiers",
+        icon: FileStack,
+        permission: "cases.view",
+      },
       {
         href: "/work",
         label: "À traiter",
         icon: ListTodo,
-        roles: staff,
+        permission: "work.view",
         // Former names of the two screens merged here: the search still finds them.
         keywords: ["À valider", "Incidents", "Décisions", "Problèmes"],
       },
@@ -60,66 +62,88 @@ export const navigation: NavGroup[] = [
         href: "/case-types",
         label: "Types de dossier",
         icon: Boxes,
-        roles: everyone,
+        permission: "case_types.view",
       },
       {
         href: "/catalog",
         label: "Catalogue",
         icon: LibraryBig,
-        roles: everyone,
+        permission: "case_types.view",
       },
-      { href: "/mailboxes", label: "Boîtes e-mail", icon: Mail, roles: admin },
+      {
+        href: "/mailboxes",
+        label: "Boîtes e-mail",
+        icon: Mail,
+        permission: "mailboxes.manage",
+      },
       {
         href: "/procedures",
         label: "Procédures",
         icon: BookOpenText,
-        roles: everyone,
+        permission: "procedures.view",
       },
       {
         href: "/templates",
         label: "Templates",
         icon: Archive,
-        roles: everyone,
+        permission: "templates.view",
       },
-      { href: "/sandbox", label: "Sandbox", icon: FlaskConical, roles: staff },
+      {
+        href: "/sandbox",
+        label: "Sandbox",
+        icon: FlaskConical,
+        permission: "sandbox.view",
+      },
     ],
   },
   {
     label: "Administration",
     items: [
-      { href: "/users", label: "Utilisateurs", icon: Users, roles: admin },
+      {
+        href: "/users",
+        label: "Utilisateurs",
+        icon: Users,
+        permission: "users.manage",
+      },
       {
         href: "/integrations",
         label: "Connecteurs",
         icon: Webhook,
-        roles: admin,
+        permission: "integrations.manage",
       },
       {
         href: "/audit",
         label: "Journal d’activité",
         icon: History,
-        roles: admin,
+        permission: "audit.view",
       },
-      { href: "/settings", label: "Paramètres", icon: Settings, roles: admin },
+      {
+        // Open to all: everyone changes their own password there. Each card of the page
+        // asks for its own permission.
+        href: "/settings",
+        label: "Paramètres",
+        icon: Settings,
+      },
     ],
   },
 ];
 
-export const roleLabels: Record<Role, string> = {
-  admin: "Administrateur",
-  operator: "Opérateur",
-  reviewer: "Relecteur",
-  viewer: "Lecture seule",
-};
-
-export function visibleNavigation(role: Role | undefined): NavGroup[] {
-  if (!role) return [];
+export function visibleNavigation(can: Can): NavGroup[] {
   return navigation
     .map((group) => ({
       ...group,
-      items: group.items.filter((item) => item.roles.includes(role)),
+      items: group.items.filter(
+        (item) => !item.permission || can(item.permission),
+      ),
     }))
     .filter((group) => group.items.length > 0);
+}
+
+/** Permission the page at this address needs; none when the page is open to all. */
+export function pagePermission(pathname: string): Permission | undefined {
+  return navigation
+    .flatMap((group) => group.items)
+    .find((item) => isActivePath(pathname, item.href))?.permission;
 }
 
 export function isActivePath(pathname: string, href: string): boolean {

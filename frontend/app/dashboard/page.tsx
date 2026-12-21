@@ -14,7 +14,7 @@ import {
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
 
 import { apiJson } from "../api";
-import { useSession } from "@/components/app-sidebar";
+import { useCan } from "@/components/session";
 import { PageHeader } from "@/components/page-header";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -60,7 +60,8 @@ type Metrics = {
     average_latency_ms: number;
     extraction_success_rate: number;
   };
-  ai: { tokens: number };
+  /** Null for whoever does not manage the settings: the cost of the engine is theirs. */
+  ai: { tokens: number } | null;
   files: { count: number; bytes: number; quarantined: number };
   reviews: { total: number; open: number };
   mailboxes: Array<{
@@ -169,8 +170,8 @@ export default function Dashboard() {
     queryFn: () => apiJson<Metrics>("/api/v1/metrics"),
     refetchInterval: 30_000,
   });
-  const role = useSession().data?.role;
-  const openWork = workTotal(useWorkSummary(role).data);
+  const can = useCan();
+  const openWork = workTotal(useWorkSummary().data);
   const data = query.data;
   const loading = query.isLoading;
   const total = data?.total ?? 0;
@@ -199,7 +200,7 @@ export default function Dashboard() {
         description="Voyez d’un coup d’œil les dossiers reçus, ce qui attend votre équipe et ce qui est terminé."
         actions={
           <>
-            {canSeeWork(role) && (
+            {canSeeWork(can) && (
               <Button asChild>
                 <Link href="/work">
                   À traiter
@@ -209,12 +210,14 @@ export default function Dashboard() {
                 </Link>
               </Button>
             )}
-            <Button asChild variant="outline">
-              <Link href="/cases">
-                Voir les dossiers
-                <ArrowRight data-icon="inline-end" />
-              </Link>
-            </Button>
+            {can("cases.view") && (
+              <Button asChild variant="outline">
+                <Link href="/cases">
+                  Voir les dossiers
+                  <ArrowRight data-icon="inline-end" />
+                </Link>
+              </Button>
+            )}
           </>
         }
       />
@@ -411,11 +414,13 @@ export default function Dashboard() {
                 label="Exécutions en échec"
                 value={number.format(data?.pipeline.failed_executions ?? 0)}
               />
-              <Stat
-                label="Volume traité par l’IA"
-                hint="En tokens, l’unité de mesure du moteur d’IA"
-                value={number.format(data?.ai.tokens ?? 0)}
-              />
+              {data?.ai && (
+                <Stat
+                  label="Volume traité par l’IA"
+                  hint="En tokens, l’unité de mesure du moteur d’IA"
+                  value={number.format(data.ai.tokens ?? 0)}
+                />
+              )}
             </dl>
           </CardContent>
         </Card>
@@ -449,11 +454,13 @@ export default function Dashboard() {
             <CardDescription>
               Connexions et dernière synchronisation
             </CardDescription>
-            <CardAction>
-              <Button asChild variant="ghost" size="sm">
-                <Link href="/mailboxes">Gérer</Link>
-              </Button>
-            </CardAction>
+            {can("mailboxes.manage") && (
+              <CardAction>
+                <Button asChild variant="ghost" size="sm">
+                  <Link href="/mailboxes">Gérer</Link>
+                </Button>
+              </CardAction>
+            )}
           </CardHeader>
           <CardContent>
             {data && data.mailboxes.length === 0 ? (
