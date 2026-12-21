@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .. import ai_config, embeddings, models
-from ..api.dependencies import allow, error
+from ..api.dependencies import require, error
 from ..database import get_db, settings, utcnow
 from ..security import cipher
 from ..services import audit
@@ -127,7 +127,7 @@ def _current(db: Session, user: models.User) -> dict:
 
 @router.get("")
 def read_ai_settings(
-    user: models.User = Depends(allow("admin")), db: Session = Depends(get_db)
+    user: models.User = Depends(require("settings.manage")), db: Session = Depends(get_db)
 ) -> dict:
     return {
         "current": _current(db, user),
@@ -149,7 +149,7 @@ def read_ai_settings(
 
 @router.post("/models")
 def list_ai_models(
-    body: AIProbe, user: models.User = Depends(allow("admin")), db: Session = Depends(get_db)
+    body: AIProbe, user: models.User = Depends(require("settings.manage")), db: Session = Depends(get_db)
 ) -> dict:
     config = _probe(body, get_or_create_settings(db, user.organization_id))
     try:
@@ -160,7 +160,7 @@ def list_ai_models(
 
 @router.post("/test")
 def test_ai_engine(
-    body: AIProbe, user: models.User = Depends(allow("admin")), db: Session = Depends(get_db)
+    body: AIProbe, user: models.User = Depends(require("settings.manage")), db: Session = Depends(get_db)
 ) -> dict:
     config = _probe(body, get_or_create_settings(db, user.organization_id))
     if not config.model:
@@ -173,7 +173,7 @@ def test_ai_engine(
 
 @router.put("")
 def save_ai_settings(
-    body: AIChoice, user: models.User = Depends(allow("admin")), db: Session = Depends(get_db)
+    body: AIChoice, user: models.User = Depends(require("settings.manage")), db: Session = Depends(get_db)
 ) -> dict:
     row = get_or_create_settings(db, user.organization_id)
     before = {"provider": row.ai_provider, "model": row.ai_model}
@@ -214,7 +214,7 @@ def save_ai_settings(
 
 @router.post("/local-models")
 def download_local_model(
-    body: LocalModel, user: models.User = Depends(allow("admin")), db: Session = Depends(get_db)
+    body: LocalModel, user: models.User = Depends(require("settings.manage")), db: Session = Depends(get_db)
 ) -> dict:
     if not MODEL_NAME.match(body.model.strip()):
         error("ai_model_invalid", "Nom de modèle invalide", 422)

@@ -10,6 +10,7 @@ import { z } from "zod";
 
 import { apiJson, apiList } from "../api";
 import { PageHeader } from "@/components/page-header";
+import { useCan } from "@/components/session";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -55,6 +56,7 @@ type FormValues = z.infer<typeof schema>;
 export default function CaseTypesPage() {
   const router = useRouter();
   const queryClient = useQueryClient();
+  const manage = useCan()("case_types.manage");
   const form = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: { name: "", description: "" },
@@ -81,66 +83,76 @@ export default function CaseTypesPage() {
       <PageHeader
         eyebrow="Configuration métier"
         title="Types de dossier"
-        description="Définissez les données attendues, les règles de contrôle et les versions utilisées par vos dossiers."
+        description={
+          manage
+            ? "Définissez les données attendues, les règles de contrôle et les versions utilisées par vos dossiers."
+            : "Les données attendues et les règles de contrôle utilisées par vos dossiers."
+        }
         actions={
-          <Dialog>
-            <DialogTrigger asChild>
-              <Button>
-                <Plus className="size-4" />
-                Créer un type
-              </Button>
-            </DialogTrigger>
-            <DialogContent>
-              <form
-                onSubmit={form.handleSubmit((values) => create.mutate(values))}
-                className="space-y-5"
-              >
-                <DialogHeader>
-                  <DialogTitle>Nouveau type de dossier</DialogTitle>
-                  <DialogDescription>
-                    Il sera créé en brouillon. Vous pourrez ajouter ses champs
-                    et le tester avant publication.
-                  </DialogDescription>
-                </DialogHeader>
-                {create.error && (
-                  <Alert variant="destructive">
-                    <AlertDescription>{create.error.message}</AlertDescription>
-                  </Alert>
-                )}
-                <div className="space-y-2">
-                  <Label htmlFor="name">Nom</Label>
-                  <Input
-                    id="name"
-                    placeholder="Ex. Onboarding fournisseur"
-                    {...form.register("name")}
-                  />
-                  {form.formState.errors.name && (
-                    <p className="text-sm text-destructive">
-                      {form.formState.errors.name.message}
-                    </p>
+          manage && (
+            <Dialog>
+              <DialogTrigger asChild>
+                <Button>
+                  <Plus className="size-4" />
+                  Créer un type
+                </Button>
+              </DialogTrigger>
+              <DialogContent>
+                <form
+                  onSubmit={form.handleSubmit((values) =>
+                    create.mutate(values),
                   )}
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="description">Description</Label>
-                  <Textarea
-                    id="description"
-                    placeholder="Décrivez le dossier et les informations que la plateforme doit collecter."
-                    {...form.register("description")}
-                  />
-                  {form.formState.errors.description && (
-                    <p className="text-sm text-destructive">
-                      {form.formState.errors.description.message}
-                    </p>
+                  className="space-y-5"
+                >
+                  <DialogHeader>
+                    <DialogTitle>Nouveau type de dossier</DialogTitle>
+                    <DialogDescription>
+                      Il sera créé en brouillon. Vous pourrez ajouter ses champs
+                      et le tester avant publication.
+                    </DialogDescription>
+                  </DialogHeader>
+                  {create.error && (
+                    <Alert variant="destructive">
+                      <AlertDescription>
+                        {create.error.message}
+                      </AlertDescription>
+                    </Alert>
                   )}
-                </div>
-                <DialogFooter>
-                  <Button type="submit" disabled={create.isPending}>
-                    {create.isPending ? "Création…" : "Créer et configurer"}
-                  </Button>
-                </DialogFooter>
-              </form>
-            </DialogContent>
-          </Dialog>
+                  <div className="space-y-2">
+                    <Label htmlFor="name">Nom</Label>
+                    <Input
+                      id="name"
+                      placeholder="Ex. Onboarding fournisseur"
+                      {...form.register("name")}
+                    />
+                    {form.formState.errors.name && (
+                      <p className="text-sm text-destructive">
+                        {form.formState.errors.name.message}
+                      </p>
+                    )}
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="description">Description</Label>
+                    <Textarea
+                      id="description"
+                      placeholder="Décrivez le dossier et les informations que la plateforme doit collecter."
+                      {...form.register("description")}
+                    />
+                    {form.formState.errors.description && (
+                      <p className="text-sm text-destructive">
+                        {form.formState.errors.description.message}
+                      </p>
+                    )}
+                  </div>
+                  <DialogFooter>
+                    <Button type="submit" disabled={create.isPending}>
+                      {create.isPending ? "Création…" : "Créer et configurer"}
+                    </Button>
+                  </DialogFooter>
+                </form>
+              </DialogContent>
+            </Dialog>
+          )
         }
       />
 
@@ -189,7 +201,7 @@ export default function CaseTypesPage() {
                   className="w-full justify-between"
                 >
                   <Link href={`/case-types/${item.id}`}>
-                    Ouvrir la configuration
+                    {manage ? "Ouvrir la configuration" : "Consulter"}
                     <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
                   </Link>
                 </Button>
@@ -206,8 +218,9 @@ export default function CaseTypesPage() {
             <div>
               <h2 className="font-semibold">Aucun type de dossier</h2>
               <p className="mt-1 text-sm text-muted-foreground">
-                Créez votre premier processus pour définir les informations
-                attendues.
+                {manage
+                  ? "Créez votre premier processus pour définir les informations attendues."
+                  : "Aucun type de dossier n’a encore été défini."}
               </p>
             </div>
           </CardContent>

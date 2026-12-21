@@ -1,4 +1,4 @@
-import type { Role } from "@/lib/navigation";
+import type { Can } from "@/lib/permissions";
 
 /** The two queues of the « À traiter » screen. */
 export type WorkTab = "decisions" | "problems";
@@ -16,11 +16,9 @@ export const workTabLabels: Record<WorkTab, string> = {
 
 export const workSummaryKey = ["work-summary"] as const;
 
-/** Roles allowed on the « À traiter » screen and on `GET /api/v1/work/summary`. */
-export const workRoles: Role[] = ["admin", "operator", "reviewer"];
-
-export function canSeeWork(role: Role | undefined): boolean {
-  return role !== undefined && workRoles.includes(role);
+/** Opens the « À traiter » screen, its counter, and the lists behind it. */
+export function canSeeWork(can: Can): boolean {
+  return can("work.view");
 }
 
 export function parseWorkTab(value: string | null | undefined): WorkTab | null {
@@ -77,7 +75,7 @@ export type DecisionRights = {
 
 /**
  * What the current user may do on a decision. The server says it (`can_decide`,
- * `can_claim`); nothing is guessed from the role, so an operator never gets « Décider ».
+ * `can_claim`); nothing is guessed here, so an operator never gets « Décider ».
  */
 export function decisionActions(item: DecisionRights): {
   decide: boolean;
@@ -94,50 +92,56 @@ export function decisionActions(item: DecisionRights): {
     claim,
     hint: item.assigned_name
       ? `La décision revient à ${item.assigned_name}.`
-      : "La décision revient à un relecteur ou à un administrateur.",
+      : "La décision revient à une personne autorisée à décider.",
   };
 }
 
-/** `POST /api/v1/reviews/{id}/assign` is open to administrators and operators only. */
-export function canAssignDecisions(role: Role | undefined): boolean {
-  return role === "admin" || role === "operator";
+/** `POST /api/v1/reviews/{id}/assign`: handing a decision to someone. */
+export function canAssignDecisions(can: Can): boolean {
+  return can("decisions.assign");
 }
 
 /**
- * Page where an administrator repairs the cause of a problem that has no case.
- * Nobody else gets a link: these pages are closed to them.
+ * Page where the cause of a problem that has no case gets repaired. The link is only
+ * given to someone the page is open to.
  */
 export function problemRepairLink(
   problemType: string,
-  role: Role | undefined,
+  can: Can,
 ): { href: string; label: string } | null {
-  if (role !== "admin") return null;
-  if (problemType === "sync_error")
+  if (problemType === "sync_error" && can("mailboxes.manage"))
     return { href: "/mailboxes", label: "Ouvrir les boîtes e-mail" };
-  if (problemType === "credential_expiring")
+  if (problemType === "credential_expiring" && can("settings.manage"))
     return { href: "/settings", label: "Ouvrir les paramètres" };
   return null;
 }
 
-/** Deciding on a case belongs to reviewers and administrators; an operator prepares it. */
-export function canDecideCases(role: Role | undefined): boolean {
-  return role === "admin" || role === "reviewer";
+/** Taking a decision in charge, approving, rejecting, giving it back. */
+export function canDecideCases(can: Can): boolean {
+  return can("decisions.decide");
 }
 
-/** `PATCH /api/v1/reviews/{id}/priority` is open to administrators and operators. */
+/** `PATCH /api/v1/reviews/{id}/priority` goes with assigning. */
 export const canPrioritiseDecisions = canAssignDecisions;
+
+/** Acting on a decision someone else holds. */
+export function canOverrideDecisions(can: Can): boolean {
+  return can("decisions.override") && can("decisions.decide");
+}
+
+/** Every action on a problem: take it, comment, assign, prioritise, mark as fixed. */
+export function canHandleIncidents(can: Can): boolean {
+  return can("incidents.handle");
+}
 
 /**
  * « Rendre »: give a decision back without deciding. Offered to the person who took it in
- * charge (the server says so through `can_decide`), and to an administrator to free a
- * decision someone else is holding.
+ * charge (the server says so through `can_decide`), and to whoever may free a decision
+ * someone else is holding.
  */
-export function canReleaseDecision(
-  item: DecisionRights,
-  role: Role | undefined,
-): boolean {
-  if (item.status !== "in_progress" || !canDecideCases(role)) return false;
-  return item.can_decide === true || role === "admin";
+export function canReleaseDecision(item: DecisionRights, can: Can): boolean {
+  if (item.status !== "in_progress" || !canDecideCases(can)) return false;
+  return item.can_decide === true || canOverrideDecisions(can);
 }
 
 const problemEvents: Record<string, string> = {

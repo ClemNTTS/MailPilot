@@ -3,7 +3,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .. import ai_config, models, schemas
-from ..api.dependencies import allow, current_user, error, paginated, tenant_item
+from ..api.dependencies import require, error, paginated, tenant_item
 from ..database import get_db
 from ..services import audit
 from .service import RealSandboxProviderUnavailable, simulate
@@ -15,7 +15,7 @@ router = APIRouter(prefix="/api/v1/sandbox", tags=["sandbox"])
 def list_runs(
     page: int = 1,
     page_size: int = 25,
-    user: models.User = Depends(current_user),
+    user: models.User = Depends(require("sandbox.view")),
     db: Session = Depends(get_db),
 ) -> dict:
     items = db.scalars(
@@ -29,7 +29,7 @@ def list_runs(
 @router.post("/runs", response_model=schemas.SandboxRunOut)
 def create_run(
     body: schemas.SandboxRunIn,
-    user: models.User = Depends(allow("admin", "operator", "reviewer")),
+    user: models.User = Depends(require("sandbox.run")),
     db: Session = Depends(get_db),
 ) -> models.SandboxRun:
     case_type = tenant_item(db, models.CaseType, body.case_type_id, user)
@@ -96,7 +96,7 @@ def create_run(
 @router.get("/runs/{run_id}", response_model=schemas.SandboxRunOut)
 def get_run(
     run_id: str,
-    user: models.User = Depends(current_user),
+    user: models.User = Depends(require("sandbox.view")),
     db: Session = Depends(get_db),
 ) -> models.SandboxRun:
     return tenant_item(db, models.SandboxRun, run_id, user)
@@ -105,7 +105,7 @@ def get_run(
 @router.delete("/runs/{run_id}", status_code=204)
 def delete_run(
     run_id: str,
-    user: models.User = Depends(allow("admin", "operator")),
+    user: models.User = Depends(require("sandbox.run")),
     db: Session = Depends(get_db),
 ) -> Response:
     item = tenant_item(db, models.SandboxRun, run_id, user)
@@ -130,7 +130,7 @@ def delete_run(
 def compare_runs(
     left_id: str,
     right_id: str,
-    user: models.User = Depends(current_user),
+    user: models.User = Depends(require("sandbox.view")),
     db: Session = Depends(get_db),
 ) -> dict:
     left = tenant_item(db, models.SandboxRun, left_id, user)

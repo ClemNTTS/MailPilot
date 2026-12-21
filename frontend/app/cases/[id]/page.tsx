@@ -26,7 +26,7 @@ import {
 import { toast } from "sonner";
 
 import { apiJson, apiList } from "../../api";
-import { useSession } from "@/components/app-sidebar";
+import { useCan } from "@/components/session";
 import { FieldList } from "@/components/case/field-list";
 import { SourceViewer } from "@/components/case/source-viewer";
 import type {
@@ -206,8 +206,13 @@ export default function CaseDetailPage({
   const [portalFields, setPortalFields] = useState<string[]>([]);
   const [portalDocuments, setPortalDocuments] = useState("RIB");
   const [createdPortalUrl, setCreatedPortalUrl] = useState("");
-  const role = useSession().data?.role;
-  const staff = canSeeWork(role);
+  const can = useCan();
+  const staff = canSeeWork(can);
+  const mayDecide = canDecideCases(can);
+  const mayContact = can("cases.contact");
+  const mayReprocess = can("cases.reprocess");
+  const mayDownload = can("cases.download");
+  const mayGenerate = can("documents.generate");
   const detail = useQuery({
     queryKey: ["case-detail", id],
     queryFn: () => apiJson<Detail>(`/api/v1/cases/${id}`),
@@ -238,6 +243,7 @@ export default function CaseDetailPage({
   const portalLinks = useQuery({
     queryKey: ["portal-links", id],
     queryFn: () => apiJson<PortalLink[]>(`/api/v1/cases/${id}/portal-links`),
+    enabled: mayContact,
   });
   const refresh = async () =>
     queryClient.invalidateQueries({ queryKey: ["case-detail", id] });
@@ -359,7 +365,7 @@ export default function CaseDetailPage({
     emails: data.emails,
     missing: missing.length,
     openReview: openReviews.length > 0,
-    canDecide: canDecideCases(role),
+    canDecide: mayDecide,
   });
   const received = data.emails.filter((item) => item.direction === "inbound");
   const failedChecks = data.validations.filter(
@@ -404,35 +410,41 @@ export default function CaseDetailPage({
         description={`${data.case.external_reference} · ${data.case.sender_name ? `${data.case.sender_name} · ` : ""}${data.case.sender_email}`}
         actions={
           <>
-            <Button
-              variant="outline"
-              disabled={busy}
-              onClick={() => retry.mutate(undefined)}
-            >
-              <RefreshCw data-icon="inline-start" />
-              Relancer l’analyse
-            </Button>
-            <Button
-              variant="outline"
-              onClick={() => {
-                setPortalRecipient(data.case.sender_email);
-                setPortalFields(missing.map((item) => item.key));
-                setCreatedPortalUrl("");
-                setPortalOpen(true);
-              }}
-            >
-              <Link2 data-icon="inline-start" />
-              Créer un lien sécurisé
-            </Button>
-            <Button
-              disabled={busy || !missing.length}
-              onClick={() =>
-                requestInfo.mutate(missing.map((item) => item.label))
-              }
-            >
-              <Send data-icon="inline-start" />
-              Demander un complément
-            </Button>
+            {mayReprocess && (
+              <Button
+                variant="outline"
+                disabled={busy}
+                onClick={() => retry.mutate(undefined)}
+              >
+                <RefreshCw data-icon="inline-start" />
+                Relancer l’analyse
+              </Button>
+            )}
+            {mayContact && (
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setPortalRecipient(data.case.sender_email);
+                  setPortalFields(missing.map((item) => item.key));
+                  setCreatedPortalUrl("");
+                  setPortalOpen(true);
+                }}
+              >
+                <Link2 data-icon="inline-start" />
+                Créer un lien sécurisé
+              </Button>
+            )}
+            {mayContact && (
+              <Button
+                disabled={busy || !missing.length}
+                onClick={() =>
+                  requestInfo.mutate(missing.map((item) => item.label))
+                }
+              >
+                <Send data-icon="inline-start" />
+                Demander un complément
+              </Button>
+            )}
           </>
         }
       />
@@ -455,7 +467,7 @@ export default function CaseDetailPage({
                 </li>
               ))}
             </ul>
-            {canDecideCases(role) ? (
+            {mayDecide && staff ? (
               <Button asChild variant="outline" size="sm" className="mt-2">
                 <Link
                   href={workHref("decisions", {
@@ -467,7 +479,7 @@ export default function CaseDetailPage({
               </Button>
             ) : (
               <p className="mt-2 text-muted-foreground">
-                En attente de la décision d’un relecteur.
+                En attente de la décision d’une personne autorisée.
               </p>
             )}
           </AlertDescription>
@@ -604,6 +616,7 @@ export default function CaseDetailPage({
             <SourceViewer
               emails={data.emails}
               attachments={data.attachments}
+              canDownload={mayDownload}
               sourceId={sourceId}
               onSourceChange={setChosenSource}
               field={selectedField}
@@ -612,7 +625,7 @@ export default function CaseDetailPage({
               values={data.values}
               selectedKey={selectedKey}
               onSelect={selectField}
-              onEdit={editField}
+              onEdit={can("cases.edit") ? editField : undefined}
             />
           </div>
         </TabsContent>
@@ -775,7 +788,7 @@ export default function CaseDetailPage({
                         </p>
                       )}
                     </div>
-                    {item.status !== "quarantined" && (
+                    {mayDownload && item.status !== "quarantined" && (
                       <Button asChild variant="outline" size="sm">
                         <a href={item.download_url}>
                           <Download data-icon="inline-start" />
@@ -795,7 +808,11 @@ export default function CaseDetailPage({
         <TabsContent value="documents">
           <Section
             title="Documents générés"
-            description="Choisissez un template publié puis suivez la génération asynchrone."
+            description={
+              mayGenerate
+                ? "Choisissez un template publié puis suivez la génération asynchrone."
+                : "Les documents produits pour ce dossier."
+            }
             action={
               <Button
                 variant="outline"
@@ -807,22 +824,24 @@ export default function CaseDetailPage({
               </Button>
             }
           >
-            <NativeSelect
-              aria-label="Générer depuis un template"
-              className="mb-2 sm:max-w-sm"
-              defaultValue=""
-              disabled={busy}
-              onChange={(event) =>
-                event.target.value && generate.mutate(event.target.value)
-              }
-            >
-              <option value="">Générer depuis un template…</option>
-              {data.templates.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name} ({item.file_type.toUpperCase()})
-                </option>
-              ))}
-            </NativeSelect>
+            {mayGenerate && (
+              <NativeSelect
+                aria-label="Générer depuis un template"
+                className="mb-2 sm:max-w-sm"
+                defaultValue=""
+                disabled={busy}
+                onChange={(event) =>
+                  event.target.value && generate.mutate(event.target.value)
+                }
+              >
+                <option value="">Générer depuis un template…</option>
+                {data.templates.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.name} ({item.file_type.toUpperCase()})
+                  </option>
+                ))}
+              </NativeSelect>
+            )}
             {data.documents.length ? (
               data.documents.map((item) => {
                 const state = runStatusLabel(item.status);
@@ -846,7 +865,7 @@ export default function CaseDetailPage({
                           : ""}
                       </p>
                     </div>
-                    {item.status === "completed" && (
+                    {mayDownload && item.status === "completed" && (
                       <Button asChild variant="outline" size="sm">
                         <a href={item.download_url}>
                           <Download data-icon="inline-start" />
@@ -866,30 +885,36 @@ export default function CaseDetailPage({
         <TabsContent value="pipeline">
           <Section
             title="Exécutions du pipeline"
-            description="Chaque étape est persistée et relançable sans dupliquer les données ou les e-mails."
+            description={
+              mayReprocess
+                ? "Chaque étape est persistée et relançable sans dupliquer les données ou les e-mails."
+                : "Les étapes par lesquelles ce dossier est passé."
+            }
           >
-            <div className="mb-2 flex flex-wrap gap-2">
-              <NativeSelect
-                aria-label="Étape à relancer"
-                className="sm:max-w-xs"
-                value={step}
-                onChange={(event) => setStep(event.target.value)}
-              >
-                {stepKeys.map((item) => (
-                  <option key={item} value={item}>
-                    {stepLabel(item)}
-                  </option>
-                ))}
-              </NativeSelect>
-              <Button
-                variant="outline"
-                disabled={busy}
-                onClick={() => retry.mutate(step)}
-              >
-                <Play data-icon="inline-start" />
-                Relancer l’étape
-              </Button>
-            </div>
+            {mayReprocess && (
+              <div className="mb-2 flex flex-wrap gap-2">
+                <NativeSelect
+                  aria-label="Étape à relancer"
+                  className="sm:max-w-xs"
+                  value={step}
+                  onChange={(event) => setStep(event.target.value)}
+                >
+                  {stepKeys.map((item) => (
+                    <option key={item} value={item}>
+                      {stepLabel(item)}
+                    </option>
+                  ))}
+                </NativeSelect>
+                <Button
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => retry.mutate(step)}
+                >
+                  <Play data-icon="inline-start" />
+                  Relancer l’étape
+                </Button>
+              </div>
+            )}
             {data.pipeline.length ? (
               data.pipeline.map((run) => {
                 const state = runStatusLabel(run.status);
@@ -927,15 +952,19 @@ export default function CaseDetailPage({
                                 : ""}
                             </p>
                           </div>
-                          <Button
-                            variant="ghost"
-                            size="icon-sm"
-                            aria-label={`Relancer l’étape ${stepLabel(pipelineStep.name)}`}
-                            disabled={busy || pipelineStep.status === "running"}
-                            onClick={() => retry.mutate(pipelineStep.name)}
-                          >
-                            <RefreshCw />
-                          </Button>
+                          {mayReprocess && (
+                            <Button
+                              variant="ghost"
+                              size="icon-sm"
+                              aria-label={`Relancer l’étape ${stepLabel(pipelineStep.name)}`}
+                              disabled={
+                                busy || pipelineStep.status === "running"
+                              }
+                              onClick={() => retry.mutate(pipelineStep.name)}
+                            >
+                              <RefreshCw />
+                            </Button>
+                          )}
                         </li>
                       ))}
                     </ol>

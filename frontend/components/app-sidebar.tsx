@@ -39,14 +39,11 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useWorkSummary } from "@/components/work/use-work";
 import { cn } from "@/lib/utils";
 import { workTotal } from "@/lib/work";
-import {
-  isActivePath,
-  roleLabels,
-  visibleNavigation,
-  type Role,
-} from "@/lib/navigation";
+import { isActivePath, visibleNavigation } from "@/lib/navigation";
+import { useCan, useSession } from "@/components/session";
 
-export type SessionUser = { full_name: string; email: string; role: Role };
+export { useCan, useSession, type SessionUser } from "@/components/session";
+
 type Organization = { name: string };
 
 function initials(name: string): string {
@@ -58,13 +55,6 @@ function initials(name: string): string {
     .join("");
 }
 
-export function useSession() {
-  return useQuery({
-    queryKey: ["session"],
-    queryFn: () => apiJson<SessionUser>("/api/v1/auth/me"),
-  });
-}
-
 export function AppSidebar() {
   const pathname = usePathname();
   const { isMobile, setOpenMobile } = useSidebar();
@@ -74,9 +64,10 @@ export function AppSidebar() {
     queryKey: ["organization"],
     queryFn: () => apiJson<Organization>("/api/v1/organization"),
   });
-  // Decisions and problems waiting for this user, whatever the role.
-  const openWork = workTotal(useWorkSummary(user.data?.role).data);
-  const groups = visibleNavigation(user.data?.role);
+  const can = useCan();
+  // Decisions and problems waiting for this user.
+  const openWork = workTotal(useWorkSummary().data);
+  const groups = visibleNavigation(can);
 
   async function logout() {
     try {
@@ -178,7 +169,7 @@ export function AppSidebar() {
                         {user.data.full_name}
                       </span>
                       <span className="truncate text-xs text-muted-foreground">
-                        {roleLabels[user.data.role]}
+                        {user.data.role_name || "Compte"}
                       </span>
                     </div>
                     <ChevronsUpDown className="ml-auto" />

@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .. import models, schemas
-from ..api.dependencies import allow, error, tenant_item
+from ..api.dependencies import require, error, tenant_item
 from ..database import get_db, settings, utcnow
 from ..services import audit
 from .credentials import credentials_for
@@ -35,7 +35,7 @@ def _connection(db: Session, mailbox: models.Mailbox) -> models.OAuthConnection 
 @router.get("/status/{mailbox_id}", response_model=schemas.OAuthStatus)
 def status(
     mailbox_id: str,
-    user: models.User = Depends(allow("admin")),
+    user: models.User = Depends(require("mailboxes.manage")),
     db: Session = Depends(get_db),
 ) -> dict:
     mailbox = tenant_item(db, models.Mailbox, mailbox_id, user)
@@ -58,7 +58,7 @@ def status(
 def authorize(
     provider_id: str,
     mailbox_id: str,
-    user: models.User = Depends(allow("admin")),
+    user: models.User = Depends(require("mailboxes.manage")),
     db: Session = Depends(get_db),
 ) -> dict:
     mailbox = tenant_item(db, models.Mailbox, mailbox_id, user)
@@ -108,7 +108,7 @@ def callback(
 def simulate(
     provider_id: str,
     mailbox_id: str,
-    user: models.User = Depends(allow("admin")),
+    user: models.User = Depends(require("mailboxes.manage")),
     db: Session = Depends(get_db),
 ) -> dict:
     if not simulation_allowed():
@@ -133,7 +133,7 @@ def simulate(
 @router.post("/{mailbox_id}/diagnose", response_model=schemas.OAuthDiagnostic)
 def diagnose(
     mailbox_id: str,
-    user: models.User = Depends(allow("admin")),
+    user: models.User = Depends(require("mailboxes.manage")),
     db: Session = Depends(get_db),
 ) -> dict:
     mailbox = tenant_item(db, models.Mailbox, mailbox_id, user)
@@ -169,7 +169,7 @@ def diagnose(
 @router.post("/{mailbox_id}/refresh", response_model=schemas.OAuthStatus)
 def refresh(
     mailbox_id: str,
-    user: models.User = Depends(allow("admin")),
+    user: models.User = Depends(require("mailboxes.manage")),
     db: Session = Depends(get_db),
 ) -> dict:
     mailbox = tenant_item(db, models.Mailbox, mailbox_id, user)
@@ -183,7 +183,7 @@ def refresh(
 @router.delete("/{mailbox_id}", status_code=204)
 def disconnect(
     mailbox_id: str,
-    user: models.User = Depends(allow("admin")),
+    user: models.User = Depends(require("mailboxes.manage")),
     db: Session = Depends(get_db),
 ) -> None:
     mailbox = tenant_item(db, models.Mailbox, mailbox_id, user)

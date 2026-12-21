@@ -3,7 +3,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .. import models, schemas
-from ..api.dependencies import allow, error, tenant_item
+from ..api.dependencies import require, error, tenant_item
 from ..database import get_db
 from ..mail import ingest_raw_message
 from ..services import audit, create_reference, find_case_for_email, validate_case
@@ -15,7 +15,7 @@ router = APIRouter(prefix="/api/v1/emails", tags=["emails"])
 @router.post("/ingest")
 def ingest_email(
     body: schemas.EmailIn,
-    user: models.User = Depends(allow("admin", "operator")),
+    user: models.User = Depends(require("emails.import")),
     db: Session = Depends(get_db),
 ):
     mailbox = tenant_item(db, models.Mailbox, body.mailbox_id, user)
@@ -95,7 +95,7 @@ async def import_email_file(
     request: Request,
     mailbox_id: str = Form(...),
     file: UploadFile = File(...),
-    user: models.User = Depends(allow("admin", "operator")),
+    user: models.User = Depends(require("emails.import")),
     db: Session = Depends(get_db),
 ):
     """Import an RFC 822 file through the production ingestion path."""

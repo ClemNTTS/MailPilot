@@ -14,7 +14,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .. import models
-from ..api.dependencies import allow, error, tenant_item
+from ..api.dependencies import error, require, tenant_item
+from ..permissions import API_READ, permissions_of, role_permissions
 from ..database import get_db, utcnow
 from ..services import audit
 
@@ -22,7 +23,7 @@ router = APIRouter(prefix="/api/v1/api-keys", tags=["api-keys"])
 
 KEY_PREFIX = "mp_"
 # What a key may do, expressed with the application's own roles.
-SCOPES = {"read": "viewer", "write": "operator"}
+SCOPES = {"read": API_READ, "write": "operator"}
 
 
 class ApiKeyIn(BaseModel):
@@ -53,7 +54,7 @@ def is_active(item: models.ApiKey, now: datetime) -> bool:
     return item.revoked_at is None and (item.expires_at is None or item.expires_at > now)
 
 
-def human_admin(user: models.User = Depends(allow("admin"))) -> models.User:
+def human_admin(user: models.User = Depends(require("api_keys.manage"))) -> models.User:
     # A key must not be able to mint or revoke keys.
     if user.is_service:
         error("unauthorized_action", "Action réservée à un administrateur connecté", 403)
@@ -74,6 +75,15 @@ def list_keys(user: models.User = Depends(human_admin), db: Session = Depends(ge
 def create_key(
     body: ApiKeyIn, user: models.User = Depends(human_admin), db: Session = Depends(get_db)
 ) -> dict:
+    # A key acts with a role: minting one must not be a way to rights its maker lacks.
+    beyond = role_permissions(db, user.organization_id, SCOPES[body.scope]) - permissions_of(user)
+    if beyond:
+        error(
+            "permission_beyond_own",
+            "Cette clé aurait plus de droits que vous : choisissez la lecture seule, "
+            "ou demandez à un administrateur",
+            403,
+        )
     secret = KEY_PREFIX + secrets.token_urlsafe(32)
     service_user = models.User(
         organization_id=user.organization_id,

@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from .. import models, schemas
-from ..api.dependencies import allow, current_user, error
+from ..api.dependencies import require, current_user, error
 from ..database import get_db
 from ..services import audit
 
@@ -20,7 +20,7 @@ def organization(
 @router.patch("", response_model=schemas.OrganizationOut)
 def update_organization(
     body: schemas.OrganizationUpdate,
-    user: models.User = Depends(allow("admin")),
+    user: models.User = Depends(require("settings.manage")),
     db: Session = Depends(get_db),
 ) -> models.Organization:
     organization = db.get(models.Organization, user.organization_id)

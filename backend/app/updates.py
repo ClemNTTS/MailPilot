@@ -21,8 +21,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import models
-from .api.dependencies import allow, error
+from .api.dependencies import require, error
 from .database import get_db, settings, utcnow
+from .permissions import roles_granting
 from .services import audit
 
 router = APIRouter(prefix="/api/v1/system", tags=["system"])
@@ -157,7 +158,7 @@ def notify_administrators(
             db.scalars(
                 select(models.User.email).where(
                     models.User.organization_id == organization.id,
-                    models.User.role == "admin",
+                    models.User.role.in_(roles_granting(db, organization.id, "system.update")),
                     models.User.is_active.is_(True),
                     models.User.is_service.is_(False),
                 )
@@ -227,7 +228,7 @@ def _self_update() -> dict[str, Any]:
 
 
 @router.get("/version")
-def version(user: models.User = Depends(allow("admin"))) -> dict[str, Any]:
+def version(user: models.User = Depends(require("system.update"))) -> dict[str, Any]:
     if not settings.update_check_enabled or settings.extraction_provider == "deterministic":
         result = status(None, current_version(), enabled=False)
     else:
@@ -237,7 +238,7 @@ def version(user: models.User = Depends(allow("admin"))) -> dict[str, Any]:
 
 @router.post("/update", status_code=202)
 def request_update(
-    user: models.User = Depends(allow("admin")), db: Session = Depends(get_db)
+    user: models.User = Depends(require("system.update")), db: Session = Depends(get_db)
 ) -> dict[str, Any]:
     if user.is_service:
         error("unauthorized_action", "Action réservée à un administrateur connecté", 403)

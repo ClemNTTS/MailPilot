@@ -5,6 +5,7 @@ import { History } from "lucide-react";
 
 import { apiList } from "../api";
 import { PageHeader } from "@/components/page-header";
+import { useCan } from "@/components/session";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -55,6 +56,7 @@ const subjects: Record<string, string> = {
 };
 
 export default function AuditPage() {
+  const can = useCan();
   const events = useQuery({
     queryKey: ["audit"],
     queryFn: () => apiList<AuditEvent>("/api/v1/audit"),
@@ -64,6 +66,8 @@ export default function AuditPage() {
   const members = useQuery({
     queryKey: ["users", "names"],
     queryFn: () => apiList<Member>("/api/v1/users?page_size=100"),
+    // The directory belongs to who manages the accounts; others read « Un utilisateur ».
+    enabled: can("users.manage"),
   });
   const names = new Map(
     (members.data ?? []).map((member) => [member.id, member.full_name]),

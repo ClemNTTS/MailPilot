@@ -5,7 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .. import models, schemas
-from ..api.dependencies import allow, error, tenant_item
+from ..api.dependencies import require, error, tenant_item
 from ..database import get_db, settings, utcnow
 from ..services import audit
 from .service import (
@@ -41,7 +41,7 @@ def link_out(link: models.PublicPortalLink) -> dict:
 )
 def list_links(
     case_id: str,
-    user: models.User = Depends(allow("admin", "operator", "reviewer")),
+    user: models.User = Depends(require("cases.contact")),
     db: Session = Depends(get_db),
 ) -> list[dict]:
     case = tenant_item(db, models.Case, case_id, user)
@@ -65,7 +65,7 @@ def list_links(
 def create(
     case_id: str,
     body: schemas.PublicPortalLinkIn,
-    user: models.User = Depends(allow("admin", "operator", "reviewer")),
+    user: models.User = Depends(require("cases.contact")),
     db: Session = Depends(get_db),
 ) -> dict:
     case = tenant_item(db, models.Case, case_id, user)
@@ -95,7 +95,7 @@ def create(
 @router.delete("/api/v1/portal-links/{link_id}", status_code=204)
 def revoke_link(
     link_id: str,
-    user: models.User = Depends(allow("admin", "operator", "reviewer")),
+    user: models.User = Depends(require("cases.contact")),
     db: Session = Depends(get_db),
 ) -> None:
     link = tenant_item(db, models.PublicPortalLink, link_id, user)

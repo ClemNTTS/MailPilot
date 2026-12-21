@@ -3,7 +3,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .. import models, schemas
-from ..api.dependencies import allow, current_user, error, paginated
+from ..api.dependencies import require, error, paginated
 from ..database import get_db
 from ..services import audit
 from .installer import install_preset
@@ -48,7 +48,7 @@ def _annotated(db: Session, organization_id: str) -> list[dict]:
 def list_catalog(
     page: int = 1,
     page_size: int = 25,
-    user: models.User = Depends(current_user),
+    user: models.User = Depends(require("case_types.view")),
     db: Session = Depends(get_db),
 ) -> dict:
     return paginated(_annotated(db, user.organization_id), page, page_size)
@@ -57,7 +57,7 @@ def list_catalog(
 @router.get("/{preset_key}", response_model=schemas.CatalogPresetOut)
 def get_preset(
     preset_key: str,
-    user: models.User = Depends(current_user),
+    user: models.User = Depends(require("case_types.view")),
     db: Session = Depends(get_db),
 ) -> dict:
     item = next(
@@ -72,7 +72,7 @@ def get_preset(
 @router.post("/{preset_key}/install", response_model=schemas.CaseTypeOut)
 def install(
     preset_key: str,
-    user: models.User = Depends(allow("admin")),
+    user: models.User = Depends(require("case_types.manage")),
     db: Session = Depends(get_db),
 ) -> models.CaseType:
     preset = catalog_item(preset_key)
@@ -100,7 +100,7 @@ def install(
 @router.post("/{preset_key}/update", response_model=schemas.CaseTypeOut)
 def controlled_update(
     preset_key: str,
-    user: models.User = Depends(allow("admin")),
+    user: models.User = Depends(require("case_types.manage")),
     db: Session = Depends(get_db),
 ) -> models.CaseType:
     preset = catalog_item(preset_key)

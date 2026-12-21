@@ -90,12 +90,19 @@ def current_user(
     return user
 
 
-def allow(*roles: str) -> Callable[..., models.User]:
+def require(permission: str) -> Callable[..., models.User]:
+    """Let in the accounts whose role carries the permission."""
+    from ..permissions import PERMISSIONS, can
+
+    if permission not in PERMISSIONS:
+        raise ValueError(f"Unknown permission: {permission}")
+
     def dependency(user: models.User = Depends(current_user)) -> models.User:
-        if user.role not in roles:
+        if not can(user, permission):
             error("unauthorized_action", "Permission insuffisante", 403)
         return user
 
+    dependency.permission = permission  # type: ignore[attr-defined]
     return dependency
 
 

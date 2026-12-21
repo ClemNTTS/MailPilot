@@ -40,6 +40,7 @@ import {
 } from "@/components/case-types/validation-rules";
 import { validationLabel } from "@/lib/case-labels";
 import { PageHeader } from "@/components/page-header";
+import { useCan } from "@/components/session";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -188,6 +189,8 @@ export default function CaseTypeDetailPage({
 }) {
   const { id } = use(params);
   const queryClient = useQueryClient();
+  // Without this right the page only shows the configuration: nothing can be changed.
+  const manage = useCan()("case_types.manage");
   const [fieldDialog, setFieldDialog] = useState(false);
   const [deleteDialog, setDeleteDialog] = useState(false);
   const [editingId, setEditingId] = useState<string>();
@@ -368,7 +371,8 @@ export default function CaseTypeDetailPage({
   });
 
   const current = caseType.data;
-  const editable = current?.status === "draft";
+  const draftVersion = current?.status === "draft";
+  const editable = manage && draftVersion;
 
   function pickSuggestion(suggestion: FieldSuggestion): boolean {
     if (!suggestion.from_template_only) {
@@ -485,54 +489,63 @@ export default function CaseTypeDetailPage({
         description={
           editable
             ? "Cette version est un brouillon : configurez-la, testez-la puis publiez-la."
-            : "Cette version est immuable afin de préserver les dossiers qui l’utilisent."
+            : !manage
+              ? "Vous consultez cette configuration : votre accès ne permet pas de la modifier."
+              : "Cette version est immuable afin de préserver les dossiers qui l’utilisent."
         }
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <Badge variant={editable ? "secondary" : "success"}>
-              {editable ? "Brouillon" : "Publié"}
+            <Badge variant={draftVersion ? "secondary" : "success"}>
+              {draftVersion ? "Brouillon" : "Publié"}
             </Badge>
-            <Button
-              variant="outline"
-              aria-label="Supprimer ce type de dossier"
-              onClick={() => {
-                removeType.reset();
-                setDeleteDialog(true);
-              }}
-            >
-              <Trash2 data-icon="inline-start" />
-              Supprimer
-            </Button>
-            <Button
-              variant="outline"
-              disabled={duplicate.isPending}
-              onClick={() => duplicate.mutate()}
-            >
-              <Copy className="size-4" />
-              Dupliquer
-            </Button>
-            {editable ? (
+            {manage && (
               <>
-                <Button variant="outline" onClick={() => setTestDialog(true)}>
-                  <Beaker className="size-4" />
-                  Tester
+                <Button
+                  variant="outline"
+                  aria-label="Supprimer ce type de dossier"
+                  onClick={() => {
+                    removeType.reset();
+                    setDeleteDialog(true);
+                  }}
+                >
+                  <Trash2 data-icon="inline-start" />
+                  Supprimer
                 </Button>
                 <Button
-                  disabled={publish.isPending}
-                  onClick={() => publish.mutate()}
+                  variant="outline"
+                  disabled={duplicate.isPending}
+                  onClick={() => duplicate.mutate()}
                 >
-                  <Check className="size-4" />
-                  Publier
+                  <Copy className="size-4" />
+                  Dupliquer
                 </Button>
+                {editable ? (
+                  <>
+                    <Button
+                      variant="outline"
+                      onClick={() => setTestDialog(true)}
+                    >
+                      <Beaker className="size-4" />
+                      Tester
+                    </Button>
+                    <Button
+                      disabled={publish.isPending}
+                      onClick={() => publish.mutate()}
+                    >
+                      <Check className="size-4" />
+                      Publier
+                    </Button>
+                  </>
+                ) : (
+                  <Button
+                    disabled={createVersion.isPending}
+                    onClick={() => createVersion.mutate()}
+                  >
+                    <Copy className="size-4" />
+                    Créer une nouvelle version
+                  </Button>
+                )}
               </>
-            ) : (
-              <Button
-                disabled={createVersion.isPending}
-                onClick={() => createVersion.mutate()}
-              >
-                <Copy className="size-4" />
-                Créer une nouvelle version
-              </Button>
             )}
           </div>
         }
@@ -700,10 +713,11 @@ export default function CaseTypeDetailPage({
             </div>
           ) : (
             <p className="py-10 text-center text-sm text-muted-foreground">
-              Ajoutez un premier champ pour décrire les informations attendues
               {editable
-                ? ", ou reprenez un champ que vous avez déjà défini ailleurs."
-                : "."}
+                ? "Ajoutez un premier champ pour décrire les informations attendues, ou reprenez un champ que vous avez déjà défini ailleurs."
+                : manage
+                  ? "Ajoutez un premier champ pour décrire les informations attendues."
+                  : "Aucun champ n’est encore défini."}
             </p>
           )}
         </CardContent>

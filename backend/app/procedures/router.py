@@ -5,7 +5,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from .. import ai_config, models
-from ..api.dependencies import allow, current_user, error, paginated, tenant_item
+from ..api.dependencies import require, error, paginated, tenant_item
 from ..database import get_db
 from ..embeddings import provider as embedding_provider
 from ..file_security import inspect_file
@@ -21,7 +21,7 @@ router = APIRouter(prefix="/api/v1/procedures", tags=["procedures"])
 def list_procedures(
     page: int = 1,
     page_size: int = 25,
-    user: models.User = Depends(current_user),
+    user: models.User = Depends(require("procedures.view")),
     db: Session = Depends(get_db),
 ):
     items = db.scalars(
@@ -37,7 +37,7 @@ async def upload_procedure(
     name: str = Form(...),
     description: str = Form(""),
     file: UploadFile = File(...),
-    user: models.User = Depends(allow("admin", "operator")),
+    user: models.User = Depends(require("procedures.manage")),
     db: Session = Depends(get_db),
 ):
     data = await file.read()
@@ -106,7 +106,7 @@ async def upload_procedure(
 @router.get("/{procedure_id}")
 def procedure_detail(
     procedure_id: str,
-    user: models.User = Depends(current_user),
+    user: models.User = Depends(require("procedures.view")),
     db: Session = Depends(get_db),
 ):
     document = tenant_item(db, models.ProcedureDocument, procedure_id, user)
@@ -143,7 +143,7 @@ def procedure_detail(
 @router.post("/{procedure_id}/reindex")
 def reindex_procedure(
     procedure_id: str,
-    user: models.User = Depends(allow("admin", "operator")),
+    user: models.User = Depends(require("procedures.manage")),
     db: Session = Depends(get_db),
 ):
     document = tenant_item(db, models.ProcedureDocument, procedure_id, user)
@@ -165,7 +165,7 @@ def reindex_procedure(
 @router.delete("/{procedure_id}", status_code=204)
 def delete_procedure(
     procedure_id: str,
-    user: models.User = Depends(allow("admin")),
+    user: models.User = Depends(require("procedures.delete")),
     db: Session = Depends(get_db),
 ):
     document = tenant_item(db, models.ProcedureDocument, procedure_id, user)
@@ -186,7 +186,7 @@ def delete_procedure(
 @router.post("/search")
 def search_procedures(
     body: dict,
-    user: models.User = Depends(current_user),
+    user: models.User = Depends(require("procedures.view")),
     db: Session = Depends(get_db),
 ):
     query = str(body.get("query", "")).strip()

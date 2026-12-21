@@ -10,7 +10,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from .. import models
-from ..api.dependencies import allow, current_user, error, tenant_item
+from ..api.dependencies import require, error, tenant_item
 from ..case_search import CaseFilters, case_query
 from ..database import get_db, utcnow
 from ..services import audit
@@ -157,11 +157,11 @@ def encrypted(secret: str) -> str:
 
 
 @router.get("/api/v1/integrations/mappings")
-def list_mappings(user: models.User = Depends(current_user), db: Session = Depends(get_db)):
+def list_mappings(user: models.User = Depends(require("cases.export")), db: Session = Depends(get_db)):
     return [serialize_mapping(item) for item in db.scalars(select(models.IntegrationMapping).where(models.IntegrationMapping.organization_id == user.organization_id).order_by(models.IntegrationMapping.created_at.desc())).all()]
 
 @router.post("/api/v1/integrations/mappings")
-def create_mapping(body: MappingIn, user: models.User = Depends(allow("admin")), db: Session = Depends(get_db)):
+def create_mapping(body: MappingIn, user: models.User = Depends(require("integrations.manage")), db: Session = Depends(get_db)):
     if body.case_type_id: tenant_item(db, models.CaseType, body.case_type_id, user)
     family_id = str(uuid4())
     item = models.IntegrationMapping(organization_id=user.organization_id, family_id=family_id, name=body.name,
@@ -171,7 +171,7 @@ def create_mapping(body: MappingIn, user: models.User = Depends(allow("admin")),
     return serialize_mapping(item)
 
 @router.post("/api/v1/integrations/mappings/{mapping_id}/versions")
-def version_mapping(mapping_id: str, body: MappingIn, user: models.User = Depends(allow("admin")), db: Session = Depends(get_db)):
+def version_mapping(mapping_id: str, body: MappingIn, user: models.User = Depends(require("integrations.manage")), db: Session = Depends(get_db)):
     source = tenant_item(db, models.IntegrationMapping, mapping_id, user)
     version = (db.scalar(select(func.max(models.IntegrationMapping.version)).where(models.IntegrationMapping.family_id == source.family_id)) or 0) + 1
     item = models.IntegrationMapping(organization_id=user.organization_id, family_id=source.family_id, previous_version_id=source.id,
@@ -179,14 +179,14 @@ def version_mapping(mapping_id: str, body: MappingIn, user: models.User = Depend
     db.add(item); db.commit(); return serialize_mapping(item)
 
 @router.post("/api/v1/integrations/mappings/{mapping_id}/publish")
-def publish_mapping(mapping_id: str, user: models.User = Depends(allow("admin")), db: Session = Depends(get_db)):
+def publish_mapping(mapping_id: str, user: models.User = Depends(require("integrations.manage")), db: Session = Depends(get_db)):
     item = tenant_item(db, models.IntegrationMapping, mapping_id, user)
     if not item.field_mapping: error("mapping_empty", "Ajoutez au moins un champ au mapping", 409)
     db.query(models.IntegrationMapping).filter(models.IntegrationMapping.family_id == item.family_id, models.IntegrationMapping.id != item.id, models.IntegrationMapping.status == "published").update({"status": "archived"})
     item.status = "published"; item.published_at = utcnow(); db.commit(); return serialize_mapping(item)
 
 @router.get("/api/v1/integrations/options")
-def connector_options(user: models.User = Depends(allow("admin")), db: Session = Depends(get_db)):
+def connector_options(user: models.User = Depends(require("integrations.manage")), db: Session = Depends(get_db)):
     """What the creation form offers: published templates and current case types."""
     templates = db.scalars(select(models.DocumentTemplate).where(
         models.DocumentTemplate.organization_id == user.organization_id,
@@ -200,12 +200,12 @@ def connector_options(user: models.User = Depends(allow("admin")), db: Session =
 
 
 @router.get("/api/v1/integrations/connectors")
-def list_connectors(user: models.User = Depends(allow("admin")), db: Session = Depends(get_db)):
+def list_connectors(user: models.User = Depends(require("integrations.manage")), db: Session = Depends(get_db)):
     return [serialize_connector(db, item) for item in db.scalars(select(models.IntegrationConnector).where(models.IntegrationConnector.organization_id == user.organization_id).order_by(models.IntegrationConnector.created_at.desc())).all()]
 
 
 @router.post("/api/v1/integrations/connectors")
-def create_connector(body: ConnectorIn, user: models.User = Depends(allow("admin")), db: Session = Depends(get_db)):
+def create_connector(body: ConnectorIn, user: models.User = Depends(require("integrations.manage")), db: Session = Depends(get_db)):
     if body.connector_type not in CONNECTOR_TYPES: error("connector_type_invalid", "Type de connecteur invalide", 422)
     events = checked_events(body.event_types)
     endpoint_url = checked_url(body.endpoint_url)
@@ -225,7 +225,7 @@ def create_connector(body: ConnectorIn, user: models.User = Depends(allow("admin
 
 
 @router.patch("/api/v1/integrations/connectors/{connector_id}")
-def update_connector(connector_id: str, body: ConnectorUpdate, user: models.User = Depends(allow("admin")), db: Session = Depends(get_db)):
+def update_connector(connector_id: str, body: ConnectorUpdate, user: models.User = Depends(require("integrations.manage")), db: Session = Depends(get_db)):
     item = tenant_item(db, models.IntegrationConnector, connector_id, user)
     sent = body.model_fields_set
     before = connector_snapshot(item)
@@ -255,7 +255,7 @@ def update_connector(connector_id: str, body: ConnectorUpdate, user: models.User
 
 
 @router.delete("/api/v1/integrations/connectors/{connector_id}", status_code=204)
-def delete_connector(connector_id: str, user: models.User = Depends(allow("admin")), db: Session = Depends(get_db)):
+def delete_connector(connector_id: str, user: models.User = Depends(require("integrations.manage")), db: Session = Depends(get_db)):
     """Remove a connector with its delivery history; the audit trail keeps what it was."""
     item = tenant_item(db, models.IntegrationConnector, connector_id, user)
     before = connector_snapshot(item)
@@ -272,7 +272,7 @@ def delivery_result(delivery: models.IntegrationDelivery) -> dict:
 
 
 @router.post("/api/v1/integrations/connectors/{connector_id}/test")
-def test_connector(connector_id: str, user: models.User = Depends(allow("admin")), db: Session = Depends(get_db)):
+def test_connector(connector_id: str, user: models.User = Depends(require("integrations.manage")), db: Session = Depends(get_db)):
     """Send a fictitious case, flagged as a test, and answer with what the receiver said."""
     item = tenant_item(db, models.IntegrationConnector, connector_id, user)
     delivery = models.IntegrationDelivery(organization_id=user.organization_id, connector_id=item.id, event_type=TEST_EVENT, payload=sample_payload(db, item))
@@ -284,7 +284,7 @@ def test_connector(connector_id: str, user: models.User = Depends(allow("admin")
 
 
 @router.get("/api/v1/integrations/connectors/{connector_id}/example")
-def connector_example(connector_id: str, user: models.User = Depends(allow("admin")), db: Session = Depends(get_db)):
+def connector_example(connector_id: str, user: models.User = Depends(require("integrations.manage")), db: Session = Depends(get_db)):
     """What the receiver gets, without sending anything: headers and body of a delivery."""
     item = tenant_item(db, models.IntegrationConnector, connector_id, user)
     body = sample_payload(db, item)
@@ -306,7 +306,7 @@ def connector_example(connector_id: str, user: models.User = Depends(allow("admi
 
 
 @router.get("/api/v1/integrations/connectors/{connector_id}/deliveries")
-def list_deliveries(connector_id: str, user: models.User = Depends(allow("admin")), db: Session = Depends(get_db)):
+def list_deliveries(connector_id: str, user: models.User = Depends(require("integrations.manage")), db: Session = Depends(get_db)):
     item = tenant_item(db, models.IntegrationConnector, connector_id, user)
     rows = db.scalars(select(models.IntegrationDelivery).where(models.IntegrationDelivery.connector_id == item.id)
                       .order_by(models.IntegrationDelivery.created_at.desc()).limit(100)).all()
@@ -314,7 +314,7 @@ def list_deliveries(connector_id: str, user: models.User = Depends(allow("admin"
 
 
 @router.post("/api/v1/integrations/deliveries/{delivery_id}/retry")
-def retry_delivery(delivery_id: str, user: models.User = Depends(allow("admin")), db: Session = Depends(get_db)):
+def retry_delivery(delivery_id: str, user: models.User = Depends(require("integrations.manage")), db: Session = Depends(get_db)):
     """Send again, now, a delivery that failed or was cancelled."""
     delivery = tenant_item(db, models.IntegrationDelivery, delivery_id, user)
     if delivery.event_type == TEST_EVENT or delivery.status not in {"failed", "cancelled"}:
@@ -343,7 +343,7 @@ def export_rows(db: Session, user: models.User, filters: CaseFilters):
     return rows, keys
 
 @router.get("/api/v1/integrations/export")
-def export_data(format: str = "csv", q: str | None = None, status: str | None = None, case_type_id: str | None = None, scope: str | None = None, user: models.User = Depends(current_user), db: Session = Depends(get_db)):
+def export_data(format: str = "csv", q: str | None = None, status: str | None = None, case_type_id: str | None = None, scope: str | None = None, user: models.User = Depends(require("cases.export")), db: Session = Depends(get_db)):
     if format not in {"csv", "xlsx", "json"}: error("export_format_invalid", "Format d’export invalide", 422)
     rows, keys = export_rows(db, user, CaseFilters(q=q, status=status, case_type_id=case_type_id, scope=scope))
     if format == "json": return {"schema_version": "1.0", "items": rows, "total": len(rows)}
@@ -359,7 +359,7 @@ def export_data(format: str = "csv", q: str | None = None, status: str | None = 
     return Response(content=content, media_type=media_type, headers={"Content-Disposition": f'attachment; filename="{filename}"'})
 
 @router.get("/api/v1/integrations/cases/{case_id}")
-def export_case_json(case_id: str, mapping_id: str | None = None, user: models.User = Depends(current_user), db: Session = Depends(get_db)):
+def export_case_json(case_id: str, mapping_id: str | None = None, user: models.User = Depends(require("cases.export")), db: Session = Depends(get_db)):
     case = tenant_item(db, models.Case, case_id, user); mapping = tenant_item(db, models.IntegrationMapping, mapping_id, user) if mapping_id else None
     if mapping and mapping.status != "published": error("mapping_not_published", "Le mapping doit être publié", 409)
     return case_payload(db, case, mapping)

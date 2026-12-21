@@ -23,7 +23,16 @@ class UserOut(BaseModel):
     email: EmailStr
     full_name: str
     role: str
+    # The role as people read it; `role` is its key.
+    role_name: str = ""
     is_active: bool
+    model_config = {"from_attributes": True}
+
+
+class SessionUser(UserOut):
+    """The signed-in account, with what it may do: the screens show or hide from this."""
+
+    permissions: list[str]
 
 
 class UserPage(BaseModel):
@@ -36,13 +45,13 @@ class UserPage(BaseModel):
 class UserIn(BaseModel):
     email: EmailStr
     full_name: str
-    role: str = Field(pattern="^(admin|operator|reviewer|viewer)$")
+    role: str = Field(min_length=1, max_length=30)
     password: str = Field(min_length=12)
 
 
 class UserUpdate(BaseModel):
     full_name: str | None = None
-    role: str | None = Field(default=None, pattern="^(admin|operator|reviewer|viewer)$")
+    role: str | None = Field(default=None, min_length=1, max_length=30)
     is_active: bool | None = None
     password: str | None = Field(default=None, min_length=12)
 
@@ -1003,6 +1012,7 @@ class AssignableUser(BaseModel):
     id: str
     full_name: str
     role: str
+    role_name: str = ""
     model_config = {"from_attributes": True}
 
 

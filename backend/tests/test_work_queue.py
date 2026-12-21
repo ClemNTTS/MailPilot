@@ -454,10 +454,30 @@ def test_assignable_users_are_the_active_staff_of_the_organization(
     assert response.status_code == 200, response.text
     assert response.json() == {
         "items": [
-            {"id": world.admin.id, "full_name": "Alice Admin", "role": "admin"},
-            {"id": world.colleague.id, "full_name": "Chloé Collègue", "role": "reviewer"},
-            {"id": world.operator.id, "full_name": "Omar Opérateur", "role": "operator"},
-            {"id": world.reviewer.id, "full_name": "Rémi Reviewer", "role": "reviewer"},
+            {
+                "id": world.admin.id,
+                "full_name": "Alice Admin",
+                "role": "admin",
+                "role_name": "Administrateur",
+            },
+            {
+                "id": world.colleague.id,
+                "full_name": "Chloé Collègue",
+                "role": "reviewer",
+                "role_name": "Relecteur",
+            },
+            {
+                "id": world.operator.id,
+                "full_name": "Omar Opérateur",
+                "role": "operator",
+                "role_name": "Opérateur",
+            },
+            {
+                "id": world.reviewer.id,
+                "full_name": "Rémi Reviewer",
+                "role": "reviewer",
+                "role_name": "Relecteur",
+            },
         ]
     }
 
@@ -467,7 +487,14 @@ def test_assignable_users_of_another_organization_are_not_listed(
 ) -> None:
     response = login(world.stranger.id).get("/api/v1/users/assignable")
     assert response.json() == {
-        "items": [{"id": world.stranger.id, "full_name": "Zoé Voisine", "role": "admin"}]
+        "items": [
+            {
+                "id": world.stranger.id,
+                "full_name": "Zoé Voisine",
+                "role": "admin",
+                "role_name": "Administrateur",
+            }
+        ]
     }
 
 

@@ -3,7 +3,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .. import models, schemas
-from ..api.dependencies import allow
+from ..api.dependencies import require
 from ..database import get_db, settings
 from ..services import audit
 
@@ -26,7 +26,7 @@ def get_or_create_settings(db: Session, organization_id: str) -> models.Organiza
 
 @router.get("")
 def get_settings(
-    user: models.User = Depends(allow("admin")),
+    user: models.User = Depends(require("settings.manage")),
     db: Session = Depends(get_db),
 ) -> dict:
     item = get_or_create_settings(db, user.organization_id)
@@ -39,7 +39,7 @@ def get_settings(
 @router.patch("", response_model=schemas.OrganizationSettingsIn)
 def update_settings(
     body: schemas.OrganizationSettingsIn,
-    user: models.User = Depends(allow("admin")),
+    user: models.User = Depends(require("settings.manage")),
     db: Session = Depends(get_db),
 ) -> schemas.OrganizationSettingsIn:
     item = get_or_create_settings(db, user.organization_id)

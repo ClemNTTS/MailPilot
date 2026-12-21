@@ -23,6 +23,7 @@ import { z } from "zod";
 
 import { apiJson, apiList } from "../api";
 import { PageHeader } from "@/components/page-header";
+import { useCan } from "@/components/session";
 import { IgnoredEmailsCard } from "@/components/mailboxes/ignored-emails-card";
 import { ProviderLogo } from "@/components/provider-logo";
 import { plural } from "@/lib/case-groups";
@@ -165,6 +166,7 @@ function statusLabel(status: string) {
 
 export default function MailboxesPage() {
   const queryClient = useQueryClient();
+  const can = useCan();
   const [editing, setEditing] = useState<Mailbox>();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [showAdvanced, setShowAdvanced] = useState(false);
@@ -196,6 +198,7 @@ export default function MailboxesPage() {
   const caseTypes = useQuery({
     queryKey: ["case-types"],
     queryFn: () => apiList<CaseType>("/api/v1/case-types"),
+    enabled: can("case_types.view"),
   });
   const providers = useQuery({
     queryKey: ["mail-providers"],
