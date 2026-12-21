@@ -11,6 +11,13 @@ class RealSandboxProviderUnavailable(RuntimeError):
     pass
 
 
+DECISION_LABELS = {
+    "complete": "dossier complet",
+    "incomplete": "dossier incomplet",
+    "human_review": "à valider par une personne",
+}
+
+
 def _raw_message(body: schemas.SandboxRunIn) -> bytes:
     if body.raw_eml:
         return body.raw_eml.encode("utf-8", errors="replace")
@@ -120,7 +127,7 @@ def simulate(
         ),
         ("validation", f"{len(validations)} contrôle(s) exécuté(s)", 0.1),
         ("completeness_risk", f"Complétude calculée à {completeness} %", 0.1),
-        ("decision", f"Décision calculée : {decision}", 0.1),
+        ("decision", f"Décision calculée : {DECISION_LABELS[decision]}", 0.1),
         ("rag", "Aucune source suffisante dans le sandbox", 0.0),
         ("reply", "Réponse préparée, jamais envoyée", 0.1),
     ]

@@ -46,6 +46,7 @@ from .services import audit
 from .storage import client as storage_client
 from .templates.router import router as templates_router
 from .users.router import router as users_router
+from .work.router import router as work_router
 
 
 try:
@@ -158,6 +159,7 @@ for router in (
     api_keys_router,
     updates_router,
     reviews_router,
+    work_router,
     audit_router,
     metrics_router,
     procedures_router,

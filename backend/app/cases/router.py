@@ -9,13 +9,14 @@ from sqlalchemy.orm import Session
 
 from .. import models, schemas
 from ..api.dependencies import allow, current_user, error, paginated, tenant_item
-from ..case_search import CaseFilters, case_query
+from ..case_search import FINISHED_STATUSES, CaseFilters, case_query
 from ..database import get_db, utcnow
 from ..services import audit, validate_case
 from ..storage import signed_url
 from ..workers import request_missing_information, run_pipeline
 
 router = APIRouter(tags=["cases"])
+
 
 
 def case_filters(
@@ -55,6 +56,7 @@ def list_cases(
     completeness_max: float | None = None,
     sort_by: str = "updated_at",
     sort_direction: str = "desc",
+    scope: str | None = None,
     user: models.User = Depends(current_user),
     db: Session = Depends(get_db),
 ):
@@ -72,6 +74,18 @@ def list_cases(
         sort_direction,
     )
     stmt = case_query(user.organization_id, filters)
+    finished_hidden = 0
+    if scope == "open" and not status:
+        # The work list: finished cases are left out, and counted so the screen can say so.
+        # A status asked for by name wins: "show me the complete ones" must still answer.
+        finished = models.Case.status.in_(FINISHED_STATUSES)
+        finished_hidden = (
+            db.scalar(
+                select(func.count()).select_from(stmt.where(finished).order_by(None).subquery())
+            )
+            or 0
+        )
+        stmt = stmt.where(~finished)
     total = db.scalar(select(func.count()).select_from(stmt.order_by(None).subquery())) or 0
     items = db.scalars(stmt.offset((page - 1) * page_size).limit(page_size)).all()
     waiting = set(
@@ -94,6 +108,7 @@ def list_cases(
         "page": page,
         "page_size": page_size,
         "total": total,
+        "finished_hidden": finished_hidden,
     }
 
 
@@ -735,35 +750,54 @@ def decide_case(
     comment: str,
     notify_sender: bool = False,
 ):
-    if user.role == "reviewer":
-        assigned = db.scalar(
-            select(models.HumanReview).where(
+    from ..exceptions.router import person
+    from ..reviews.router import already_announced
+
+    reviews = list(
+        db.scalars(
+            select(models.HumanReview)
+            .where(
                 models.HumanReview.case_id == case.id,
-                models.HumanReview.assigned_to == user.id,
                 models.HumanReview.status.in_(["open", "in_progress"]),
             )
-        )
-        if not assigned:
+            .with_for_update()
+        ).all()
+    )
+    if user.role == "reviewer":
+        # Deciding on the case closes its reviews: a reviewer only closes what the review
+        # screen would let them decide, never what a colleague holds.
+        for review in reviews:
+            holder = next(
+                (
+                    owner
+                    for owner in (review.locked_by, review.assigned_to)
+                    if owner and owner != user.id
+                ),
+                None,
+            )
+            if holder:
+                error(
+                    "review_held_by_another",
+                    f"La décision sur ce dossier est prise en charge par {person(db, holder)}",
+                    409,
+                )
+        if not reviews:
             error(
                 "unauthorized_action",
-                "Aucune revue active ne vous est affectée pour ce dossier",
+                "Aucune décision à prendre ne vous est ouverte sur ce dossier",
                 403,
             )
     previous = case.status
+    quiet = already_announced(previous, decision, reviews)
     case.status = decision
-    case.completed_at = utcnow()
+    case.completed_at = (case.completed_at if quiet else None) or utcnow()
     case.current_step = "human_decision"
-    reviews = db.scalars(
-        select(models.HumanReview).where(
-            models.HumanReview.case_id == case.id,
-            models.HumanReview.status.in_(["open", "in_progress"]),
-        )
-    ).all()
     for review in reviews:
         review.status = "resolved"
         review.decision = decision
         review.comment = comment
         review.resolved_at = utcnow()
+        review.assigned_to = review.assigned_to or user.id
         review.locked_by = user.id
         review.locked_at = review.locked_at or utcnow()
     audit(
@@ -780,11 +814,12 @@ def decide_case(
             "status": decision,
             "comment": comment,
             "reviews_resolved": len(reviews),
+            "already_announced": quiet,
         },
     )
     from ..integrations.service import queue_event
 
-    deliveries = queue_event(db, case, f"case.{decision}")
+    deliveries = [] if quiet else queue_event(db, case, f"case.{decision}")
     db.commit()
     if deliveries:
         from ..workers import deliver_integration_event
@@ -792,7 +827,7 @@ def decide_case(
         for delivery in deliveries:
             deliver_integration_event.delay(delivery.id)
     notified = False
-    if decision == "approved" and notify_sender:
+    if decision == "approved" and notify_sender and not quiet:
         from ..mail import queue_completion_notice
 
         notified = queue_completion_notice(case, user.id)
@@ -802,6 +837,7 @@ def decide_case(
         "status": case.status,
         "reviews_resolved": len(reviews),
         "sender_notified": notified,
+        "already_announced": quiet,
     }
 
 
@@ -809,7 +845,7 @@ def decide_case(
 def approve_case(
     case_id: str,
     body: schemas.DecisionComment,
-    user: models.User = Depends(allow("admin", "operator", "reviewer")),
+    user: models.User = Depends(allow("admin", "reviewer")),
     db: Session = Depends(get_db),
 ):
     case = tenant_item(db, models.Case, case_id, user)
@@ -820,7 +856,7 @@ def approve_case(
 def reject_case(
     case_id: str,
     body: schemas.DecisionComment,
-    user: models.User = Depends(allow("admin", "operator", "reviewer")),
+    user: models.User = Depends(allow("admin", "reviewer")),
     db: Session = Depends(get_db),
 ):
     case = tenant_item(db, models.Case, case_id, user)

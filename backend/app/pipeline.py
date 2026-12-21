@@ -17,7 +17,7 @@ from .classification import classify_document
 from .llm import structured_chat
 from .procedure_conclusions import conclude
 from .rag import hybrid_search
-from .schemas import LLMExtraction
+from .schemas import LLMExtraction, is_security_rule, settled_result
 from .services import audit, ensure_safe_document, normalize_iban, validate_case
 from .storage import get
 
@@ -560,14 +560,33 @@ def _decision(db: Session, case: models.Case, context: dict) -> dict:
     ).all()
     case_type = db.get(models.CaseType, case.case_type_id)
     rules = case_type.decision_rules or {} if case_type else {}
-    overrides = rules.get("rule_outcomes", {})
-    outcomes = [str(overrides.get(result.rule_key, result.result)) for result in results]
+    # A setting may soften a business check, never a security one: an infected file or a
+    # manipulation attempt keeps the result the control gave it.
+    overrides = {
+        key: outcome
+        for key, outcome in rules.get("rule_outcomes", {}).items()
+        if not is_security_rule(key)
+    }
+    judged = [
+        (result.rule_key, settled_result(overrides, result.rule_key, result.result))
+        for result in results
+    ]
+    outcomes = [outcome for _, outcome in judged]
+    # A warning on a business check is a question put to a person: the case is not said
+    # complete, to the correspondent or to a connector, before someone has answered it.
+    # A security warning is handled as a problem and does not hold the case.
+    to_decide = any(
+        outcome == "warning" and not is_security_rule(rule_key) for rule_key, outcome in judged
+    )
     if any(result == "blocked" for result in outcomes):
         case.status = "blocked"
         case.risk_level = str(rules.get("blocked_risk", "high"))
     elif any(result == "human_review" for result in outcomes):
         case.status = "human_review"
         case.risk_level = str(rules.get("review_risk", "high"))
+    elif case.completeness_score >= float(rules.get("minimum_completeness", 100)) and to_decide:
+        case.status = "human_review"
+        case.risk_level = str(rules.get("warning_risk", "medium"))
     elif case.completeness_score >= float(rules.get("minimum_completeness", 100)):
         case.status = "ready"
         case.risk_level = (
@@ -581,7 +600,12 @@ def _decision(db: Session, case: models.Case, context: dict) -> dict:
 
 
 def _automatic_response(db: Session, case: models.Case, context: dict) -> dict:
+    decided = (case.status, case.risk_level)
     missing = validate_case(db, case)
+    if decided[0] in {"human_review", "blocked"}:
+        # The decision step has the last word: recounting what is missing must not turn a
+        # case that waits for a person back into a complete one.
+        case.status, case.risk_level = decided
     if not case.mailbox_id:
         return {"_status": "skipped", "reason": "Boîte absente"}
     org_settings = db.scalar(
@@ -765,7 +789,10 @@ def superseded(db: Session, execution: models.PipelineExecution) -> bool:
     newer = db.scalar(
         select(models.PipelineExecution.id).where(
             models.PipelineExecution.case_id == execution.case_id,
-            models.PipelineExecution.created_at > execution.created_at,
+            models.PipelineExecution.id != execution.id,
+            # Only a put-off processing asks: another one started in the same clock tick
+            # still came after the refusal that put this one off.
+            models.PipelineExecution.created_at >= execution.created_at,
         )
     )
     if not newer:

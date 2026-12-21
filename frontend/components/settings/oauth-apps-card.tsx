@@ -301,8 +301,8 @@ function AppSetup({ app }: { app: OAuthApp }) {
                 />
                 <p className="text-xs text-muted-foreground">
                   Microsoft l’affiche dans la colonne « Expire le ». MailPilot
-                  vous préviendra un mois avant, dans Incidents : ce jour-là,
-                  les boîtes Microsoft cessent d’être relevées.
+                  vous préviendra un mois avant, dans « À traiter » : ce
+                  jour-là, les boîtes Microsoft cessent d’être relevées.
                 </p>
               </div>
             )}

@@ -2,16 +2,15 @@ import {
   Archive,
   BookOpenText,
   Boxes,
-  FileCheck2,
   FileStack,
   FlaskConical,
   Gauge,
+  History,
   LibraryBig,
+  ListTodo,
   type LucideIcon,
   Mail,
   Settings,
-  ShieldAlert,
-  ShieldCheck,
   Users,
   Webhook,
 } from "lucide-react";
@@ -23,6 +22,8 @@ export type NavItem = {
   label: string;
   icon: LucideIcon;
   roles: Role[];
+  /** Other words the command palette matches on. */
+  keywords?: string[];
 };
 
 export type NavGroup = { label: string; items: NavItem[] };
@@ -42,12 +43,13 @@ export const navigation: NavGroup[] = [
         roles: everyone,
       },
       { href: "/cases", label: "Dossiers", icon: FileStack, roles: everyone },
-      { href: "/reviews", label: "À valider", icon: FileCheck2, roles: staff },
       {
-        href: "/exceptions",
-        label: "Incidents",
-        icon: ShieldAlert,
+        href: "/work",
+        label: "À traiter",
+        icon: ListTodo,
         roles: staff,
+        // Former names of the two screens merged here: the search still finds them.
+        keywords: ["À valider", "Incidents", "Décisions", "Problèmes"],
       },
     ],
   },
@@ -92,7 +94,12 @@ export const navigation: NavGroup[] = [
         icon: Webhook,
         roles: admin,
       },
-      { href: "/audit", label: "Audit", icon: ShieldCheck, roles: admin },
+      {
+        href: "/audit",
+        label: "Journal d’activité",
+        icon: History,
+        roles: admin,
+      },
       { href: "/settings", label: "Paramètres", icon: Settings, roles: admin },
     ],
   },

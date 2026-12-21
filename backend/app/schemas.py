@@ -52,6 +52,22 @@ class ResponseTemplate(BaseModel):
     body: str = Field(min_length=1, max_length=10000)
 
 
+def is_security_rule(rule_key: object) -> bool:
+    """Controls whose result no case-type setting may change."""
+    key = str(rule_key)
+    return key == "malware_detected" or key.startswith("security:")
+
+
+def settled_result(outcomes: object, rule_key: str, result: str) -> str:
+    """The result of a check once the settings of its case type are applied.
+
+    A setting says what a check that found something leads to. It never turns a check that
+    passed into a question, and never touches a security control."""
+    if result == "pass" or is_security_rule(rule_key) or not isinstance(outcomes, dict):
+        return str(result)
+    return str(outcomes.get(rule_key, result))
+
+
 class CaseTypeIn(BaseModel):
     name: str
     description: str = ""
@@ -105,6 +121,11 @@ class CaseTypeIn(BaseModel):
         if not isinstance(minimum, (int, float)) or not 0 <= minimum <= 100:
             raise ValueError("minimum_completeness doit être compris entre 0 et 100")
         outcomes = value.get("rule_outcomes", {})
+        protected = sorted(key for key in outcomes if is_security_rule(key))
+        if isinstance(outcomes, dict) and protected:
+            raise ValueError(
+                "Un contrôle de sécurité ne peut pas être assoupli : " + ", ".join(protected)
+            )
         if not isinstance(outcomes, dict) or any(
             result not in {"pass", "warning", "human_review", "blocked"}
             for result in outcomes.values()
@@ -835,6 +856,11 @@ class ExceptionCommentOut(BaseModel):
     model_config = {"from_attributes": True}
 
 
+class EvidenceLine(BaseModel):
+    label: str
+    value: str
+
+
 class OperationalExceptionOut(BaseModel):
     id: str
     case_id: str | None = None
@@ -843,6 +869,7 @@ class OperationalExceptionOut(BaseModel):
     cause: str
     risk_level: str
     evidence: dict
+    evidence_lines: list[EvidenceLine] = Field(default_factory=list)
     recommended_actions: list[str]
     pipeline_step: str | None = None
     status: str
@@ -886,6 +913,8 @@ class ExceptionResolutionIn(BaseModel):
 class ExceptionBulkIn(BaseModel):
     ids: list[str] = Field(min_length=1, max_length=100)
     action: Literal["assign", "priority", "resolve"]
+    assigned_to: str | None = None
+    # Former name of `assigned_to`, still read so an older screen keeps working.
     user_id: str | None = None
     priority: Literal["low", "normal", "high", "urgent"] | None = None
     resolution: str | None = Field(default=None, max_length=5000)
@@ -968,3 +997,27 @@ class PublicPortalConfirmation(BaseModel):
     submission_id: str
     reference: str
     message: str
+
+
+class AssignableUser(BaseModel):
+    id: str
+    full_name: str
+    role: str
+    model_config = {"from_attributes": True}
+
+
+class AssignableUsers(BaseModel):
+    items: list[AssignableUser]
+
+
+class WorkQueueCount(BaseModel):
+    open: int
+
+
+class WorkSummary(BaseModel):
+    decisions: WorkQueueCount
+    problems: WorkQueueCount
+
+
+class ReviewPriorityIn(BaseModel):
+    priority: Literal["low", "normal", "high", "urgent"]

@@ -50,7 +50,7 @@ def queue_generated_document(
     db: Session,
     case: models.Case,
     template: models.DocumentTemplate,
-    user_id: str,
+    user_id: str | None,
 ) -> models.GeneratedDocument:
     validated_template_mapping(db, template, case.organization_id)
     filename = f"{case.external_reference}-{template.name}.{template.file_type}"

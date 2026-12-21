@@ -25,10 +25,19 @@ class CaseFilters:
     completeness_max: float | None = None
     sort_by: str = "updated_at"
     sort_direction: str = "desc"
+    # "open" leaves finished cases out, unless a status is asked for by name.
+    scope: str | None = None
+
+
+# Statuses after which nothing is left to do on a case: complete without a decision, or
+# decided by a person.
+FINISHED_STATUSES = ("complete", "completed", "ready", "approved", "rejected")
 
 
 def case_query(organization_id: str, filters: CaseFilters) -> Select:
     stmt = select(models.Case).where(models.Case.organization_id == organization_id)
+    if filters.scope == "open" and not filters.status:
+        stmt = stmt.where(~models.Case.status.in_(FINISHED_STATUSES))
     if filters.status:
         stmt = stmt.where(
             models.Case.status.in_([value for value in filters.status.split(",") if value])

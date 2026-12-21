@@ -8,25 +8,66 @@ from .. import models, schemas
 from ..api.dependencies import allow, current_user, error, paginated, tenant_item
 from ..database import get_db, utcnow
 from ..services import audit, validate_case
+from .evidence import evidence_lines
 from .service import refresh_organization
 
 router = APIRouter(prefix="/api/v1/exceptions", tags=["exceptions"])
 
 TYPE_LABELS = {
-    "low_confidence": "Faible confiance",
+    "low_confidence": "Lecture peu sûre",
     "missing_document": "Document absent",
     "unreadable_document": "Document illisible",
-    "source_inconsistency": "Incohérence entre sources",
+    "source_inconsistency": "Informations contradictoires",
     "iban_changed": "IBAN nouveau ou modifié",
-    "holder_mismatch": "Titulaire incohérent",
-    "potential_duplicate": "Doublon potentiel",
-    "prompt_injection": "Instruction malveillante",
-    "pipeline_error": "Pipeline en erreur",
-    "sync_error": "Synchronisation en erreur",
-    "credential_expiring": "Secret de connexion bientôt expiré",
-    "automatic_reply_blocked": "Réponse automatique bloquée",
-    "sla_breach": "Dépassement de SLA",
+    "holder_mismatch": "Titulaire différent",
+    "potential_duplicate": "Doublon possible",
+    "prompt_injection": "Tentative de manipulation",
+    "pipeline_error": "Traitement interrompu",
+    "sync_error": "Boîte e-mail en panne",
+    "credential_expiring": "Accès à une boîte bientôt expiré",
+    "automatic_reply_blocked": "Réponse automatique non envoyée",
+    "sla_breach": "Délai dépassé",
 }
+
+
+ASSIGNABLE_ROLES = {"admin", "reviewer", "operator"}
+DECIDING_ROLES = {"admin", "reviewer"}
+
+PRIORITY_LABELS = {"low": "Basse", "normal": "Normale", "high": "Haute", "urgent": "Urgente"}
+
+
+def person(db: Session, user_id: str | None) -> str:
+    """The name to show for whoever holds an item."""
+    holder = db.get(models.User, user_id) if user_id else None
+    return holder.full_name if holder else "une autre personne"
+
+
+def is_visible(item: models.OperationalException, user: models.User) -> bool:
+    """An incident without a case is a matter of installation (a mailbox that fails, a
+    secret that expires): only an administrator can act on it, so only they see it."""
+    return user.role == "admin" or item.case_id is not None
+
+
+def _visible_item(db: Session, exception_id: str, user: models.User) -> models.OperationalException:
+    item = tenant_item(db, models.OperationalException, exception_id, user)
+    if not is_visible(item, user):
+        error("not_found", "Ressource introuvable", 404)
+    return item
+
+
+def assignee_for(
+    db: Session,
+    user_id: str,
+    user: models.User,
+    roles: set[str] = ASSIGNABLE_ROLES,
+    message: str = "Sélectionnez une personne active habilitée à régler un problème.",
+) -> models.User:
+    assignee = db.get(models.User, user_id)
+    if not assignee or assignee.organization_id != user.organization_id:
+        error("not_found", "Utilisateur introuvable", 404)
+    if not assignee.is_active or assignee.is_service or assignee.role not in roles:
+        error("invalid_assignee", message, 422)
+    return assignee
 
 
 def _out(db: Session, item: models.OperationalException) -> dict:
@@ -47,6 +88,7 @@ def _out(db: Session, item: models.OperationalException) -> dict:
     ).all()
     return {
         **schemas.OperationalExceptionOut.model_validate(item).model_dump(),
+        "evidence_lines": evidence_lines(item.evidence),
         "case_reference": case.external_reference if case else None,
         "case_title": case.title if case else None,
         "comments": comments,
@@ -71,6 +113,7 @@ def list_exceptions(
     risk_level: str = "",
     priority: str = "",
     assigned_to: str = "",
+    case_id: str = "",
     sort_by: str = "priority",
     sort_direction: str = "desc",
     page: int = 1,
@@ -85,8 +128,13 @@ def list_exceptions(
             )
         ).all()
     )
-    if status:
+    items = [item for item in items if is_visible(item, user)]
+    if status == "todo":
+        items = [item for item in items if item.status != "resolved"]
+    elif status:
         items = [item for item in items if item.status == status]
+    if case_id:
+        items = [item for item in items if item.case_id == case_id]
     if exception_type:
         items = [item for item in items if item.exception_type == exception_type]
     if risk_level:
@@ -113,6 +161,8 @@ def list_exceptions(
                     item.get("case_reference") or "",
                     item.get("case_title") or "",
                     TYPE_LABELS.get(item["exception_type"], item["exception_type"]),
+                    PRIORITY_LABELS.get(item["priority"], item["priority"]),
+                    *(line["value"] for line in item["evidence_lines"]),
                 ]
             ).casefold()
         ]
@@ -140,14 +190,30 @@ def refresh(
     user: models.User = Depends(allow("admin", "operator", "reviewer")),
     db: Session = Depends(get_db),
 ) -> dict:
-    created = refresh_organization(db, user.organization_id)
+    known = set(
+        db.scalars(
+            select(models.OperationalException.id).where(
+                models.OperationalException.organization_id == user.organization_id
+            )
+        )
+    )
+    refresh_organization(db, user.organization_id)
+    # Counted as the list shows it: an incident this user cannot see is not announced.
+    created = sum(
+        item.id not in known and is_visible(item, user)
+        for item in db.scalars(
+            select(models.OperationalException).where(
+                models.OperationalException.organization_id == user.organization_id
+            )
+        )
+    )
     audit(
         db,
         user.organization_id,
         "exceptions_refreshed",
         "organization",
         user.organization_id,
-        "Centre des exceptions actualisé",
+        "Liste des problèmes actualisée",
         user_id=user.id,
         after={"created": created},
     )
@@ -194,7 +260,7 @@ def save_view(
         "exception_view_created",
         "exception_saved_view",
         item.id,
-        "Vue d’exceptions enregistrée",
+        "Vue des problèmes enregistrée",
         user_id=user.id,
         after={"name": item.name, "filters": item.filters},
     )
@@ -222,14 +288,19 @@ def bulk_action(
     user: models.User = Depends(allow("admin", "operator", "reviewer")),
     db: Session = Depends(get_db),
 ) -> dict:
-    items = [tenant_item(db, models.OperationalException, item_id, user) for item_id in body.ids]
+    items = [_visible_item(db, item_id, user) for item_id in dict.fromkeys(body.ids)]
+    before = {
+        item.id: {"assigned_to": item.assigned_to, "priority": item.priority, "status": item.status}
+        for item in items
+    }
+    field = {"assign": "assigned_to", "priority": "priority", "resolve": "status"}[body.action]
     if body.action == "assign":
-        if body.user_id:
-            assignee = tenant_item(db, models.User, body.user_id, user)
-            if not assignee.is_active:
-                error("inactive_assignee", "Cet utilisateur est désactivé.")
+        assigned_to = body.assigned_to or body.user_id
+        if not assigned_to:
+            error("assignee_required", "Choisissez la personne à qui affecter ces problèmes.", 422)
+        assignee = assignee_for(db, assigned_to, user)
         for item in items:
-            item.assigned_to = body.user_id
+            item.assigned_to = assignee.id
     elif body.action == "priority":
         if not body.priority:
             error("priority_required", "Choisissez une priorité.")
@@ -250,6 +321,8 @@ def bulk_action(
             "Action groupée appliquée",
             case_id=item.case_id,
             user_id=user.id,
+            before={field: before[item.id][field]},
+            after={field: getattr(item, field)},
         )
     db.commit()
     return {"updated": len(items)}
@@ -261,10 +334,7 @@ def get_exception(
     user: models.User = Depends(current_user),
     db: Session = Depends(get_db),
 ) -> dict:
-    return _out(
-        db,
-        tenant_item(db, models.OperationalException, exception_id, user),
-    )
+    return _out(db, _visible_item(db, exception_id, user))
 
 
 @router.post("/{exception_id}/lock", response_model=schemas.OperationalExceptionOut)
@@ -273,7 +343,7 @@ def lock_exception(
     user: models.User = Depends(allow("admin", "operator", "reviewer")),
     db: Session = Depends(get_db),
 ) -> dict:
-    item = tenant_item(db, models.OperationalException, exception_id, user)
+    item = _visible_item(db, exception_id, user)
     if (
         item.locked_by
         and item.locked_by != user.id
@@ -282,10 +352,11 @@ def lock_exception(
     ):
         error(
             "exception_locked",
-            "Cette exception est déjà en cours de traitement.",
+            f"Ce problème est déjà pris en charge par {person(db, item.locked_by)}.",
             409,
             {"locked_by": item.locked_by, "locked_at": item.locked_at.isoformat()},
         )
+    before = {"locked_by": item.locked_by}
     item.locked_by = user.id
     item.locked_at = utcnow()
     audit(
@@ -294,9 +365,11 @@ def lock_exception(
         "exception_locked",
         "operational_exception",
         item.id,
-        "Exception verrouillée",
+        "Problème pris en charge",
         case_id=item.case_id,
         user_id=user.id,
+        before=before,
+        after={"locked_by": user.id},
     )
     db.commit()
     return _out(db, item)
@@ -308,11 +381,30 @@ def unlock_exception(
     user: models.User = Depends(allow("admin", "operator", "reviewer")),
     db: Session = Depends(get_db),
 ) -> dict:
-    item = tenant_item(db, models.OperationalException, exception_id, user)
+    item = _visible_item(db, exception_id, user)
     if item.locked_by not in {None, user.id} and user.role != "admin":
-        error("exception_locked", "Seul le propriétaire du verrou peut le libérer.", 409)
+        error(
+            "exception_locked",
+            f"Ce problème est pris en charge par {person(db, item.locked_by)} : "
+            "seule cette personne peut le rendre.",
+            409,
+        )
+    before = {"locked_by": item.locked_by}
     item.locked_by = None
     item.locked_at = None
+    if before["locked_by"]:
+        audit(
+            db,
+            user.organization_id,
+            "exception_unlocked",
+            "operational_exception",
+            item.id,
+            "Problème rendu disponible",
+            case_id=item.case_id,
+            user_id=user.id,
+            before=before,
+            after={"locked_by": None},
+        )
     db.commit()
     return _out(db, item)
 
@@ -324,11 +416,10 @@ def assign_exception(
     user: models.User = Depends(allow("admin", "operator", "reviewer")),
     db: Session = Depends(get_db),
 ) -> dict:
-    item = tenant_item(db, models.OperationalException, exception_id, user)
+    item = _visible_item(db, exception_id, user)
     if body.user_id:
-        assignee = tenant_item(db, models.User, body.user_id, user)
-        if not assignee.is_active:
-            error("inactive_assignee", "Cet utilisateur est désactivé.")
+        assignee_for(db, body.user_id, user)
+    before = {"assigned_to": item.assigned_to}
     item.assigned_to = body.user_id
     audit(
         db,
@@ -336,9 +427,10 @@ def assign_exception(
         "exception_assigned",
         "operational_exception",
         item.id,
-        "Assignation de l’exception modifiée",
+        "Affectation du problème modifiée",
         case_id=item.case_id,
         user_id=user.id,
+        before=before,
         after={"assigned_to": body.user_id},
     )
     db.commit()
@@ -352,8 +444,22 @@ def prioritize_exception(
     user: models.User = Depends(allow("admin", "operator", "reviewer")),
     db: Session = Depends(get_db),
 ) -> dict:
-    item = tenant_item(db, models.OperationalException, exception_id, user)
+    item = _visible_item(db, exception_id, user)
+    before = {"priority": item.priority}
     item.priority = body.priority
+    if before["priority"] != body.priority:
+        audit(
+            db,
+            user.organization_id,
+            "exception_priority_changed",
+            "operational_exception",
+            item.id,
+            "Priorité du problème modifiée",
+            case_id=item.case_id,
+            user_id=user.id,
+            before=before,
+            after={"priority": body.priority},
+        )
     db.commit()
     return _out(db, item)
 
@@ -365,7 +471,7 @@ def comment_exception(
     user: models.User = Depends(allow("admin", "operator", "reviewer")),
     db: Session = Depends(get_db),
 ) -> models.ExceptionComment:
-    item = tenant_item(db, models.OperationalException, exception_id, user)
+    item = _visible_item(db, exception_id, user)
     comment = models.ExceptionComment(
         exception_id=item.id,
         organization_id=user.organization_id,
@@ -414,9 +520,13 @@ def resolve_exception(
     user: models.User = Depends(allow("admin", "operator", "reviewer")),
     db: Session = Depends(get_db),
 ) -> dict:
-    item = tenant_item(db, models.OperationalException, exception_id, user)
+    item = _visible_item(db, exception_id, user)
     if item.locked_by not in {None, user.id} and user.role != "admin":
-        error("exception_locked", "Cette exception est verrouillée par un autre utilisateur.", 409)
+        error(
+            "exception_locked",
+            f"Ce problème est pris en charge par {person(db, item.locked_by)}.",
+            409,
+        )
     _resolve(db, item, user, body.resolution, body.recalculate)
     audit(
         db,
@@ -424,7 +534,7 @@ def resolve_exception(
         "exception_resolved",
         "operational_exception",
         item.id,
-        "Exception résolue et dossier recalculé",
+        "Problème réglé et dossier recalculé" if body.recalculate else "Problème réglé",
         case_id=item.case_id,
         user_id=user.id,
         after={"resolution": body.resolution, "recalculated": body.recalculate},

@@ -2,6 +2,7 @@
 
 import math
 from collections.abc import Iterator
+from datetime import timedelta
 from functools import partial
 from typing import Any
 
@@ -465,6 +466,8 @@ def test_a_case_put_off_and_replaced_is_not_paced(
     old.status = "waiting"
     newer = create_execution(db, case)
     newer.status = "completed"
+    # Two executions created in the same clock tick would not be told apart.
+    newer.created_at = old.created_at + timedelta(seconds=1)
     db.commit()
 
     workers.run_pipeline(case.id, old.id)

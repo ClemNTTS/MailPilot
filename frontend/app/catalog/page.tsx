@@ -59,6 +59,20 @@ type Preset = {
   installed_catalog_version?: number;
   update_available: boolean;
 };
+const FIELD_TYPE_LABELS: Record<string, string> = {
+  text: "Texte",
+  long_text: "Texte long",
+  integer: "Nombre entier",
+  decimal: "Montant ou nombre",
+  date: "Date",
+  datetime: "Date et heure",
+  email: "E-mail",
+  phone: "Téléphone",
+  iban: "IBAN (clé vérifiée)",
+  address: "Adresse",
+  registration_number: "SIREN, SIRET ou TVA (clé vérifiée)",
+};
+
 type InstalledType = {
   id: string;
   name: string;
@@ -114,9 +128,10 @@ export default function CatalogPage() {
         <ShieldCheck className="h-4 w-4 text-primary" />
         <AlertTitle>Installation sans écrasement</AlertTitle>
         <AlertDescription>
-          Chaque installation crée une nouvelle famille en brouillon. Une mise à
-          jour crée une version supplémentaire : vos dossiers et versions
-          publiées restent inchangés.
+          Chaque installation crée un type de dossier en brouillon. Quand un
+          modèle du catalogue est amélioré, « Mise à jour disponible » vous
+          propose d’en créer une nouvelle version en brouillon : vos dossiers et
+          vos versions publiées restent inchangés.
         </AlertDescription>
       </Alert>
 
@@ -145,10 +160,17 @@ export default function CatalogPage() {
                   <LibraryBig className="size-5" />
                 </div>
                 <div className="flex flex-wrap justify-end gap-2">
-                  <Badge variant="outline">Catalogue v{preset.version}</Badge>
                   {preset.installed && (
                     <Badge className="bg-success/10 text-success hover:bg-success/10">
                       Installé
+                    </Badge>
+                  )}
+                  {preset.update_available && (
+                    <Badge
+                      className="bg-warning/10 text-warning hover:bg-warning/10"
+                      title="Ce modèle a été amélioré depuis votre installation."
+                    >
+                      Mise à jour disponible
                     </Badge>
                   )}
                 </div>
@@ -179,18 +201,18 @@ export default function CatalogPage() {
                     {preset.demo.length}
                   </strong>
                   <span className="text-[11px] text-muted-foreground">
-                    scénarios
+                    cas types
                   </span>
                 </div>
               </div>
               <ul className="mb-5 space-y-2 text-sm text-muted-foreground">
                 <li className="flex gap-2">
                   <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-success" />
-                  Procédure et contrôles interchamps inclus
+                  Procédure et points de contrôle inclus
                 </li>
                 <li className="flex gap-2">
                   <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-success" />
-                  Réponses et template DOCX fournis
+                  Réponses types et modèle Word fournis
                 </li>
               </ul>
               <div className="mt-auto flex flex-wrap gap-2">
@@ -215,15 +237,19 @@ export default function CatalogPage() {
                         <ArrowRight className="size-4" />
                       </Link>
                     </Button>
-                    <Button
-                      aria-label={`Créer une mise à jour de ${preset.name}`}
-                      disabled={update.isPending}
-                      size="icon"
-                      variant="outline"
-                      onClick={() => update.mutate(preset.key)}
-                    >
-                      <RefreshCw className="size-4" />
-                    </Button>
+                    {preset.update_available && (
+                      <Button
+                        aria-label={`Créer une mise à jour de ${preset.name}`}
+                        disabled={update.isPending}
+                        variant="outline"
+                        onClick={() => update.mutate(preset.key)}
+                      >
+                        <RefreshCw className="size-4" />
+                        {pendingKey === preset.key && update.isPending
+                          ? "Mise à jour…"
+                          : "Mettre à jour"}
+                      </Button>
+                    )}
                   </>
                 )}
               </div>
@@ -257,10 +283,7 @@ export default function CatalogPage() {
             <>
               <DialogHeader>
                 <DialogTitle>{selected.name}</DialogTitle>
-                <DialogDescription>
-                  Aperçu complet avant installation — version catalogue{" "}
-                  {selected.version}.
-                </DialogDescription>
+                <DialogDescription>{selected.summary}</DialogDescription>
               </DialogHeader>
               <div className="grid gap-5 lg:grid-cols-2">
                 <section>
@@ -274,13 +297,11 @@ export default function CatalogPage() {
                         <div className="flex flex-wrap justify-between gap-2">
                           <strong className="text-sm">{field.label}</strong>
                           <Badge variant="outline">
-                            {field.field_type} ·{" "}
-                            {field.required ? "obligatoire" : "optionnel"}
+                            {FIELD_TYPE_LABELS[field.field_type] ??
+                              field.field_type}{" "}
+                            · {field.required ? "obligatoire" : "optionnel"}
                           </Badge>
                         </div>
-                        <code className="text-xs text-muted-foreground">
-                          {field.key}
-                        </code>
                       </div>
                     ))}
                   </div>
@@ -299,7 +320,7 @@ export default function CatalogPage() {
                   </div>
                   <div>
                     <h3 className="mb-2 font-semibold">
-                      Cohérences contrôlées
+                      Points de contrôle de la procédure
                     </h3>
                     <ul className="space-y-2 text-sm text-muted-foreground">
                       {selected.coherence_rules.map((rule) => (
@@ -311,7 +332,7 @@ export default function CatalogPage() {
                     </ul>
                   </div>
                   <div>
-                    <h3 className="mb-2 font-semibold">Scénarios fournis</h3>
+                    <h3 className="mb-2 font-semibold">Cas typiques</h3>
                     <ul className="list-inside list-disc text-sm text-muted-foreground">
                       {selected.demo.map((scenario) => (
                         <li key={scenario}>{scenario}</li>
@@ -322,8 +343,8 @@ export default function CatalogPage() {
                     <CopyPlus className="size-4" />
                     <AlertTitle>{selected.template?.name}</AlertTitle>
                     <AlertDescription>
-                      Le template Office et la procédure fictive sont installés
-                      en brouillon avec le type.
+                      Ce modèle de document et la procédure type sont installés
+                      en brouillon avec le type de dossier.
                     </AlertDescription>
                   </Alert>
                 </section>

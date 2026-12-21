@@ -68,8 +68,9 @@ def deliver_integration_event(delivery_id: str):
         delivery = db.get(IntegrationDelivery, delivery_id)
         if not delivery:
             return {"status": "missing"}
+        # ``deliver`` claims the row first: if the periodic task or a manual retry already
+        # holds it, nothing is sent here. It commits the outcome itself.
         deliver(db, delivery)
-        db.commit()
         return {"status": delivery.status, "delivery_id": delivery.id}
     finally:
         db.close()
@@ -77,28 +78,56 @@ def deliver_integration_event(delivery_id: str):
 
 @celery_app.task
 def deliver_pending_integration_events():
-    from sqlalchemy import select
-    from .database import SessionLocal
-    from .integrations.service import deliver
+    from datetime import timedelta
+
+    from sqlalchemy import and_, or_, select
+    from .database import SessionLocal, utcnow
+    from .integrations.service import (
+        MAX_ATTEMPTS,
+        STALE_SENDING_MINUTES,
+        TEST_EVENT,
+        abandon_stale,
+        deliver,
+    )
     from .models import IntegrationDelivery
 
     db = SessionLocal()
     try:
-        deliveries = db.scalars(
-            select(IntegrationDelivery)
+        # A worker that died mid-send left its delivery in "sending": past the delay it is
+        # failed for good (no attempt left, or a test) or picked up again below.
+        abandon_stale(db)
+        stale = utcnow() - timedelta(minutes=STALE_SENDING_MINUTES)
+        ids = db.scalars(
+            select(IntegrationDelivery.id)
             .where(
-                IntegrationDelivery.status.in_(["queued", "failed"]),
-                IntegrationDelivery.attempt_count < 3,
+                or_(
+                    IntegrationDelivery.status.in_(["queued", "failed"]),
+                    and_(
+                        IntegrationDelivery.status == "sending",
+                        IntegrationDelivery.updated_at < stale,
+                    ),
+                ),
+                IntegrationDelivery.attempt_count < MAX_ATTEMPTS,
                 # A connection test is answered on the spot: never replayed.
-                IntegrationDelivery.event_type != "integration.test",
+                IntegrationDelivery.event_type != TEST_EVENT,
             )
             .order_by(IntegrationDelivery.created_at)
             .limit(100)
         ).all()
-        for item in deliveries:
-            deliver(db, item)
-        db.commit()
-        return {"processed": len(deliveries)}
+        processed = 0
+        for delivery_id in ids:
+            # One delivery at a time: a document that cannot be generated or a receiver
+            # that fails must not hold back or undo the others.
+            try:
+                item = db.get(IntegrationDelivery, delivery_id)
+                if item:
+                    # The claim inside ``deliver`` decides: a row another worker took
+                    # since the query above is left alone.
+                    deliver(db, item)
+                    processed += 1
+            except Exception:
+                db.rollback()
+        return {"processed": processed}
     finally:
         db.close()
 

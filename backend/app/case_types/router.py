@@ -15,6 +15,7 @@ from ..case_type_versions import clone_as_draft, duplicate_as_new_type, publish_
 from ..database import get_db
 from ..llm import structured_chat
 from ..services import audit
+from .suggestions import FieldSuggestionList, field_suggestions
 
 router = APIRouter(tags=["case-types"])
 
@@ -334,6 +335,23 @@ def fields(
     return paginated(list(items), page, page_size)
 
 
+@router.get(
+    "/api/v1/case-types/{case_type_id}/field-suggestions",
+    response_model=FieldSuggestionList,
+)
+def suggest_fields(
+    case_type_id: str,
+    user: models.User = Depends(allow("admin")),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Fields this type could reuse, from the organization's other types and templates.
+
+    Reserved to those who can add a field: it only serves the editor.
+    """
+    case_type = tenant_item(db, models.CaseType, case_type_id, user)
+    return {"items": field_suggestions(db, case_type)}
+
+
 @router.post(
     "/api/v1/case-types/{case_type_id}/fields",
     response_model=schemas.FieldOut,
@@ -349,6 +367,18 @@ def create_field(
         error(
             "published_version_immutable",
             "Les champs d’une version publiée sont immuables",
+            409,
+        )
+    wanted = body.key.strip().casefold()
+    existing = db.scalars(
+        select(models.FieldDefinition.key).where(
+            models.FieldDefinition.case_type_id == case_type_id
+        )
+    ).all()
+    if any(key.strip().casefold() == wanted for key in existing):
+        error(
+            "field_key_already_exists",
+            f"Un champ porte déjà la clé « {body.key} » sur ce type de dossier",
             409,
         )
     item = models.FieldDefinition(case_type_id=case_type_id, **body.model_dump())

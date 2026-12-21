@@ -71,7 +71,10 @@ export function CommandPalette({ role }: { role: Role | undefined }) {
             <CommandGroup heading="Dossiers">
               <CommandItem
                 value={`rechercher dossiers ${search}`}
-                onSelect={() => go(`/cases?q=${encodeURIComponent(search)}`)}
+                onSelect={() =>
+                  // A reference typed here may be a finished case: search them all.
+                  go(`/cases?scope=all&q=${encodeURIComponent(search)}`)
+                }
               >
                 <Search />
                 Rechercher « {search} » dans les dossiers
@@ -84,6 +87,7 @@ export function CommandPalette({ role }: { role: Role | undefined }) {
                 <CommandItem
                   key={item.href}
                   value={item.label}
+                  keywords={item.keywords}
                   onSelect={() => go(item.href)}
                 >
                   <item.icon />

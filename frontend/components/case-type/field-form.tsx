@@ -9,6 +9,9 @@ import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/select-native";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { RuleControls } from "@/components/case-types/rule-controls";
+import { RulesEditor } from "@/components/case-types/rules-editor";
+import { readRules } from "@/components/case-types/validation-rules";
 import { fieldKey } from "@/lib/field-key";
 
 export type FieldFormDraft = {
@@ -56,17 +59,6 @@ const failures: Array<[string, string]> = [
   ["warning", "Le signaler, sans bloquer"],
 ];
 
-function parse(text: string): Record<string, unknown> | undefined {
-  try {
-    const value = JSON.parse(text) as unknown;
-    return value && typeof value === "object" && !Array.isArray(value)
-      ? (value as Record<string, unknown>)
-      : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
 function Check({
   checked,
   onChange,
@@ -97,6 +89,8 @@ export function FieldForm<Draft extends FieldFormDraft>({
   setRulesText,
   editing,
   takenKeys,
+  otherFields = [],
+  keyLocked = false,
   improving,
   onImprove,
 }: {
@@ -106,18 +100,25 @@ export function FieldForm<Draft extends FieldFormDraft>({
   setRulesText: (text: string) => void;
   editing: boolean;
   takenKeys: string[];
+  /** The other fields of the case type: a comparison rule can point to them. */
+  otherFields?: Array<{ key: string; label: string }>;
+  /** The identifier comes from elsewhere (a template variable): renaming must not change it. */
+  keyLocked?: boolean;
   improving: boolean;
   onImprove: () => void;
 }) {
   // The identifier follows the name until someone edits it by hand.
-  const [keyEdited, setKeyEdited] = useState(editing);
-  const rules = parse(rulesText);
-  const setRule = (key: string, value: unknown) => {
+  const [keyEdited, setKeyEdited] = useState(editing || keyLocked);
+  const rules = readRules(rulesText).rules;
+  const setRules = (patch: Record<string, unknown>) => {
     const next = { ...(rules ?? {}) };
-    if (value === undefined) delete next[key];
-    else next[key] = value;
+    for (const [key, value] of Object.entries(patch)) {
+      if (value === undefined) delete next[key];
+      else next[key] = value;
+    }
     setRulesText(JSON.stringify(next, null, 2));
   };
+  const setRule = (key: string, value: unknown) => setRules({ [key]: value });
   const has = (list: string[], value: string) => list.includes(value);
   const toggle = (list: string[], value: string, on: boolean) =>
     on ? [...new Set([...list, value])] : list.filter((item) => item !== value);
@@ -236,6 +237,17 @@ export function FieldForm<Draft extends FieldFormDraft>({
             }
           />
         </div>
+      )}
+      <RuleControls
+        fieldType={draft.field_type}
+        rules={rules}
+        setRules={setRules}
+      />
+      {!rules && (
+        <p role="alert" className="text-xs text-destructive">
+          Certains réglages sont grisés : le texte codé des règles, tout en bas
+          de ce formulaire, contient une erreur à corriger.
+        </p>
       )}
 
       <fieldset className="flex flex-col gap-2">
@@ -361,7 +373,11 @@ export function FieldForm<Draft extends FieldFormDraft>({
         </div>
       )}
 
-      <details className="rounded-xl border p-3">
+      <details
+        className="rounded-xl border p-3"
+        // An unreadable rules text must be seen: it greys out controls and blocks saving.
+        open={rules ? undefined : true}
+      >
         <summary className="cursor-pointer text-sm font-medium">
           Réglages avancés
           <span className="ml-2 text-xs font-normal text-muted-foreground">
@@ -386,22 +402,12 @@ export function FieldForm<Draft extends FieldFormDraft>({
               : évitez de le changer une fois utilisé.
             </p>
           </div>
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="field-rules">Règles de contrôle (JSON)</Label>
-            <Textarea
-              id="field-rules"
-              aria-label="Règles JSON"
-              className="min-h-28 font-mono text-xs"
-              spellCheck={false}
-              value={rulesText}
-              onChange={(event) => setRulesText(event.target.value)}
-            />
-            {!rules && (
-              <p className="text-xs text-destructive">
-                Ce texte n’est pas un objet JSON valide.
-              </p>
-            )}
-          </div>
+          <RulesEditor
+            fieldType={draft.field_type}
+            rulesText={rulesText}
+            setRulesText={setRulesText}
+            otherFields={otherFields}
+          />
         </div>
       </details>
     </div>

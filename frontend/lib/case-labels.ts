@@ -114,6 +114,24 @@ const attachmentStatuses: Record<string, Entry> = {
 export const attachmentStatusLabel = (key?: string) =>
   lookup(attachmentStatuses, key);
 export const stepKeys = Object.keys(steps);
+// The sandbox plays a shorter pipeline with a few steps of its own.
+const sandboxSteps: Record<string, Entry> = {
+  ...steps,
+  ingestion: { label: "Chargement de l’e-mail" },
+  attachments: { label: "Contrôle des pièces jointes" },
+  text_ocr: { label: "Lecture du texte" },
+  completeness_risk: { label: "Complétude et risque" },
+  reply: { label: "Préparation de la réponse" },
+};
+export const sandboxStepLabel = (key?: string) =>
+  lookup(sandboxSteps, key).label;
+const versionStatuses: Record<string, Entry> = {
+  draft: { label: "brouillon" },
+  published: { label: "publié" },
+  archived: { label: "archivé" },
+};
+export const versionStatusLabel = (key?: string) =>
+  lookup(versionStatuses, key).label;
 export const riskLabel = (key?: string) => lookup(risks, key);
 export const priorityLabel = (key?: string) => lookup(priorities, key);
 export const reviewStatusLabel = (key?: string) => lookup(reviewStatuses, key);

@@ -147,7 +147,7 @@ def test_an_incident_closes_itself_once_its_control_no_longer_alerts() -> None:
             db.flush()
             return item
 
-        first = control("warning")
+        first = control("human_review")
         refresh_organization(db, organization.id)
         incident = db.scalar(select(models.OperationalException))
         assert incident.status == "open"
@@ -160,7 +160,7 @@ def test_an_incident_closes_itself_once_its_control_no_longer_alerts() -> None:
         assert "automatiquement" in incident.resolution
 
         # A control that still alerts keeps its incident open.
-        control("warning")
+        control("human_review")
         refresh_organization(db, organization.id)
         states = sorted(item.status for item in db.scalars(select(models.OperationalException)))
         assert states == ["open", "resolved"]

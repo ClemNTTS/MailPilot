@@ -77,3 +77,27 @@ def test_without_an_ai_engine_nothing_is_imported(monkeypatch, capsys) -> None:
     # …and says how to get a working demonstration, with or without a model.
     message = capsys.readouterr().err
     assert "Paramètres > Moteur d’IA" in message and "EXTRACTION_PROVIDER=deterministic" in message
+
+
+def test_demo_accounts_take_the_loader_password_and_tolerate_a_second_run() -> None:
+    import httpx
+
+    from app.demo.loader import ensure_accounts
+
+    seen: list[dict] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        import json
+
+        body = json.loads(request.content)
+        already = any(item["email"] == body["email"] for item in seen)
+        seen.append(body)
+        return httpx.Response(409 if already else 200, json={"id": "user"})
+
+    with httpx.Client(base_url="http://api", transport=httpx.MockTransport(handler)) as client:
+        first = ensure_accounts(client, {}, "admin@demo.mailpilot.fr", "un-mot-de-passe-long")
+        second = ensure_accounts(client, {}, "admin@demo.mailpilot.fr", "un-mot-de-passe-long")
+
+    assert first == second == ["relecteur@demo.mailpilot.fr", "operateur@demo.mailpilot.fr"]
+    assert {item["role"] for item in seen} == {"reviewer", "operator"}
+    assert {item["password"] for item in seen} == {"un-mot-de-passe-long"}

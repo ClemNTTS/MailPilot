@@ -75,13 +75,8 @@ def test_completed_case_queues_and_delivers_matching_webhook(monkeypatch) -> Non
         db.add_all([case, connector]); db.flush()
         delivery = queue_event(db, case, "case.completed")[0]
 
-        class Success:
-            status_code = 202
-            text = "accepted"
-            def raise_for_status(self): pass
-
         monkeypatch.setattr("app.integrations.security.resolve", lambda host: ["93.184.216.34"])
-        monkeypatch.setattr("app.integrations.service.httpx.post", lambda *args, **kwargs: Success())
+        monkeypatch.setattr("app.integrations.service._post", lambda *args: (202, "accepted"))
         deliver(db, delivery)
         assert delivery.status == "delivered"
         assert delivery.response_status == 202

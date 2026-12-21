@@ -95,6 +95,8 @@ type SandboxRun = {
   created_at: string;
 };
 
+import { sandboxStepLabel, versionStatusLabel } from "@/lib/case-labels";
+
 const formSchema = z.object({
   case_type_id: z.string().min(1, "Choisissez un type de dossier."),
   name: z.string().min(2, "Donnez un nom à cette simulation."),
@@ -258,7 +260,8 @@ export default function SandboxPage() {
                   <option value="">Choisir une configuration</option>
                   {caseTypes.data?.map((item) => (
                     <option key={item.id} value={item.id}>
-                      {item.name} · v{item.version} · {item.status}
+                      {item.name} · v{item.version} ·{" "}
+                      {versionStatusLabel(item.status)}
                     </option>
                   ))}
                 </NativeSelect>
@@ -449,7 +452,7 @@ export default function SandboxPage() {
                         <div>
                           <div className="flex flex-wrap items-center gap-2">
                             <p className="font-medium">
-                              {step.index}. {step.step}
+                              {step.index}. {sandboxStepLabel(step.step)}
                             </p>
                             <Badge variant="outline">
                               {step.status === "simulated"

@@ -19,7 +19,7 @@ export type ExchangeState = {
     | "in_progress";
   tone: BadgeTone;
   /** Who has to act now. */
-  turn: "Vous" | "Le correspondant" | "MailPilot" | "Personne";
+  turn: "Vous" | "Un relecteur" | "Le correspondant" | "MailPilot" | "Personne";
   title: string;
   detail: string;
   next?: string;
@@ -42,6 +42,8 @@ export function exchangeState(input: {
   emails: ExchangeEmail[];
   missing: number;
   openReview: boolean;
+  /** False for a reader who cannot approve or reject: the decision is someone else's. */
+  canDecide?: boolean;
   now?: number;
 }): ExchangeState {
   const now = input.now ?? Date.now();
@@ -72,12 +74,18 @@ export function exchangeState(input: {
     return {
       key: "awaiting_decision",
       tone: "warning",
-      turn: "Vous",
-      title: "En attente de votre décision",
+      turn: input.canDecide === false ? "Un relecteur" : "Vous",
+      title:
+        input.canDecide === false
+          ? "En attente de la décision d’un relecteur"
+          : "En attente de votre décision",
       detail: lastSent
         ? `Dernier message envoyé ${elapsed(when(lastSent), now)}. Rien d’autre ne partira avant la décision.`
         : "Aucun message n’a été envoyé au correspondant.",
-      next: "Approuvez ou rejetez le dossier dans « À valider ».",
+      next:
+        input.canDecide === false
+          ? undefined
+          : "Approuvez ou rejetez le dossier dans « À traiter ».",
     };
   if (input.missing > 0) {
     if (!lastSent)
