@@ -111,9 +111,6 @@ Commandes et conventions : [docs/developpement.md](docs/developpement.md).
 - **Sans moteur d’IA, seuls les exemples sont lus**, par des règles fixes qui ne savent
   lire qu’eux. Ce que vous voyez alors montre le parcours, pas la qualité de lecture
   d’un modèle sur votre courrier.
-- **Une partie des tests du serveur ne tourne que sur SQLite.** Les migrations, la
-  recherche vectorielle, les listes et le tableau de bord sont rejoués sur PostgreSQL à
-  chaque modification ; le reste de la suite, non.
 - **Mesuré pour un utilisateur, pas sous charge.** Sur 50 000 dossiers, le tableau de
   bord répond en 0,8 s et les listes en moins de 0,2 s
   ([docs/performance.md](docs/performance.md)) ; les appels simultanés ne sont pas mesurés.

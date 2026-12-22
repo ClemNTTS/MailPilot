@@ -123,9 +123,12 @@ def ignored(
 def case_of(
     db: Session, organization_id: str, reference: str, mailbox_id: str | None = None
 ) -> models.Case:
+    case_type = models.CaseType(organization_id=organization_id, name="Fournisseur")
+    db.add(case_type)
+    db.flush()
     case = models.Case(
         organization_id=organization_id,
-        case_type_id="type",
+        case_type_id=case_type.id,
         mailbox_id=mailbox_id,
         external_reference=reference,
         title=f"Dossier {reference}",

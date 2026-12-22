@@ -63,6 +63,8 @@ def db() -> Iterator[Session]:
     organization = models.Organization(name="Org", slug="pacing")
     session.add(organization)
     session.flush()
+    session.add(models.CaseType(id="type", organization_id=organization.id, name="Type"))
+    session.flush()
     session.add(
         models.Case(
             organization_id=organization.id,

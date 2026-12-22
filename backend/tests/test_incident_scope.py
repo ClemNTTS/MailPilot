@@ -76,6 +76,13 @@ def add_review(db: Session, case: models.Case, status: str = "open") -> models.H
     return review
 
 
+def add_execution(db: Session, case: models.Case) -> models.PipelineExecution:
+    execution = models.PipelineExecution(case_id=case.id, status="failed")
+    db.add(execution)
+    db.flush()
+    return execution
+
+
 def incidents(db: Session, organization_id: str) -> list[models.OperationalException]:
     return list(
         db.scalars(
@@ -230,7 +237,16 @@ def test_an_open_incident_is_closed_as_handled_elsewhere_when_a_review_opens(db:
     add_validation(db, case)
     refresh_organization(db, case.organization_id)
     (incident,) = incidents(db, case.organization_id)
-    incident.locked_by = "someone"
+    someone = models.User(
+        organization_id=case.organization_id,
+        email="someone@example.com",
+        full_name="Someone",
+        password_hash="x",
+        role="operator",
+    )
+    db.add(someone)
+    db.flush()
+    incident.locked_by = someone.id
     incident.locked_at = utcnow()
     assert incident.status == "open"
 
@@ -342,7 +358,7 @@ def test_delay_and_failed_step_incidents_are_still_raised_under_review(db: Sessi
     add_validation(db, case, result="blocked")
     add_review(db, case, "open")
     step = models.PipelineStep(
-        execution_id="execution",
+        execution_id=add_execution(db, case).id,
         case_id=case.id,
         name="extraction",
         status="failed",
@@ -366,7 +382,7 @@ def test_other_incident_sources_survive_the_opening_of_a_review(db: Session) -> 
     add_validation(db, case)
     db.add(
         models.PipelineStep(
-            execution_id="execution",
+            execution_id=add_execution(db, case).id,
             case_id=case.id,
             name="extraction",
             status="failed",

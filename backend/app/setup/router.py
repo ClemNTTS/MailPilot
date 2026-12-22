@@ -25,8 +25,9 @@ from ..visitor import from_the_owners_network
 
 router = APIRouter(prefix="/api/v1", tags=["setup"])
 
-# A load that has said nothing for this long died with its worker.
-DEMO_STALE_AFTER = timedelta(minutes=45)
+# A load whose worker died is taken again by another one (see app/workers.py). Past that
+# moment and still silent, it is lost.
+DEMO_STALE_AFTER = timedelta(seconds=settings.task_redelivery_seconds + 600)
 DEMO_EVENTS = {
     "demo_load_requested": "running",
     "demo_loaded": "done",

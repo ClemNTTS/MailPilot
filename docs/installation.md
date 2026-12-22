@@ -447,6 +447,13 @@ docker compose down -v     # supprime aussi les données et les secrets
   le même compteur ; et trente erreurs sur un compte en dix minutes, venues d’adresses
   différentes, ralentissent ce compte pour tout le monde.
 
+- **Travaux d’arrière-plan** : si le worker s’arrête en plein travail, la relève d’une
+  boîte, le chargement des exemples et l’indexation d’une procédure sont repris, au plus
+  tard une heure après (`TASK_REDELIVERY_SECONDS`). Le traitement d’un dossier et les
+  envois d’e-mails ne le sont pas, pour ne jamais écrire deux fois à un fournisseur : un
+  dossier interrompu se relance depuis sa fiche. Aucune tâche ne dure plus de trente
+  minutes (`TASK_TIME_LIMIT_SECONDS`), sauf le téléchargement d’un modèle local.
+
 - une seule machine : pas de haute disponibilité ni de répartition de charge ;
 - HTTPS intégré pour un domaine public seulement, pas pour un certificat d’entreprise ;
 - le stockage des documents a son propre port pour les liens de téléchargement signés :

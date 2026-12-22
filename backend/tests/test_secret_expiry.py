@@ -63,6 +63,20 @@ def organization(db: Session, slug: str = "acme") -> str:
     return item.id
 
 
+def holder(db: Session, organization_id: str) -> str:
+    """Someone of the organization, to hold an incident."""
+    user = models.User(
+        organization_id=organization_id,
+        email="someone@example.com",
+        full_name="Someone",
+        password_hash="x",
+        role="operator",
+    )
+    db.add(user)
+    db.flush()
+    return user.id
+
+
 def sign_in_app(
     db: Session,
     organization_id: str,
@@ -255,14 +269,15 @@ def test_an_incident_someone_is_working_on_is_raised_to_urgent_too(
     refresh_organization(db, org)
     (incident,) = incidents(db, org)
     incident.status = "in_progress"
-    incident.locked_by = "someone"
+    someone = holder(db, org)
+    incident.locked_by = someone
     db.flush()
 
     clock.advance(5)
     refresh_organization(db, org)
 
     assert (incident.status, incident.priority) == ("in_progress", "urgent")
-    assert incident.locked_by == "someone"
+    assert incident.locked_by == someone
     assert incident.resolution is None
 
 
@@ -288,7 +303,7 @@ def test_a_later_end_date_closes_the_incident_as_renewed(db: Session, clock: Clo
     row = sign_in_app(db, org, days=10)
     refresh_organization(db, org)
     (incident,) = incidents(db, org)
-    incident.locked_by = "someone"
+    incident.locked_by = holder(db, org)
     incident.locked_at = NOW
     db.flush()
 
@@ -659,11 +674,12 @@ def test_a_sent_rejection_is_audited_as_a_rejection_notice(
             username="facturation@cabinet.example",
             encrypted_password="x",
         )
-        db.add(box)
+        case_type = models.CaseType(organization_id=admin.organization_id, name="Fournisseur")
+        db.add_all([box, case_type])
         db.flush()
         case = models.Case(
             organization_id=admin.organization_id,
-            case_type_id="type",
+            case_type_id=case_type.id,
             mailbox_id=box.id,
             external_reference="SUP-7",
             title="Dossier SUP-7",

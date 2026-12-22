@@ -141,6 +141,7 @@ def test_the_closing_notice_goes_out_once_whatever_the_reminder_limit(monkeypatc
         encrypted_password="x",
     )
     db.add(box)
+    db.add(models.CaseType(id="type", organization_id=organization.id, name="Type"))
     db.flush()
     case = models.Case(
         organization_id=organization.id,

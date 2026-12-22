@@ -1,13 +1,14 @@
 """The database the tests run on.
 
 In memory by default: fast, no service to start. With ``TEST_DATABASE_URL`` pointing at a
-PostgreSQL that has pgvector, the tests that ask for ``database_engine`` run on it
-instead, on a schema emptied before each test. CI does both: SQL that SQLite accepts and
-PostgreSQL refuses (a JSON cast, a foreign key left dangling) is caught there.
+PostgreSQL that has pgvector, every test runs on it instead, on a schema emptied each
+time a test asks for a database. CI does both: SQL that SQLite accepts and PostgreSQL
+refuses (a JSON cast, a foreign key left dangling, a text compared to a number) is
+caught there.
 
     docker run -d -e POSTGRES_PASSWORD=test -p 127.0.0.1:15432:5432 pgvector/pgvector:pg16
     TEST_DATABASE_URL=postgresql+psycopg://postgres:test@127.0.0.1:15432/postgres \\
-        uv run --extra dev pytest -m postgres
+        uv run --extra dev pytest
 """
 
 import os
@@ -23,14 +24,70 @@ TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL", "")
 ON_POSTGRES = TEST_DATABASE_URL.startswith("postgresql")
 
 
+_given: list[Engine] = []
+# Whether the schema in place is the current tables, untouched since they were created.
+_current_tables = False
+
+
+def alone_on_postgres() -> Engine:
+    """A new engine on the test database, every other connection to it closed."""
+    # A session left open by the previous test would hold its tables against a change.
+    while _given:
+        _given.pop().dispose()
+    engine = create_engine(TEST_DATABASE_URL)
+    _given.append(engine)
+    with engine.begin() as connection:
+        connection.execute(
+            text(
+                "SELECT pg_terminate_backend(pid) FROM pg_stat_activity "
+                "WHERE datname = current_database() AND pid <> pg_backend_pid()"
+            )
+        )
+    return engine
+
+
 def empty_postgres() -> Engine:
     """The test database with nothing in it but the vector extension."""
-    engine = create_engine(TEST_DATABASE_URL)
+    global _current_tables
+    _current_tables = False
+    engine = alone_on_postgres()
     with engine.begin() as connection:
         connection.execute(text("DROP SCHEMA IF EXISTS public CASCADE"))
         connection.execute(text("CREATE SCHEMA public"))
         connection.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
     return engine
+
+
+def postgres_for_memory(url: object, **options: object) -> Engine:
+    """What the tests ask SQLite for in memory, served by PostgreSQL when one is given.
+
+    Most tests build their own engine with ``create_engine("sqlite://")``. Rather than
+    rewrite each of them, the name they import is this function: the in-memory address
+    becomes the emptied test database, any other address is opened as asked.
+    """
+    global _current_tables
+    if str(url) not in {"sqlite://", "sqlite:///:memory:"}:
+        return create_engine(url, **options)  # type: ignore[arg-type]
+    if not _current_tables:
+        engine = empty_postgres()
+        Base.metadata.create_all(engine)
+        _current_tables = True
+        return engine
+    # Emptying the tables is much faster than building them again for each test.
+    engine = alone_on_postgres()
+    tables = ", ".join(f'"{table.name}"' for table in Base.metadata.sorted_tables)
+    with engine.begin() as connection:
+        connection.execute(text(f"TRUNCATE {tables} RESTART IDENTITY CASCADE"))
+    return engine
+
+
+if ON_POSTGRES:
+    import sqlalchemy
+
+    # Test modules are imported after this file: their ``from sqlalchemy import
+    # create_engine`` finds the function above. The application's own engine, imported
+    # above with app.database, is not touched.
+    sqlalchemy.create_engine = postgres_for_memory  # type: ignore[assignment]
 
 
 @pytest.fixture

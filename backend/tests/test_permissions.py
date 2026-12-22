@@ -761,8 +761,10 @@ def run(engine, step) -> None:
             step()
 
 
-def test_the_migration_goes_up_and_comes_back(monkeypatch) -> None:
-    engine = create_engine("sqlite://", poolclass=StaticPool)
+def test_the_migration_goes_up_and_comes_back(monkeypatch, tmp_path) -> None:
+    # A file of its own: this step is played on bare SQLite tables (and read back through
+    # sqlite_master), whatever the database the rest of the suite runs on.
+    engine = create_engine(f"sqlite:///{tmp_path / 'migration.db'}", poolclass=StaticPool)
     with engine.begin() as connection:
         connection.execute(text("CREATE TABLE organizations (id VARCHAR(36) PRIMARY KEY)"))
         connection.execute(

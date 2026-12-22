@@ -56,6 +56,20 @@ def make_case(
     return case
 
 
+def holder(db: Session, case: models.Case) -> models.User:
+    """Someone of the case's organization, to hold an incident or a decision."""
+    user = models.User(
+        organization_id=case.organization_id,
+        email="someone@example.com",
+        full_name="Someone",
+        password_hash="x",
+        role="operator",
+    )
+    db.add(user)
+    db.flush()
+    return user
+
+
 def add_validation(
     db: Session,
     case: models.Case,
@@ -138,7 +152,7 @@ def test_an_incident_already_raised_for_a_warning_moves_to_the_decisions(db: Ses
         cause="Avertissement",
         case_id=case.id,
     )
-    incident.locked_by = "someone"
+    incident.locked_by = holder(db, case).id
     db.flush()
 
     refresh_organization(db, case.organization_id)
@@ -380,7 +394,7 @@ def test_a_decision_someone_holds_is_not_withdrawn(db: Session) -> None:
     validation = add_validation(db, case)
     refresh_organization(db, case.organization_id)
     (review,) = reviews(db, case)
-    review.locked_by = "someone"
+    review.locked_by = holder(db, case).id
     review.status = "in_progress"
     validation.result = "pass"
     db.flush()
@@ -489,7 +503,7 @@ def test_a_delay_incident_closes_itself_once_the_case_is_finished(db: Session, s
     case = make_case(db, f"closing-{status}", status="human_review", age=timedelta(days=5))
     refresh_organization(db, case.organization_id)
     (incident,) = incidents(db, case.organization_id)
-    incident.locked_by = "someone"
+    incident.locked_by = holder(db, case).id
     incident.locked_at = utcnow()
 
     case.status = status

@@ -120,6 +120,10 @@ def test_orchestrator_persists_every_step_and_is_idempotent(monkeypatch):
     engine = create_engine("sqlite:///:memory:")
     Base.metadata.create_all(engine)
     session = sessionmaker(engine, expire_on_commit=False)()
+    session.add(models.Organization(id="org", name="Org", slug="orchestrator"))
+    session.flush()
+    session.add(models.CaseType(id="type", organization_id="org", name="Type"))
+    session.flush()
     case = models.Case(
         organization_id="org",
         case_type_id="type",
@@ -440,6 +444,10 @@ def test_a_case_awaiting_a_human_decision_is_not_announced_as_complete(monkeypat
     engine = create_engine("sqlite:///:memory:")
     Base.metadata.create_all(engine)
     session = sessionmaker(engine, expire_on_commit=False)()
+    session.add(models.Organization(id="org", name="Org", slug="awaiting-decision"))
+    session.flush()
+    session.add(models.CaseType(id="type", organization_id="org", name="Type"))
+    session.flush()
     mailbox = models.Mailbox(
         organization_id="org",
         name="Achats",
