@@ -16,14 +16,14 @@ Next.js ───────► FastAPI ─────────► PostgreS
                     │                           ▲
                     │                           │
                     ├─────────────► IMAP/SMTP   │
-                    └─────────────► Mistral     │
+                    └─────────────► moteur d’IA │
                                                 │
                                 Celery Beat ────┘
 ```
 
 ## Isolation multi-tenant
 
-Les ressources racines portent `organization_id`. Les ressources indirectes sont résolues par leur dossier ou parent avant toute lecture ou modification. Les routes appliquent un rôle puis vérifient l’organisation de la ressource.
+Les ressources racines portent `organization_id`. Les ressources indirectes sont résolues par leur dossier ou parent avant toute lecture ou modification. Chaque route exige une permission (34 au total, regroupées en rôles fournis ou personnalisés) puis vérifie l’organisation de la ressource. Une installation ne porte aujourd’hui qu’une organisation : aucun écran n’en crée une seconde.
 
 Les dossiers conservent la version du type utilisée lors de leur création. La publication d’une nouvelle version ne réécrit donc pas les traitements historiques.
 
@@ -33,7 +33,7 @@ Les dossiers conservent la version du type utilisée lors de leur création. La 
 - access token court et refresh token en cookies HTTP-only ;
 - session refresh persistée, rotation et révocation ;
 - cookie CSRF lisible et en-tête `x-csrf-token` sur les mutations ;
-- navigation filtrée selon le rôle réel.
+- navigation filtrée selon les permissions du compte.
 
 ## Ingestion e-mail
 
@@ -80,7 +80,7 @@ Les fichiers sont stockés sous des clés non prévisibles. Les téléchargement
 
 ## IA et confiance
 
-L’adaptateur Mistral reçoit les contenus importés comme données délimitées, jamais comme instructions. Les réponses sont validées par Pydantic, avec une seule tentative de réparation JSON.
+L’adaptateur du moteur d’IA (OpenAI, Mistral, Anthropic, Gemini, OpenRouter, tout service au format OpenAI, ou Ollama en local) reçoit les contenus importés comme données délimitées, jamais comme instructions. Les réponses sont validées par Pydantic, avec une seule tentative de réparation JSON.
 
 Une extraction conserve :
 
