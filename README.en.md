@@ -104,8 +104,8 @@ Three design decisions, with what was set aside and what each costs:
 
   ```bash
   uv run --directory backend --extra dev pytest --collect-only -q | tail -1
-  npm --prefix frontend test
-  npx --prefix frontend playwright test --list && npx --prefix frontend playwright test --list --config frontend/playwright.first-run.config.ts
+  cd frontend && npm test
+  npx playwright test --list && npx playwright test --list --config playwright.first-run.config.ts
   ```
 - CI also runs static analysis, a dependency audit, and a full install from the
   published Compose file alone: first account, examples, then backup, removal of every

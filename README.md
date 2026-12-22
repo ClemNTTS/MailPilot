@@ -100,8 +100,8 @@ IMAP / SMTP / OAuth ────┘      │
 
   ```bash
   uv run --directory backend --extra dev pytest --collect-only -q | tail -1
-  npm --prefix frontend test
-  npx --prefix frontend playwright test --list && npx --prefix frontend playwright test --list --config frontend/playwright.first-run.config.ts
+  cd frontend && npm test
+  npx playwright test --list && npx playwright test --list --config playwright.first-run.config.ts
   ```
 - La CI lance aussi l’analyse statique, l’audit des dépendances et une installation
   complète à partir du seul fichier Compose publié : premier compte, exemples, puis
