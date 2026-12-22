@@ -2,6 +2,7 @@
 
 import { Plus, Undo2 } from "lucide-react";
 import { useState } from "react";
+import { useTranslations } from "use-intl";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -34,31 +35,28 @@ export function RulesEditor({
   /** The other fields of the case type, for the comparison example. */
   otherFields: Array<{ key: string; label: string }>;
 }) {
-  const reading = readRules(rulesText);
+  const t = useTranslations();
+  const reading = readRules(t, rulesText);
   const rules = reading.rules;
   const [lastValid, setLastValid] = useState(rules ? rulesText : "{}");
-  const examples = ruleExamples(fieldType, otherFields);
+  const examples = ruleExamples(t, fieldType, otherFields);
   const problems = rules
-    ? ruleErrors(rules, [...otherFields.map((item) => item.key)])
+    ? ruleErrors(t, rules, [...otherFields.map((item) => item.key)])
     : [];
   const ignored = rules ? ignoredRules(rules, fieldType) : [];
 
   return (
     <div className="flex flex-col gap-4">
       <Field data-invalid={reading.error ? true : undefined}>
-        <FieldLabel htmlFor="field-rules">Règles de contrôle (JSON)</FieldLabel>
+        <FieldLabel htmlFor="field-rules">
+          {t("caseTypeEditor.editor.label")}
+        </FieldLabel>
         <FieldDescription className="text-xs">
-          Ce cadre contient, sous forme de texte codé, tous les contrôles
-          appliqués à cette information. Les réglages du formulaire (réponses
-          possibles, longueur, dates, « si la valeur semble fausse ») le
-          remplissent pour vous : vous n’avez presque jamais à y toucher. Il
-          sert seulement aux rares contrôles sans bouton, comme imposer le
-          format exact d’une référence interne ou comparer deux informations
-          entre elles.
+          {t("caseTypeEditor.editor.help")}
         </FieldDescription>
         <Textarea
           id="field-rules"
-          aria-label="Règles JSON"
+          aria-label={t("caseTypeEditor.editor.ariaLabel")}
           aria-invalid={reading.error ? true : undefined}
           className="min-h-28 font-mono text-xs"
           spellCheck={false}
@@ -79,7 +77,7 @@ export function RulesEditor({
               onClick={() => setRulesText(lastValid)}
             >
               <Undo2 data-icon="inline-start" />
-              Revenir aux dernières règles valides
+              {t("caseTypeEditor.editor.revert")}
             </Button>
           </>
         )}
@@ -94,21 +92,21 @@ export function RulesEditor({
         )}
         {ignored.length > 0 && (
           <p role="status" className="text-xs text-muted-foreground">
-            Sans effet pour ce type d’information :{" "}
-            <span className="font-mono">{ignored.join(", ")}</span>. MailPilot
-            enregistre {ignored.length > 1 ? "ces règles" : "cette règle"} mais
-            ne l’applique pas : vérifiez le nom dans la liste ci-dessous.
+            {t.rich("caseTypeEditor.editor.ignored", {
+              keys: ignored.join(", "),
+              count: ignored.length,
+              mono: (chunks) => <span className="font-mono">{chunks}</span>,
+            })}
           </p>
         )}
       </Field>
 
       <div className="flex flex-col gap-2">
         <p className="text-sm font-medium">
-          Les contrôles qui existent pour ce type d’information
+          {t("caseTypeEditor.editor.examplesTitle")}
         </p>
         <p className="text-xs text-muted-foreground">
-          « Insérer » ajoute l’exemple dans le cadre ci-dessus ; remplacez
-          ensuite les valeurs par les vôtres.
+          {t("caseTypeEditor.editor.examplesHelp")}
         </p>
         <ul className="flex flex-col gap-2">
           {examples.map((item) => (
@@ -119,7 +117,9 @@ export function RulesEditor({
               <div className="flex flex-wrap items-center gap-2">
                 <p className="text-sm font-medium">{item.title}</p>
                 {item.hasControl && (
-                  <Badge variant="secondary">Déjà réglable plus haut</Badge>
+                  <Badge variant="secondary">
+                    {t("caseTypeEditor.editor.hasControl")}
+                  </Badge>
                 )}
               </div>
               <p className="text-xs text-muted-foreground">{item.meaning}</p>
@@ -131,7 +131,9 @@ export function RulesEditor({
                   type="button"
                   size="sm"
                   variant="outline"
-                  aria-label={`Insérer l’exemple : ${item.title}`}
+                  aria-label={t("caseTypeEditor.editor.insertLabel", {
+                    title: item.title,
+                  })}
                   disabled={!rules || Boolean(item.unavailable)}
                   onClick={() =>
                     rules &&
@@ -145,7 +147,7 @@ export function RulesEditor({
                   }
                 >
                   <Plus data-icon="inline-start" />
-                  Insérer
+                  {t("caseTypeEditor.editor.insert")}
                 </Button>
               </div>
               {item.unavailable && (
@@ -157,9 +159,7 @@ export function RulesEditor({
           ))}
         </ul>
         <p className="text-xs text-muted-foreground">
-          Il n’existe pas de contrôle de valeur minimale ou maximale pour un
-          nombre ou un montant, ni de date limite fixe : une règle absente de
-          cette liste est enregistrée mais n’a aucun effet.
+          {t("caseTypeEditor.editor.limits")}
         </p>
       </div>
     </div>

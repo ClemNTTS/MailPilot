@@ -1,0 +1,34 @@
+{
+  "title": "Users and roles",
+  "description": "Give each member of the organisation the role that matches their work, and no more.",
+  "createRole": "Create a role",
+  "createAccount": "Create an account",
+  "created": "User created.",
+  "updated": "User updated.",
+  "tabs": {
+    "accounts": "Accounts",
+    "roles": "Roles"
+  },
+  "list": {
+    "title": "Organisation accounts",
+    "description": "Changes of role, status and password are recorded in the activity log.",
+    "user": "User",
+    "role": "Role",
+    "roleOf": "Role of {name}",
+    "unknownRole": "Unknown role",
+    "disabled": "Deactivated",
+    "disable": "Deactivate",
+    "enable": "Reactivate"
+  },
+  "form": {
+    "title": "Create a user",
+    "description": "The account will be attached to your organisation straight away.",
+    "fullName": "Full name",
+    "email": "Email address",
+    "password": "Initial password",
+    "passwordTooShort": "The password must be at least 12 characters long.",
+    "role": "Role",
+    "roleRequired": "Choose a role.",
+    "submit": "Create the account"
+  }
+}

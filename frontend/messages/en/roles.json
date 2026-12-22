@@ -1,0 +1,106 @@
+{
+  "permissions": {
+    "dashboard_view": "View the dashboard",
+    "cases_view": "View cases and their contents",
+    "cases_download": "Download attachments and documents",
+    "cases_export": "Export cases",
+    "cases_edit": "Correct the values of a case",
+    "cases_contact": "Write to the sender and create a secure link",
+    "cases_reprocess": "Rerun the analysis of a case",
+    "documents_generate": "Generate a document",
+    "emails_import": "Import an email by hand",
+    "views_share": "Share a saved view and remove other people’s",
+    "work_view": "View the decisions and problems to deal with",
+    "decisions_decide": "Take on a decision, approve or reject",
+    "decisions_assign": "Assign and prioritise decisions",
+    "decisions_see_all": "View decisions assigned to others",
+    "decisions_override": "Decide in place of a colleague who holds the decision",
+    "incidents_handle": "Handle problems",
+    "incidents_see_technical": "View technical problems without a case",
+    "incidents_override": "Take over a problem locked by someone else",
+    "case_types_view": "View case types and the catalogue",
+    "case_types_manage": "Create and edit case types",
+    "templates_view": "View document templates",
+    "templates_manage": "Create and edit document templates",
+    "procedures_view": "View procedures",
+    "procedures_manage": "Add and reindex procedures",
+    "procedures_delete": "Delete procedures",
+    "sandbox_view": "View sandbox runs",
+    "sandbox_run": "Start and delete runs",
+    "mailboxes_manage": "Manage mailboxes",
+    "integrations_manage": "Manage connectors",
+    "users_manage": "Manage accounts and roles",
+    "api_keys_manage": "Manage API keys",
+    "audit_view": "View the activity log",
+    "settings_manage": "Change the settings and the AI engine",
+    "system_update": "Update the application"
+  },
+  "groups": {
+    "pilotage": "Overview",
+    "dossiers": "Cases",
+    "a_traiter": "To do",
+    "configuration": "Configuration",
+    "administration": "Administration"
+  },
+  "system": {
+    "admin": {
+      "name": "Administrator",
+      "description": "All rights, including configuration and access."
+    },
+    "reviewer": {
+      "name": "Reviewer",
+      "description": "Makes the decisions on the cases that fall to them."
+    },
+    "operator": {
+      "name": "Operator",
+      "description": "Follows cases and shares out the work, without deciding."
+    },
+    "viewer": {
+      "name": "Viewer",
+      "description": "Views cases, without changing or downloading anything."
+    }
+  },
+  "created": "Role “{name}” created. You can now give it to an account.",
+  "updated": "Role “{name}” updated.",
+  "deleted": "Role “{name}” deleted.",
+  "list": {
+    "title": "Organisation roles",
+    "description": "A role says what an account can see and do. Four roles are built in; create your own to adapt them.",
+    "role": "Role",
+    "accounts": "Accounts",
+    "provided": "Built-in",
+    "accountCount": "{count, plural, =0 {No accounts} one {# account} other {# accounts}}",
+    "view": "View",
+    "viewRole": "View the role {name}",
+    "editRole": "Edit the role {name}",
+    "deleteRole": "Delete the role {name}",
+    "emptyTitle": "No roles to show",
+    "emptyDescription": "The list of roles could not be loaded."
+  },
+  "remove": {
+    "title": "Delete the role “{name}”?",
+    "description": "Deletion is permanent. A role still held by an account cannot be deleted: give those accounts another role first.",
+    "confirm": "Delete the role"
+  },
+  "form": {
+    "createTitle": "Create a role",
+    "viewTitle": "Role “{name}”",
+    "editTitle": "Edit the role",
+    "viewDescription": "What this role allows people to see and do.",
+    "editDescription": "Tick what the accounts holding this role will be able to see and do.",
+    "systemNotice": "This role comes with the application: it cannot be edited. Create a role to adapt it.",
+    "beyondNotice": "This role gives rights you do not have: you cannot edit it.",
+    "dropped": "{count, plural, one {One right of the original role was not carried over} other {# rights of the original role were not carried over}}: you cannot grant a right you do not have.",
+    "namePlaceholder": "E.g. Accountant",
+    "descriptionPlaceholder": "Who this role is for",
+    "copyName": "{name} (copy)",
+    "nameTooShort": "Give a name of at least 2 characters.",
+    "nameTooLong": "The name cannot be longer than 80 characters.",
+    "descriptionTooLong": "The description cannot be longer than 300 characters.",
+    "tickAll": "Tick all",
+    "outOfReach": "You do not have this right",
+    "duplicate": "Duplicate as a new role",
+    "save": "Save the role",
+    "create": "Create the role"
+  }
+}

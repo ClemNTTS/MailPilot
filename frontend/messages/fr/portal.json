@@ -1,0 +1,36 @@
+{
+  "readError": "Impossible de lire le fichier.",
+  "done": {
+    "title": "Envoi confirmé",
+    "reference": "Référence {reference}",
+    "close": "Vous pouvez maintenant fermer cette page."
+  },
+  "checking": "Vérification du lien sécurisé…",
+  "unavailable": {
+    "title": "Lien indisponible",
+    "description": "Ce lien est invalide, expiré, révoqué ou a déjà été utilisé. Demandez un nouveau lien à votre interlocuteur."
+  },
+  "validUntil": "Valable jusqu’au {date}",
+  "intro": "Complétez uniquement les informations demandées. Les autres données du dossier restent privées.",
+  "fields": {
+    "title": "Informations demandées",
+    "description": "Vérifiez les valeurs préremplies et corrigez-les si nécessaire.",
+    "none": "Aucun champ à modifier."
+  },
+  "documents": {
+    "title": "Documents manquants",
+    "select": "Sélectionner les documents",
+    "constraints": "{formats} · {size} Mo maximum",
+    "file": "{name} · {size} Ko"
+  },
+  "error": {
+    "title": "Envoi impossible"
+  },
+  "confirm": "Je confirme que ces informations sont exactes et j’autorise leur ajout au dossier indiqué.",
+  "pending": "Contrôle et envoi…",
+  "submit": "Confirmer et envoyer",
+  "shell": {
+    "subtitle": "Portail documentaire sécurisé",
+    "encrypted": "Lien chiffré"
+  }
+}

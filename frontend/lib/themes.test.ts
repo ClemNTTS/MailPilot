@@ -3,42 +3,58 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { colourThemes, isDarkTheme, isTheme, themeKeys } from "./themes";
+import en from "../messages/en";
+import fr from "../messages/fr";
+import {
+  colourClasses,
+  darkThemes,
+  isSideTheme,
+  isThemeMode,
+  lightThemes,
+} from "./themes";
 
 const stylesheet = readFileSync(join(__dirname, "../app/styles.css"), "utf8");
 
 describe("themes", () => {
-  it("offers light, dark, system and ten colour themes", () => {
-    expect(colourThemes).toHaveLength(10);
-    expect(themeKeys).toHaveLength(13);
-    expect(new Set(themeKeys).size).toBe(13);
+  it("offers the base colour and six more in light, the base and four more in dark", () => {
+    expect(lightThemes).toHaveLength(7);
+    expect(darkThemes).toHaveLength(5);
+    expect(lightThemes[0]).toBe("light");
+    expect(darkThemes[0]).toBe("dark");
+    expect(colourClasses).toHaveLength(10);
   });
 
-  it("has a block of colours in the stylesheet for each colour theme", () => {
-    for (const theme of colourThemes) {
-      expect(stylesheet, theme.key).toContain(`.${theme.key} {`);
+  it("has a block of colours in the stylesheet for each colour, base ones included", () => {
+    for (const key of [...lightThemes, ...darkThemes]) {
+      expect(stylesheet, key).toMatch(
+        new RegExp(`\\.${key}[ ,][^{]*\\{|\\.${key} \\{`),
+      );
     }
   });
 
-  it("switches the dark variants on for the dark themes and only them", () => {
-    const variant = stylesheet.match(/@custom-variant dark \((.*)\);/)?.[1];
-    for (const theme of colourThemes) {
-      expect(variant?.includes(`.${theme.key} *`), theme.key).toBe(theme.dark);
+  it("declares each dark colour as dark, and no light one", () => {
+    for (const key of colourClasses) {
+      const block = stylesheet
+        .slice(stylesheet.indexOf(`.${key} {`))
+        .split("}")[0];
+      const dark = (darkThemes as readonly string[]).includes(key);
+      expect(block, key).toContain(`color-scheme: ${dark ? "dark" : "light"};`);
     }
   });
 
-  it("tells a dark theme from a light one", () => {
-    expect(isDarkTheme("theme-midnight")).toBe(true);
-    expect(isDarkTheme("theme-ocean")).toBe(false);
-    expect(isDarkTheme("dark")).toBe(true);
-    expect(isDarkTheme("system", "dark")).toBe(true);
-    expect(isDarkTheme("system", "light")).toBe(false);
-    expect(isDarkTheme(undefined)).toBe(false);
+  it("names every colour in every language", () => {
+    for (const key of [...lightThemes, ...darkThemes]) {
+      expect(fr.theme.names[key], key).toBeTruthy();
+      expect(en.theme.names[key], key).toBeTruthy();
+    }
   });
 
-  it("refuses a value that is not a theme", () => {
-    expect(isTheme("theme-ocean")).toBe(true);
-    expect(isTheme("neon")).toBe(false);
-    expect(isTheme(null)).toBe(false);
+  it("keeps each colour on its side", () => {
+    expect(isSideTheme("light", "theme-peony")).toBe(true);
+    expect(isSideTheme("light", "theme-aurora")).toBe(false);
+    expect(isSideTheme("dark", "dark")).toBe(true);
+    expect(isSideTheme("dark", "light")).toBe(false);
+    expect(isThemeMode("system")).toBe(true);
+    expect(isThemeMode("theme-ocean")).toBe(false);
   });
 });

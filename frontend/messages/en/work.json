@@ -1,0 +1,31 @@
+{
+  "tabs": {
+    "decisions": "Decisions to make",
+    "problems": "Problems to fix"
+  },
+  "decisionHint": {
+    "assigned": "The decision is up to {name}.",
+    "authorised": "The decision is up to someone allowed to decide."
+  },
+  "repair": {
+    "mailboxes": "Open mailboxes",
+    "settings": "Open settings"
+  },
+  "problemEvent": {
+    "locked": "Taken on",
+    "unlocked": "Given back, nobody is handling it",
+    "assigned": "Assigned to someone",
+    "priorityChanged": "Priority changed",
+    "commented": "Comment added",
+    "resolved": "Marked as fixed"
+  },
+  "evidence": {
+    "confidence": "Reading certainty",
+    "highThreshold": "Certainty above which the reading is considered reliable",
+    "reviewThreshold": "Certainty below which a person must check",
+    "error": "Error details",
+    "attempts": "Number of attempts",
+    "yes": "Yes",
+    "no": "No"
+  }
+}

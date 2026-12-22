@@ -1,0 +1,147 @@
+{
+  "fieldTypes": {
+    "text": "Text",
+    "long_text": "Long text",
+    "integer": "Whole number",
+    "decimal": "Amount or number",
+    "boolean": "Yes / no",
+    "date": "Date",
+    "datetime": "Date and time",
+    "email": "Email",
+    "phone": "Phone",
+    "iban": "IBAN",
+    "registration_number": "SIREN / SIRET",
+    "address": "Address",
+    "enum": "List",
+    "document": "Document",
+    "json": "Structured data"
+  },
+  "origin": {
+    "caseType": "{draft, select, true {Case type: {name} (draft)} other {Case type: {name}}}",
+    "template": "{draft, select, true {Template: {name} (draft)} other {Template: {name}}}"
+  },
+  "picker": {
+    "groupCaseTypes": "Fields from your other case types",
+    "groupTemplates": "Variables from your document templates",
+    "trigger": "Reuse an existing field",
+    "emptyTitle": "Nothing to reuse yet",
+    "emptyDescription": "Fields from your other case types and variables from your document templates will appear here.",
+    "searchLabel": "Search for an existing field",
+    "searchPlaceholder": "Search by name, type or origin…",
+    "noMatch": "No field matches.",
+    "required": "essential",
+    "alreadyAdded": "already in this case type"
+  },
+  "controls": {
+    "minLength": "Minimum number of characters",
+    "maxLength": "Maximum number of characters",
+    "period": "Which dates to accept?",
+    "periodAny": "Any date",
+    "periodPast": "Past dates only",
+    "periodFuture": "Future dates only",
+    "maxAge": "Maximum age, in days",
+    "maxAgeNone": "None",
+    "maxAgeHelp": "For example 90 for a document less than three months old.",
+    "phoneCountry": "Country for numbers written without a dialling code",
+    "phoneCountryHelp": "A number starting with “+” is always read with its own dialling code.",
+    "countries": {
+      "FR": "France",
+      "BE": "Belgium",
+      "CH": "Switzerland",
+      "LU": "Luxembourg",
+      "DE": "Germany",
+      "ES": "Spain",
+      "IT": "Italy",
+      "PT": "Portugal",
+      "NL": "Netherlands",
+      "GB": "United Kingdom"
+    }
+  },
+  "editor": {
+    "label": "Check rules (JSON)",
+    "help": "This box holds, as coded text, every check applied to this field. The form settings (possible answers, length, dates, “if the value looks wrong”) fill it in for you: you almost never need to touch it. It is only for the rare checks that have no button, such as enforcing the exact format of an internal reference or comparing two fields with each other.",
+    "ariaLabel": "JSON rules",
+    "revert": "Go back to the last valid rules",
+    "ignored": "No effect for this type of field: <mono>{keys}</mono>. MailPilot saves {count, plural, one {this rule but does not apply it} other {these rules but does not apply them}}: check the name in the list below.",
+    "examplesTitle": "The checks that exist for this type of field",
+    "examplesHelp": "“Insert” adds the example to the box above; then replace the values with your own.",
+    "hasControl": "Can already be set above",
+    "insertLabel": "Insert the example: {title}",
+    "insert": "Insert",
+    "limits": "There is no minimum or maximum value check for a number or an amount, and no fixed deadline: a rule that is not in this list is saved but has no effect."
+  },
+  "mistakes": {
+    "notObject": "Rules must be wrapped in curly brackets: they start with '{' and end with '}'. To have no rules, simply write '{}'.",
+    "braces": "This text cannot be read. It must start with '{' and end with '}'.",
+    "quotes": "This text cannot be read. Use only straight double quotes (\"…\") around names and text.",
+    "trailingComma": "This text cannot be read. There is an extra comma just before a closing curly or square bracket.",
+    "unquotedName": "This text cannot be read. Each rule name must be in double quotes, for example \"regex\".",
+    "other": "This text cannot be read. Check the double quotes around names and text, the comma between two rules, and the curly brackets '{ }' at the start and the end. The safest way: click “Go back to the last valid rules”, then “Insert” next to an example."
+  },
+  "examples": {
+    "regexReference": {
+      "title": "Enforce the format of an internal reference",
+      "meaning": "The whole value must follow this pattern. Here: “REF-”, four digits, a hyphen, five digits (REF-2026-00042). \\d means “a digit”, '{4}' “four times”."
+    },
+    "regexPostcode": {
+      "title": "Accept five digits only (postcode)",
+      "meaning": "Rejects any value that is not made of exactly five digits."
+    },
+    "regexInvoice": {
+      "title": "Two letters then digits (invoice number)",
+      "meaning": "Here: “FA” followed by six to eight digits (FA202600). [A-Z] would mean “an uppercase letter”."
+    },
+    "length": {
+      "title": "Limit the number of characters",
+      "meaning": "The value must have at least min_length and at most max_length characters."
+    },
+    "regexRegistration": {
+      "title": "Foreign company number in a set format",
+      "meaning": "Replaces the SIREN/SIRET check with your pattern: the French check digit is then no longer checked. The number is compared without spaces, dots or hyphens, in uppercase. Here: a Belgian number, “BE0” followed by nine digits. “country” is only recorded with the result."
+    },
+    "allowedValues": {
+      "title": "List of accepted answers",
+      "meaning": "Any other value is rejected. The spelling must be exactly the same, capitals included.",
+      "sampleFirst": "Bank transfer",
+      "sampleSecond": "Direct debit"
+    },
+    "datePast": {
+      "title": "Past and recent date",
+      "meaning": "must_be_past rejects today and the future; max_age_days rejects a date older than this number of days (90 = a document less than three months old)."
+    },
+    "dateFuture": {
+      "title": "Future date",
+      "meaning": "must_be_future rejects today and the past (a due date, a delivery date)."
+    },
+    "phoneCountry": {
+      "title": "Country for numbers written without a dialling code",
+      "meaning": "A number without “+32” or “+33” is read as a number from this country (two-letter code). Without this rule: France."
+    },
+    "holderThreshold": {
+      "title": "Tolerance on the bank account holder’s name",
+      "meaning": "Minimum similarity, from 0 to 1, between the holder read on the bank details and the company name. The higher the number, the stricter the check. Without this rule: 0.62."
+    },
+    "crossCheck": {
+      "title": "Compare with another field of the case",
+      "meaning": "“with” names the other field by its technical identifier (here “{label}”). “operator” says what to check: equals (the two fields must be identical); not_equals (the two fields must be different); contains (this field must contain the other); date_before (this date must be before the other); date_after (this date must be after the other); country_matches_iban (this field is a country, and the other an IBAN from the same country). Capitals and accents are ignored.",
+      "meaningAlone": "Checks that two fields of the case are consistent with each other (identical, different, one date before the other…).",
+      "placeholderKey": "identifier_of_the_other_field",
+      "unavailable": "First add the other field to this case type."
+    },
+    "onFailure": {
+      "title": "What to do if the check fails",
+      "meaning": "warning: flag it without blocking; human_review: ask someone to check it (usual value); blocked: block the case."
+    }
+  },
+  "errors": {
+    "regex": "The “regex” pattern is badly written: check that every opening round, square or curly bracket is closed.",
+    "allowedValues": "“allowed_values” must be a list in square brackets, for example [\"Bank transfer\", \"Direct debit\"].",
+    "integer": "“{key}” must be a whole number, without quotes.",
+    "onFailure": "“on_failure” must be \"warning\", \"human_review\" or \"blocked\".",
+    "crossChecksList": "“cross_checks” must be a list in square brackets [ ].",
+    "crossCheckWith": "Each comparison in “cross_checks” must name the other field with \"with\".",
+    "crossCheckUnknownField": "The comparison points to “{key}”, which does not exist in this case type.",
+    "crossCheckOperator": "The comparison “{operator}” does not exist.",
+    "crossCheckOnFailure": "In a comparison, “on_failure” must be \"warning\", \"human_review\" or \"blocked\"."
+  }
+}

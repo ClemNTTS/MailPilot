@@ -1,0 +1,17 @@
+{
+  "audit": {
+    "shown": "{count, plural, one {# action affichée} other {# actions affichées}}, la plus récente en premier."
+  },
+  "cases": {
+    "open": "{count, plural, one {# dossier} other {# dossiers}} en cours.",
+    "openMatching": "{count, plural, one {# dossier} other {# dossiers}} en cours correspondant aux critères.",
+    "matching": "{count, plural, one {# dossier} other {# dossiers}} correspondant aux critères.",
+    "total": "{count, plural, one {# dossier} other {# dossiers}} au total.",
+    "finishedHidden": "{count, plural, one {# dossier terminé n’est pas affiché} other {# dossiers terminés ne sont pas affichés}}."
+  },
+  "mailboxes": {
+    "connected": "{connected, plural, one {connectée} other {connectées}} sur {total, plural, one {# boîte à relever} other {# boîtes à relever}}.",
+    "sendOnly": "{count, plural, one {# boîte sert} other {# boîtes servent}} uniquement aux envois : MailPilot n’y relève aucun message.",
+    "messages": "{count, plural, one {# message} other {# messages}}"
+  }
+}

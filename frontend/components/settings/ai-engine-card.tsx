@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bot, Download, FlaskConical, RefreshCw, Save } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useFormatter, useTranslations } from "use-intl";
 
 import { apiJson } from "@/app/api";
 import { ProviderLogo } from "@/components/provider-logo";
@@ -51,6 +52,8 @@ type Model = { id: string; size_gb?: number };
 type Check = { understood: boolean; answer: string; duration_ms: number };
 
 export function AIEngineCard() {
+  const t = useTranslations();
+  const format = useFormatter();
   const queryClient = useQueryClient();
   const [provider, setProvider] = useState("");
   const [baseUrl, setBaseUrl] = useState("");
@@ -113,8 +116,13 @@ export function AIEngineCard() {
       setNotice({
         ok: data.understood,
         text: data.understood
-          ? `Le modèle a répondu correctement en ${(data.duration_ms / 1000).toFixed(1)} s.`
-          : "Le modèle répond, mais s’est trompé sur un cas simple : choisissez-en un autre.",
+          ? t("settings.ai.testOk", {
+              seconds: format.number(data.duration_ms / 1000, {
+                minimumFractionDigits: 1,
+                maximumFractionDigits: 1,
+              }),
+            })
+          : t("settings.ai.testWrong"),
       }),
     onError: fail,
   });
@@ -127,7 +135,7 @@ export function AIEngineCard() {
       ),
     onSuccess: async () => {
       setApiKey("");
-      setNotice({ ok: true, text: "Moteur d’IA enregistré." });
+      setNotice({ ok: true, text: t("settings.ai.saved") });
       await queryClient.invalidateQueries({ queryKey: ["settings", "ai"] });
     },
     onError: fail,
@@ -164,11 +172,8 @@ export function AIEngineCard() {
           <Bot />
         </div>
         <div className="flex-1">
-          <CardTitle>Moteur d’IA</CardTitle>
-          <CardDescription>
-            Service hébergé au format OpenAI ou modèle local. La clé est
-            chiffrée et n’est jamais renvoyée au navigateur.
-          </CardDescription>
+          <CardTitle>{t("settings.ai.title")}</CardTitle>
+          <CardDescription>{t("settings.ai.description")}</CardDescription>
         </div>
         <div className="flex items-center gap-2">
           {current.usable && (
@@ -182,16 +187,12 @@ export function AIEngineCard() {
       <CardContent className="flex flex-col gap-4">
         {current.locked_by_environment && (
           <Alert>
-            <AlertDescription>
-              Cette installation est réglée sur le mode sans IA
-              (EXTRACTION_PROVIDER=deterministic) : le choix ci-dessous ne
-              s’appliquera qu’une fois ce réglage retiré.
-            </AlertDescription>
+            <AlertDescription>{t("settings.ai.locked")}</AlertDescription>
           </Alert>
         )}
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="flex flex-col gap-2">
-            <Label htmlFor="ai-provider">Fournisseur</Label>
+            <Label htmlFor="ai-provider">{t("settings.ai.provider")}</Label>
             <div className="flex items-center gap-2">
               {selected && (
                 <ProviderLogo
@@ -216,7 +217,7 @@ export function AIEngineCard() {
                     models.reset();
                   }}
                 >
-                  <option value="">Choisir…</option>
+                  <option value="">{t("settings.ai.choose")}</option>
                   {remote.data.providers.map((item) => (
                     <option key={item.id} value={item.id}>
                       {item.label}
@@ -228,14 +229,14 @@ export function AIEngineCard() {
           </div>
           {selected?.custom_url && (
             <div className="flex flex-col gap-2">
-              <Label htmlFor="ai-base-url">Adresse du service</Label>
+              <Label htmlFor="ai-base-url">{t("settings.ai.baseUrl")}</Label>
               <Input
                 id="ai-base-url"
                 value={baseUrl}
                 placeholder={
                   selected.local
                     ? "http://ollama:11434"
-                    : "https://exemple.fr/v1"
+                    : t("settings.ai.baseUrlPlaceholder")
                 }
                 onChange={(event) => setBaseUrl(event.target.value)}
               />
@@ -244,23 +245,23 @@ export function AIEngineCard() {
           {selected && !selected.local && (
             <div className="flex flex-col gap-2">
               <Label htmlFor="ai-api-key">
-                Clé d’API{selected.needs_key ? "" : " (facultative)"}
+                {selected.needs_key
+                  ? t("settings.ai.apiKey")
+                  : t("settings.ai.apiKeyOptional")}
               </Label>
               <Input
                 id="ai-api-key"
                 type="password"
                 autoComplete="off"
                 value={apiKey}
-                placeholder={
-                  keyOnFile ? "Clé enregistrée — vide pour la conserver" : ""
-                }
+                placeholder={keyOnFile ? t("settings.ai.apiKeyOnFile") : ""}
                 onChange={(event) => setApiKey(event.target.value)}
               />
             </div>
           )}
           {selected && (
             <div className="flex flex-col gap-2">
-              <Label htmlFor="ai-model">Modèle</Label>
+              <Label htmlFor="ai-model">{t("settings.ai.model")}</Label>
               <div className="flex gap-2">
                 <div className="flex-1">
                   {models.data?.models.length ? (
@@ -271,8 +272,12 @@ export function AIEngineCard() {
                     >
                       {models.data.models.map((item) => (
                         <option key={item.id} value={item.id}>
-                          {item.id}
-                          {item.size_gb ? ` · ${item.size_gb} Go` : ""}
+                          {item.size_gb
+                            ? t("settings.ai.modelWithSize", {
+                                id: item.id,
+                                size: format.number(item.size_gb),
+                              })
+                            : item.id}
                         </option>
                       ))}
                     </NativeSelect>
@@ -280,7 +285,7 @@ export function AIEngineCard() {
                     <Input
                       id="ai-model"
                       value={model}
-                      placeholder="Chargez la liste ou saisissez un nom"
+                      placeholder={t("settings.ai.modelPlaceholder")}
                       onChange={(event) => setModel(event.target.value)}
                     />
                   )}
@@ -296,14 +301,14 @@ export function AIEngineCard() {
                   ) : (
                     <RefreshCw data-icon="inline-start" />
                   )}
-                  Lister
+                  {t("settings.ai.list")}
                 </Button>
               </div>
               {models.data && !models.data.models.length && (
                 <p className="text-sm text-muted-foreground">
                   {selected.local
-                    ? "Aucun modèle installé : téléchargez-en un ci-dessous."
-                    : "Le service ne liste aucun modèle."}
+                    ? t("settings.ai.noLocalModel")
+                    : t("settings.ai.noModel")}
                 </p>
               )}
             </div>
@@ -311,7 +316,7 @@ export function AIEngineCard() {
         </div>
         {selected?.local && (
           <div className="flex flex-col gap-2">
-            <Label>Modèles locaux proposés</Label>
+            <Label>{t("settings.ai.localSuggestions")}</Label>
             <ul className="flex flex-col divide-y rounded-lg border">
               {remote.data.local_suggestions.map((item) => (
                 <li
@@ -320,14 +325,19 @@ export function AIEngineCard() {
                 >
                   <span className="font-medium">{item.name}</span>
                   <span className="text-muted-foreground">
-                    {item.size_gb} Go · {item.note}
+                    {t("settings.ai.suggestion", {
+                      size: format.number(item.size_gb),
+                      note: item.note,
+                    })}
                   </span>
                   <span className="ml-auto">
                     {installed.has(item.name) ? (
-                      <Badge variant="success">Installé</Badge>
+                      <Badge variant="success">
+                        {t("settings.ai.installed")}
+                      </Badge>
                     ) : pulling && pullStatus?.model === item.name ? (
                       <Badge variant="secondary">
-                        <Spinner /> Téléchargement…
+                        <Spinner /> {t("settings.ai.downloading")}
                       </Badge>
                     ) : (
                       <Button
@@ -338,7 +348,7 @@ export function AIEngineCard() {
                         onClick={() => pull.mutate(item.name)}
                       >
                         <Download data-icon="inline-start" />
-                        Télécharger
+                        {t("common.download")}
                       </Button>
                     )}
                   </span>
@@ -347,8 +357,12 @@ export function AIEngineCard() {
             </ul>
             {pullStatus?.status === "failed" && (
               <p className="text-sm text-destructive">
-                Téléchargement de {pullStatus.model} échoué
-                {pullStatus.detail ? ` : ${pullStatus.detail}` : "."}
+                {pullStatus.detail
+                  ? t("settings.ai.pullFailedDetail", {
+                      model: pullStatus.model,
+                      detail: pullStatus.detail,
+                    })
+                  : t("settings.ai.pullFailed", { model: pullStatus.model })}
               </p>
             )}
           </div>
@@ -365,7 +379,7 @@ export function AIEngineCard() {
             onClick={() => save.mutate(false)}
           >
             <Save data-icon="inline-start" />
-            Enregistrer
+            {t("common.save")}
           </Button>
           <Button
             type="button"
@@ -378,7 +392,7 @@ export function AIEngineCard() {
             ) : (
               <FlaskConical data-icon="inline-start" />
             )}
-            Tester
+            {t("common.test")}
           </Button>
           {current.source === "organization" && (
             <Button
@@ -387,7 +401,7 @@ export function AIEngineCard() {
               disabled={save.isPending}
               onClick={() => save.mutate(true)}
             >
-              Revenir au réglage de l’installation
+              {t("settings.ai.reset")}
             </Button>
           )}
         </div>

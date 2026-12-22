@@ -1,0 +1,10 @@
+{
+  "loading": "Loading",
+  "more": "More",
+  "sidebar": {
+    "title": "MailPilot navigation",
+    "description": "Open the areas your role allows.",
+    "open": "Open the navigation",
+    "collapse": "Collapse the navigation"
+  }
+}

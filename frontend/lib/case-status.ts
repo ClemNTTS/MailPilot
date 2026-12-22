@@ -1,19 +1,23 @@
+import type { T } from "./i18n";
+
 export type BadgeTone =
   "default" | "secondary" | "success" | "warning" | "destructive" | "outline";
 
-export const statusLabels: Record<string, string> = {
-  received: "Reçu",
-  processing: "En traitement",
-  incomplete: "Incomplet",
-  complete: "Complet",
-  human_review: "À valider",
-  blocked: "Bloqué",
-  approved: "Approuvé",
-  rejected: "Rejeté",
-  completed: "Terminé",
-  failed: "Échec",
-  warning_sent: "Relance envoyée",
-};
+/** Every status the screens name, in the order a filter lists them. */
+export const statusKeys = [
+  "received",
+  "processing",
+  "incomplete",
+  "complete",
+  "human_review",
+  "blocked",
+  "approved",
+  "rejected",
+  "completed",
+  "failed",
+  "warning_sent",
+] as const;
+type Status = (typeof statusKeys)[number];
 
 const statusTones: Record<string, BadgeTone> = {
   complete: "success",
@@ -27,8 +31,11 @@ const statusTones: Record<string, BadgeTone> = {
   failed: "destructive",
 };
 
-export function statusLabel(status: string): string {
-  return statusLabels[status] ?? status;
+/** A status in the language of the screens; an unknown one keeps its code. */
+export function statusLabel(t: T, status: string): string {
+  return (statusKeys as readonly string[]).includes(status)
+    ? t(`labels.status.${status as Status}`)
+    : status;
 }
 
 export function statusTone(status: string): BadgeTone {

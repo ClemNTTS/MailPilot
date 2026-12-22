@@ -1,0 +1,9 @@
+{
+  "aiEngine": {
+    "message": "No AI engine is configured: incoming emails cannot be processed. <link>Choose an AI engine</link>"
+  },
+  "update": {
+    "message": "MailPilot {version} is available. <link>See how to update</link>",
+    "dismiss": "Hide until the next version"
+  }
+}

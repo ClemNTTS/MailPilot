@@ -1,0 +1,147 @@
+{
+  "fieldTypes": {
+    "text": "Texte",
+    "long_text": "Texte long",
+    "integer": "Nombre entier",
+    "decimal": "Montant ou nombre",
+    "boolean": "Oui / non",
+    "date": "Date",
+    "datetime": "Date et heure",
+    "email": "E-mail",
+    "phone": "Téléphone",
+    "iban": "IBAN",
+    "registration_number": "SIREN / SIRET",
+    "address": "Adresse",
+    "enum": "Liste",
+    "document": "Document",
+    "json": "Données structurées"
+  },
+  "origin": {
+    "caseType": "{draft, select, true {Type : {name} (brouillon)} other {Type : {name}}}",
+    "template": "{draft, select, true {Template : {name} (brouillon)} other {Template : {name}}}"
+  },
+  "picker": {
+    "groupCaseTypes": "Champs de vos autres types de dossier",
+    "groupTemplates": "Variables de vos templates de documents",
+    "trigger": "Reprendre un champ existant",
+    "emptyTitle": "Rien à reprendre pour l’instant",
+    "emptyDescription": "Les champs de vos autres types de dossier et les variables de vos templates de documents apparaîtront ici.",
+    "searchLabel": "Rechercher un champ existant",
+    "searchPlaceholder": "Rechercher par nom, type ou origine…",
+    "noMatch": "Aucun champ ne correspond.",
+    "required": "indispensable",
+    "alreadyAdded": "déjà dans ce type de dossier"
+  },
+  "controls": {
+    "minLength": "Nombre minimal de caractères",
+    "maxLength": "Nombre maximal de caractères",
+    "period": "Quelle date accepter ?",
+    "periodAny": "N’importe quelle date",
+    "periodPast": "Uniquement une date passée",
+    "periodFuture": "Uniquement une date à venir",
+    "maxAge": "Ancienneté maximale, en jours",
+    "maxAgeNone": "Aucune",
+    "maxAgeHelp": "Par exemple 90 pour un document de moins de trois mois.",
+    "phoneCountry": "Pays des numéros écrits sans indicatif",
+    "phoneCountryHelp": "Un numéro commençant par « + » est toujours lu avec son propre indicatif.",
+    "countries": {
+      "FR": "France",
+      "BE": "Belgique",
+      "CH": "Suisse",
+      "LU": "Luxembourg",
+      "DE": "Allemagne",
+      "ES": "Espagne",
+      "IT": "Italie",
+      "PT": "Portugal",
+      "NL": "Pays-Bas",
+      "GB": "Royaume-Uni"
+    }
+  },
+  "editor": {
+    "label": "Règles de contrôle (JSON)",
+    "help": "Ce cadre contient, sous forme de texte codé, tous les contrôles appliqués à cette information. Les réglages du formulaire (réponses possibles, longueur, dates, « si la valeur semble fausse ») le remplissent pour vous : vous n’avez presque jamais à y toucher. Il sert seulement aux rares contrôles sans bouton, comme imposer le format exact d’une référence interne ou comparer deux informations entre elles.",
+    "ariaLabel": "Règles JSON",
+    "revert": "Revenir aux dernières règles valides",
+    "ignored": "Sans effet pour ce type d’information : <mono>{keys}</mono>. MailPilot enregistre {count, plural, one {cette règle} other {ces règles}} mais ne l’applique pas : vérifiez le nom dans la liste ci-dessous.",
+    "examplesTitle": "Les contrôles qui existent pour ce type d’information",
+    "examplesHelp": "« Insérer » ajoute l’exemple dans le cadre ci-dessus ; remplacez ensuite les valeurs par les vôtres.",
+    "hasControl": "Déjà réglable plus haut",
+    "insertLabel": "Insérer l’exemple : {title}",
+    "insert": "Insérer",
+    "limits": "Il n’existe pas de contrôle de valeur minimale ou maximale pour un nombre ou un montant, ni de date limite fixe : une règle absente de cette liste est enregistrée mais n’a aucun effet."
+  },
+  "mistakes": {
+    "notObject": "Les règles doivent être entourées d’accolades : elles commencent par '{' et finissent par '}'. Pour n’avoir aucune règle, écrivez simplement '{}'.",
+    "braces": "Ce texte ne peut pas être lu. Il doit commencer par '{' et finir par '}'.",
+    "quotes": "Ce texte ne peut pas être lu. Utilisez uniquement des guillemets droits doubles (\"…\") autour des noms et des textes.",
+    "trailingComma": "Ce texte ne peut pas être lu. Il y a une virgule en trop juste avant une accolade ou un crochet fermant.",
+    "unquotedName": "Ce texte ne peut pas être lu. Chaque nom de règle doit être entre guillemets doubles, par exemple \"regex\".",
+    "other": "Ce texte ne peut pas être lu. Vérifiez les guillemets doubles autour des noms et des textes, la virgule entre deux règles, et les accolades '{ }' au début et à la fin. Le plus sûr : cliquez sur « Revenir aux dernières règles valides », puis sur « Insérer » à côté d’un exemple."
+  },
+  "examples": {
+    "regexReference": {
+      "title": "Imposer le format d’une référence interne",
+      "meaning": "La valeur entière doit suivre ce modèle. Ici : « REF- », quatre chiffres, un tiret, cinq chiffres (REF-2026-00042). \\d veut dire « un chiffre », '{4}' « quatre fois »."
+    },
+    "regexPostcode": {
+      "title": "N’accepter que cinq chiffres (code postal)",
+      "meaning": "Refuse toute valeur qui n’est pas faite d’exactement cinq chiffres."
+    },
+    "regexInvoice": {
+      "title": "Deux lettres puis des chiffres (numéro de facture)",
+      "meaning": "Ici : « FA » suivi de six à huit chiffres (FA202600). [A-Z] voudrait dire « une lettre majuscule »."
+    },
+    "length": {
+      "title": "Limiter le nombre de caractères",
+      "meaning": "La valeur doit compter au moins min_length et au plus max_length caractères."
+    },
+    "regexRegistration": {
+      "title": "Numéro d’entreprise étranger au format imposé",
+      "meaning": "Remplace le contrôle SIREN/SIRET par votre modèle : la clé de contrôle française n’est alors plus vérifiée. Le numéro est comparé sans espaces, points ni tirets, en majuscules. Ici : numéro belge « BE0 » suivi de neuf chiffres. « country » est seulement noté avec le résultat."
+    },
+    "allowedValues": {
+      "title": "Liste des réponses acceptées",
+      "meaning": "Toute autre valeur est refusée. L’écriture doit être exactement la même, majuscules comprises.",
+      "sampleFirst": "Virement",
+      "sampleSecond": "Prélèvement"
+    },
+    "datePast": {
+      "title": "Date passée et récente",
+      "meaning": "must_be_past refuse aujourd’hui et le futur ; max_age_days refuse une date plus ancienne que ce nombre de jours (90 = document de moins de trois mois)."
+    },
+    "dateFuture": {
+      "title": "Date à venir",
+      "meaning": "must_be_future refuse aujourd’hui et le passé (une échéance, une date de livraison)."
+    },
+    "phoneCountry": {
+      "title": "Pays des numéros écrits sans indicatif",
+      "meaning": "Un numéro sans « +32 » ou « +33 » est lu comme un numéro de ce pays (code à deux lettres). Sans cette règle : la France."
+    },
+    "holderThreshold": {
+      "title": "Tolérance sur le nom du titulaire du RIB",
+      "meaning": "Ressemblance minimale, de 0 à 1, entre le titulaire lu sur le RIB et le nom de la société. Plus le nombre est élevé, plus le contrôle est strict. Sans cette règle : 0.62."
+    },
+    "crossCheck": {
+      "title": "Comparer avec une autre information du dossier",
+      "meaning": "« with » désigne l’autre information par son identifiant technique (ici « {label} »). « operator » dit quoi vérifier : equals (les deux informations doivent être identiques) ; not_equals (les deux informations doivent être différentes) ; contains (cette information doit contenir l’autre) ; date_before (cette date doit être avant l’autre) ; date_after (cette date doit être après l’autre) ; country_matches_iban (cette information est un pays, et l’autre un IBAN du même pays). Majuscules et accents ne comptent pas.",
+      "meaningAlone": "Vérifie que deux informations du dossier sont cohérentes entre elles (identiques, différentes, une date avant l’autre…).",
+      "placeholderKey": "identifiant_de_l_autre_information",
+      "unavailable": "Ajoutez d’abord l’autre information à ce type de dossier."
+    },
+    "onFailure": {
+      "title": "Que faire si le contrôle échoue",
+      "meaning": "warning : le signaler sans bloquer ; human_review : demander à quelqu’un de vérifier (valeur habituelle) ; blocked : bloquer le dossier."
+    }
+  },
+  "errors": {
+    "regex": "Le modèle « regex » est mal écrit : vérifiez que chaque parenthèse, crochet ou accolade ouvert est bien refermé.",
+    "allowedValues": "« allowed_values » doit être une liste entre crochets, par exemple [\"Virement\", \"Prélèvement\"].",
+    "integer": "« {key} » doit être un nombre entier, sans guillemets.",
+    "onFailure": "« on_failure » doit valoir \"warning\", \"human_review\" ou \"blocked\".",
+    "crossChecksList": "« cross_checks » doit être une liste entre crochets [ ].",
+    "crossCheckWith": "Chaque comparaison de « cross_checks » doit nommer l’autre information avec \"with\".",
+    "crossCheckUnknownField": "La comparaison vise « {key} », qui n’existe pas dans ce type de dossier.",
+    "crossCheckOperator": "La comparaison « {operator} » n’existe pas.",
+    "crossCheckOnFailure": "Dans une comparaison, « on_failure » doit valoir \"warning\", \"human_review\" ou \"blocked\"."
+  }
+}

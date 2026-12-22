@@ -4,6 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { CircleAlert } from "lucide-react";
 import { Suspense, useEffect } from "react";
 
+import { useTranslations } from "use-intl";
 import { useCan, useSession } from "@/components/session";
 import { PageHeader } from "@/components/page-header";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -18,7 +19,8 @@ import {
   chooseWorkTab,
   parseWorkTab,
   workHref,
-  workTabLabels,
+  workTabLabel,
+  workTabs,
   type WorkTab,
 } from "@/lib/work";
 
@@ -31,6 +33,7 @@ export default function WorkPage() {
 }
 
 function WorkWorkspace() {
+  const t = useTranslations();
   const router = useRouter();
   const searchParams = useSearchParams();
   const session = useSession();
@@ -60,16 +63,15 @@ function WorkWorkspace() {
   return (
     <>
       <PageHeader
-        title="À traiter"
-        description="Tout ce qui attend une action de votre part : les décisions à prendre sur un dossier, et les problèmes qui empêchent MailPilot d’avancer."
+        title={t("nav.items.work")}
+        description={t("workQueue.page.description")}
       />
       {!session.isPending && !allowed ? (
         <Alert>
           <CircleAlert />
-          <AlertTitle>Cette page n’est pas ouverte à votre profil</AlertTitle>
+          <AlertTitle>{t("workQueue.page.forbiddenTitle")}</AlertTitle>
           <AlertDescription>
-            Votre accès permet de consulter les dossiers, pas de les traiter.
-            Demandez à un administrateur si vous devez intervenir.
+            {t("workQueue.page.forbiddenDescription")}
           </AlertDescription>
         </Alert>
       ) : !tab ? (
@@ -80,9 +82,9 @@ function WorkWorkspace() {
       ) : (
         <Tabs value={tab} onValueChange={open} className="min-w-0 gap-4">
           <TabsList>
-            {(["decisions", "problems"] as const).map((key) => (
+            {workTabs.map((key) => (
               <TabsTrigger key={key} value={key}>
-                {workTabLabels[key]}
+                {workTabLabel(t, key)}
                 {counts[key] !== undefined && (
                   <Badge variant={counts[key] ? "warning" : "secondary"}>
                     {counts[key]}

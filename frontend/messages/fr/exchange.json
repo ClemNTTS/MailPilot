@@ -1,0 +1,54 @@
+{
+  "turn": {
+    "you": "Vous",
+    "reviewer": "Un relecteur",
+    "sender": "Le correspondant",
+    "mailpilot": "MailPilot",
+    "nobody": "Personne"
+  },
+  "elapsed": {
+    "today": "aujourd’hui",
+    "yesterday": "hier",
+    "daysAgo": "il y a {days} jours"
+  },
+  "sendFailed": {
+    "title": "Notre dernier message n’est pas parti",
+    "detail": "Le correspondant n’a rien reçu depuis cet envoi.",
+    "next": "Vérifiez la boîte d’envoi, puis renvoyez la demande."
+  },
+  "closed": {
+    "title": "Échange clos : dossier rejeté",
+    "detail": "Aucune réponse n’est attendue."
+  },
+  "awaitingDecision": {
+    "title": "En attente de votre décision",
+    "titleReviewer": "En attente de la décision d’un relecteur",
+    "detailSent": "Dernier message envoyé {when}. Rien d’autre ne partira avant la décision.",
+    "detailNothingSent": "Aucun message n’a été envoyé au correspondant.",
+    "next": "Approuvez ou rejetez le dossier dans « À traiter »."
+  },
+  "nothingRequested": {
+    "title": "Il manque {count, plural, one {# information} other {# informations}} et rien n’a été demandé",
+    "detail": "Le correspondant ne sait pas que son dossier est incomplet.",
+    "next": "Cliquez sur « Demander un complément »."
+  },
+  "awaitingReply": {
+    "title": "En attente d’une réponse du correspondant",
+    "detail": "Demande de {count, plural, one {# information} other {# informations}} envoyée {when}, sans réponse depuis.",
+    "next": "Plus de trois jours sans réponse : relancez."
+  },
+  "replyStillIncomplete": {
+    "title": "Réponse reçue, mais il manque encore {count, plural, one {# information} other {# informations}}",
+    "detail": "Le correspondant a répondu {when}. Aucune nouvelle demande n’est partie depuis.",
+    "next": "Vérifiez sa réponse, puis redemandez ce qui manque."
+  },
+  "done": {
+    "title": "Échange terminé",
+    "detailSent": "Toutes les informations sont là. Dernier message envoyé {when}.",
+    "detailNothingSent": "Toutes les informations sont là. Aucun message n’a été envoyé."
+  },
+  "inProgress": {
+    "title": "Analyse en cours",
+    "detail": "MailPilot lit le message et ses pièces jointes."
+  }
+}

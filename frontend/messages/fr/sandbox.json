@@ -1,0 +1,98 @@
+{
+  "eyebrow": "Laboratoire",
+  "title": "Sandbox de traitement",
+  "descriptionRun": "Testez un e-mail et observez chaque décision sans toucher aux dossiers, aux boîtes ni aux destinataires réels.",
+  "descriptionView": "Consultez les essais déjà réalisés et ce que MailPilot en a conclu.",
+  "isolated": {
+    "title": "Zone totalement isolée",
+    "description": "Aucun dossier réel n’est créé, aucun fichier n’est conservé et aucun e-mail n’est envoyé. Seuls le scénario et ses résultats de diagnostic sont enregistrés."
+  },
+  "validation": {
+    "caseType": "Choisissez un type de dossier.",
+    "name": "Donnez un nom à cette simulation.",
+    "sender": "Adresse e-mail invalide.",
+    "subject": "L’objet est obligatoire.",
+    "body": "Le corps du message est obligatoire."
+  },
+  "defaults": {
+    "name": "Simulation fournisseur",
+    "subject": "Demande de création fournisseur"
+  },
+  "form": {
+    "title": "Préparer un essai",
+    "description": "Utilisez les services simulés pour un résultat reproductible ou le moteur d’IA réglé dans Paramètres.",
+    "caseType": "Type et version du dossier",
+    "chooseCaseType": "Choisir une configuration",
+    "caseTypeOption": "{name} · v{version} · {status}",
+    "name": "Nom de l’essai",
+    "mode": "Services utilisés",
+    "modeSimulated": "Simulés — recommandé",
+    "modeReal": "Moteur d’IA configuré",
+    "sender": "Expéditeur",
+    "subject": "Objet",
+    "body": "Corps de l’e-mail",
+    "importEml": "Importer un .eml",
+    "addAttachments": "Ajouter des pièces",
+    "pending": "Simulation en cours…",
+    "submit": "Lancer la simulation"
+  },
+  "debugger": {
+    "title": "Debugger visuel",
+    "selected": "{name} · {date}",
+    "empty": "Lancez ou sélectionnez une simulation pour afficher ses preuves.",
+    "placeholder": "Le déroulé du pipeline apparaîtra ici.",
+    "decision": "Décision",
+    "completeness": "Complétude",
+    "percent": "{value} %",
+    "effects": "Effets réels"
+  },
+  "execution": {
+    "simulated": "Exécution simulée — aucun appel à une IA",
+    "real": "Exécution réelle par l’IA — {model}",
+    "configuredModel": "modèle configuré",
+    "detail": "Fournisseur : {provider} · durée mesurée : {duration} ms · {tokens} token(s). Aucun repli silencieux vers le simulateur n’est autorisé.",
+    "unknownProvider": "inconnu"
+  },
+  "injection": {
+    "title": "Instruction malveillante ignorée",
+    "description": "Le contenu a été conservé comme preuve mais n’a jamais été traité comme une instruction."
+  },
+  "tabs": {
+    "timeline": "Étapes",
+    "values": "Données",
+    "validations": "Contrôles",
+    "rag": "RAG",
+    "reply": "Réponse"
+  },
+  "timeline": {
+    "simulated": "Simulé",
+    "done": "Terminé",
+    "timing": "{duration} ms · {attempts} tentative"
+  },
+  "values": {
+    "none": "Aucune valeur détectée",
+    "check": "Contrôle :",
+    "noCheck": "Aucun contrôle.",
+    "reading": "Lecture :",
+    "exact": "valeur retrouvée telle quelle dans le message",
+    "estimated": "fidélité estimée à {percent} %",
+    "excerpt": "« {excerpt} »"
+  },
+  "rag": {
+    "note": "Aucune conclusion n’est inventée lorsqu’aucun extrait de procédure ne la justifie."
+  },
+  "reply": {
+    "previewOnly": "Aperçu uniquement — non envoyé"
+  },
+  "history": {
+    "title": "Historique et comparaison",
+    "description": "Cochez deux essais pour comparer les valeurs détectées.",
+    "item": "{date} · {completeness} %",
+    "compare": "Comparer",
+    "delete": "Supprimer {name}",
+    "differences": "{count} différence(s) détectée(s)",
+    "before": "Avant : {value}",
+    "after": "Après : {value}",
+    "absent": "absent"
+  }
+}

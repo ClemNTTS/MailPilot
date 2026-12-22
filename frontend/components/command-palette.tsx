@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Search } from "lucide-react";
+import { useTranslations } from "use-intl";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -18,6 +19,7 @@ import type { Can } from "@/lib/permissions";
 
 export function CommandPalette({ can }: { can: Can }) {
   const router = useRouter();
+  const t = useTranslations();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
 
@@ -47,10 +49,10 @@ export function CommandPalette({ can }: { can: Can }) {
         size="sm"
         className="w-9 justify-start px-0 text-muted-foreground sm:w-64 sm:px-3"
         onClick={() => setOpen(true)}
-        aria-label="Ouvrir la recherche globale"
+        aria-label={t("shell.openSearch")}
       >
         <Search data-icon="inline-start" className="max-sm:mx-auto" />
-        <span className="max-sm:hidden">Rechercher ou naviguer…</span>
+        <span className="max-sm:hidden">{t("shell.searchButton")}</span>
         <kbd className="ml-auto rounded border bg-muted px-1.5 font-mono text-[10px] max-sm:hidden">
           Ctrl K
         </kbd>
@@ -58,18 +60,18 @@ export function CommandPalette({ can }: { can: Can }) {
       <CommandDialog
         open={open}
         onOpenChange={setOpen}
-        title="Rechercher ou naviguer"
-        description="Ouvrez une page ou recherchez un dossier."
+        title={t("shell.searchTitle")}
+        description={t("shell.searchDescription")}
       >
         <CommandInput
-          placeholder="Une page, une référence, un fournisseur…"
+          placeholder={t("shell.searchPlaceholder")}
           value={query}
           onValueChange={setQuery}
         />
         <CommandList>
-          <CommandEmpty>Aucun résultat.</CommandEmpty>
+          <CommandEmpty>{t("shell.searchEmpty")}</CommandEmpty>
           {search.length > 1 && can("cases.view") && (
-            <CommandGroup heading="Dossiers">
+            <CommandGroup heading={t("nav.items.cases")}>
               <CommandItem
                 value={`rechercher dossiers ${search}`}
                 onSelect={() =>
@@ -78,21 +80,25 @@ export function CommandPalette({ can }: { can: Can }) {
                 }
               >
                 <Search />
-                Rechercher « {search} » dans les dossiers
+                {t("shell.searchCases", { query: search })}
               </CommandItem>
             </CommandGroup>
           )}
           {visibleNavigation(can).map((group) => (
-            <CommandGroup key={group.label} heading={group.label}>
+            <CommandGroup key={group.id} heading={t(`nav.groups.${group.id}`)}>
               {group.items.map((item) => (
                 <CommandItem
                   key={item.href}
-                  value={item.label}
-                  keywords={item.keywords}
+                  value={t(`nav.items.${item.id}`)}
+                  keywords={
+                    item.keywords && item.id === "work"
+                      ? t("nav.keywords.work").split(", ")
+                      : undefined
+                  }
                   onSelect={() => go(item.href)}
                 >
                   <item.icon />
-                  {item.label}
+                  {t(`nav.items.${item.id}`)}
                 </CommandItem>
               ))}
             </CommandGroup>

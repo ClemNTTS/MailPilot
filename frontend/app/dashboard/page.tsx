@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
+import { useMemo } from "react";
+import { useLocale, useTranslations } from "use-intl";
 import {
   ArrowRight,
   CircleAlert,
@@ -42,8 +44,9 @@ import {
 } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useWorkSummary } from "@/components/work/use-work";
-import { groupCounts, groupHref, groupShares, plural } from "@/lib/case-groups";
+import { groupCounts, groupHref, groupShares } from "@/lib/case-groups";
 import { statusLabel } from "@/lib/case-status";
+import { intlLocale } from "@/lib/i18n";
 import { canSeeWork, workTotal } from "@/lib/work";
 
 type Metrics = {
@@ -74,29 +77,17 @@ type Metrics = {
   }>;
 };
 
-const mailboxStatus: Record<
-  string,
-  { label: string; tone: "success" | "destructive" | "warning" }
-> = {
-  connected: { label: "Connectée", tone: "success" },
-  failed: { label: "En échec", tone: "destructive" },
-  pending: { label: "En attente", tone: "warning" },
-};
+const mailboxTones = {
+  connected: "success",
+  failed: "destructive",
+  pending: "warning",
+} as const;
 
-const activityConfig = {
-  received: { label: "Dossiers reçus", color: "var(--chart-1)" },
-} satisfies ChartConfig;
-
-const number = new Intl.NumberFormat("fr-FR");
-const dayLabel = new Intl.DateTimeFormat("fr-FR", {
-  day: "numeric",
-  month: "short",
-});
-const dayLong = new Intl.DateTimeFormat("fr-FR", {
-  weekday: "long",
-  day: "numeric",
-  month: "long",
-});
+function isKnownMailboxStatus(
+  status: string,
+): status is keyof typeof mailboxTones {
+  return status in mailboxTones;
+}
 
 function percent(part: number, whole: number): number {
   return whole ? Math.round((100 * part) / whole) : 0;
@@ -117,6 +108,7 @@ function Kpi({
   loading: boolean;
   href?: string;
 }) {
+  const t = useTranslations();
   return (
     <Card>
       <CardHeader>
@@ -130,7 +122,7 @@ function Kpi({
         {href && (
           <CardAction>
             <Button asChild variant="ghost" size="icon-sm">
-              <Link href={href} aria-label={`Ouvrir : ${label}`}>
+              <Link href={href} aria-label={t("dashboard.kpi.open", { label })}>
                 <ArrowRight />
               </Link>
             </Button>
@@ -171,6 +163,33 @@ export default function Dashboard() {
     refetchInterval: 30_000,
   });
   const can = useCan();
+  const t = useTranslations();
+  const locale = intlLocale(useLocale());
+  const { number, dayLabel, dayLong } = useMemo(
+    () => ({
+      number: new Intl.NumberFormat(locale),
+      dayLabel: new Intl.DateTimeFormat(locale, {
+        day: "numeric",
+        month: "short",
+      }),
+      dayLong: new Intl.DateTimeFormat(locale, {
+        weekday: "long",
+        day: "numeric",
+        month: "long",
+      }),
+    }),
+    [locale],
+  );
+  const activityConfig = useMemo(
+    () =>
+      ({
+        received: {
+          label: t("dashboard.activity.series"),
+          color: "var(--chart-1)",
+        },
+      }) satisfies ChartConfig,
+    [t],
+  );
   const openWork = workTotal(useWorkSummary().data);
   const data = query.data;
   const loading = query.isLoading;
@@ -196,14 +215,14 @@ export default function Dashboard() {
   return (
     <>
       <PageHeader
-        title="Tableau de bord"
-        description="Voyez d’un coup d’œil les dossiers reçus, ce qui attend votre équipe et ce qui est terminé."
+        title={t("dashboard.title")}
+        description={t("dashboard.description")}
         actions={
           <>
             {canSeeWork(can) && (
               <Button asChild>
                 <Link href="/work">
-                  À traiter
+                  {t("dashboard.actions.work")}
                   {openWork > 0 && (
                     <Badge variant="secondary">{openWork}</Badge>
                   )}
@@ -213,7 +232,7 @@ export default function Dashboard() {
             {can("cases.view") && (
               <Button asChild variant="outline">
                 <Link href="/cases">
-                  Voir les dossiers
+                  {t("dashboard.actions.cases")}
                   <ArrowRight data-icon="inline-end" />
                 </Link>
               </Button>
@@ -224,46 +243,54 @@ export default function Dashboard() {
       {query.isError && (
         <Alert variant="destructive" className="mb-5">
           <CircleAlert />
-          <AlertTitle>Métriques indisponibles</AlertTitle>
+          <AlertTitle>{t("dashboard.error.title")}</AlertTitle>
           <AlertDescription>
             {query.error instanceof Error
               ? query.error.message
-              : "Réessayez dans quelques instants."}
+              : t("dashboard.error.retry")}
           </AlertDescription>
         </Alert>
       )}
 
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Kpi
-          label="Dossiers reçus"
+          label={t("dashboard.kpi.received.label")}
           value={number.format(total)}
-          detail="Tous les dossiers, terminés compris"
+          detail={t("dashboard.kpi.received.detail")}
           icon={FileStack}
           loading={loading}
           href="/cases?scope=all"
         />
         <Kpi
-          label="Dossiers à valider"
+          label={t("dashboard.kpi.toReview.label")}
           value={number.format(counts.to_review)}
-          detail={`${shares.to_review} % des dossiers · à valider ou bloqués, votre équipe doit décider`}
+          detail={t("dashboard.kpi.toReview.detail", {
+            share: shares.to_review,
+          })}
           icon={FileCheck2}
           loading={loading}
           href={groupHref("to_review")}
         />
         <Kpi
-          label="Dossiers en attente"
+          label={t("dashboard.kpi.waiting.label")}
           value={number.format(counts.waiting)}
-          detail={`${shares.waiting} % des dossiers · ${plural(awaitingSender, "attend", "attendent")} la réponse du correspondant${
-            inProgress > 0 ? `, ${inProgress} en cours d’analyse` : ""
-          }`}
+          detail={t("dashboard.kpi.waiting.detail", {
+            share: shares.waiting,
+            awaitingSender,
+            inProgress: Math.max(0, inProgress),
+          })}
           icon={Hourglass}
           loading={loading}
           href={groupHref("waiting")}
         />
         <Kpi
-          label="Dossiers terminés"
+          label={t("dashboard.kpi.finished.label")}
           value={number.format(counts.finished)}
-          detail={`${shares.finished} % des dossiers · ${plural(counts.finished - decided, "complet", "complets")}, ${plural(decided, "approuvé ou rejeté", "approuvés ou rejetés")}`}
+          detail={t("dashboard.kpi.finished.detail", {
+            share: shares.finished,
+            complete: counts.finished - decided,
+            decided,
+          })}
           icon={Sparkles}
           loading={loading}
           href={groupHref("finished")}
@@ -273,10 +300,12 @@ export default function Dashboard() {
       <section className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-3">
         <Card className="xl:col-span-2">
           <CardHeader>
-            <CardTitle>Dossiers reçus</CardTitle>
+            <CardTitle>{t("dashboard.activity.title")}</CardTitle>
             <CardDescription>
-              {number.format(receivedOverPeriod)} sur les{" "}
-              {activity.length || 14} derniers jours
+              {t("dashboard.activity.description", {
+                received: receivedOverPeriod,
+                days: activity.length || 14,
+              })}
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -288,10 +317,9 @@ export default function Dashboard() {
                   <EmptyMedia variant="icon">
                     <Inbox />
                   </EmptyMedia>
-                  <EmptyTitle>Aucun dossier sur la période</EmptyTitle>
+                  <EmptyTitle>{t("dashboard.activity.emptyTitle")}</EmptyTitle>
                   <EmptyDescription>
-                    Les dossiers apparaîtront ici dès la première
-                    synchronisation d’une boîte e-mail.
+                    {t("dashboard.activity.emptyDescription")}
                   </EmptyDescription>
                 </EmptyHeader>
               </Empty>
@@ -344,15 +372,17 @@ export default function Dashboard() {
 
         <Card>
           <CardHeader>
-            <CardTitle>Répartition par statut</CardTitle>
-            <CardDescription>État actuel de tous les dossiers</CardDescription>
+            <CardTitle>{t("dashboard.statuses.title")}</CardTitle>
+            <CardDescription>
+              {t("dashboard.statuses.description")}
+            </CardDescription>
           </CardHeader>
           <CardContent>
             {loading ? (
               <Skeleton className="h-56 w-full" />
             ) : statuses.length === 0 ? (
               <p className="text-sm text-muted-foreground">
-                Aucun dossier pour le moment.
+                {t("dashboard.statuses.empty")}
               </p>
             ) : (
               <ul className="flex flex-col gap-3">
@@ -364,10 +394,13 @@ export default function Dashboard() {
                     >
                       <span className="flex items-baseline justify-between gap-3 text-sm">
                         <span className="group-hover:underline">
-                          {statusLabel(status)}
+                          {statusLabel(t, status)}
                         </span>
                         <span className="tabular-nums text-muted-foreground">
-                          {number.format(count)} · {percent(count, total)} %
+                          {t("dashboard.statuses.share", {
+                            count,
+                            percent: percent(count, total),
+                          })}
                         </span>
                       </span>
                       <span className="block h-2 overflow-hidden rounded-full bg-muted">
@@ -390,34 +423,42 @@ export default function Dashboard() {
       <section className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-3">
         <Card>
           <CardHeader>
-            <CardTitle>Fiabilité du pipeline</CardTitle>
+            <CardTitle>{t("dashboard.pipeline.title")}</CardTitle>
             <CardDescription>
-              {number.format(data?.pipeline.executions ?? 0)} exécution(s),{" "}
-              {number.format(data?.pipeline.steps ?? 0)} étape(s)
+              {t("dashboard.pipeline.description", {
+                executions: data?.pipeline.executions ?? 0,
+                steps: data?.pipeline.steps ?? 0,
+              })}
             </CardDescription>
           </CardHeader>
           <CardContent>
             <dl>
               <Stat
-                label="Extractions réussies"
-                value={`${data?.pipeline.extraction_success_rate ?? 0} %`}
+                label={t("dashboard.pipeline.extractionSuccess")}
+                value={t("dashboard.units.percent", {
+                  value: data?.pipeline.extraction_success_rate ?? 0,
+                })}
               />
               <Stat
-                label="Étapes en erreur"
-                value={`${data?.pipeline.error_rate ?? 0} %`}
+                label={t("dashboard.pipeline.failedSteps")}
+                value={t("dashboard.units.percent", {
+                  value: data?.pipeline.error_rate ?? 0,
+                })}
               />
               <Stat
-                label="Durée moyenne d’une étape"
-                value={`${Math.round(data?.pipeline.average_latency_ms ?? 0)} ms`}
+                label={t("dashboard.pipeline.averageDuration")}
+                value={t("dashboard.units.milliseconds", {
+                  value: Math.round(data?.pipeline.average_latency_ms ?? 0),
+                })}
               />
               <Stat
-                label="Exécutions en échec"
+                label={t("dashboard.pipeline.failedExecutions")}
                 value={number.format(data?.pipeline.failed_executions ?? 0)}
               />
               {data?.ai && (
                 <Stat
-                  label="Volume traité par l’IA"
-                  hint="En tokens, l’unité de mesure du moteur d’IA"
+                  label={t("dashboard.pipeline.aiVolume")}
+                  hint={t("dashboard.pipeline.aiVolumeHint")}
                   value={number.format(data.ai.tokens ?? 0)}
                 />
               )}
@@ -427,21 +468,25 @@ export default function Dashboard() {
 
         <Card>
           <CardHeader>
-            <CardTitle>Pièces jointes</CardTitle>
-            <CardDescription>Fichiers reçus et contrôlés</CardDescription>
+            <CardTitle>{t("dashboard.files.title")}</CardTitle>
+            <CardDescription>
+              {t("dashboard.files.description")}
+            </CardDescription>
           </CardHeader>
           <CardContent>
             <dl>
               <Stat
-                label="Fichiers"
+                label={t("dashboard.files.count")}
                 value={number.format(data?.files.count ?? 0)}
               />
               <Stat
-                label="Volume stocké"
-                value={`${((data?.files.bytes ?? 0) / 1024 / 1024).toFixed(2)} Mo`}
+                label={t("dashboard.files.stored")}
+                value={t("dashboard.units.megabytes", {
+                  value: ((data?.files.bytes ?? 0) / 1024 / 1024).toFixed(2),
+                })}
               />
               <Stat
-                label="En quarantaine"
+                label={t("dashboard.files.quarantined")}
                 value={number.format(data?.files.quarantined ?? 0)}
               />
             </dl>
@@ -450,14 +495,16 @@ export default function Dashboard() {
 
         <Card>
           <CardHeader>
-            <CardTitle>Boîtes e-mail</CardTitle>
+            <CardTitle>{t("dashboard.mailboxes.title")}</CardTitle>
             <CardDescription>
-              Connexions et dernière synchronisation
+              {t("dashboard.mailboxes.description")}
             </CardDescription>
             {can("mailboxes.manage") && (
               <CardAction>
                 <Button asChild variant="ghost" size="sm">
-                  <Link href="/mailboxes">Gérer</Link>
+                  <Link href="/mailboxes">
+                    {t("dashboard.mailboxes.manage")}
+                  </Link>
                 </Button>
               </CardAction>
             )}
@@ -465,7 +512,7 @@ export default function Dashboard() {
           <CardContent>
             {data && data.mailboxes.length === 0 ? (
               <p className="text-sm text-muted-foreground">
-                Aucune boîte configurée. Ajoutez une connexion pour démarrer.
+                {t("dashboard.mailboxes.empty")}
               </p>
             ) : (
               <ul className="flex flex-col">
@@ -474,11 +521,18 @@ export default function Dashboard() {
                   const sendOnly =
                     mailbox.send_only && mailbox.status === "pending";
                   const state = sendOnly
-                    ? { label: "Envoi seul", tone: "secondary" as const }
-                    : (mailboxStatus[mailbox.status] ?? {
-                        label: mailbox.status,
-                        tone: "warning" as const,
-                      });
+                    ? {
+                        label: t("dashboard.mailboxes.sendOnly"),
+                        tone: "secondary" as const,
+                      }
+                    : isKnownMailboxStatus(mailbox.status)
+                      ? {
+                          label: t(
+                            `dashboard.mailboxes.status.${mailbox.status}`,
+                          ),
+                          tone: mailboxTones[mailbox.status],
+                        }
+                      : { label: mailbox.status, tone: "warning" as const };
                   return (
                     <li
                       key={mailbox.id}
@@ -490,10 +544,14 @@ export default function Dashboard() {
                         </p>
                         <p className="truncate text-xs text-muted-foreground">
                           {sendOnly
-                            ? "Sert aux envois, aucun message relevé"
+                            ? t("dashboard.mailboxes.sendOnlyDetail")
                             : mailbox.last_sync_at
-                              ? `Synchronisée le ${new Date(mailbox.last_sync_at).toLocaleString("fr-FR")}`
-                              : "Jamais synchronisée"}
+                              ? t("dashboard.mailboxes.syncedOn", {
+                                  date: new Date(
+                                    mailbox.last_sync_at,
+                                  ).toLocaleString(locale),
+                                })
+                              : t("dashboard.mailboxes.neverSynced")}
                         </p>
                       </div>
                       <Badge variant={state.tone}>{state.label}</Badge>

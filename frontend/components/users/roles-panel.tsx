@@ -5,6 +5,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Copy, Eye, Pencil, ShieldCheck, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
+import { useTranslations } from "use-intl";
 import { z } from "zod";
 
 import { apiJson } from "@/app/api";
@@ -64,6 +65,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
+import type { T } from "@/lib/i18n";
 import {
   groupPermissions,
   groupState,
@@ -71,29 +73,30 @@ import {
   withinReach,
 } from "@/lib/permissions";
 
-import { rolesKey, type Role, type RolesResponse } from "./roles";
+import {
+  groupLabel,
+  permissionLabel,
+  roleDescription,
+  roleName,
+  rolesKey,
+  type Role,
+  type RolesResponse,
+} from "./roles";
 
 /** What the dialog shows: a new role (maybe copied from another), or an existing one. */
 export type RoleEditor =
   { mode: "create"; from?: Role } | { mode: "open"; role: Role };
 
-const schema = z.object({
-  name: z
-    .string()
-    .trim()
-    .min(2, "Donnez un nom d’au moins 2 caractères.")
-    .max(80, "Le nom ne peut pas dépasser 80 caractères."),
-  description: z
-    .string()
-    .trim()
-    .max(300, "La description ne peut pas dépasser 300 caractères."),
-});
-type FormValues = z.infer<typeof schema>;
-
-function accounts(count: number): string {
-  if (count === 0) return "Aucun compte";
-  return count === 1 ? "1 compte" : `${count} comptes`;
-}
+const formSchema = (t: T) =>
+  z.object({
+    name: z
+      .string()
+      .trim()
+      .min(2, t("roles.form.nameTooShort"))
+      .max(80, t("roles.form.nameTooLong")),
+    description: z.string().trim().max(300, t("roles.form.descriptionTooLong")),
+  });
+type FormValues = z.infer<ReturnType<typeof formSchema>>;
 
 export function RolesPanel({
   roles,
@@ -109,6 +112,7 @@ export function RolesPanel({
   /** Called with a sentence to show once a role was created, changed or deleted. */
   onChanged: (message: string) => void;
 }) {
+  const t = useTranslations();
   const queryClient = useQueryClient();
   const [deleting, setDeleting] = useState<Role>();
   const grantable = useMemo(
@@ -127,7 +131,7 @@ export function RolesPanel({
       apiJson<void>(`/api/v1/roles/${role.id}`, { method: "DELETE" }),
     onSuccess: async (_, role) => {
       setDeleting(undefined);
-      onChanged(`Rôle « ${role.name} » supprimé.`);
+      onChanged(t("roles.deleted", { name: role.name }));
       await invalidate();
     },
   });
@@ -136,11 +140,8 @@ export function RolesPanel({
     <>
       <Card>
         <CardHeader>
-          <CardTitle>Rôles de l’organisation</CardTitle>
-          <CardDescription>
-            Un rôle dit ce qu’un compte peut voir et faire. Quatre rôles sont
-            fournis ; créez les vôtres pour les adapter.
-          </CardDescription>
+          <CardTitle>{t("roles.list.title")}</CardTitle>
+          <CardDescription>{t("roles.list.description")}</CardDescription>
         </CardHeader>
         <CardContent>
           {loading ? (
@@ -150,38 +151,48 @@ export function RolesPanel({
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Rôle</TableHead>
-                    <TableHead>Description</TableHead>
-                    <TableHead>Comptes</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
+                    <TableHead>{t("roles.list.role")}</TableHead>
+                    <TableHead>{t("common.description")}</TableHead>
+                    <TableHead>{t("roles.list.accounts")}</TableHead>
+                    <TableHead className="text-right">
+                      {t("common.actions")}
+                    </TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {roles.items.map((role) => {
                     const locked =
                       role.system || !withinReach(role.permissions, grantable);
+                    const name = roleName(t, role.key, role.name);
                     return (
                       <TableRow key={role.id}>
                         <TableCell>
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-medium">{role.name}</span>
+                            <span className="font-medium">{name}</span>
                             {role.system && (
-                              <Badge variant="secondary">Fourni</Badge>
+                              <Badge variant="secondary">
+                                {t("roles.list.provided")}
+                              </Badge>
                             )}
                           </div>
                         </TableCell>
                         <TableCell className="max-w-md whitespace-normal text-muted-foreground">
-                          {role.description || "—"}
+                          {roleDescription(t, role.key, role.description) ||
+                            "—"}
                         </TableCell>
                         <TableCell className="tabular-nums">
-                          {accounts(role.users)}
+                          {t("roles.list.accountCount", { count: role.users })}
                         </TableCell>
                         <TableCell>
                           <div className="flex justify-end gap-1">
                             <Button
                               variant="ghost"
                               size="sm"
-                              aria-label={`${locked ? "Voir" : "Modifier"} le rôle ${role.name}`}
+                              aria-label={
+                                locked
+                                  ? t("roles.list.viewRole", { name })
+                                  : t("roles.list.editRole", { name })
+                              }
                               onClick={() =>
                                 onEditorChange({ mode: "open", role })
                               }
@@ -191,14 +202,16 @@ export function RolesPanel({
                               ) : (
                                 <Pencil data-icon="inline-start" />
                               )}
-                              {locked ? "Voir" : "Modifier"}
+                              {locked ? t("roles.list.view") : t("common.edit")}
                             </Button>
                             {!locked && (
                               <Button
                                 variant="ghost"
                                 size="sm"
                                 className="text-destructive"
-                                aria-label={`Supprimer le rôle ${role.name}`}
+                                aria-label={t("roles.list.deleteRole", {
+                                  name,
+                                })}
                                 onClick={() => {
                                   remove.reset();
                                   setDeleting(role);
@@ -221,9 +234,9 @@ export function RolesPanel({
                 <EmptyMedia variant="icon">
                   <ShieldCheck />
                 </EmptyMedia>
-                <EmptyTitle>Aucun rôle à afficher</EmptyTitle>
+                <EmptyTitle>{t("roles.list.emptyTitle")}</EmptyTitle>
                 <EmptyDescription>
-                  La liste des rôles n’a pas pu être chargée.
+                  {t("roles.list.emptyDescription")}
                 </EmptyDescription>
               </EmptyHeader>
             </Empty>
@@ -267,12 +280,10 @@ export function RolesPanel({
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              Supprimer le rôle « {deleting?.name} » ?
+              {t("roles.remove.title", { name: deleting?.name ?? "" })}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              La suppression est définitive. Un rôle encore porté par un compte
-              ne peut pas être supprimé : donnez d’abord un autre rôle à ces
-              comptes.
+              {t("roles.remove.description")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           {remove.error && (
@@ -281,14 +292,14 @@ export function RolesPanel({
             </Alert>
           )}
           <AlertDialogFooter>
-            <AlertDialogCancel>Annuler</AlertDialogCancel>
+            <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
               disabled={remove.isPending}
               onClick={() => deleting && remove.mutate(deleting)}
             >
               <Trash2 data-icon="inline-start" />
-              Supprimer le rôle
+              {t("roles.remove.confirm")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -310,6 +321,8 @@ function RoleForm({
   onDuplicate: (role: Role) => void;
   onSaved: (message: string) => Promise<void>;
 }) {
+  const t = useTranslations();
+  const schema = useMemo(() => formSchema(t), [t]);
   const existing = editor.mode === "open" ? editor.role : undefined;
   const source =
     existing ?? (editor.mode === "create" ? editor.from : undefined);
@@ -323,11 +336,15 @@ function RoleForm({
     resolver: zodResolver(schema),
     defaultValues: {
       name: existing
-        ? existing.name
+        ? roleName(t, existing.key, existing.name)
         : editor.mode === "create" && editor.from
-          ? `${editor.from.name} (copie)`
+          ? t("roles.form.copyName", {
+              name: roleName(t, editor.from.key, editor.from.name),
+            })
           : "",
-      description: source?.description ?? "",
+      description: source
+        ? roleDescription(t, source.key, source.description)
+        : "",
     },
   });
   const [selected, setSelected] = useState<ReadonlySet<string>>(
@@ -366,8 +383,8 @@ function RoleForm({
     onSuccess: (role) =>
       onSaved(
         existing
-          ? `Rôle « ${role.name} » mis à jour.`
-          : `Rôle « ${role.name} » créé. Vous pouvez maintenant le donner à un compte.`,
+          ? t("roles.updated", { name: role.name })
+          : t("roles.created", { name: role.name }),
       ),
   });
 
@@ -388,42 +405,35 @@ function RoleForm({
       <DialogHeader className="pr-8">
         <DialogTitle>
           {!existing
-            ? "Créer un rôle"
+            ? t("roles.form.createTitle")
             : readOnly
-              ? `Rôle « ${existing.name} »`
-              : "Modifier le rôle"}
+              ? t("roles.form.viewTitle", {
+                  name: roleName(t, existing.key, existing.name),
+                })
+              : t("roles.form.editTitle")}
         </DialogTitle>
         <DialogDescription>
           {readOnly
-            ? "Ce que ce rôle permet de voir et de faire."
-            : "Cochez ce que les comptes portant ce rôle pourront voir et faire."}
+            ? t("roles.form.viewDescription")
+            : t("roles.form.editDescription")}
         </DialogDescription>
       </DialogHeader>
       {system && (
         <Alert>
           <ShieldCheck />
-          <AlertDescription>
-            Ce rôle est fourni avec l’application : il n’est pas modifiable.
-            Créez un rôle pour l’adapter.
-          </AlertDescription>
+          <AlertDescription>{t("roles.form.systemNotice")}</AlertDescription>
         </Alert>
       )}
       {beyond && (
         <Alert>
           <ShieldCheck />
-          <AlertDescription>
-            Ce rôle donne des droits que vous n’avez pas : vous ne pouvez pas le
-            modifier.
-          </AlertDescription>
+          <AlertDescription>{t("roles.form.beyondNotice")}</AlertDescription>
         </Alert>
       )}
       {dropped > 0 && (
         <Alert>
           <AlertDescription>
-            {dropped === 1
-              ? "Un droit du rôle d’origine n’a pas été repris"
-              : `${dropped} droits du rôle d’origine n’ont pas été repris`}{" "}
-            : vous ne pouvez pas accorder un droit que vous n’avez pas.
+            {t("roles.form.dropped", { count: dropped })}
           </AlertDescription>
         </Alert>
       )}
@@ -434,10 +444,10 @@ function RoleForm({
       )}
       <FieldGroup>
         <Field data-invalid={Boolean(form.formState.errors.name)}>
-          <FieldLabel htmlFor="role-name">Nom</FieldLabel>
+          <FieldLabel htmlFor="role-name">{t("common.name")}</FieldLabel>
           <Input
             id="role-name"
-            placeholder="Ex. Comptable"
+            placeholder={t("roles.form.namePlaceholder")}
             disabled={readOnly}
             aria-invalid={Boolean(form.formState.errors.name)}
             {...form.register("name")}
@@ -445,10 +455,12 @@ function RoleForm({
           <FieldError errors={[form.formState.errors.name]} />
         </Field>
         <Field data-invalid={Boolean(form.formState.errors.description)}>
-          <FieldLabel htmlFor="role-description">Description</FieldLabel>
+          <FieldLabel htmlFor="role-description">
+            {t("common.description")}
+          </FieldLabel>
           <Textarea
             id="role-description"
-            placeholder="À qui ce rôle est destiné"
+            placeholder={t("roles.form.descriptionPlaceholder")}
             disabled={readOnly}
             aria-invalid={Boolean(form.formState.errors.description)}
             {...form.register("description")}
@@ -468,7 +480,9 @@ function RoleForm({
               className="flex flex-col gap-4 rounded-xl border p-4"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <FieldTitle id={`${allId}-title`}>{group}</FieldTitle>
+                <FieldTitle id={`${allId}-title`}>
+                  {groupLabel(t, group)}
+                </FieldTitle>
                 {!readOnly && keys.some((key) => grantable.has(key)) && (
                   <Field orientation="horizontal" className="w-auto">
                     <Checkbox
@@ -486,7 +500,7 @@ function RoleForm({
                       }
                     />
                     <FieldLabel htmlFor={allId} className="font-normal">
-                      Tout cocher
+                      {t("roles.form.tickAll")}
                     </FieldLabel>
                   </Field>
                 )}
@@ -511,11 +525,11 @@ function RoleForm({
                       />
                       <FieldContent>
                         <FieldLabel htmlFor={id} className="font-normal">
-                          {item.label}
+                          {permissionLabel(t, item.key, item.label)}
                         </FieldLabel>
                         {outOfReach && (
                           <FieldDescription>
-                            Vous n’avez pas ce droit
+                            {t("roles.form.outOfReach")}
                           </FieldDescription>
                         )}
                       </FieldContent>
@@ -535,12 +549,12 @@ function RoleForm({
             onClick={() => onDuplicate(existing)}
           >
             <Copy data-icon="inline-start" />
-            Dupliquer en nouveau rôle
+            {t("roles.form.duplicate")}
           </Button>
         )}
         {!readOnly && (
           <Button type="submit" disabled={save.isPending}>
-            {existing ? "Enregistrer le rôle" : "Créer le rôle"}
+            {existing ? t("roles.form.save") : t("roles.form.create")}
           </Button>
         )}
       </DialogFooter>

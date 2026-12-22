@@ -4,13 +4,19 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ThemeProvider } from "next-themes";
 import { useState } from "react";
 
+import { I18nProvider } from "@/components/i18n";
+import { ThemeColours } from "@/components/theme-choice";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { colourThemes } from "@/lib/themes";
+import type { Locale } from "@/lib/i18n";
 
-const themes = ["light", "dark", ...colourThemes.map((theme) => theme.key)];
-
-export function Providers({ children }: { children: React.ReactNode }) {
+export function Providers({
+  locale,
+  children,
+}: {
+  locale: Locale;
+  children: React.ReactNode;
+}) {
   const [client] = useState(
     () =>
       new QueryClient({
@@ -23,13 +29,15 @@ export function Providers({ children }: { children: React.ReactNode }) {
     <ThemeProvider
       attribute="class"
       defaultTheme="system"
-      themes={themes}
       enableSystem
       disableTransitionOnChange
     >
+      <ThemeColours />
       <QueryClientProvider client={client}>
-        <TooltipProvider>{children}</TooltipProvider>
-        <Toaster richColors closeButton />
+        <I18nProvider initial={locale}>
+          <TooltipProvider>{children}</TooltipProvider>
+          <Toaster richColors closeButton />
+        </I18nProvider>
       </QueryClientProvider>
     </ThemeProvider>
   );

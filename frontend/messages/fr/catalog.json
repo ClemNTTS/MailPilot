@@ -1,0 +1,58 @@
+{
+  "eyebrow": "Configuration guidée",
+  "title": "Catalogue de types de dossiers",
+  "descriptionManage": "Installez un parcours métier complet en brouillon, puis adaptez-le à votre organisation avant de le publier.",
+  "descriptionView": "Les parcours métier prêts à l’emploi. Leur installation revient à une personne qui gère les types de dossier.",
+  "safeTitle": "Installation sans écrasement",
+  "safeBody": "Chaque installation crée un type de dossier en brouillon. Quand un modèle du catalogue est amélioré, « Mise à jour disponible » vous propose d’en créer une nouvelle version en brouillon : vos dossiers et vos versions publiées restent inchangés.",
+  "unavailable": "Catalogue indisponible",
+  "installed": "Installé",
+  "updateAvailable": "Mise à jour disponible",
+  "updateHint": "Ce modèle a été amélioré depuis votre installation.",
+  "stats": {
+    "fields": "{count, plural, other {champs}}",
+    "documents": "{count, plural, other {documents}}",
+    "scenarios": "{count, plural, other {cas types}}"
+  },
+  "includedProcedure": "Procédure et points de contrôle inclus",
+  "includedReplies": "Réponses types et modèle Word fournis",
+  "preview": "Aperçu",
+  "install": "Installer",
+  "installing": "Installation…",
+  "view": "Consulter",
+  "update": "Mettre à jour",
+  "updating": "Mise à jour…",
+  "updateLabel": "Créer une mise à jour de {name}",
+  "emptyTitle": "Aucune préconfiguration disponible",
+  "emptyBody": "Le catalogue sera proposé dès qu’il sera chargé.",
+  "fieldTypes": {
+    "text": "Texte",
+    "long_text": "Texte long",
+    "integer": "Nombre entier",
+    "decimal": "Montant ou nombre",
+    "date": "Date",
+    "datetime": "Date et heure",
+    "email": "E-mail",
+    "phone": "Téléphone",
+    "iban": "IBAN (clé vérifiée)",
+    "address": "Adresse",
+    "registration_number": "SIREN, SIRET ou TVA (clé vérifiée)"
+  },
+  "details": {
+    "fields": "Champs et validations",
+    "fieldBadge": "{type} · {required, select, true {obligatoire} other {optionnel}}",
+    "documents": "Documents attendus",
+    "checkpoints": "Points de contrôle de la procédure",
+    "scenarios": "Cas typiques",
+    "templateNote": "Ce modèle de document et la procédure type sont installés en brouillon avec le type de dossier.",
+    "closeLabel": "Fermer l’aperçu",
+    "installDraft": "Installer en brouillon"
+  },
+  "ready": {
+    "title": "Le brouillon est prêt",
+    "body": "{name} v{version} a été créé sans modifier vos configurations existantes.",
+    "successTitle": "Installation réussie",
+    "successBody": "Vérifiez les champs, les règles et les réponses avant publication.",
+    "open": "Ouvrir le brouillon"
+  }
+}

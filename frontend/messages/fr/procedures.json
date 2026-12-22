@@ -1,0 +1,92 @@
+{
+  "title": "Procédures internes",
+  "description": "Vos règles écrites, que MailPilot cite dans les dossiers pour vous aider à décider.",
+  "status": {
+    "queued": "En file d’attente",
+    "indexing": "Lecture en cours",
+    "indexed": "Prête à être citée",
+    "superseded": "Remplacée par une version récente",
+    "quarantined": "Bloquée par l’antivirus",
+    "failed": "Lecture impossible",
+    "received": "Reçue"
+  },
+  "security": {
+    "clean": "Fichier sûr",
+    "notEnabled": "Antivirus désactivé",
+    "infected": "Infecté",
+    "scanning": "Analyse antivirus"
+  },
+  "intro": {
+    "title": "À quoi sert une procédure ?",
+    "description": "Une procédure est un document de votre entreprise qui dit quoi faire dans une situation donnée. Importez-la ici : quand un dossier pose question, MailPilot affiche dans le dossier le passage qui en parle, avec le nom du document. Vous n’avez plus à le chercher.",
+    "examplesTitle": "Exemples de documents utiles",
+    "examples": {
+      "bankDetails": "la procédure de contrôle des coordonnées bancaires (RIB)",
+      "invoices": "les règles de validation des factures fournisseurs",
+      "supplierAccount": "la liste des pièces exigées pour ouvrir un compte fournisseur",
+      "thresholds": "les seuils d’approbation et les délégations de signature",
+      "fraud": "la conduite à tenir en cas de doute sur une fraude"
+    },
+    "how": "Comment ça marche",
+    "steps": {
+      "import": {
+        "title": "Vous importez un document",
+        "text": "PDF, Word (.docx), Excel (.xlsx), texte (.txt) ou CSV, avec un nom parlant. MailPilot vérifie le type du fichier, puis le passe à l’antivirus s’il est activé."
+      },
+      "read": {
+        "title": "MailPilot le lit et le découpe en passages",
+        "text": "La lecture se fait en arrière-plan. Quand le document affiche « Prête à être citée », ses passages peuvent servir. Un document sans texte lisible affiche « Lecture impossible »."
+      },
+      "search": {
+        "title": "À chaque dossier analysé, il cherche les passages utiles",
+        "text": "Pour chaque point d’attention relevé par les contrôles (ou pour le dossier dans son ensemble s’il n’y en a aucun), MailPilot retient au plus deux passages. Vous les retrouvez dans l’onglet « Procédures » du dossier, avec le nom du document et sa version."
+      },
+      "decide": {
+        "title": "Vous décidez, la règle sous les yeux",
+        "text": "Une procédure ne valide ni ne bloque un dossier : elle vous montre la règle à appliquer. Si aucun passage n’en parle, le dossier l’indique (« Aucune procédure ne le confirme ») plutôt que d’inventer une règle."
+      },
+      "update": {
+        "title": "Pour mettre une procédure à jour",
+        "text": "Importez le nouveau document avec exactement le même nom : il devient une nouvelle version, et l’ancienne n’est plus citée dès que la nouvelle est prête. « Relire » relance la lecture d’un document déjà importé."
+      }
+    }
+  },
+  "upload": {
+    "title": "Importer une procédure",
+    "description": "PDF, Word (.docx), Excel (.xlsx), texte (.txt) ou CSV. Le fichier est contrôlé avant d’être lu.",
+    "namePlaceholder": "Ex. Contrôle des coordonnées bancaires",
+    "descriptionPlaceholder": "Dans quels cas cette procédure s’applique",
+    "file": "Document",
+    "pending": "Import…",
+    "submit": "Importer la procédure",
+    "received": "Document reçu. MailPilot le lit en arrière-plan : il pourra être cité dès qu’il affichera « Prête à être citée »."
+  },
+  "search": {
+    "title": "Tester une question",
+    "description": "Vérifiez qu’une procédure répond bien : MailPilot montre les passages qu’il retrouverait. S’il n’en trouve aucun, il répond « Source insuffisante ».",
+    "label": "Question à tester",
+    "placeholder": "Quelle règle s’applique ?",
+    "excerpt": "« {excerpt} »",
+    "relevance": "Pertinence {score} %",
+    "relevancePage": "Pertinence {score} % · page {page}"
+  },
+  "list": {
+    "title": "Vos procédures",
+    "description": "Consultez les passages retenus, relancez la lecture d’un document ou retirez-le : il ne sera plus cité.",
+    "file": "{filename} · version {version}",
+    "passages": "Voir les passages",
+    "reread": "Relire",
+    "rereadRequested": "Relecture demandée : elle se fait en arrière-plan.",
+    "removeLabel": "Retirer la procédure {name}",
+    "removeConfirm": "Retirer cette procédure ? Elle ne sera plus citée dans les dossiers.",
+    "emptyTitle": "Aucune procédure importée",
+    "emptyDescription": "Sans procédure, les dossiers n’affichent aucune règle interne. Commencez par le document que votre équipe consulte le plus souvent."
+  },
+  "passages": {
+    "title": "Passages de « {name} »",
+    "description": "Ce sont les passages que MailPilot peut citer dans un dossier.",
+    "item": "Passage {index}",
+    "itemPage": "Passage {index} · page {page}",
+    "empty": "Aucun passage pour le moment : le document n’a pas encore été lu."
+  }
+}

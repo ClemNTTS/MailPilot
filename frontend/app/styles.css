@@ -2,7 +2,7 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
-@custom-variant dark (&:is(.dark *, .theme-midnight *, .theme-aurora *, .theme-emerald *, .theme-ember *));
+@custom-variant dark (&:is(.dark *));
 
 @theme inline {
   --color-background: var(--background);
@@ -61,7 +61,8 @@
   }
 }
 
-:root {
+:root,
+.light {
   --radius: 0.625rem;
   --background: oklch(0.985 0.003 255);
   --foreground: oklch(0.21 0.03 262);
@@ -136,7 +137,8 @@
 
 /* Ten colour themes. Each one only redefines the variables above: pages never name a
    colour. Generated and contrast-checked (WCAG AA, 4.5:1 for text) from one hue of
-   surfaces and one of accent per theme. The dark ones are listed in the dark variant. */
+   surfaces and one of accent per theme. A colour is worn next to the mode's own class
+   (`light`, `dark`), which keeps deciding the dark variants. */
 .theme-ocean {
   color-scheme: light;
   --background: oklch(0.975 0.009 225);

@@ -1,0 +1,81 @@
+{
+  "title": "Tableau de bord",
+  "description": "Voyez d’un coup d’œil les dossiers reçus, ce qui attend votre équipe et ce qui est terminé.",
+  "actions": {
+    "work": "À traiter",
+    "cases": "Voir les dossiers"
+  },
+  "error": {
+    "title": "Métriques indisponibles",
+    "retry": "Réessayez dans quelques instants."
+  },
+  "units": {
+    "percent": "{value} %",
+    "milliseconds": "{value} ms",
+    "megabytes": "{value} Mo"
+  },
+  "kpi": {
+    "open": "Ouvrir : {label}",
+    "received": {
+      "label": "Dossiers reçus",
+      "detail": "Tous les dossiers, terminés compris"
+    },
+    "toReview": {
+      "label": "Dossiers à valider",
+      "detail": "{share} % des dossiers · à valider ou bloqués, votre équipe doit décider"
+    },
+    "waiting": {
+      "label": "Dossiers en attente",
+      "detail": "{share} % des dossiers · {awaitingSender, plural, one {# attend} other {# attendent}} la réponse du correspondant{inProgress, plural, =0 {} other {, # en cours d’analyse}}"
+    },
+    "finished": {
+      "label": "Dossiers terminés",
+      "detail": "{share} % des dossiers · {complete, plural, one {# complet} other {# complets}}, {decided, plural, one {# approuvé ou rejeté} other {# approuvés ou rejetés}}"
+    }
+  },
+  "activity": {
+    "title": "Dossiers reçus",
+    "description": "{received, number} sur les {days, number} derniers jours",
+    "series": "Dossiers reçus",
+    "emptyTitle": "Aucun dossier sur la période",
+    "emptyDescription": "Les dossiers apparaîtront ici dès la première synchronisation d’une boîte e-mail."
+  },
+  "statuses": {
+    "title": "Répartition par statut",
+    "description": "État actuel de tous les dossiers",
+    "empty": "Aucun dossier pour le moment.",
+    "share": "{count, number} · {percent} %"
+  },
+  "pipeline": {
+    "title": "Fiabilité du pipeline",
+    "description": "{executions, number} exécution(s), {steps, number} étape(s)",
+    "extractionSuccess": "Extractions réussies",
+    "failedSteps": "Étapes en erreur",
+    "averageDuration": "Durée moyenne d’une étape",
+    "failedExecutions": "Exécutions en échec",
+    "aiVolume": "Volume traité par l’IA",
+    "aiVolumeHint": "En tokens, l’unité de mesure du moteur d’IA"
+  },
+  "files": {
+    "title": "Pièces jointes",
+    "description": "Fichiers reçus et contrôlés",
+    "count": "Fichiers",
+    "stored": "Volume stocké",
+    "quarantined": "En quarantaine"
+  },
+  "mailboxes": {
+    "title": "Boîtes e-mail",
+    "description": "Connexions et dernière synchronisation",
+    "manage": "Gérer",
+    "empty": "Aucune boîte configurée. Ajoutez une connexion pour démarrer.",
+    "sendOnly": "Envoi seul",
+    "sendOnlyDetail": "Sert aux envois, aucun message relevé",
+    "syncedOn": "Synchronisée le {date}",
+    "neverSynced": "Jamais synchronisée",
+    "status": {
+      "connected": "Connectée",
+      "failed": "En échec",
+      "pending": "En attente"
+    }
+  }
+}

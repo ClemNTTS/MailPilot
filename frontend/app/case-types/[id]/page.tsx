@@ -18,6 +18,7 @@ import {
   Trash2,
 } from "lucide-react";
 
+import { useFormatter, useTranslations } from "use-intl";
 import { apiJson, apiList } from "../../api";
 import { TemplateEditor } from "@/components/template-editor";
 import {
@@ -39,6 +40,7 @@ import {
   ruleErrors,
 } from "@/components/case-types/validation-rules";
 import { validationLabel } from "@/lib/case-labels";
+import type { T } from "@/lib/i18n";
 import { PageHeader } from "@/components/page-header";
 import { useCan } from "@/components/session";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -146,41 +148,50 @@ const emptyField: FieldDraft = {
   is_active: true,
   order_index: 0,
 };
+// The types that have a text in `messages/*/caseTypes.json`; another one is shown as it came.
 const fieldTypes = [
-  ["text", "Texte"],
-  ["long_text", "Texte long"],
-  ["integer", "Nombre entier"],
-  ["decimal", "Montant ou nombre"],
-  ["boolean", "Oui / non"],
-  ["date", "Date"],
-  ["datetime", "Date et heure"],
-  ["email", "E-mail"],
-  ["phone", "Téléphone"],
-  ["iban", "IBAN"],
-  ["registration_number", "SIREN / SIRET"],
-  ["address", "Adresse"],
-  ["enum", "Liste"],
-  ["document", "Document"],
-  ["json", "Données structurées"],
-];
-const defaultResponseTemplates: Record<string, ResponseTemplate> = {
-  acknowledgement: {
-    subject: "[{{reference}}] Accusé de réception",
-    body: "Bonjour,\n\nNous avons bien reçu votre demande sous la référence {{reference}}.\n\nCordialement,",
-  },
-  incomplete: {
-    subject: "[{{reference}}] Informations complémentaires requises",
-    body: "Bonjour,\n\nMerci de nous transmettre : {{missing_fields}}.{{comment}}\n\nRépondez directement à ce message.\n\nCordialement,",
-  },
-  complete: {
-    subject: "[{{reference}}] Dossier complet",
-    body: "Bonjour,\n\nVotre dossier {{reference}} est complet et passe à l’étape d’analyse.\n\nCordialement,",
-  },
-  warning: {
-    subject: "[{{reference}}] Vérification complémentaire requise",
-    body: "Bonjour,\n\nUne vérification complémentaire est nécessaire : {{missing_fields}}.{{comment}}\n\nCordialement,",
-  },
-};
+  "text",
+  "long_text",
+  "integer",
+  "decimal",
+  "boolean",
+  "date",
+  "datetime",
+  "email",
+  "phone",
+  "iban",
+  "registration_number",
+  "address",
+  "enum",
+  "document",
+  "json",
+] as const;
+function fieldTypeLabel(t: T, type: string): string {
+  const known = fieldTypes.find((item) => item === type);
+  return known ? t(`caseTypes.fieldType.${known}`) : type;
+}
+const replyKinds = [
+  "acknowledgement",
+  "incomplete",
+  "complete",
+  "warning",
+] as const;
+function replyLabel(t: T, kind: string): string {
+  const known = replyKinds.find((item) => item === kind);
+  return known ? t(`caseTypes.replies.kind.${known}`) : kind;
+}
+/** The replies a type starts with, written in the language of whoever configures it. */
+function defaultResponseTemplates(t: T): Record<string, ResponseTemplate> {
+  return Object.fromEntries(
+    replyKinds.map((kind) => [
+      kind,
+      {
+        subject: t(`caseTypes.replies.defaults.${kind}Subject`),
+        body: t(`caseTypes.replies.defaults.${kind}Body`),
+      },
+    ]),
+  );
+}
 
 export default function CaseTypeDetailPage({
   params,
@@ -188,6 +199,8 @@ export default function CaseTypeDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = use(params);
+  const t = useTranslations();
+  const format = useFormatter();
   const queryClient = useQueryClient();
   // Without this right the page only shows the configuration: nothing can be changed.
   const manage = useCan()("case_types.manage");
@@ -230,9 +243,7 @@ export default function CaseTypeDetailPage({
     mutationFn: () =>
       apiJson<CaseType>(`/api/v1/case-types/${id}/publish`, { method: "POST" }),
     onSuccess: async () => {
-      setMessage(
-        "Version publiée. Les dossiers existants conservent leur version.",
-      );
+      setMessage(t("caseTypes.detail.published"));
       await refresh();
     },
   });
@@ -261,27 +272,29 @@ export default function CaseTypeDetailPage({
   });
   const saveField = useMutation({
     mutationFn: async () => {
-      const reading = readRules(rulesText);
+      const reading = readRules(t, rulesText);
       if (!reading.rules) {
         throw new Error(
-          `Les règles de contrôle (Réglages avancés) ne sont pas enregistrables. ${reading.error}`,
+          t("caseTypes.fieldDialog.rulesUnreadable", { error: reading.error }),
         );
       }
       const rules = reading.rules;
-      const problems = ruleErrors(rules, [
+      const problems = ruleErrors(t, rules, [
         draft.key,
         ...(fields.data ?? []).map((item) => item.key),
       ]);
       if (problems.length) {
         throw new Error(
-          `Les règles de contrôle (Réglages avancés) sont à corriger. ${problems.join(" ")}`,
+          t("caseTypes.fieldDialog.rulesInvalid", {
+            problems: problems.join(" "),
+          }),
         );
       }
       if (!draft.label.trim() || !/^[a-z][a-z0-9_]*$/.test(draft.key)) {
         throw new Error(
           draft.label.trim()
-            ? "L’identifiant technique (Réglages avancés) doit commencer par une lettre et ne contenir que des minuscules, des chiffres et « _ »."
-            : "Donnez un nom à l’information.",
+            ? t("caseTypes.fieldDialog.keyInvalid")
+            : t("caseTypes.fieldDialog.labelMissing"),
         );
       }
       return apiJson(
@@ -297,7 +310,9 @@ export default function CaseTypeDetailPage({
     },
     onSuccess: async () => {
       setFieldDialog(false);
-      setMessage(editingId ? "Champ modifié." : "Champ ajouté.");
+      setMessage(
+        editingId ? t("caseTypes.fields.edited") : t("caseTypes.fields.added"),
+      );
       await refresh();
     },
   });
@@ -317,12 +332,19 @@ export default function CaseTypeDetailPage({
       return { suggestion, droppedChecks };
     },
     onSuccess: async ({ suggestion, droppedChecks }) => {
+      const origin = suggestion.origins[0]?.name;
+      const dropped = droppedChecks ? "yes" : "no";
       setMessage(
-        `Champ « ${suggestion.label} » ajouté, repris de « ${suggestion.origins[0]?.name ?? "un autre type"} ». Vous pouvez le modifier dans la liste.${
-          droppedChecks
-            ? " Une comparaison avec une information absente de ce type de dossier n’a pas été reprise."
-            : ""
-        }`,
+        origin === undefined
+          ? t("caseTypes.fields.reusedUnknown", {
+              label: suggestion.label,
+              dropped,
+            })
+          : t("caseTypes.fields.reused", {
+              label: suggestion.label,
+              origin,
+              dropped,
+            }),
       );
       await refresh();
     },
@@ -360,7 +382,7 @@ export default function CaseTypeDetailPage({
   });
   const testEmail = useMutation({
     mutationFn: () => {
-      if (!testEmailFile) throw new Error("Sélectionnez un fichier EML.");
+      if (!testEmailFile) throw new Error(t("caseTypes.test.emailFileMissing"));
       const form = new FormData();
       form.append("file", testEmailFile);
       return apiJson<EmailPreview>(`/api/v1/case-types/${id}/test-email`, {
@@ -387,7 +409,9 @@ export default function CaseTypeDetailPage({
     setEditingId(undefined);
     setDraft(field);
     setRulesText("{}");
-    setReusedFrom(suggestion.origins.map(originLabel).join(" · "));
+    setReusedFrom(
+      suggestion.origins.map((origin) => originLabel(t, origin)).join(" · "),
+    );
     setFormSeed((seed) => seed + 1);
     saveField.reset();
     optimize.reset();
@@ -423,9 +447,10 @@ export default function CaseTypeDetailPage({
   }
 
   async function remove(field: Field) {
-    if (!confirm(`Supprimer le champ « ${field.label} » ?`)) return;
+    if (!confirm(t("caseTypes.fields.confirmDelete", { label: field.label })))
+      return;
     await apiJson(`/api/v1/fields/${field.id}`, { method: "DELETE" });
-    setMessage("Champ supprimé.");
+    setMessage(t("caseTypes.fields.deleted"));
     await refresh();
   }
 
@@ -463,7 +488,7 @@ export default function CaseTypeDetailPage({
     return (
       <Alert variant="destructive">
         <AlertDescription>
-          {caseType.error?.message || "Type de dossier introuvable."}
+          {caseType.error?.message || t("caseTypes.detail.notFound")}
         </AlertDescription>
       </Alert>
     );
@@ -480,36 +505,38 @@ export default function CaseTypeDetailPage({
       <Button asChild variant="ghost" size="sm">
         <Link href="/case-types">
           <ArrowLeft className="size-4" />
-          Retour aux types
+          {t("caseTypes.detail.back")}
         </Link>
       </Button>
       <PageHeader
-        eyebrow={`Configuration métier · version ${current.version}`}
+        eyebrow={t("caseTypes.detail.eyebrow", { version: current.version })}
         title={current.name}
         description={
           editable
-            ? "Cette version est un brouillon : configurez-la, testez-la puis publiez-la."
+            ? t("caseTypes.detail.descriptionDraft")
             : !manage
-              ? "Vous consultez cette configuration : votre accès ne permet pas de la modifier."
-              : "Cette version est immuable afin de préserver les dossiers qui l’utilisent."
+              ? t("caseTypes.detail.descriptionReadOnly")
+              : t("caseTypes.detail.descriptionPublished")
         }
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant={draftVersion ? "secondary" : "success"}>
-              {draftVersion ? "Brouillon" : "Publié"}
+              {draftVersion
+                ? t("caseTypes.status.draft")
+                : t("caseTypes.status.published")}
             </Badge>
             {manage && (
               <>
                 <Button
                   variant="outline"
-                  aria-label="Supprimer ce type de dossier"
+                  aria-label={t("caseTypes.detail.deleteLabel")}
                   onClick={() => {
                     removeType.reset();
                     setDeleteDialog(true);
                   }}
                 >
                   <Trash2 data-icon="inline-start" />
-                  Supprimer
+                  {t("common.delete")}
                 </Button>
                 <Button
                   variant="outline"
@@ -517,7 +544,7 @@ export default function CaseTypeDetailPage({
                   onClick={() => duplicate.mutate()}
                 >
                   <Copy className="size-4" />
-                  Dupliquer
+                  {t("common.duplicate")}
                 </Button>
                 {editable ? (
                   <>
@@ -526,14 +553,14 @@ export default function CaseTypeDetailPage({
                       onClick={() => setTestDialog(true)}
                     >
                       <Beaker className="size-4" />
-                      Tester
+                      {t("common.test")}
                     </Button>
                     <Button
                       disabled={publish.isPending}
                       onClick={() => publish.mutate()}
                     >
                       <Check className="size-4" />
-                      Publier
+                      {t("common.publish")}
                     </Button>
                   </>
                 ) : (
@@ -542,7 +569,7 @@ export default function CaseTypeDetailPage({
                     onClick={() => createVersion.mutate()}
                   >
                     <Copy className="size-4" />
-                    Créer une nouvelle version
+                    {t("caseTypes.detail.newVersion")}
                   </Button>
                 )}
               </>
@@ -561,10 +588,9 @@ export default function CaseTypeDetailPage({
 
       <Card>
         <CardHeader>
-          <CardTitle>Historique des versions</CardTitle>
+          <CardTitle>{t("caseTypes.versions.title")}</CardTitle>
           <CardDescription>
-            Chaque dossier reste lié à la configuration qui a servi à son
-            traitement.
+            {t("caseTypes.versions.description")}
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-wrap gap-2">
@@ -576,8 +602,11 @@ export default function CaseTypeDetailPage({
               size="sm"
             >
               <Link href={`/case-types/${version.id}`}>
-                v{version.version} ·{" "}
-                {version.status === "published" ? "publiée" : "brouillon"}
+                {version.status === "published"
+                  ? t("caseTypes.versions.published", {
+                      version: version.version,
+                    })
+                  : t("caseTypes.versions.draft", { version: version.version })}
               </Link>
             </Button>
           ))}
@@ -597,9 +626,9 @@ export default function CaseTypeDetailPage({
       <Card>
         <CardHeader className="flex-row items-center justify-between gap-4">
           <div>
-            <CardTitle>Champs attendus</CardTitle>
+            <CardTitle>{t("caseTypes.fields.title")}</CardTitle>
             <CardDescription>
-              L’ordre guide l’extraction et la présentation des preuves.
+              {t("caseTypes.fields.description")}
             </CardDescription>
           </div>
           {editable && (
@@ -611,7 +640,7 @@ export default function CaseTypeDetailPage({
               />
               <Button onClick={() => openField()}>
                 <Plus className="size-4" />
-                Ajouter un champ
+                {t("caseTypes.fields.add")}
               </Button>
             </div>
           )}
@@ -624,11 +653,15 @@ export default function CaseTypeDetailPage({
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead className="w-24">Ordre</TableHead>
-                    <TableHead>Champ</TableHead>
-                    <TableHead>Type</TableHead>
-                    <TableHead>Contrôles</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
+                    <TableHead className="w-24">
+                      {t("caseTypes.fields.order")}
+                    </TableHead>
+                    <TableHead>{t("caseTypes.fields.field")}</TableHead>
+                    <TableHead>{t("caseTypes.fields.type")}</TableHead>
+                    <TableHead>{t("caseTypes.fields.checks")}</TableHead>
+                    <TableHead className="text-right">
+                      {t("common.actions")}
+                    </TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -638,7 +671,9 @@ export default function CaseTypeDetailPage({
                         {editable && (
                           <div className="flex gap-1">
                             <Button
-                              aria-label={`Monter ${field.label}`}
+                              aria-label={t("caseTypes.fields.moveUp", {
+                                label: field.label,
+                              })}
                               variant="ghost"
                               size="sm"
                               disabled={index === 0}
@@ -647,7 +682,9 @@ export default function CaseTypeDetailPage({
                               <ArrowUp />
                             </Button>
                             <Button
-                              aria-label={`Descendre ${field.label}`}
+                              aria-label={t("caseTypes.fields.moveDown", {
+                                label: field.label,
+                              })}
                               variant="ghost"
                               size="sm"
                               disabled={index === fields.data.length - 1}
@@ -665,25 +702,33 @@ export default function CaseTypeDetailPage({
                         </p>
                       </TableCell>
                       <TableCell>
-                        {fieldTypes.find(
-                          ([value]) => value === field.field_type,
-                        )?.[1] || field.field_type}
+                        {fieldTypeLabel(t, field.field_type)}
                       </TableCell>
                       <TableCell className="space-x-1">
                         {field.required && (
-                          <Badge variant="warning">Obligatoire</Badge>
+                          <Badge variant="warning">
+                            {t("common.required")}
+                          </Badge>
                         )}
                         {!field.is_active && (
-                          <Badge variant="secondary">Inactif</Badge>
+                          <Badge variant="secondary">
+                            {t("common.inactive")}
+                          </Badge>
                         )}
                         {Object.keys(field.validation_rules || {}).length >
-                          0 && <Badge variant="outline">Règles</Badge>}
+                          0 && (
+                          <Badge variant="outline">
+                            {t("caseTypes.fields.rules")}
+                          </Badge>
+                        )}
                       </TableCell>
                       <TableCell>
                         {editable ? (
                           <div className="flex justify-end gap-1">
                             <Button
-                              aria-label={`Modifier ${field.label}`}
+                              aria-label={t("caseTypes.fields.edit", {
+                                label: field.label,
+                              })}
                               variant="ghost"
                               size="sm"
                               onClick={() => openField(field)}
@@ -691,7 +736,9 @@ export default function CaseTypeDetailPage({
                               <Pencil />
                             </Button>
                             <Button
-                              aria-label={`Supprimer ${field.label}`}
+                              aria-label={t("caseTypes.fields.delete", {
+                                label: field.label,
+                              })}
                               variant="ghost"
                               size="sm"
                               className="text-destructive"
@@ -702,7 +749,7 @@ export default function CaseTypeDetailPage({
                           </div>
                         ) : (
                           <p className="text-right text-xs text-muted-foreground">
-                            Lecture seule
+                            {t("caseTypes.fields.readOnly")}
                           </p>
                         )}
                       </TableCell>
@@ -714,10 +761,10 @@ export default function CaseTypeDetailPage({
           ) : (
             <p className="py-10 text-center text-sm text-muted-foreground">
               {editable
-                ? "Ajoutez un premier champ pour décrire les informations attendues, ou reprenez un champ que vous avez déjà défini ailleurs."
+                ? t("caseTypes.fields.emptyEditable")
                 : manage
-                  ? "Ajoutez un premier champ pour décrire les informations attendues."
-                  : "Aucun champ n’est encore défini."}
+                  ? t("caseTypes.fields.emptyPublished")
+                  : t("caseTypes.fields.emptyReadOnly")}
             </p>
           )}
         </CardContent>
@@ -726,11 +773,11 @@ export default function CaseTypeDetailPage({
       <Dialog open={deleteDialog} onOpenChange={setDeleteDialog}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Supprimer « {current.name} » ?</DialogTitle>
+            <DialogTitle>
+              {t("caseTypes.deleteDialog.title", { name: current.name })}
+            </DialogTitle>
             <DialogDescription>
-              La suppression est définitive. Un type qui a déjà servi à des
-              dossiers, ou qui est rattaché à une boîte e-mail, ne peut pas être
-              supprimé.
+              {t("caseTypes.deleteDialog.description")}
             </DialogDescription>
           </DialogHeader>
           {removeType.error && (
@@ -745,7 +792,7 @@ export default function CaseTypeDetailPage({
                 disabled={removeType.isPending}
                 onClick={() => removeType.mutate(false)}
               >
-                Ce brouillon seulement
+                {t("caseTypes.deleteDialog.draftOnly")}
               </Button>
             )}
             <Button
@@ -754,8 +801,10 @@ export default function CaseTypeDetailPage({
               onClick={() => removeType.mutate(true)}
             >
               {(versions.data?.length ?? 0) > 1
-                ? `Le type et ses ${versions.data?.length} versions`
-                : "Supprimer définitivement"}
+                ? t("caseTypes.deleteDialog.allVersions", {
+                    count: versions.data?.length ?? 0,
+                  })
+                : t("caseTypes.deleteDialog.permanent")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -765,11 +814,12 @@ export default function CaseTypeDetailPage({
         <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-xl">
           <DialogHeader>
             <DialogTitle>
-              {editingId ? "Modifier le champ" : "Ajouter un champ"}
+              {editingId
+                ? t("caseTypes.fieldDialog.editTitle")
+                : t("caseTypes.fields.add")}
             </DialogTitle>
             <DialogDescription>
-              Dites à MailPilot ce qu’il doit retrouver dans les e-mails et
-              leurs pièces jointes.
+              {t("caseTypes.fieldDialog.description")}
             </DialogDescription>
           </DialogHeader>
           {saveField.error && (
@@ -780,9 +830,7 @@ export default function CaseTypeDetailPage({
           {reusedFrom && (
             <Alert>
               <AlertDescription>
-                Repris de « {reusedFrom} ». Un template ne donne que le nom :
-                vérifiez le libellé, le type et la description avant
-                d’enregistrer.
+                {t("caseTypes.fieldDialog.reusedFrom", { origin: reusedFrom })}
               </AlertDescription>
             </Alert>
           )}
@@ -808,7 +856,9 @@ export default function CaseTypeDetailPage({
           )}
           {optimize.data?.engine && (
             <p className="text-xs text-muted-foreground">
-              Reformulé par {optimize.data.engine}.
+              {t("caseTypes.fieldDialog.rephrasedBy", {
+                engine: optimize.data.engine,
+              })}
             </p>
           )}
           <DialogFooter>
@@ -817,7 +867,9 @@ export default function CaseTypeDetailPage({
               onClick={() => saveField.mutate()}
             >
               <Save className="size-4" />
-              {saveField.isPending ? "Enregistrement…" : "Enregistrer le champ"}
+              {saveField.isPending
+                ? t("caseTypes.fieldDialog.saving")
+                : t("caseTypes.fieldDialog.save")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -826,23 +878,20 @@ export default function CaseTypeDetailPage({
       <Dialog open={testDialog} onOpenChange={setTestDialog}>
         <DialogContent className="max-h-[90vh] sm:max-w-4xl overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>Tester la configuration</DialogTitle>
+            <DialogTitle>{t("caseTypes.test.title")}</DialogTitle>
             <DialogDescription>
-              Essayez votre configuration sur un vrai e-mail, ou tapez quelques
-              valeurs pour voir comment elles seraient contrôlées. Aucun dossier
-              n’est créé.
+              {t("caseTypes.test.description")}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 rounded-xl border bg-muted/20 p-4">
             <div>
-              <h3 className="font-medium">Test avec un e-mail réel</h3>
+              <h3 className="font-medium">{t("caseTypes.test.emailTitle")}</h3>
               <p className="text-sm text-muted-foreground">
-                Le corps, les pièces jointes, leur sécurité et les sources
-                d’extraction seront analysés.
+                {t("caseTypes.test.emailDescription")}
               </p>
             </div>
             <Input
-              aria-label="E-mail EML de test"
+              aria-label={t("caseTypes.test.emailFile")}
               type="file"
               accept=".eml,message/rfc822"
               onChange={(event) => setTestEmailFile(event.target.files?.[0])}
@@ -853,7 +902,9 @@ export default function CaseTypeDetailPage({
               onClick={() => testEmail.mutate()}
             >
               <FileUp className="size-4" />
-              {testEmail.isPending ? "Analyse…" : "Analyser l’e-mail"}
+              {testEmail.isPending
+                ? t("caseTypes.test.analysing")
+                : t("caseTypes.test.analyse")}
             </Button>
             {testEmail.error && (
               <Alert variant="destructive">
@@ -864,10 +915,9 @@ export default function CaseTypeDetailPage({
           </div>
           <div className="space-y-4 rounded-xl border p-4">
             <div>
-              <h3 className="font-medium">Test rapide avec des valeurs</h3>
+              <h3 className="font-medium">{t("caseTypes.test.valuesTitle")}</h3>
               <p className="text-sm text-muted-foreground">
-                Contrôlez les formats et les cohérences sans lancer l’extraction
-                documentaire.
+                {t("caseTypes.test.valuesDescription")}
               </p>
             </div>
             {activeFields.length ? (
@@ -879,14 +929,16 @@ export default function CaseTypeDetailPage({
                       {field.required && (
                         <span className="text-muted-foreground">
                           {" "}
-                          · indispensable
+                          {t("caseTypes.test.required")}
                         </span>
                       )}
                     </Label>
                     <Input
                       id={`test-${field.key}`}
-                      aria-label={`Valeur de test : ${field.label}`}
-                      placeholder="Laissez vide pour simuler une information absente"
+                      aria-label={t("caseTypes.test.valueLabel", {
+                        label: field.label,
+                      })}
+                      placeholder={t("caseTypes.test.valuePlaceholder")}
                       value={testValues[field.key] ?? ""}
                       onChange={(event) =>
                         setTestValues({
@@ -900,7 +952,7 @@ export default function CaseTypeDetailPage({
               </div>
             ) : (
               <p className="text-sm text-muted-foreground">
-                Ajoutez d’abord un champ à ce type de dossier.
+                {t("caseTypes.test.noFields")}
               </p>
             )}
           </div>
@@ -915,10 +967,10 @@ export default function CaseTypeDetailPage({
             <Alert>
               <AlertTitle>
                 {!testConfiguration.data.valid_configuration
-                  ? "Configuration à corriger"
+                  ? t("caseTypes.test.toFix")
                   : testConfiguration.data.would_publish
-                    ? "Tout est conforme"
-                    : "Un dossier avec ces valeurs serait arrêté"}
+                    ? t("caseTypes.test.allPass")
+                    : t("caseTypes.test.wouldStop")}
               </AlertTitle>
               <AlertDescription>
                 <ul className="mt-2 flex flex-col gap-2">
@@ -934,18 +986,20 @@ export default function CaseTypeDetailPage({
                       key={`${item.key}-${index}`}
                       className="flex flex-wrap items-center gap-2"
                     >
-                      <Badge variant={validationLabel(item.result).tone}>
-                        {validationLabel(item.result).label}
+                      <Badge variant={validationLabel(t, item.result).tone}>
+                        {validationLabel(t, item.result).label}
                       </Badge>
                       <span className="font-medium">
-                        {item.key
-                          .split(":")
-                          .map(
-                            (key) =>
-                              fields.data?.find((field) => field.key === key)
-                                ?.label ?? key,
-                          )
-                          .join(" et ")}
+                        {format.list(
+                          item.key
+                            .split(":")
+                            .map(
+                              (key) =>
+                                fields.data?.find((field) => field.key === key)
+                                  ?.label ?? key,
+                            ),
+                          { type: "conjunction" },
+                        )}
                       </span>
                       <span className="text-muted-foreground">
                         {item.message}
@@ -962,7 +1016,9 @@ export default function CaseTypeDetailPage({
               onClick={() => testConfiguration.mutate()}
             >
               <Beaker className="size-4" />
-              {testConfiguration.isPending ? "Test…" : "Exécuter le test"}
+              {testConfiguration.isPending
+                ? t("caseTypes.test.running")
+                : t("caseTypes.test.run")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -972,82 +1028,109 @@ export default function CaseTypeDetailPage({
 }
 
 function EmailPreviewResult({ preview }: { preview: EmailPreview }) {
+  const t = useTranslations();
   return (
     <div className="space-y-4">
       {preview.prompt_injection_detected && (
         <Alert variant="destructive">
-          <AlertTitle>Instruction malveillante détectée</AlertTitle>
+          <AlertTitle>{t("caseTypes.preview.injectionTitle")}</AlertTitle>
           <AlertDescription>
-            Le contenu a été traité comme une donnée et jamais comme une
-            instruction.
+            {t("caseTypes.preview.injectionDescription")}
           </AlertDescription>
         </Alert>
       )}
       <div className="grid gap-3 sm:grid-cols-3">
         <div className="rounded-lg border bg-background p-3">
-          <p className="text-xs text-muted-foreground">Objet</p>
+          <p className="text-xs text-muted-foreground">
+            {t("caseTypes.preview.subject")}
+          </p>
           <p className="mt-1 text-sm font-medium">
-            {preview.email.subject || "Sans objet"}
+            {preview.email.subject || t("caseTypes.preview.noSubject")}
           </p>
         </div>
         <div className="rounded-lg border bg-background p-3">
-          <p className="text-xs text-muted-foreground">Expéditeur</p>
+          <p className="text-xs text-muted-foreground">
+            {t("caseTypes.preview.sender")}
+          </p>
           <p className="mt-1 text-sm font-medium">
-            {preview.email.sender || "Inconnu"}
+            {preview.email.sender || t("caseTypes.preview.unknownSender")}
           </p>
         </div>
         <div className="rounded-lg border bg-background p-3">
-          <p className="text-xs text-muted-foreground">Extraction</p>
+          <p className="text-xs text-muted-foreground">
+            {t("caseTypes.preview.extraction")}
+          </p>
           <p className="mt-1 text-sm font-medium">
-            {preview.metrics.provider || "désactivée"} ·{" "}
-            {preview.metrics.tokens || 0} tokens
+            {preview.metrics.provider
+              ? t("caseTypes.preview.extractionBy", {
+                  provider: preview.metrics.provider,
+                  tokens: preview.metrics.tokens || 0,
+                })
+              : t("caseTypes.preview.extractionOff", {
+                  tokens: preview.metrics.tokens || 0,
+                })}
           </p>
         </div>
       </div>
       <div>
-        <h4 className="mb-2 text-sm font-medium">Valeurs proposées</h4>
+        <h4 className="mb-2 text-sm font-medium">
+          {t("caseTypes.preview.values")}
+        </h4>
         <div className="space-y-2">
-          {preview.values.map((value) => (
-            <div
-              key={value.key}
-              className="flex flex-col gap-2 rounded-lg border bg-background p-3 sm:flex-row sm:items-center sm:justify-between"
-            >
-              <div>
-                <p className="text-sm font-medium">{value.label}</p>
-                <p className="text-xs text-muted-foreground">
-                  {value.source?.filename ||
-                    value.source?.type ||
-                    "Aucune source"}
-                  {value.source?.excerpt
-                    ? ` · « ${value.source.excerpt} »`
-                    : ""}
-                </p>
+          {preview.values.map((value) => {
+            const source =
+              value.source?.filename ||
+              value.source?.type ||
+              t("caseTypes.preview.noSource");
+            return (
+              <div
+                key={value.key}
+                className="flex flex-col gap-2 rounded-lg border bg-background p-3 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div>
+                  <p className="text-sm font-medium">{value.label}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {value.source?.excerpt
+                      ? t("caseTypes.preview.sourceExcerpt", {
+                          source,
+                          excerpt: value.source.excerpt,
+                        })
+                      : source}
+                  </p>
+                </div>
+                <div className="text-left sm:text-right">
+                  <p className="text-sm">
+                    {value.found
+                      ? String(
+                          value.raw_value ||
+                            t("caseTypes.preview.structuredValue"),
+                        )
+                      : t("caseTypes.preview.notFound")}
+                  </p>
+                  <Badge
+                    variant={
+                      value.result === "pass"
+                        ? "success"
+                        : value.result === "human_review"
+                          ? "warning"
+                          : "secondary"
+                    }
+                  >
+                    {t("caseTypes.preview.confidence", {
+                      result: validationLabel(t, value.result).label,
+                      percent: Math.round(value.confidence * 100),
+                    })}
+                  </Badge>
+                </div>
               </div>
-              <div className="text-left sm:text-right">
-                <p className="text-sm">
-                  {value.found
-                    ? String(value.raw_value || "Valeur structurée")
-                    : "Non trouvé"}
-                </p>
-                <Badge
-                  variant={
-                    value.result === "pass"
-                      ? "success"
-                      : value.result === "human_review"
-                        ? "warning"
-                        : "secondary"
-                  }
-                >
-                  {validationLabel(value.result).label} · lecture{" "}
-                  {Math.round(value.confidence * 100)} %
-                </Badge>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
       <div>
-        <h4 className="mb-2 text-sm font-medium">Pièces jointes</h4>
+        <h4 className="mb-2 text-sm font-medium">
+          {t("caseTypes.preview.attachments")}
+        </h4>
         <div className="flex flex-wrap gap-2">
           {preview.attachments.map((attachment) => (
             <Badge
@@ -1064,7 +1147,7 @@ function EmailPreviewResult({ preview }: { preview: EmailPreview }) {
           ))}
           {!preview.attachments.length && (
             <span className="text-sm text-muted-foreground">
-              Aucune pièce jointe.
+              {t("caseTypes.preview.noAttachments")}
             </span>
           )}
         </div>
@@ -1084,14 +1167,15 @@ function GeneralInformation({
   fields: Array<{ key: string; label: string }>;
   onSaved: () => Promise<void>;
 }) {
+  const t = useTranslations();
   const [name, setName] = useState(current.name);
   const [description, setDescription] = useState(current.description);
   const [responseTemplates, setResponseTemplates] = useState<
     Record<string, ResponseTemplate>
-  >({
-    ...defaultResponseTemplates,
+  >(() => ({
+    ...defaultResponseTemplates(t),
     ...(current.response_templates || {}),
-  });
+  }));
   const [decisionRules, setDecisionRules] = useState<DecisionRulesValue>(
     current.decision_rules || {},
   );
@@ -1119,34 +1203,27 @@ function GeneralInformation({
       [kind]: { ...templates[kind], [key]: value },
     }));
   };
-  const labels: Record<string, string> = {
-    acknowledgement: "Accusé de réception",
-    incomplete: "Dossier incomplet",
-    complete: "Dossier complet",
-    warning: "Avertissement",
-  };
   return (
     <div className="space-y-6">
       <Card>
         <CardHeader>
-          <CardTitle>Informations générales</CardTitle>
+          <CardTitle>{t("caseTypes.general.title")}</CardTitle>
           <CardDescription>
-            Expliquez clairement le processus afin de guider les opérateurs et
-            l’extraction.
+            {t("caseTypes.general.description")}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <FormField label="Nom">
+          <FormField label={t("common.name")}>
             <Input
-              aria-label="Nom du type"
+              aria-label={t("caseTypes.general.nameLabel")}
               disabled={!editable}
               value={name}
               onChange={(event) => setName(event.target.value)}
             />
           </FormField>
-          <FormField label="Description">
+          <FormField label={t("common.description")}>
             <Textarea
-              aria-label="Description du type"
+              aria-label={t("caseTypes.general.descriptionLabel")}
               disabled={!editable}
               value={description}
               onChange={(event) => setDescription(event.target.value)}
@@ -1156,11 +1233,9 @@ function GeneralInformation({
       </Card>
       <Card>
         <CardHeader>
-          <CardTitle>Réponses automatiques</CardTitle>
+          <CardTitle>{t("caseTypes.replies.title")}</CardTitle>
           <CardDescription>
-            Les messages que MailPilot envoie tout seul au correspondant. Les
-            blocs de couleur sont remplacés par les vraies valeurs du dossier au
-            moment de l’envoi.
+            {t("caseTypes.replies.description")}
           </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4 lg:grid-cols-2">
@@ -1169,10 +1244,10 @@ function GeneralInformation({
               key={kind}
               className="space-y-3 rounded-xl border bg-muted/20 p-4"
             >
-              <h3 className="font-medium">{labels[kind] || kind}</h3>
+              <h3 className="font-medium">{replyLabel(t, kind)}</h3>
               <TemplateEditor
                 id={`reply-${kind}`}
-                name={labels[kind] || kind}
+                name={replyLabel(t, kind)}
                 subject={template.subject}
                 body={template.body}
                 disabled={!editable}
@@ -1184,10 +1259,9 @@ function GeneralInformation({
       </Card>
       <Card>
         <CardHeader>
-          <CardTitle>Règles de décision</CardTitle>
+          <CardTitle>{t("caseTypes.decision.title")}</CardTitle>
           <CardDescription>
-            Ce que MailPilot décide tout seul une fois les informations
-            relevées. S’applique aux prochains dossiers.
+            {t("caseTypes.decision.description")}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -1214,7 +1288,7 @@ function GeneralInformation({
           onClick={() => save.mutate()}
         >
           <Save className="size-4" />
-          Enregistrer toute la configuration
+          {t("caseTypes.general.saveAll")}
         </Button>
       )}
     </div>

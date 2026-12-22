@@ -1,0 +1,14 @@
+{
+  "pageClosedTitle": "Cette page n’est pas ouverte à votre profil",
+  "pageClosedBody": "Demandez à un administrateur si vous devez y accéder.",
+  "openFallback": "Ouvrir « {page} »",
+  "logout": "Se déconnecter",
+  "openSearch": "Ouvrir la recherche globale",
+  "searchButton": "Rechercher ou naviguer…",
+  "searchTitle": "Rechercher ou naviguer",
+  "searchDescription": "Ouvrez une page ou recherchez un dossier.",
+  "searchPlaceholder": "Une page, une référence, un fournisseur…",
+  "searchEmpty": "Aucun résultat.",
+  "searchCases": "Rechercher « {query} » dans les dossiers",
+  "account": "Compte"
+}

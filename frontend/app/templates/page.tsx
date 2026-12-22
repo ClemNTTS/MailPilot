@@ -11,6 +11,7 @@ import {
   Upload,
 } from "lucide-react";
 import { FormEvent } from "react";
+import { useTranslations } from "use-intl";
 
 import { apiJson, apiList } from "../api";
 import { PageHeader } from "@/components/page-header";
@@ -41,7 +42,19 @@ type Template = {
 };
 const icons = { docx: FileText, pptx: Presentation, xlsx: FileSpreadsheet };
 
+/** How the antivirus check of a file went; anything unknown is still being scanned. */
+const securityStatus = {
+  clean: "clean",
+  not_enabled: "notEnabled",
+  infected: "infected",
+} as const;
+const securityKey = (status: string) =>
+  Object.hasOwn(securityStatus, status)
+    ? securityStatus[status as keyof typeof securityStatus]
+    : "scanning";
+
 export default function TemplatesPage() {
+  const t = useTranslations();
   const router = useRouter();
   const manage = useCan()("templates.manage");
   const templates = useQuery({
@@ -60,12 +73,12 @@ export default function TemplatesPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Documents"
-        title="Templates Office"
+        eyebrow={t("templates.eyebrow")}
+        title={t("templates.title")}
         description={
           manage
-            ? "Importez, mappez, testez et publiez vos modèles DOCX, PPTX et XLSX."
-            : "Les modèles DOCX, PPTX et XLSX utilisés pour produire les documents."
+            ? t("templates.descriptionManage")
+            : t("templates.descriptionView")
         }
       />
       {upload.error && (
@@ -76,31 +89,30 @@ export default function TemplatesPage() {
       {manage && (
         <Card>
           <CardHeader>
-            <CardTitle>Importer un nouveau template</CardTitle>
+            <CardTitle>{t("templates.upload.title")}</CardTitle>
             <CardDescription>
-              Seules les variables simples sont acceptées. Les blocs if et each
-              sont refusés explicitement.
+              {t("templates.upload.description")}
             </CardDescription>
           </CardHeader>
           <CardContent>
             <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">
-                <Label>Nom</Label>
+                <Label>{t("common.name")}</Label>
                 <Input
                   name="name"
                   required
-                  placeholder="Ex. Fiche fournisseur"
+                  placeholder={t("templates.upload.namePlaceholder")}
                 />
               </div>
               <div className="space-y-2 sm:col-span-2">
-                <Label>Description</Label>
+                <Label>{t("common.description")}</Label>
                 <Textarea
                   name="description"
-                  placeholder="Usage attendu et contexte de génération"
+                  placeholder={t("templates.upload.descriptionPlaceholder")}
                 />
               </div>
               <div className="space-y-2">
-                <Label>Fichier Office</Label>
+                <Label>{t("templates.upload.file")}</Label>
                 <Input
                   name="file"
                   type="file"
@@ -110,7 +122,9 @@ export default function TemplatesPage() {
               </div>
               <Button className="sm:col-span-2" disabled={upload.isPending}>
                 <Upload />
-                {upload.isPending ? "Analyse…" : "Analyser"}
+                {upload.isPending
+                  ? t("templates.upload.pending")
+                  : t("templates.upload.submit")}
               </Button>
             </form>
           </CardContent>
@@ -141,12 +155,17 @@ export default function TemplatesPage() {
                           item.status === "published" ? "success" : "secondary"
                         }
                       >
-                        v{item.version} ·{" "}
-                        {item.status === "published"
-                          ? "Publié"
-                          : item.status === "quarantined"
-                            ? "Quarantaine"
-                            : "Brouillon"}
+                        {t("templates.versionStatus", {
+                          version: item.version,
+                          status: t(
+                            `templates.status.${
+                              item.status === "published" ||
+                              item.status === "quarantined"
+                                ? item.status
+                                : "draft"
+                            }`,
+                          ),
+                        })}
                       </Badge>
                       <Badge
                         variant={
@@ -155,20 +174,18 @@ export default function TemplatesPage() {
                             : "outline"
                         }
                       >
-                        {item.security_status === "clean"
-                          ? "Fichier sûr"
-                          : item.security_status === "not_enabled"
-                            ? "Antivirus désactivé"
-                            : item.security_status === "infected"
-                              ? "Infecté"
-                              : "Analyse antivirus"}
+                        {t(
+                          `templates.security.${securityKey(item.security_status)}`,
+                        )}
                       </Badge>
                     </div>
                   </div>
                   <CardTitle>{item.name}</CardTitle>
                   <CardDescription>
-                    {item.file_type.toUpperCase()} ·{" "}
-                    {item.detected_variables.length} variable(s)
+                    {t("templates.card.summary", {
+                      type: item.file_type.toUpperCase(),
+                      count: item.detected_variables.length,
+                    })}
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
@@ -191,7 +208,9 @@ export default function TemplatesPage() {
                     className="w-full justify-between"
                   >
                     <Link href={`/templates/${item.id}`}>
-                      {manage ? "Configurer" : "Consulter"}
+                      {manage
+                        ? t("templates.card.configure")
+                        : t("templates.card.view")}
                       <ArrowRight className="transition-transform group-hover:translate-x-0.5" />
                     </Link>
                   </Button>
@@ -203,7 +222,7 @@ export default function TemplatesPage() {
           <Card className="border-dashed md:col-span-2 xl:col-span-3">
             <CardContent className="py-14 text-center">
               <FileText className="mx-auto size-9 text-muted-foreground" />
-              <p className="mt-3 font-medium">Aucun template importé</p>
+              <p className="mt-3 font-medium">{t("templates.card.empty")}</p>
             </CardContent>
           </Card>
         )}

@@ -15,8 +15,13 @@ export type SessionUser = {
   role_name: string;
   is_active: boolean;
   permissions: string[];
-  /** Colour theme kept with the account; see `lib/themes`. */
+  /** Mode of the screens (system, light, dark) and the colour kept for each side; see
+   *  `lib/themes`. */
   theme: string;
+  theme_light: string;
+  theme_dark: string;
+  /** Language of the screens kept with the account; none follows the browser. */
+  language: string | null;
 };
 
 export function useSession() {

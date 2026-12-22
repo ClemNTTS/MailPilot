@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { History } from "lucide-react";
 
+import { useLocale, useTranslations } from "use-intl";
 import { apiList } from "../api";
 import { PageHeader } from "@/components/page-header";
 import { useCan } from "@/components/session";
@@ -16,7 +17,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { plural } from "@/lib/case-groups";
+import { intlLocale, type T } from "@/lib/i18n";
 
 type AuditEvent = {
   id: string;
@@ -28,34 +29,18 @@ type AuditEvent = {
 };
 type Member = { id: string; full_name: string };
 
+type Key = Parameters<T>[0];
+
 /** What an event is about, in the words of the interface. Unknown kinds are not shown. */
-const subjects: Record<string, string> = {
-  case: "Dossier",
-  case_type: "Type de dossier",
-  field_definition: "Type de dossier",
-  mailbox: "Boîte e-mail",
-  email: "E-mail",
-  attachment: "Pièce jointe",
-  review: "Validation",
-  operational_exception: "Incident",
-  document_template: "Modèle de document",
-  generated_document: "Document généré",
-  procedure: "Procédure",
-  user: "Utilisateur",
-  organization: "Organisation",
-  organization_settings: "Paramètres",
-  saved_view: "Vue enregistrée",
-  sandbox_run: "Essai en sandbox",
-  public_portal_link: "Lien de dépôt",
-  api_key: "Clé d’accès",
-  extracted_value: "Valeur extraite",
-  manual_correction: "Correction manuelle",
-  integration_connector: "Connecteur sortant",
-  integration_delivery: "Envoi d’un connecteur",
-  integration_mapping: "Mapping d’intégration",
-};
+function subject(t: T, entityType?: string): string | undefined {
+  if (!entityType || !/^[a-z_]+$/.test(entityType)) return undefined;
+  const key = `audit.subjects.${entityType}` as Key;
+  return t.has(key) ? t(key) : undefined;
+}
 
 export default function AuditPage() {
+  const t = useTranslations();
+  const locale = intlLocale(useLocale());
   const can = useCan();
   const events = useQuery({
     queryKey: ["audit"],
@@ -73,15 +58,13 @@ export default function AuditPage() {
     (members.data ?? []).map((member) => [member.id, member.full_name]),
   );
   const author = (userId?: string | null) =>
-    userId
-      ? (names.get(userId) ?? "Un utilisateur")
-      : "MailPilot (automatique)";
+    userId ? (names.get(userId) ?? t("audit.someone")) : t("audit.automatic");
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        eyebrow="Traçabilité"
-        title="Journal d’activité"
-        description="Qui a fait quoi, et quand : les actions de votre équipe et les traitements automatiques de MailPilot, du plus récent au plus ancien."
+        eyebrow={t("audit.eyebrow")}
+        title={t("nav.items.audit")}
+        description={t("audit.description")}
       />
       {events.error && (
         <Alert variant="destructive">
@@ -90,14 +73,9 @@ export default function AuditPage() {
       )}
       <Card>
         <CardHeader>
-          <CardTitle>Dernières actions</CardTitle>
+          <CardTitle>{t("audit.latest")}</CardTitle>
           <CardDescription>
-            {plural(
-              events.data?.length ?? 0,
-              "action affichée",
-              "actions affichées",
-            )}
-            , la plus récente en premier.
+            {t("counts.audit.shown", { count: events.data?.length ?? 0 })}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -109,36 +87,39 @@ export default function AuditPage() {
             </div>
           ) : events.data?.length ? (
             <div className="relative before:absolute before:bottom-4 before:left-[19px] before:top-4 before:w-px before:bg-border">
-              {events.data.map((item) => (
-                <div key={item.id} className="relative flex gap-4 pb-5">
-                  <div className="z-10 flex size-10 shrink-0 items-center justify-center rounded-full border bg-background text-primary">
-                    <History />
-                  </div>
-                  <div className="min-w-0 flex-1 rounded-xl border p-4">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <Badge
-                        variant={item.user_id ? "secondary" : "outline"}
-                        title={item.event_type}
-                      >
-                        {author(item.user_id)}
-                      </Badge>
-                      <time className="text-xs text-muted-foreground">
-                        {new Date(item.created_at).toLocaleString("fr-FR")}
-                      </time>
+              {events.data.map((item) => {
+                const about = subject(t, item.entity_type);
+                return (
+                  <div key={item.id} className="relative flex gap-4 pb-5">
+                    <div className="z-10 flex size-10 shrink-0 items-center justify-center rounded-full border bg-background text-primary">
+                      <History />
                     </div>
-                    <p className="mt-2 text-sm">{item.message}</p>
-                    {item.entity_type && subjects[item.entity_type] && (
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        Concerne : {subjects[item.entity_type]}
-                      </p>
-                    )}
+                    <div className="min-w-0 flex-1 rounded-xl border p-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <Badge
+                          variant={item.user_id ? "secondary" : "outline"}
+                          title={item.event_type}
+                        >
+                          {author(item.user_id)}
+                        </Badge>
+                        <time className="text-xs text-muted-foreground">
+                          {new Date(item.created_at).toLocaleString(locale)}
+                        </time>
+                      </div>
+                      <p className="mt-2 text-sm">{item.message}</p>
+                      {about && (
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          {t("audit.about", { subject: about })}
+                        </p>
+                      )}
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           ) : (
             <p className="py-12 text-center text-sm text-muted-foreground">
-              Aucune action enregistrée pour le moment.
+              {t("audit.empty")}
             </p>
           )}
         </CardContent>

@@ -2,6 +2,7 @@
 
 import { Sparkles } from "lucide-react";
 import { useState } from "react";
+import { useTranslations } from "use-intl";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -26,38 +27,46 @@ export type FieldFormDraft = {
   is_active: boolean;
 };
 
-const kinds: Array<[string, string, string]> = [
-  ["text", "Un texte court", "Un nom, une référence, une ville"],
-  ["long_text", "Un texte long", "Une description, un motif"],
-  ["integer", "Un nombre entier", "Une quantité, un nombre de jours"],
-  ["decimal", "Un montant ou un nombre à virgule", "1 250,40"],
-  ["boolean", "Oui ou non", ""],
-  ["date", "Une date", "12/03/2027"],
-  ["datetime", "Une date et une heure", ""],
-  ["email", "Une adresse e-mail", ""],
-  ["phone", "Un numéro de téléphone", ""],
-  ["iban", "Un IBAN", "MailPilot vérifie qu’il est valide"],
-  ["registration_number", "Un numéro SIREN ou SIRET", ""],
-  ["address", "Une adresse postale", ""],
-  ["enum", "Un choix dans une liste", "Vous donnez les réponses possibles"],
-  ["document", "Un document à fournir", "Un Kbis, un RIB, une attestation"],
-  ["json", "Des données structurées (avancé)", ""],
-];
-const documents: Array<[string, string]> = [
-  ["bank_details", "RIB ou attestation bancaire"],
-  ["registration_proof", "Kbis ou justificatif d’immatriculation"],
-  ["insurance_certificate", "Attestation d’assurance"],
-  ["invoice", "Facture ou avoir"],
-  ["quote", "Devis"],
-  ["identity_document", "Pièce d’identité"],
-  ["claim_report", "Déclaration de sinistre ou constat"],
-  ["other", "Autre document"],
-];
-const failures: Array<[string, string]> = [
-  ["human_review", "Demander à quelqu’un de vérifier"],
-  ["blocked", "Bloquer le dossier"],
-  ["warning", "Le signaler, sans bloquer"],
-];
+// Each list names the keys that have a text in `messages/*/caseTypes.json` (form.*).
+const kinds = [
+  "text",
+  "long_text",
+  "integer",
+  "decimal",
+  "boolean",
+  "date",
+  "datetime",
+  "email",
+  "phone",
+  "iban",
+  "registration_number",
+  "address",
+  "enum",
+  "document",
+  "json",
+] as const;
+// The kinds that come with an example or a word of explanation.
+const hinted = [
+  "text",
+  "long_text",
+  "integer",
+  "decimal",
+  "date",
+  "iban",
+  "enum",
+  "document",
+] as const;
+const documents = [
+  "bank_details",
+  "registration_proof",
+  "insurance_certificate",
+  "invoice",
+  "quote",
+  "identity_document",
+  "claim_report",
+  "other",
+] as const;
+const failures = ["human_review", "blocked", "warning"] as const;
 
 function Check({
   checked,
@@ -107,9 +116,11 @@ export function FieldForm<Draft extends FieldFormDraft>({
   improving: boolean;
   onImprove: () => void;
 }) {
+  const t = useTranslations("caseTypes.form");
+  const root = useTranslations();
   // The identifier follows the name until someone edits it by hand.
   const [keyEdited, setKeyEdited] = useState(editing || keyLocked);
-  const rules = readRules(rulesText).rules;
+  const rules = readRules(root, rulesText).rules;
   const setRules = (patch: Record<string, unknown>) => {
     const next = { ...(rules ?? {}) };
     for (const [key, value] of Object.entries(patch)) {
@@ -129,16 +140,16 @@ export function FieldForm<Draft extends FieldFormDraft>({
   const choices = Array.isArray(rules?.allowed_values)
     ? (rules.allowed_values as unknown[]).map(String)
     : [];
-  const hint = kinds.find(([value]) => value === draft.field_type)?.[2];
+  const hint = hinted.find((value) => value === draft.field_type);
 
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-2">
-        <Label htmlFor="field-label">Quelle information voulez-vous ?</Label>
+        <Label htmlFor="field-label">{t("labelQuestion")}</Label>
         <Input
           id="field-label"
-          aria-label="Libellé"
-          placeholder="Par exemple : Raison sociale"
+          aria-label={t("labelAriaLabel")}
+          placeholder={t("labelPlaceholder")}
           value={draft.label}
           onChange={(event) => {
             const label = event.target.value;
@@ -152,11 +163,11 @@ export function FieldForm<Draft extends FieldFormDraft>({
       </div>
 
       <div className="flex flex-col gap-2">
-        <Label htmlFor="field-description">Comment la reconnaître ?</Label>
+        <Label htmlFor="field-description">{t("descriptionQuestion")}</Label>
         <Textarea
           id="field-description"
-          aria-label="Description métier"
-          placeholder="Expliquez-le comme à un nouveau collègue : « Le nom officiel de la société, tel qu’il figure sur le Kbis. »"
+          aria-label={t("descriptionAriaLabel")}
+          placeholder={t("descriptionPlaceholder")}
           value={draft.description}
           onChange={(event) =>
             setDraft({ ...draft, description: event.target.value })
@@ -171,19 +182,14 @@ export function FieldForm<Draft extends FieldFormDraft>({
             onClick={onImprove}
           >
             <Sparkles data-icon="inline-start" />
-            {improving ? "Reformulation…" : "Reformuler pour l’IA"}
+            {improving ? t("rephrasing") : t("rephrase")}
           </Button>
-          <p className="text-xs text-muted-foreground">
-            Facultatif : une consigne plus précise aide MailPilot à moins se
-            tromper.
-          </p>
+          <p className="text-xs text-muted-foreground">{t("rephraseHelp")}</p>
         </div>
       </div>
       {draft.ai_optimized_description && (
         <div className="flex flex-col gap-2 rounded-xl border bg-primary/5 p-4">
-          <Label htmlFor="field-optimized">
-            Consigne reformulée, que vous pouvez corriger
-          </Label>
+          <Label htmlFor="field-optimized">{t("rephrasedLabel")}</Label>
           <Textarea
             id="field-optimized"
             value={draft.ai_optimized_description}
@@ -198,29 +204,33 @@ export function FieldForm<Draft extends FieldFormDraft>({
       )}
 
       <div className="flex flex-col gap-2">
-        <Label htmlFor="field-kind">C’est…</Label>
+        <Label htmlFor="field-kind">{t("kindQuestion")}</Label>
         <NativeSelect
           id="field-kind"
-          aria-label="Type de champ"
+          aria-label={t("kindAriaLabel")}
           value={draft.field_type}
           onChange={(event) =>
             setDraft({ ...draft, field_type: event.target.value })
           }
         >
-          {kinds.map(([value, label]) => (
+          {kinds.map((value) => (
             <option key={value} value={value}>
-              {label}
+              {t(`kind.${value}`)}
             </option>
           ))}
         </NativeSelect>
-        {hint && <p className="text-xs text-muted-foreground">{hint}.</p>}
+        {hint && (
+          <p className="text-xs text-muted-foreground">
+            {t(`kindHint.${hint}`)}
+          </p>
+        )}
       </div>
       {draft.field_type === "enum" && (
         <div className="flex flex-col gap-2">
-          <Label htmlFor="field-choices">Réponses possibles</Label>
+          <Label htmlFor="field-choices">{t("choices")}</Label>
           <Textarea
             id="field-choices"
-            placeholder={"Une réponse par ligne\nVirement\nPrélèvement"}
+            placeholder={t("choicesPlaceholder")}
             disabled={!rules}
             value={choices.join("\n")}
             onChange={(event) =>
@@ -245,14 +255,13 @@ export function FieldForm<Draft extends FieldFormDraft>({
       />
       {!rules && (
         <p role="alert" className="text-xs text-destructive">
-          Certains réglages sont grisés : le texte codé des règles, tout en bas
-          de ce formulaire, contient une erreur à corriger.
+          {t("rulesBroken")}
         </p>
       )}
 
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-2 text-sm font-medium">
-          Où MailPilot peut-il la trouver ?
+          {t("sourcesQuestion")}
         </legend>
         <Check
           checked={inEmail}
@@ -267,7 +276,7 @@ export function FieldForm<Draft extends FieldFormDraft>({
             })
           }
         >
-          Dans le texte de l’e-mail
+          {t("inEmail")}
         </Check>
         <Check
           checked={inAttachments}
@@ -282,25 +291,22 @@ export function FieldForm<Draft extends FieldFormDraft>({
             })
           }
         >
-          Dans les pièces jointes
+          {t("inAttachments")}
         </Check>
         {!inEmail && !inAttachments && (
-          <p className="text-xs text-muted-foreground">
-            Rien de coché : MailPilot cherchera partout.
-          </p>
+          <p className="text-xs text-muted-foreground">{t("anywhere")}</p>
         )}
       </fieldset>
       {inAttachments && (
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-1 text-sm font-medium">
-            Dans quelles pièces jointes ?
+            {t("documentsQuestion")}
           </legend>
           <p className="mb-1 text-xs text-muted-foreground">
-            Ne cochez rien pour les accepter toutes. Cocher « RIB » évite, par
-            exemple, de lire un IBAN sur une facture.
+            {t("documentsHelp")}
           </p>
           <div className="grid gap-2 sm:grid-cols-2">
-            {documents.map(([value, label]) => (
+            {documents.map((value) => (
               <Check
                 key={value}
                 checked={has(draft.allowed_document_types, value)}
@@ -315,7 +321,7 @@ export function FieldForm<Draft extends FieldFormDraft>({
                   })
                 }
               >
-                {label}
+                {t(`document.${value}`)}
               </Check>
             ))}
           </div>
@@ -324,33 +330,30 @@ export function FieldForm<Draft extends FieldFormDraft>({
 
       <div className="flex items-start justify-between gap-4 rounded-xl border p-3">
         <div>
-          <Label htmlFor="field-required">Information indispensable</Label>
+          <Label htmlFor="field-required">{t("required")}</Label>
           <p className="mt-1 text-xs text-muted-foreground">
-            Sans elle, le dossier reste incomplet et MailPilot la redemande au
-            correspondant.
+            {t("requiredHelp")}
           </p>
         </div>
         <Switch
           id="field-required"
-          aria-label="Ce champ est obligatoire"
+          aria-label={t("requiredAriaLabel")}
           checked={draft.required}
           onCheckedChange={(required) => setDraft({ ...draft, required })}
         />
       </div>
 
       <div className="flex flex-col gap-2">
-        <Label htmlFor="field-failure">
-          Si la valeur trouvée semble fausse
-        </Label>
+        <Label htmlFor="field-failure">{t("failureQuestion")}</Label>
         <NativeSelect
           id="field-failure"
           disabled={!rules}
           value={String(rules?.on_failure ?? "human_review")}
           onChange={(event) => setRule("on_failure", event.target.value)}
         >
-          {failures.map(([value, label]) => (
+          {failures.map((value) => (
             <option key={value} value={value}>
-              {label}
+              {t(`failure.${value}`)}
             </option>
           ))}
         </NativeSelect>
@@ -359,10 +362,9 @@ export function FieldForm<Draft extends FieldFormDraft>({
       {editing && (
         <div className="flex items-start justify-between gap-4 rounded-xl border p-3">
           <div>
-            <Label htmlFor="field-active">Utiliser cette information</Label>
+            <Label htmlFor="field-active">{t("active")}</Label>
             <p className="mt-1 text-xs text-muted-foreground">
-              Désactivée, elle n’est plus recherchée mais reste dans
-              l’historique.
+              {t("activeHelp")}
             </p>
           </div>
           <Switch
@@ -379,17 +381,17 @@ export function FieldForm<Draft extends FieldFormDraft>({
         open={rules ? undefined : true}
       >
         <summary className="cursor-pointer text-sm font-medium">
-          Réglages avancés
+          {t("advanced")}
           <span className="ml-2 text-xs font-normal text-muted-foreground">
-            pour l’équipe technique
+            {t("advancedAudience")}
           </span>
         </summary>
         <div className="mt-3 flex flex-col gap-4">
           <div className="flex flex-col gap-2">
-            <Label htmlFor="field-key">Identifiant technique</Label>
+            <Label htmlFor="field-key">{t("key")}</Label>
             <Input
               id="field-key"
-              aria-label="Clé technique"
+              aria-label={t("keyAriaLabel")}
               className="font-mono text-xs"
               value={draft.key}
               onChange={(event) => {
@@ -397,10 +399,7 @@ export function FieldForm<Draft extends FieldFormDraft>({
                 setDraft({ ...draft, key: event.target.value });
               }}
             />
-            <p className="text-xs text-muted-foreground">
-              Créé à partir du nom. Il sert à l’API et aux modèles de documents
-              : évitez de le changer une fois utilisé.
-            </p>
+            <p className="text-xs text-muted-foreground">{t("keyHelp")}</p>
           </div>
           <RulesEditor
             fieldType={draft.field_type}

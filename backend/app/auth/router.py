@@ -159,7 +159,16 @@ def me(user: models.User = Depends(current_user)) -> dict:
         "role_name": user.role_name,
         "is_active": user.is_active,
         "permissions": [key for key in PERMISSIONS if key in granted],
+        **_preferences(user),
+    }
+
+
+def _preferences(user: models.User) -> dict[str, str | None]:
+    return {
         "theme": user.theme,
+        "theme_light": user.theme_light,
+        "theme_dark": user.theme_dark,
+        "language": user.language,
     }
 
 
@@ -168,11 +177,12 @@ def set_preferences(
     body: schemas.PreferencesIn,
     user: models.User = Depends(current_user),
     db: Session = Depends(get_db),
-) -> dict[str, str]:
+) -> dict[str, str | None]:
     """What a person chooses for their own screens. Not a right: nothing to journal."""
-    user.theme = body.theme
+    for name, value in body.model_dump(exclude_none=True).items():
+        setattr(user, name, value)
     db.commit()
-    return {"theme": user.theme}
+    return _preferences(user)
 
 
 @router.post("/password")

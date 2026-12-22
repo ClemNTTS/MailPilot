@@ -1,0 +1,106 @@
+{
+  "permissions": {
+    "dashboard_view": "Voir le tableau de bord",
+    "cases_view": "Voir les dossiers et leur contenu",
+    "cases_download": "Télécharger les pièces jointes et les documents",
+    "cases_export": "Exporter les dossiers",
+    "cases_edit": "Corriger les valeurs d’un dossier",
+    "cases_contact": "Écrire au correspondant et créer un lien sécurisé",
+    "cases_reprocess": "Relancer l’analyse d’un dossier",
+    "documents_generate": "Générer un document",
+    "emails_import": "Importer un e-mail à la main",
+    "views_share": "Partager une vue enregistrée et retirer celles des autres",
+    "work_view": "Voir les décisions et les incidents à traiter",
+    "decisions_decide": "Prendre en charge une décision, approuver ou refuser",
+    "decisions_assign": "Affecter et prioriser les décisions",
+    "decisions_see_all": "Voir les décisions affectées à d’autres",
+    "decisions_override": "Décider à la place d’un collègue qui tient la décision",
+    "incidents_handle": "Traiter les incidents",
+    "incidents_see_technical": "Voir les incidents techniques sans dossier",
+    "incidents_override": "Reprendre un incident verrouillé par un autre",
+    "case_types_view": "Consulter les types de dossier et le catalogue",
+    "case_types_manage": "Créer et modifier les types de dossier",
+    "templates_view": "Consulter les modèles de document",
+    "templates_manage": "Créer et modifier les modèles de document",
+    "procedures_view": "Consulter les procédures",
+    "procedures_manage": "Ajouter et réindexer des procédures",
+    "procedures_delete": "Supprimer des procédures",
+    "sandbox_view": "Consulter les essais du bac à sable",
+    "sandbox_run": "Lancer et supprimer des essais",
+    "mailboxes_manage": "Gérer les boîtes e-mail",
+    "integrations_manage": "Gérer les connecteurs",
+    "users_manage": "Gérer les comptes et les rôles",
+    "api_keys_manage": "Gérer les clés d’API",
+    "audit_view": "Consulter le journal d’activité",
+    "settings_manage": "Modifier les paramètres et le moteur d’IA",
+    "system_update": "Mettre à jour l’application"
+  },
+  "groups": {
+    "pilotage": "Pilotage",
+    "dossiers": "Dossiers",
+    "a_traiter": "À traiter",
+    "configuration": "Configuration",
+    "administration": "Administration"
+  },
+  "system": {
+    "admin": {
+      "name": "Administrateur",
+      "description": "Tous les droits, y compris la configuration et les accès."
+    },
+    "reviewer": {
+      "name": "Relecteur",
+      "description": "Prend les décisions sur les dossiers qui lui reviennent."
+    },
+    "operator": {
+      "name": "Opérateur",
+      "description": "Suit les dossiers, répartit le travail, sans décider."
+    },
+    "viewer": {
+      "name": "Lecteur",
+      "description": "Consulte les dossiers, sans rien modifier ni télécharger."
+    }
+  },
+  "created": "Rôle « {name} » créé. Vous pouvez maintenant le donner à un compte.",
+  "updated": "Rôle « {name} » mis à jour.",
+  "deleted": "Rôle « {name} » supprimé.",
+  "list": {
+    "title": "Rôles de l’organisation",
+    "description": "Un rôle dit ce qu’un compte peut voir et faire. Quatre rôles sont fournis ; créez les vôtres pour les adapter.",
+    "role": "Rôle",
+    "accounts": "Comptes",
+    "provided": "Fourni",
+    "accountCount": "{count, plural, =0 {Aucun compte} one {# compte} other {# comptes}}",
+    "view": "Voir",
+    "viewRole": "Voir le rôle {name}",
+    "editRole": "Modifier le rôle {name}",
+    "deleteRole": "Supprimer le rôle {name}",
+    "emptyTitle": "Aucun rôle à afficher",
+    "emptyDescription": "La liste des rôles n’a pas pu être chargée."
+  },
+  "remove": {
+    "title": "Supprimer le rôle « {name} » ?",
+    "description": "La suppression est définitive. Un rôle encore porté par un compte ne peut pas être supprimé : donnez d’abord un autre rôle à ces comptes.",
+    "confirm": "Supprimer le rôle"
+  },
+  "form": {
+    "createTitle": "Créer un rôle",
+    "viewTitle": "Rôle « {name} »",
+    "editTitle": "Modifier le rôle",
+    "viewDescription": "Ce que ce rôle permet de voir et de faire.",
+    "editDescription": "Cochez ce que les comptes portant ce rôle pourront voir et faire.",
+    "systemNotice": "Ce rôle est fourni avec l’application : il n’est pas modifiable. Créez un rôle pour l’adapter.",
+    "beyondNotice": "Ce rôle donne des droits que vous n’avez pas : vous ne pouvez pas le modifier.",
+    "dropped": "{count, plural, one {Un droit du rôle d’origine n’a pas été repris} other {# droits du rôle d’origine n’ont pas été repris}} : vous ne pouvez pas accorder un droit que vous n’avez pas.",
+    "namePlaceholder": "Ex. Comptable",
+    "descriptionPlaceholder": "À qui ce rôle est destiné",
+    "copyName": "{name} (copie)",
+    "nameTooShort": "Donnez un nom d’au moins 2 caractères.",
+    "nameTooLong": "Le nom ne peut pas dépasser 80 caractères.",
+    "descriptionTooLong": "La description ne peut pas dépasser 300 caractères.",
+    "tickAll": "Tout cocher",
+    "outOfReach": "Vous n’avez pas ce droit",
+    "duplicate": "Dupliquer en nouveau rôle",
+    "save": "Enregistrer le rôle",
+    "create": "Créer le rôle"
+  }
+}

@@ -2,6 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { MailX } from "lucide-react";
+import { useLocale, useTranslations } from "use-intl";
 
 import { apiJson } from "@/app/api";
 import { Badge } from "@/components/ui/badge";
@@ -20,6 +21,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { intlLocale } from "@/lib/i18n";
 
 type IgnoredEmail = {
   id: string;
@@ -30,26 +32,21 @@ type IgnoredEmail = {
   received_at: string;
 };
 
-const reasons: Record<string, { label: string; help: string }> = {
-  bounce: {
-    label: "Message non remis",
-    help: "Avis de non-distribution : une de nos réponses n’est pas arrivée.",
-  },
-  automatic_reply: {
-    label: "Réponse automatique",
-    help: "Message d’absence ou accusé de réception automatique.",
-  },
-  notification: {
-    label: "Notification",
-    help: "Envoi automatique sans pièce jointe (lettre d’information, alerte).",
-  },
-  own_message: {
-    label: "Notre propre envoi",
-    help: "Copie d’un message envoyé par MailPilot.",
-  },
-};
+const reasons = [
+  "bounce",
+  "automatic_reply",
+  "notification",
+  "own_message",
+] as const;
+type Reason = (typeof reasons)[number];
+
+function isReason(value: string): value is Reason {
+  return (reasons as readonly string[]).includes(value);
+}
 
 export function IgnoredEmailsCard() {
+  const t = useTranslations();
+  const locale = intlLocale(useLocale());
   const ignored = useQuery({
     queryKey: ["mailboxes", "ignored"],
     queryFn: () => apiJson<IgnoredEmail[]>("/api/v1/mailboxes/ignored"),
@@ -60,49 +57,52 @@ export function IgnoredEmailsCard() {
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <MailX className="size-4" />
-          E-mails écartés
+          {t("mailboxes.ignored.title")}
         </CardTitle>
-        <CardDescription>
-          Messages reçus pour lesquels aucun dossier n’a été ouvert, parce
-          qu’ils ne viennent pas d’une personne. Vérifiez ici qu’aucune vraie
-          demande n’a été mise de côté. Les 50 derniers sont affichés.
-        </CardDescription>
+        <CardDescription>{t("mailboxes.ignored.description")}</CardDescription>
       </CardHeader>
       <CardContent>
         {items.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             {ignored.isLoading
-              ? "Chargement…"
-              : "Aucun e-mail écarté pour le moment."}
+              ? t("common.loading")
+              : t("mailboxes.ignored.empty")}
           </p>
         ) : (
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Reçu le</TableHead>
-                <TableHead>Expéditeur et objet</TableHead>
-                <TableHead>Motif</TableHead>
+                <TableHead>
+                  {t("mailboxes.ignored.columns.receivedAt")}
+                </TableHead>
+                <TableHead>
+                  {t("mailboxes.ignored.columns.senderAndSubject")}
+                </TableHead>
+                <TableHead>{t("mailboxes.ignored.columns.reason")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {items.map((item) => {
-                const reason = reasons[item.reason];
+                const known = isReason(item.reason) ? item.reason : undefined;
                 return (
                   <TableRow key={item.id}>
                     <TableCell className="whitespace-nowrap text-sm">
-                      {new Date(item.received_at).toLocaleString("fr-FR", {
+                      {new Date(item.received_at).toLocaleString(locale, {
                         dateStyle: "short",
                         timeStyle: "short",
                       })}
                     </TableCell>
                     <TableCell className="max-w-56 lg:max-w-xs xl:max-w-md">
                       <p className="truncate text-sm font-medium">
-                        {item.subject || "(sans objet)"}
+                        {item.subject || t("mailboxes.ignored.noSubject")}
                       </p>
                       <p className="truncate text-xs text-muted-foreground">
-                        {[item.sender, item.mailbox_name]
-                          .filter(Boolean)
-                          .join(" · reçu sur ")}
+                        {item.sender && item.mailbox_name
+                          ? t("mailboxes.ignored.receivedOn", {
+                              sender: item.sender,
+                              mailbox: item.mailbox_name,
+                            })
+                          : item.sender || item.mailbox_name}
                       </p>
                     </TableCell>
                     <TableCell>
@@ -110,9 +110,15 @@ export function IgnoredEmailsCard() {
                         variant={
                           item.reason === "bounce" ? "warning" : "secondary"
                         }
-                        title={reason?.help}
+                        title={
+                          known
+                            ? t(`mailboxes.ignored.reasons.${known}.help`)
+                            : undefined
+                        }
                       >
-                        {reason?.label || item.reason}
+                        {known
+                          ? t(`mailboxes.ignored.reasons.${known}.label`)
+                          : item.reason}
                       </Badge>
                     </TableCell>
                   </TableRow>

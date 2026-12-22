@@ -5,7 +5,9 @@ import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, FileStack, Plus, Settings2 } from "lucide-react";
+import { useMemo } from "react";
 import { useForm } from "react-hook-form";
+import { useTranslations } from "use-intl";
 import { z } from "zod";
 
 import { apiJson, apiList } from "../api";
@@ -44,19 +46,24 @@ type CaseType = {
   is_active: boolean;
 };
 
-const schema = z.object({
-  name: z.string().trim().min(3, "Saisissez un nom d’au moins 3 caractères."),
-  description: z
-    .string()
-    .trim()
-    .min(10, "Décrivez brièvement le processus métier."),
-});
-type FormValues = z.infer<typeof schema>;
+type FormValues = { name: string; description: string };
 
 export default function CaseTypesPage() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const manage = useCan()("case_types.manage");
+  const t = useTranslations();
+  const schema = useMemo(
+    () =>
+      z.object({
+        name: z.string().trim().min(3, t("caseTypes.list.dialog.nameTooShort")),
+        description: z
+          .string()
+          .trim()
+          .min(10, t("caseTypes.list.dialog.descriptionTooShort")),
+      }),
+    [t],
+  );
   const form = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: { name: "", description: "" },
@@ -81,12 +88,12 @@ export default function CaseTypesPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Configuration métier"
-        title="Types de dossier"
+        eyebrow={t("caseTypes.eyebrow")}
+        title={t("caseTypes.list.title")}
         description={
           manage
-            ? "Définissez les données attendues, les règles de contrôle et les versions utilisées par vos dossiers."
-            : "Les données attendues et les règles de contrôle utilisées par vos dossiers."
+            ? t("caseTypes.list.description")
+            : t("caseTypes.list.descriptionReadOnly")
         }
         actions={
           manage && (
@@ -94,7 +101,7 @@ export default function CaseTypesPage() {
               <DialogTrigger asChild>
                 <Button>
                   <Plus className="size-4" />
-                  Créer un type
+                  {t("caseTypes.list.create")}
                 </Button>
               </DialogTrigger>
               <DialogContent>
@@ -105,10 +112,11 @@ export default function CaseTypesPage() {
                   className="space-y-5"
                 >
                   <DialogHeader>
-                    <DialogTitle>Nouveau type de dossier</DialogTitle>
+                    <DialogTitle>
+                      {t("caseTypes.list.dialog.title")}
+                    </DialogTitle>
                     <DialogDescription>
-                      Il sera créé en brouillon. Vous pourrez ajouter ses champs
-                      et le tester avant publication.
+                      {t("caseTypes.list.dialog.description")}
                     </DialogDescription>
                   </DialogHeader>
                   {create.error && (
@@ -119,10 +127,10 @@ export default function CaseTypesPage() {
                     </Alert>
                   )}
                   <div className="space-y-2">
-                    <Label htmlFor="name">Nom</Label>
+                    <Label htmlFor="name">{t("common.name")}</Label>
                     <Input
                       id="name"
-                      placeholder="Ex. Onboarding fournisseur"
+                      placeholder={t("caseTypes.list.dialog.namePlaceholder")}
                       {...form.register("name")}
                     />
                     {form.formState.errors.name && (
@@ -132,10 +140,14 @@ export default function CaseTypesPage() {
                     )}
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="description">Description</Label>
+                    <Label htmlFor="description">
+                      {t("common.description")}
+                    </Label>
                     <Textarea
                       id="description"
-                      placeholder="Décrivez le dossier et les informations que la plateforme doit collecter."
+                      placeholder={t(
+                        "caseTypes.list.dialog.descriptionPlaceholder",
+                      )}
                       {...form.register("description")}
                     />
                     {form.formState.errors.description && (
@@ -146,7 +158,9 @@ export default function CaseTypesPage() {
                   </div>
                   <DialogFooter>
                     <Button type="submit" disabled={create.isPending}>
-                      {create.isPending ? "Création…" : "Créer et configurer"}
+                      {create.isPending
+                        ? t("caseTypes.list.dialog.creating")
+                        : t("caseTypes.list.dialog.submit")}
                     </Button>
                   </DialogFooter>
                 </form>
@@ -185,8 +199,13 @@ export default function CaseTypesPage() {
                       item.status === "published" ? "default" : "secondary"
                     }
                   >
-                    v{item.version} ·{" "}
-                    {item.status === "published" ? "Publié" : "Brouillon"}
+                    {item.status === "published"
+                      ? t("caseTypes.list.versionPublished", {
+                          version: item.version,
+                        })
+                      : t("caseTypes.list.versionDraft", {
+                          version: item.version,
+                        })}
                   </Badge>
                 </div>
                 <CardTitle>{item.name}</CardTitle>
@@ -201,7 +220,9 @@ export default function CaseTypesPage() {
                   className="w-full justify-between"
                 >
                   <Link href={`/case-types/${item.id}`}>
-                    {manage ? "Ouvrir la configuration" : "Consulter"}
+                    {manage
+                      ? t("caseTypes.list.openConfiguration")
+                      : t("caseTypes.list.view")}
                     <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
                   </Link>
                 </Button>
@@ -216,11 +237,13 @@ export default function CaseTypesPage() {
               <Settings2 className="size-6 text-muted-foreground" />
             </div>
             <div>
-              <h2 className="font-semibold">Aucun type de dossier</h2>
+              <h2 className="font-semibold">
+                {t("caseTypes.list.emptyTitle")}
+              </h2>
               <p className="mt-1 text-sm text-muted-foreground">
                 {manage
-                  ? "Créez votre premier processus pour définir les informations attendues."
-                  : "Aucun type de dossier n’a encore été défini."}
+                  ? t("caseTypes.list.emptyDescription")
+                  : t("caseTypes.list.emptyDescriptionReadOnly")}
               </p>
             </div>
           </CardContent>

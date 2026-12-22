@@ -1,0 +1,14 @@
+{
+  "pageClosedTitle": "This page is not open to your profile",
+  "pageClosedBody": "Ask an administrator if you need access to it.",
+  "openFallback": "Open “{page}”",
+  "logout": "Sign out",
+  "openSearch": "Open global search",
+  "searchButton": "Search or go to…",
+  "searchTitle": "Search or go to",
+  "searchDescription": "Open a page or search for a case.",
+  "searchPlaceholder": "A page, a reference, a supplier…",
+  "searchEmpty": "No results.",
+  "searchCases": "Search for “{query}” in cases",
+  "account": "Account"
+}

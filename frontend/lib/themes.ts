@@ -1,34 +1,56 @@
-/** The colour themes of the screens. `key` is the class the stylesheet styles. */
-export type ThemeOption = { key: string; label: string; dark: boolean };
+/** How the screens look: a mode, and the colour worn on each side.
+ *
+ *  « light » and « dark » are the base colours. Every other one is a class the stylesheet
+ *  styles, added next to the mode's own class. Each key names its colour in the messages:
+ *  `theme.names.<key>`. */
+export const themeModes = ["light", "dark", "system"] as const;
+export type ThemeMode = (typeof themeModes)[number];
 
-export const baseThemes = ["light", "dark", "system"] as const;
+export const lightThemes = [
+  "light",
+  "theme-ocean",
+  "theme-forest",
+  "theme-coral",
+  "theme-lavender",
+  "theme-amber",
+  "theme-peony",
+] as const;
 
-export const colourThemes: ThemeOption[] = [
-  { key: "theme-ocean", label: "Océan", dark: false },
-  { key: "theme-forest", label: "Forêt", dark: false },
-  { key: "theme-coral", label: "Corail", dark: false },
-  { key: "theme-lavender", label: "Lavande", dark: false },
-  { key: "theme-amber", label: "Ambre", dark: false },
-  { key: "theme-peony", label: "Pivoine", dark: false },
-  { key: "theme-midnight", label: "Minuit", dark: true },
-  { key: "theme-aurora", label: "Aurore", dark: true },
-  { key: "theme-emerald", label: "Émeraude", dark: true },
-  { key: "theme-ember", label: "Braise", dark: true },
-];
+export const darkThemes = [
+  "dark",
+  "theme-midnight",
+  "theme-aurora",
+  "theme-emerald",
+  "theme-ember",
+] as const;
 
-/** Every value the theme setting accepts, as the server knows them. */
-export const themeKeys: string[] = [
-  ...baseThemes,
-  ...colourThemes.map((theme) => theme.key),
-];
+export type ThemeSide = "light" | "dark";
+export const sideThemes = { light: lightThemes, dark: darkThemes } as const;
+export type ThemeColour =
+  (typeof lightThemes)[number] | (typeof darkThemes)[number];
 
-export function isTheme(value: unknown): value is string {
-  return typeof value === "string" && themeKeys.includes(value);
+/** The classes a colour can add to the page; the two base colours add none. */
+export const colourClasses: string[] = [...lightThemes, ...darkThemes].filter(
+  (key) => key.startsWith("theme-"),
+);
+
+export function isThemeMode(value: unknown): value is ThemeMode {
+  return (themeModes as readonly unknown[]).includes(value);
 }
 
-/** Whether a theme is a dark one; `resolved` settles « system ». */
-export function isDarkTheme(theme: string | undefined, resolved?: string) {
-  if (theme === "system" || !theme) return resolved === "dark";
-  if (theme === "dark") return true;
-  return colourThemes.some((item) => item.key === theme && item.dark);
+export function isSideTheme(
+  side: ThemeSide,
+  value: unknown,
+): value is ThemeColour {
+  return (sideThemes[side] as readonly unknown[]).includes(value);
 }
+
+/** Where this browser keeps each side's colour, to wear it before the account is read. */
+export const themeStorage = {
+  light: "mailpilot-theme-light",
+  dark: "mailpilot-theme-dark",
+} as const;
+
+/** Runs before the first paint: wears the colour of the side in use, so that the page
+ *  never shows the base colour first. Mirrors what `ThemeColours` does once React runs. */
+export const themeBootScript = `(function(){try{var m=localStorage.getItem("theme")||"system";var d=m==="dark"||(m==="system"&&matchMedia("(prefers-color-scheme: dark)").matches);var c=localStorage.getItem(d?"${themeStorage.dark}":"${themeStorage.light}");if(c&&/^theme-[a-z]+$/.test(c))document.documentElement.classList.add(c)}catch(e){}})()`;

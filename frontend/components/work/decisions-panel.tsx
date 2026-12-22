@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 
+import { useLocale, useTranslations } from "use-intl";
 import { apiJson, apiList } from "@/app/api";
 import { useCan } from "@/components/session";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -53,12 +54,18 @@ import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  workPriorities,
+  workPriorityChoice,
+  workPriorityName,
+} from "@/components/work/priority";
 import { useAssignableUsers } from "@/components/work/use-work";
 import {
   priorityLabel,
   reviewStatusLabel,
   validationLabel,
 } from "@/lib/case-labels";
+import { intlLocale } from "@/lib/i18n";
 import {
   canAssignDecisions,
   canPrioritiseDecisions,
@@ -93,26 +100,16 @@ type Review = {
   evidence: Evidence[];
 };
 
-const decisionLabels: Record<string, string> = {
-  approved: "Dossier approuvé",
-  rejected: "Dossier rejeté",
-};
-
 /** Every decision still to take, whoever holds it: the server's own filter. */
 const TODO = "todo";
-
-const priorityChoices = [
-  ["urgent", "Urgente"],
-  ["high", "Haute"],
-  ["normal", "Normale"],
-  ["low", "Basse"],
-] as const;
 
 export function DecisionsPanel({
   initialQuery = "",
 }: {
   initialQuery?: string;
 }) {
+  const t = useTranslations();
+  const locale = intlLocale(useLocale());
   const queryClient = useQueryClient();
   const can = useCan();
   const canAssign = canAssignDecisions(can);
@@ -159,9 +156,7 @@ export function DecisionsPanel({
         }),
       }),
     onSuccess: async () => {
-      setMessage(
-        "Dossier confié. Le changement est noté dans le journal d’activité.",
-      );
+      setMessage(t("workQueue.decisions.notice.assigned"));
       await refresh();
     },
   });
@@ -169,7 +164,7 @@ export function DecisionsPanel({
     mutationFn: (id: string) =>
       apiJson(`/api/v1/reviews/${id}/claim`, { method: "POST" }),
     onSuccess: async () => {
-      setMessage("Vous avez pris ce dossier en charge.");
+      setMessage(t("workQueue.decisions.notice.claimed"));
       await refresh();
     },
   });
@@ -177,9 +172,7 @@ export function DecisionsPanel({
     mutationFn: (id: string) =>
       apiJson(`/api/v1/reviews/${id}/release`, { method: "POST" }),
     onSuccess: async () => {
-      setMessage(
-        "Dossier rendu : quelqu’un d’autre peut maintenant le prendre en charge.",
-      );
+      setMessage(t("workQueue.decisions.notice.released"));
       await refresh();
     },
   });
@@ -191,7 +184,7 @@ export function DecisionsPanel({
         body: JSON.stringify({ priority: value }),
       }),
     onSuccess: async () => {
-      setMessage("Priorité changée.");
+      setMessage(t("workQueue.decisions.notice.priorityChanged"));
       await refresh();
     },
   });
@@ -212,7 +205,7 @@ export function DecisionsPanel({
         }),
       }),
     onSuccess: async () => {
-      setMessage("Décision enregistrée et dossier mis à jour.");
+      setMessage(t("workQueue.decisions.notice.resolved"));
       setDeciding(undefined);
       setComment("");
       setNotifyRejection(false);
@@ -232,8 +225,7 @@ export function DecisionsPanel({
   return (
     <div className="flex flex-col gap-4">
       <p className="max-w-3xl text-sm text-muted-foreground">
-        MailPilot n’a pas voulu conclure seul sur ces dossiers. Vous lisez les
-        points d’attention, puis vous approuvez ou rejetez le dossier entier.
+        {t("workQueue.decisions.intro")}
       </p>
       {(message || error) && (
         <Alert variant={error ? "destructive" : "default"}>
@@ -242,43 +234,57 @@ export function DecisionsPanel({
       )}
       <FieldGroup className="grid gap-4 sm:grid-cols-2 lg:max-w-4xl lg:grid-cols-3">
         <Field className="min-w-0 sm:col-span-2 lg:col-span-1">
-          <FieldLabel htmlFor="decisions-search">Rechercher</FieldLabel>
+          <FieldLabel htmlFor="decisions-search">
+            {t("common.search")}
+          </FieldLabel>
           <div className="relative">
             <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               id="decisions-search"
               className="pl-9"
-              placeholder="Référence ou nom du dossier…"
+              placeholder={t("workQueue.decisions.filters.searchPlaceholder")}
               value={search}
               onChange={(event) => setSearch(event.target.value)}
             />
           </div>
         </Field>
         <Field className="min-w-0">
-          <FieldLabel htmlFor="decisions-status">Avancement</FieldLabel>
+          <FieldLabel htmlFor="decisions-status">
+            {t("workQueue.decisions.filters.progress")}
+          </FieldLabel>
           <NativeSelect
             id="decisions-status"
             value={status}
             onChange={(event) => setStatus(event.target.value)}
           >
-            <option value={TODO}>À faire</option>
-            <option value="open">Pas encore prises en charge</option>
-            <option value="in_progress">En cours</option>
-            <option value="resolved">Terminées</option>
-            <option value="">Toutes</option>
+            <option value={TODO}>
+              {t("workQueue.decisions.filters.todo")}
+            </option>
+            <option value="open">
+              {t("workQueue.decisions.filters.open")}
+            </option>
+            <option value="in_progress">
+              {t("workQueue.decisions.filters.inProgress")}
+            </option>
+            <option value="resolved">
+              {t("workQueue.decisions.filters.resolved")}
+            </option>
+            <option value="">{t("workQueue.decisions.filters.all")}</option>
           </NativeSelect>
         </Field>
         <Field className="min-w-0">
-          <FieldLabel htmlFor="decisions-priority">Priorité</FieldLabel>
+          <FieldLabel htmlFor="decisions-priority">
+            {t("workQueue.priorityLabel")}
+          </FieldLabel>
           <NativeSelect
             id="decisions-priority"
             value={priority}
             onChange={(event) => setPriority(event.target.value)}
           >
-            <option value="">Toutes</option>
-            {priorityChoices.map(([value, label]) => (
+            <option value="">{t("workQueue.decisions.filters.all")}</option>
+            {workPriorities.map((value) => (
               <option key={value} value={value}>
-                {label}
+                {workPriorityName(t, value)}
               </option>
             ))}
           </NativeSelect>
@@ -293,7 +299,7 @@ export function DecisionsPanel({
       ) : items.length ? (
         <div className="grid gap-4 xl:grid-cols-2">
           {items.map((item) => {
-            const actions = decisionActions(item);
+            const actions = decisionActions(t, item);
             const canRelease = canReleaseDecision(item, can);
             return (
               <Card key={item.id} className="min-w-0">
@@ -310,14 +316,14 @@ export function DecisionsPanel({
                                 : "warning"
                           }
                         >
-                          {priorityLabel(item.priority).label}
+                          {priorityLabel(t, item.priority).label}
                         </Badge>
                         <Badge
                           variant={
                             item.status === "resolved" ? "success" : "outline"
                           }
                         >
-                          {reviewStatusLabel(item.status).label}
+                          {reviewStatusLabel(t, item.status).label}
                         </Badge>
                       </div>
                       <CardTitle className="text-lg break-words">
@@ -349,18 +355,24 @@ export function DecisionsPanel({
                         {evidence.explanation}
                       </p>
                       <p className="mt-2 text-xs text-muted-foreground">
-                        {validationLabel(evidence.result).label} · confiance{" "}
-                        {Math.round(evidence.confidence * 100)}%
+                        {t("workQueue.decisions.evidenceLine", {
+                          result: validationLabel(t, evidence.result).label,
+                          percent: Math.round(evidence.confidence * 100),
+                        })}
                       </p>
                     </div>
                   ))}
                   <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
                     <UserCheck className="size-4 shrink-0" />
-                    {item.assigned_name || "Confié à personne"}
+                    {item.assigned_name || t("workQueue.unassigned")}
                     {item.due_at && (
                       <>
-                        <Clock3 className="ml-2 size-4 shrink-0" />À faire avant
-                        le {new Date(item.due_at).toLocaleDateString("fr-FR")}
+                        <Clock3 className="ml-2 size-4 shrink-0" />
+                        {t("workQueue.decisions.dueBefore", {
+                          date: new Date(item.due_at).toLocaleDateString(
+                            locale,
+                          ),
+                        })}
                       </>
                     )}
                   </div>
@@ -370,8 +382,10 @@ export function DecisionsPanel({
                       {canAssign && (
                         <div className="grid gap-2 sm:grid-cols-2">
                           <Input
-                            aria-label={`Date limite ${item.case_reference}`}
-                            title="Date limite (facultative), à choisir avant de confier le dossier"
+                            aria-label={t("workQueue.decisions.dueDateLabel", {
+                              reference: item.case_reference,
+                            })}
+                            title={t("workQueue.decisions.dueDateTitle")}
                             type="date"
                             className="min-w-0"
                             value={dueDates[item.id] || ""}
@@ -383,7 +397,9 @@ export function DecisionsPanel({
                             }
                           />
                           <NativeSelect
-                            aria-label={`Confier ${item.case_reference}`}
+                            aria-label={t("workQueue.decisions.assignLabel", {
+                              reference: item.case_reference,
+                            })}
                             value={item.assigned_to || ""}
                             disabled={assign.isPending}
                             onChange={(event) =>
@@ -394,7 +410,9 @@ export function DecisionsPanel({
                               })
                             }
                           >
-                            <option value="">Confier à…</option>
+                            <option value="">
+                              {t("workQueue.decisions.assignTo")}
+                            </option>
                             {users.data?.map((user) => (
                               <option key={user.id} value={user.id}>
                                 {user.full_name}
@@ -405,7 +423,9 @@ export function DecisionsPanel({
                       )}
                       {canPrioritise && (
                         <NativeSelect
-                          aria-label={`Priorité de ${item.case_reference}`}
+                          aria-label={t("workQueue.decisions.priorityOf", {
+                            reference: item.case_reference,
+                          })}
                           value={item.priority}
                           disabled={changePriority.isPending}
                           onChange={(event) =>
@@ -415,9 +435,9 @@ export function DecisionsPanel({
                             })
                           }
                         >
-                          {priorityChoices.map(([value, label]) => (
+                          {workPriorities.map((value) => (
                             <option key={value} value={value}>
-                              Priorité : {label.toLowerCase()}
+                              {workPriorityChoice(t, value)}
                             </option>
                           ))}
                         </NativeSelect>
@@ -431,7 +451,7 @@ export function DecisionsPanel({
                               onClick={() => claim.mutate(item.id)}
                             >
                               <UserCheck data-icon="inline-start" />
-                              Prendre en charge
+                              {t("workQueue.take")}
                             </Button>
                           )}
                           {actions.decide && (
@@ -443,18 +463,18 @@ export function DecisionsPanel({
                               }}
                             >
                               <CheckCircle2 data-icon="inline-start" />
-                              Décider
+                              {t("workQueue.decisions.decide")}
                             </Button>
                           )}
                           {canRelease && (
                             <Button
                               variant="outline"
-                              title="Rendre le dossier sans décider, pour que quelqu’un d’autre puisse le prendre"
+                              title={t("workQueue.decisions.releaseTitle")}
                               disabled={release.isPending}
                               onClick={() => release.mutate(item.id)}
                             >
                               <Undo2 data-icon="inline-start" />
-                              Rendre
+                              {t("workQueue.release")}
                             </Button>
                           )}
                         </div>
@@ -469,8 +489,11 @@ export function DecisionsPanel({
                     <Alert>
                       <AlertDescription className="break-words">
                         <strong>
-                          {decisionLabels[item.decision ?? ""] ??
-                            "Décision prise"}
+                          {item.decision === "approved"
+                            ? t("workQueue.decisions.outcome.approved")
+                            : item.decision === "rejected"
+                              ? t("workQueue.decisions.outcome.rejected")
+                              : t("workQueue.decisions.outcome.other")}
                         </strong>
                         {item.comment ? ` — ${item.comment}` : ""}
                       </AlertDescription>
@@ -484,7 +507,7 @@ export function DecisionsPanel({
                   >
                     <Link href={`/cases/${item.case_id}`}>
                       <Eye data-icon="inline-start" />
-                      Voir le dossier et ses preuves
+                      {t("workQueue.decisions.viewCase")}
                     </Link>
                   </Button>
                 </CardContent>
@@ -500,13 +523,13 @@ export function DecisionsPanel({
             </EmptyMedia>
             <EmptyTitle>
               {filtered
-                ? "Aucune décision ne correspond à ces filtres"
-                : "Aucune décision à prendre"}
+                ? t("workQueue.decisions.empty.filteredTitle")
+                : t("workQueue.decisions.empty.title")}
             </EmptyTitle>
             <EmptyDescription>
               {filtered
-                ? "Changez la recherche, l’avancement ou la priorité pour en voir d’autres."
-                : "Tout est à jour. Les dossiers sur lesquels MailPilot hésite apparaîtront ici."}
+                ? t("workQueue.decisions.empty.filteredDescription")
+                : t("workQueue.decisions.empty.description")}
             </EmptyDescription>
           </EmptyHeader>
         </Empty>
@@ -518,11 +541,12 @@ export function DecisionsPanel({
         <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg">
           <DialogHeader className="min-w-0">
             <DialogTitle className="break-words">
-              Décision — {deciding?.case_reference}
+              {t("workQueue.decisions.dialog.title", {
+                reference: deciding?.case_reference ?? "",
+              })}
             </DialogTitle>
             <DialogDescription>
-              La justification est obligatoire et reste visible dans le journal
-              d’activité.
+              {t("workQueue.decisions.dialog.description")}
             </DialogDescription>
           </DialogHeader>
           {resolve.error && (
@@ -532,7 +556,9 @@ export function DecisionsPanel({
           )}
           <FieldGroup className="min-w-0">
             <Field>
-              <FieldLabel htmlFor="decision-choice">Décision</FieldLabel>
+              <FieldLabel htmlFor="decision-choice">
+                {t("workQueue.decisions.dialog.decision")}
+              </FieldLabel>
               <NativeSelect
                 id="decision-choice"
                 value={decision}
@@ -540,32 +566,40 @@ export function DecisionsPanel({
                   setDecision(event.target.value as "approved" | "rejected")
                 }
               >
-                <option value="approved">Approuver</option>
-                <option value="rejected">Rejeter</option>
+                <option value="approved">
+                  {t("workQueue.decisions.dialog.approve")}
+                </option>
+                <option value="rejected">
+                  {t("workQueue.decisions.dialog.reject")}
+                </option>
               </NativeSelect>
             </Field>
             <Field>
-              <FieldLabel htmlFor="decision-comment">Justification</FieldLabel>
+              <FieldLabel htmlFor="decision-comment">
+                {t("workQueue.decisions.dialog.justification")}
+              </FieldLabel>
               <Textarea
                 id="decision-comment"
                 value={comment}
                 onChange={(event) => setComment(event.target.value)}
-                placeholder="Expliquez les contrôles effectués et votre décision."
+                placeholder={t(
+                  "workQueue.decisions.dialog.justificationPlaceholder",
+                )}
               />
             </Field>
             {decision === "approved" ? (
               <Field orientation="horizontal" className="rounded-xl border p-4">
                 <FieldContent>
                   <FieldLabel htmlFor="notify-sender">
-                    Prévenir le correspondant
+                    {t("workQueue.decisions.dialog.notifySender")}
                   </FieldLabel>
                   <FieldDescription>
-                    MailPilot lui envoie le message « Dossier complet ».
+                    {t("workQueue.decisions.dialog.notifyApprovalHint")}
                   </FieldDescription>
                 </FieldContent>
                 <Switch
                   id="notify-sender"
-                  aria-label="Prévenir le correspondant"
+                  aria-label={t("workQueue.decisions.dialog.notifySender")}
                   checked={notifySender}
                   onCheckedChange={setNotifySender}
                 />
@@ -575,16 +609,17 @@ export function DecisionsPanel({
                 <Field orientation="horizontal">
                   <FieldContent>
                     <FieldLabel htmlFor="notify-rejection">
-                      Prévenir le correspondant
+                      {t("workQueue.decisions.dialog.notifySender")}
                     </FieldLabel>
                     <FieldDescription>
-                      Sans cela, aucun e-mail ne part : c’est à vous de le
-                      prévenir.
+                      {t("workQueue.decisions.dialog.notifyRejectionHint")}
                     </FieldDescription>
                   </FieldContent>
                   <Switch
                     id="notify-rejection"
-                    aria-label="Prévenir le correspondant du rejet"
+                    aria-label={t(
+                      "workQueue.decisions.dialog.notifyRejectionLabel",
+                    )}
                     checked={notifyRejection}
                     onCheckedChange={setNotifyRejection}
                   />
@@ -592,17 +627,18 @@ export function DecisionsPanel({
                 {notifyRejection && (
                   <Field>
                     <FieldLabel htmlFor="sender-message">
-                      Message au correspondant
+                      {t("workQueue.decisions.dialog.senderMessage")}
                     </FieldLabel>
                     <Textarea
                       id="sender-message"
                       value={senderMessage}
                       onChange={(event) => setSenderMessage(event.target.value)}
-                      placeholder="Expliquez-lui pourquoi le dossier n’est pas accepté et ce qu’il peut faire."
+                      placeholder={t(
+                        "workQueue.decisions.dialog.senderMessagePlaceholder",
+                      )}
                     />
                     <FieldDescription>
-                      Seul ce message lui est envoyé. La justification ci-dessus
-                      reste interne.
+                      {t("workQueue.decisions.dialog.senderMessageHint")}
                     </FieldDescription>
                   </Field>
                 )}
@@ -620,7 +656,7 @@ export function DecisionsPanel({
               }
               onClick={() => resolve.mutate()}
             >
-              Enregistrer la décision
+              {t("workQueue.decisions.dialog.submit")}
             </Button>
           </DialogFooter>
         </DialogContent>

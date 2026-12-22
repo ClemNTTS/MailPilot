@@ -1,0 +1,180 @@
+{
+  "page": {
+    "description": "Everything waiting for you to act: the decisions to make on a case, and the problems that stop MailPilot from moving forward.",
+    "forbiddenTitle": "This page is not open to your profile",
+    "forbiddenDescription": "Your access lets you view cases, not handle them. Ask an administrator if you need to step in."
+  },
+  "priority": {
+    "urgent": "Urgent",
+    "high": "High",
+    "normal": "Normal",
+    "low": "Low"
+  },
+  "priorityIs": {
+    "urgent": "Priority: urgent",
+    "high": "Priority: high",
+    "normal": "Priority: normal",
+    "low": "Priority: low"
+  },
+  "priorityLabel": "Priority",
+  "take": "Take on",
+  "release": "Give back",
+  "unassigned": "Assigned to nobody",
+  "decisions": {
+    "intro": "MailPilot did not want to decide on these cases on its own. You read the points that need attention, then approve or reject the whole case.",
+    "notice": {
+      "assigned": "Case assigned. The change is recorded in the activity log.",
+      "claimed": "You have taken on this case.",
+      "released": "Case given back: someone else can now take it on.",
+      "priorityChanged": "Priority changed.",
+      "resolved": "Decision saved and case updated."
+    },
+    "filters": {
+      "searchPlaceholder": "Case reference or name…",
+      "progress": "Progress",
+      "todo": "To decide",
+      "open": "Not yet taken on",
+      "inProgress": "In progress",
+      "resolved": "Done",
+      "all": "All"
+    },
+    "evidenceLine": "{result} · confidence {percent}%",
+    "dueBefore": "Due by {date}",
+    "dueDateLabel": "Due date {reference}",
+    "dueDateTitle": "Due date (optional), to choose before assigning the case",
+    "assignLabel": "Assign {reference}",
+    "assignTo": "Assign to…",
+    "priorityOf": "Priority of {reference}",
+    "decide": "Decide",
+    "releaseTitle": "Give the case back without deciding, so that someone else can take it on",
+    "outcome": {
+      "approved": "Case approved",
+      "rejected": "Case rejected",
+      "other": "Decision made"
+    },
+    "viewCase": "View the case and its evidence",
+    "empty": {
+      "filteredTitle": "No decisions match these filters",
+      "title": "No decisions to make",
+      "filteredDescription": "Change the search, progress or priority to see others.",
+      "description": "Everything is up to date. Cases MailPilot is unsure about will appear here."
+    },
+    "dialog": {
+      "title": "Decision — {reference}",
+      "description": "The justification is required and stays visible in the activity log.",
+      "decision": "Decision",
+      "approve": "Approve",
+      "reject": "Reject",
+      "justification": "Justification",
+      "justificationPlaceholder": "Explain the checks you made and your decision.",
+      "notifySender": "Notify the sender",
+      "notifyApprovalHint": "MailPilot sends them the “Case complete” message.",
+      "notifyRejectionHint": "Otherwise no email is sent: it is up to you to tell them.",
+      "notifyRejectionLabel": "Notify the sender of the rejection",
+      "senderMessage": "Message to the sender",
+      "senderMessagePlaceholder": "Explain why the case is not accepted and what they can do.",
+      "senderMessageHint": "Only this message is sent to them. The justification above stays internal.",
+      "submit": "Save the decision"
+    }
+  },
+  "problems": {
+    "intro": "Something is stopping the processing: an unreadable document, a mailbox that is down, a reply not sent, a missed deadline… You fix the cause, then mark it as fixed.",
+    "scan": "Look for new problems",
+    "stats": {
+      "total": "In this list",
+      "urgent": "Urgent",
+      "unassigned": "Assigned to nobody",
+      "late": "Deadline missed"
+    },
+    "types": {
+      "low_confidence": "Uncertain reading",
+      "missing_document": "Missing document",
+      "unreadable_document": "Unreadable document",
+      "source_inconsistency": "Conflicting information",
+      "iban_changed": "New or changed IBAN",
+      "holder_mismatch": "Different account holder",
+      "potential_duplicate": "Possible duplicate",
+      "prompt_injection": "Manipulation attempt",
+      "pipeline_error": "Processing interrupted",
+      "sync_error": "Mailbox down",
+      "credential_expiring": "Mailbox access expiring soon",
+      "automatic_reply_blocked": "Automatic reply not sent",
+      "sla_breach": "Deadline missed"
+    },
+    "otherType": "Other problem",
+    "filters": {
+      "searchLabel": "Search for a problem",
+      "searchPlaceholder": "Cause, case, reference…",
+      "progressLabel": "Progress of problems",
+      "todo": "To fix",
+      "resolved": "Fixed",
+      "all": "All",
+      "typeLabel": "Problem type",
+      "allTypes": "All types",
+      "allPriorities": "All priorities",
+      "riskLabel": "Risk",
+      "allRisks": "All risks",
+      "riskLow": "Low",
+      "riskMedium": "Medium",
+      "riskHigh": "High",
+      "assigneeLabel": "Person in charge",
+      "everyone": "Everyone",
+      "sortLabel": "Sort problems",
+      "sortPriority": "Sort by priority",
+      "sortDate": "Sort by date",
+      "sortDueDate": "Sort by due date",
+      "viewNameLabel": "Name of this set of filters",
+      "viewNamePlaceholder": "Keep these filters as…",
+      "saveView": "Save these filters"
+    },
+    "selection": {
+      "count": "{count, plural, one {# problem selected} other {# problems selected}}",
+      "assigneeLabel": "Person to assign the selection to",
+      "choosePerson": "Choose a person…",
+      "assign": "Assign to this person",
+      "raisePriority": "Set to high priority",
+      "clear": "Clear selection"
+    },
+    "loadFailed": "Could not load",
+    "actionFailed": "The action did not go through",
+    "select": "Select: {cause}",
+    "beingHandled": "Someone is handling it",
+    "noCase": "General problem, no case",
+    "examine": "Examine",
+    "empty": {
+      "filteredTitle": "No problems match these filters",
+      "title": "No problems to fix",
+      "filteredDescription": "Change the filters to see others.",
+      "descriptionScan": "Everything is working. “Look for new problems” runs a new check.",
+      "description": "Everything is working."
+    },
+    "detail": {
+      "openCase": "Open the case",
+      "assignLabel": "Assign the problem to",
+      "changePriority": "Change the priority",
+      "tabs": {
+        "analysis": "Analysis",
+        "evidence": "Evidence",
+        "comments": "Comments",
+        "history": "History",
+        "resolve": "Fix"
+      },
+      "whatHappens": "What is happening",
+      "whatToDo": "What you can do",
+      "noAdvice": "No recommended action for this problem.",
+      "noEvidence": "No further detail was recorded for this problem.",
+      "noComments": "No comments yet.",
+      "commentLabel": "Add a comment",
+      "commentPlaceholder": "Add a useful comment…",
+      "publishComment": "Post the comment",
+      "noHistory": "Nobody has acted on this problem yet.",
+      "resolvedTitle": "Problem fixed",
+      "noResolution": "No explanation entered.",
+      "heldByOther": "Someone else is handling this problem: it is up to them to say it is fixed.",
+      "resolutionLabel": "What you did",
+      "resolutionPlaceholder": "Explain what you checked or corrected.",
+      "resolutionHint": "The case’s checks are run again automatically before the problem is closed.",
+      "markResolved": "Mark as fixed"
+    }
+  }
+}

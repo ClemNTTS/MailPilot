@@ -7,7 +7,10 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { useState } from "react";
+import { IntlProvider } from "use-intl";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+
+import fr from "@/messages/fr";
 
 import { FieldPicker } from "./field-picker";
 import type { FieldSuggestion } from "./field-suggestions";
@@ -27,15 +30,25 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+function French({ children }: { children: React.ReactNode }) {
+  return (
+    <IntlProvider locale="fr" messages={fr} timeZone="Europe/Paris">
+      {children}
+    </IntlProvider>
+  );
+}
+
 function Editor({ initial = "{}" }: { initial?: string }) {
   const [text, setText] = useState(initial);
   return (
-    <RulesEditor
-      fieldType="text"
-      rulesText={text}
-      setRulesText={setText}
-      otherFields={[{ key: "siret", label: "SIRET" }]}
-    />
+    <French>
+      <RulesEditor
+        fieldType="text"
+        rulesText={text}
+        setRulesText={setText}
+        otherFields={[{ key: "siret", label: "SIRET" }]}
+      />
+    </French>
   );
 }
 
@@ -150,15 +163,17 @@ describe("FieldPicker", () => {
     );
     const picked: string[] = [];
     render(
-      <QueryClientProvider client={new QueryClient()}>
-        <FieldPicker
-          caseTypeId="type-1"
-          onPick={(item) => {
-            picked.push(item.key);
-            return false;
-          }}
-        />
-      </QueryClientProvider>,
+      <French>
+        <QueryClientProvider client={new QueryClient()}>
+          <FieldPicker
+            caseTypeId="type-1"
+            onPick={(item) => {
+              picked.push(item.key);
+              return false;
+            }}
+          />
+        </QueryClientProvider>
+      </French>,
     );
     fireEvent.click(
       screen.getByRole("button", { name: "Reprendre un champ existant" }),

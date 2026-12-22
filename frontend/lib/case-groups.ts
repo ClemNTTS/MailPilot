@@ -1,3 +1,5 @@
+import type { T } from "./i18n";
+
 /**
  * The three situations a case can be in, as the dashboard counts them and the case list
  * filters them. Every status belongs to exactly one group; a status unknown here counts as
@@ -5,26 +7,25 @@
  */
 export type CaseGroup = "to_review" | "waiting" | "finished";
 
-export const caseGroups: Record<
-  CaseGroup,
-  { label: string; statuses: string[] }
-> = {
+export const caseGroups: Record<CaseGroup, { statuses: string[] }> = {
   // Someone on the team has to decide or repair.
   to_review: {
-    label: "À valider ou bloqués",
     statuses: ["human_review", "blocked", "failed"],
   },
   // Nothing to do yet: the correspondent has to answer, or MailPilot is still working.
   waiting: {
-    label: "En attente ou en cours",
     statuses: ["incomplete", "warning_sent", "received", "processing"],
   },
   // Nothing left to do. Same list as FINISHED_STATUSES in backend/app/cases/router.py.
   finished: {
-    label: "Terminés",
     statuses: ["complete", "completed", "ready", "approved", "rejected"],
   },
 };
+
+/** The name of a group, in the language of the screens. */
+export function groupLabel(t: T, group: CaseGroup): string {
+  return t(`labels.caseGroup.${group}`);
+}
 
 /** Value of the `status` filter (and URL parameter) that selects a whole group. */
 export function groupFilter(group: CaseGroup): string {
@@ -78,9 +79,4 @@ export function groupShares(
     left -= 1;
   }
   return shares;
-}
-
-/** "1 dossier", "2 dossiers", "0 dossier": French keeps the singular below two. */
-export function plural(count: number, one: string, many: string): string {
-  return `${new Intl.NumberFormat("fr-FR").format(count)} ${count < 2 ? one : many}`;
 }

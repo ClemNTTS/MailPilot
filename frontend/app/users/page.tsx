@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, Shield, UserCheck, UserX } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
+import { useTranslations } from "use-intl";
 import { z } from "zod";
 
 import { apiJson, apiList } from "../api";
@@ -40,8 +41,13 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { rolesKey, type RolesResponse } from "@/components/users/roles";
+import {
+  roleName,
+  rolesKey,
+  type RolesResponse,
+} from "@/components/users/roles";
 import { RolesPanel, type RoleEditor } from "@/components/users/roles-panel";
+import type { T } from "@/lib/i18n";
 import { withinReach } from "@/lib/permissions";
 
 type User = {
@@ -53,22 +59,23 @@ type User = {
   role_name: string;
   is_active: boolean;
 };
-const schema = z.object({
-  full_name: z.string().trim().min(2),
-  email: z.string().email(),
-  password: z
-    .string()
-    .min(12, "Le mot de passe doit contenir au moins 12 caractères."),
-  role: z.string().min(1, "Choisissez un rôle."),
-});
-type FormValues = z.infer<typeof schema>;
+const formSchema = (t: T) =>
+  z.object({
+    full_name: z.string().trim().min(2),
+    email: z.string().email(),
+    password: z.string().min(12, t("users.form.passwordTooShort")),
+    role: z.string().min(1, t("users.form.roleRequired")),
+  });
+type FormValues = z.infer<ReturnType<typeof formSchema>>;
 
 export default function UsersPage() {
+  const t = useTranslations();
   const queryClient = useQueryClient();
   const [tab, setTab] = useState("users");
   const [open, setOpen] = useState(false);
   const [editor, setEditor] = useState<RoleEditor | null>(null);
   const [message, setMessage] = useState<string>();
+  const schema = useMemo(() => formSchema(t), [t]);
   const form = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: { full_name: "", email: "", password: "", role: "operator" },
@@ -107,7 +114,7 @@ export default function UsersPage() {
     onSuccess: async () => {
       setOpen(false);
       form.reset();
-      setMessage("Utilisateur créé.");
+      setMessage(t("users.created"));
       await invalidate();
     },
   });
@@ -119,7 +126,7 @@ export default function UsersPage() {
         body: JSON.stringify(changes),
       }),
     onSuccess: async () => {
-      setMessage("Utilisateur mis à jour.");
+      setMessage(t("users.updated"));
       await invalidate();
     },
   });
@@ -127,9 +134,9 @@ export default function UsersPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        eyebrow="Administration"
-        title="Utilisateurs et rôles"
-        description="Donnez à chaque membre de l’organisation le rôle qui correspond à son travail, sans plus."
+        eyebrow={t("nav.groups.administration")}
+        title={t("users.title")}
+        description={t("users.description")}
         actions={
           tab === "roles" ? (
             <Button
@@ -137,7 +144,7 @@ export default function UsersPage() {
               onClick={() => setEditor({ mode: "create" })}
             >
               <Plus />
-              Créer un rôle
+              {t("users.createRole")}
             </Button>
           ) : (
             <Button
@@ -147,7 +154,7 @@ export default function UsersPage() {
               }}
             >
               <Plus />
-              Créer un compte
+              {t("users.createAccount")}
             </Button>
           )
         }
@@ -159,16 +166,14 @@ export default function UsersPage() {
       )}
       <Tabs value={tab} onValueChange={setTab} className="min-w-0 gap-4">
         <TabsList>
-          <TabsTrigger value="users">Comptes</TabsTrigger>
-          <TabsTrigger value="roles">Rôles</TabsTrigger>
+          <TabsTrigger value="users">{t("users.tabs.accounts")}</TabsTrigger>
+          <TabsTrigger value="roles">{t("users.tabs.roles")}</TabsTrigger>
         </TabsList>
         <TabsContent value="users">
           <Card>
             <CardHeader>
-              <CardTitle>Comptes de l’organisation</CardTitle>
-              <CardDescription>
-                Les changements de rôle, statut et mot de passe sont audités.
-              </CardDescription>
+              <CardTitle>{t("users.list.title")}</CardTitle>
+              <CardDescription>{t("users.list.description")}</CardDescription>
             </CardHeader>
             <CardContent>
               {users.isPending ? (
@@ -178,10 +183,12 @@ export default function UsersPage() {
                   <Table>
                     <TableHeader>
                       <TableRow>
-                        <TableHead>Utilisateur</TableHead>
-                        <TableHead>Rôle</TableHead>
-                        <TableHead>Statut</TableHead>
-                        <TableHead className="text-right">Actions</TableHead>
+                        <TableHead>{t("users.list.user")}</TableHead>
+                        <TableHead>{t("users.list.role")}</TableHead>
+                        <TableHead>{t("common.status")}</TableHead>
+                        <TableHead className="text-right">
+                          {t("common.actions")}
+                        </TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -210,7 +217,9 @@ export default function UsersPage() {
                             <TableCell>
                               {editable ? (
                                 <NativeSelect
-                                  aria-label={`Rôle de ${user.full_name}`}
+                                  aria-label={t("users.list.roleOf", {
+                                    name: user.full_name,
+                                  })}
                                   value={user.role}
                                   disabled={update.isPending}
                                   onChange={(event) =>
@@ -222,7 +231,8 @@ export default function UsersPage() {
                                 >
                                   {!known && (
                                     <option value={user.role}>
-                                      {user.role_name || "Rôle inconnu"}
+                                      {user.role_name ||
+                                        t("users.list.unknownRole")}
                                     </option>
                                   )}
                                   {roles.data?.items.map((role) => (
@@ -237,13 +247,16 @@ export default function UsersPage() {
                                         )
                                       }
                                     >
-                                      {role.name}
+                                      {roleName(t, role.key, role.name)}
                                     </option>
                                   ))}
                                 </NativeSelect>
                               ) : (
                                 // Still loading, or an account placed above the reader.
-                                <span>{user.role_name || "—"}</span>
+                                <span>
+                                  {roleName(t, user.role, user.role_name) ||
+                                    "—"}
+                                </span>
                               )}
                             </TableCell>
                             <TableCell>
@@ -252,7 +265,9 @@ export default function UsersPage() {
                                   user.is_active ? "success" : "destructive"
                                 }
                               >
-                                {user.is_active ? "Actif" : "Désactivé"}
+                                {user.is_active
+                                  ? t("common.active")
+                                  : t("users.list.disabled")}
                               </Badge>
                             </TableCell>
                             <TableCell className="text-right">
@@ -269,7 +284,9 @@ export default function UsersPage() {
                                   }
                                 >
                                   {user.is_active ? <UserX /> : <UserCheck />}
-                                  {user.is_active ? "Désactiver" : "Réactiver"}
+                                  {user.is_active
+                                    ? t("users.list.disable")
+                                    : t("users.list.enable")}
                                 </Button>
                               )}
                             </TableCell>
@@ -300,9 +317,9 @@ export default function UsersPage() {
             className="flex flex-col gap-4"
           >
             <DialogHeader>
-              <DialogTitle>Créer un utilisateur</DialogTitle>
+              <DialogTitle>{t("users.form.title")}</DialogTitle>
               <DialogDescription>
-                Le compte sera immédiatement rattaché à votre organisation.
+                {t("users.form.description")}
               </DialogDescription>
             </DialogHeader>
             {create.error && (
@@ -311,15 +328,15 @@ export default function UsersPage() {
               </Alert>
             )}
             <div className="flex flex-col gap-2">
-              <Label htmlFor="user-name">Nom complet</Label>
+              <Label htmlFor="user-name">{t("users.form.fullName")}</Label>
               <Input id="user-name" {...form.register("full_name")} />
             </div>
             <div className="flex flex-col gap-2">
-              <Label htmlFor="user-email">Adresse e-mail</Label>
+              <Label htmlFor="user-email">{t("users.form.email")}</Label>
               <Input id="user-email" type="email" {...form.register("email")} />
             </div>
             <div className="flex flex-col gap-2">
-              <Label htmlFor="user-password">Mot de passe initial</Label>
+              <Label htmlFor="user-password">{t("users.form.password")}</Label>
               <Input
                 id="user-password"
                 type="password"
@@ -332,7 +349,7 @@ export default function UsersPage() {
               )}
             </div>
             <div className="flex flex-col gap-2">
-              <Label htmlFor="user-role">Rôle</Label>
+              <Label htmlFor="user-role">{t("users.form.role")}</Label>
               <NativeSelect id="user-role" {...form.register("role")}>
                 {roles.data?.items.map((role) => (
                   <option
@@ -340,7 +357,7 @@ export default function UsersPage() {
                     value={role.key}
                     disabled={!withinReach(role.permissions, grantable)}
                   >
-                    {role.name}
+                    {roleName(t, role.key, role.name)}
                   </option>
                 ))}
               </NativeSelect>
@@ -352,7 +369,7 @@ export default function UsersPage() {
             </div>
             <DialogFooter>
               <Button disabled={create.isPending || !roles.data}>
-                Créer le compte
+                {t("users.form.submit")}
               </Button>
             </DialogFooter>
           </form>

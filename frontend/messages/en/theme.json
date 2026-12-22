@@ -1,0 +1,24 @@
+{
+  "label": "Theme",
+  "light": "Light",
+  "dark": "Dark",
+  "system": "System",
+  "notSaved": "The theme is applied here, but could not be saved to your account.",
+  "names": {
+    "light": "Blue",
+    "dark": "Slate",
+    "theme-ocean": "Ocean",
+    "theme-forest": "Forest",
+    "theme-coral": "Coral",
+    "theme-lavender": "Lavender",
+    "theme-amber": "Amber",
+    "theme-peony": "Peony",
+    "theme-midnight": "Midnight",
+    "theme-aurora": "Aurora",
+    "theme-emerald": "Emerald",
+    "theme-ember": "Ember"
+  },
+  "mode": "Mode",
+  "lightColour": "Colour in light mode",
+  "darkColour": "Colour in dark mode"
+}

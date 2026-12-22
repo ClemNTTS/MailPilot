@@ -1,0 +1,136 @@
+{
+  "title": "Connecteurs sortants",
+  "description": "Prévenez automatiquement un autre outil (ERP, CRM, GED…) quand un dossier avance : MailPilot lui envoie les informations du dossier ou un document rempli. Chaque envoi est signé et historisé.",
+  "new": "Nouveau connecteur",
+  "optionsError": "La liste des modèles et des types de dossier n’a pas pu être chargée : la modification des connecteurs est indisponible. Rechargez la page.",
+  "notices": {
+    "created": "Connecteur « {name} » créé et activé. Envoyez un test pour vérifier la réception.",
+    "saved": "Connecteur « {name} » enregistré.",
+    "deleted": "Connecteur « {name} » supprimé."
+  },
+  "events": {
+    "finished": {
+      "label": "Dossier terminé",
+      "when": "Quand un dossier est terminé (complet ou approuvé)",
+      "detail": "Le dossier est complet sans relecture, ou un relecteur l’a approuvé."
+    },
+    "case_completed": {
+      "label": "Dossier complet sans relecture",
+      "when": "Quand un dossier est complet sans relecture",
+      "detail": "Toutes les informations sont réunies et personne n’a eu à relire le dossier. Un dossier approuvé par un relecteur n’est pas concerné."
+    },
+    "case_approved": {
+      "label": "Dossier approuvé",
+      "when": "Quand un dossier est approuvé par un relecteur",
+      "detail": "Un relecteur a validé le dossier. Un dossier complet sans relecture n’est pas concerné."
+    },
+    "case_rejected": {
+      "label": "Dossier rejeté",
+      "when": "Quand un dossier est rejeté",
+      "detail": "Un relecteur a refusé le dossier."
+    },
+    "case_exception": {
+      "label": "Intervention nécessaire",
+      "when": "Quand un dossier demande une intervention",
+      "detail": "Une revue humaine est nécessaire ou le traitement est bloqué."
+    },
+    "case_incomplete": {
+      "label": "Dossier incomplet",
+      "when": "Quand il manque des informations",
+      "detail": "Le dossier attend des pièces ou des réponses."
+    }
+  },
+  "delivery": {
+    "delivered": "Livré",
+    "failed": "Échec",
+    "queued": "En attente",
+    "sending": "Envoi en cours",
+    "cancelled": "Annulé"
+  },
+  "empty": {
+    "title": "Aucun connecteur",
+    "description": "Un connecteur (ou webhook) envoie les informations d’un dossier, ou un document rempli à partir de ce dossier, vers l’adresse de votre choix dès qu’il change d’état."
+  },
+  "list": {
+    "connector": "Connecteur",
+    "when": "Quand",
+    "payload": "Ce qui est envoyé",
+    "lastDelivery": "Dernier envoi",
+    "unsigned": "Envois non signés",
+    "onlyType": "Uniquement : {name}",
+    "onlyDeletedType": "Uniquement : type supprimé",
+    "document": "Document « {name} »",
+    "documentUnnamed": "Document « modèle »",
+    "templateUnavailable": "Modèle indisponible",
+    "caseData": "Informations du dossier",
+    "enable": "Activer {name}",
+    "sendTest": "Envoyer un test",
+    "history": "Historique",
+    "moreActions": "Autres actions pour {name}",
+    "guide": "Ce que reçoit le destinataire"
+  },
+  "form": {
+    "editTitle": "Modifier « {name} »",
+    "description": "Indiquez où envoyer, à quel moment, et quoi. MailPilot fait le reste à chaque dossier concerné.",
+    "namePlaceholder": "GED – fiches fournisseurs",
+    "url": "Adresse de réception",
+    "urlPlaceholder": "https://erp.exemple.fr/webhooks/mailpilot",
+    "urlHint": "L’adresse (URL de webhook) fournie par l’outil qui doit recevoir les envois.",
+    "when": "Quand envoyer ?",
+    "partial": "Ce connecteur ne reçoit qu’une partie des dossiers terminés. Pour les recevoir tous, cochez à la fois « complet sans relecture » et « approuvé par un relecteur ».",
+    "caseType": "Pour quels dossiers ?",
+    "currentTypeKept": "Type actuel conservé ({name})",
+    "currentTypeKeptDeleted": "Type actuel conservé (supprimé)",
+    "allTypes": "Tous les types de dossier",
+    "what": "Quoi envoyer ?",
+    "caseTab": "Les informations du dossier",
+    "documentTab": "Un document rempli",
+    "caseHint": "La référence, le statut et toutes les valeurs extraites du dossier, dans un format lisible par un autre logiciel (JSON).",
+    "template": "Modèle de document",
+    "chooseTemplate": "Choisir un modèle publié…",
+    "templateOption": "{name} (.{fileType}, version {version})",
+    "noTemplate": "Aucun modèle publié : importez et publiez un modèle dans « Templates » avant de créer ce connecteur.",
+    "templateHint": "MailPilot remplit ce modèle avec le dossier, puis envoie le fichier accompagné des informations du dossier. La dernière version publiée est toujours utilisée. Taille maximale : {limit} Mo.",
+    "secret": "Secret de signature",
+    "secretKeep": "Laisser vide pour conserver le secret actuel",
+    "secretMin": "16 caractères au minimum",
+    "generate": "Générer",
+    "secretHint": "Recommandé. Il permet au destinataire de vérifier que l’envoi vient bien de MailPilot. MailPilot ne le réaffiche jamais.",
+    "secretHintShown": "Recommandé. Il permet au destinataire de vérifier que l’envoi vient bien de MailPilot. Copiez-le maintenant et donnez-le à l’outil destinataire : il ne sera plus affiché.",
+    "removeSecret": "Ne plus signer les envois (déconseillé)",
+    "createSubmit": "Créer et activer"
+  },
+  "test": {
+    "title": "Test · {name}",
+    "description": "Un dossier d’exemple, marqué comme test, vient d’être envoyé. Aucun dossier réel n’a été transmis.",
+    "delivered": "Le destinataire a bien reçu l’envoi",
+    "deliveredCode": "Le destinataire a bien reçu l’envoi · code {code}",
+    "failed": "L’envoi n’a pas abouti",
+    "failedCode": "L’envoi n’a pas abouti · code {code}",
+    "response": "Réponse du destinataire"
+  },
+  "guide": {
+    "description": "À transmettre à la personne qui configure l’outil destinataire de « {name} ». MailPilot envoie une requête POST en JSON et attend une réponse 2xx en moins de 10 secondes.",
+    "headers": "En-têtes",
+    "body": "Corps (exemple)",
+    "extract": "Récupérer le fichier ({limit} Mo au maximum)",
+    "verify": "Vérifier la signature (Python)",
+    "noSecret": "Ce connecteur n’a pas de secret : le destinataire ne peut pas vérifier l’origine des envois. Ajoutez-en un avec « Modifier ».",
+    "signature": "La signature couvre l’horodatage et le corps exact de la requête, document compris. Un envoi de test porte <code>\"test\": true</code> et l’événement <code>integration.test</code>. Les redirections ne sont pas suivies."
+  },
+  "remove": {
+    "title": "Supprimer « {name} » ?",
+    "description": "Plus aucun envoi ne partira vers cette adresse et l’historique de ses envois sera effacé. Le journal d’audit conserve la trace de la suppression. Pour une pause, désactivez plutôt le connecteur."
+  },
+  "history": {
+    "title": "Historique · {name}",
+    "description": "Les 100 derniers envois. Un envoi refusé par le destinataire est retenté automatiquement, trois tentatives au total ; un envoi en échec peut aussi être relancé ici.",
+    "empty": "Aucun envoi.",
+    "delivery": "Envoi",
+    "result": "Résultat",
+    "attempts": "Tentatives",
+    "test": "Test",
+    "resultWithCode": "{label} · {code}",
+    "retry": "Relancer"
+  }
+}

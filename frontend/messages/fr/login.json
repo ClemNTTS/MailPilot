@@ -1,0 +1,22 @@
+{
+  "validation": {
+    "email": "Saisissez une adresse e-mail valide.",
+    "password": "Le mot de passe doit contenir au moins 8 caractères."
+  },
+  "error": {
+    "title": "Connexion impossible",
+    "credentials": "Adresse e-mail ou mot de passe incorrect.",
+    "unavailable": "Le service d’authentification est momentanément indisponible."
+  },
+  "tagline": "Operations cloud",
+  "eyebrow": "Dossiers e-mail intelligents",
+  "headline": "Chaque e-mail devient une décision traçable.",
+  "pitch": "Centralisez les pièces jointes, contrôlez les données sensibles et gardez l’humain au bon endroit.",
+  "environment": "Environnement de démonstration sécurisé",
+  "welcome": "Bienvenue",
+  "intro": "Connectez-vous pour accéder à votre espace de traitement.",
+  "email": "Adresse e-mail",
+  "password": "Mot de passe",
+  "pending": "Connexion…",
+  "submit": "Se connecter"
+}

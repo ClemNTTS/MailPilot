@@ -2,7 +2,9 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowRight, LockKeyhole, Mail } from "lucide-react";
+import { useMemo } from "react";
 import { useForm } from "react-hook-form";
+import { useTranslations } from "use-intl";
 import { z } from "zod";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -16,16 +18,19 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { MailPilotMark } from "@/components/mailpilot-mark";
+import type { T } from "@/lib/i18n";
 
-const schema = z.object({
-  email: z.string().email("Saisissez une adresse e-mail valide."),
-  password: z
-    .string()
-    .min(8, "Le mot de passe doit contenir au moins 8 caractères."),
-});
-type LoginValues = z.infer<typeof schema>;
+/** The form's rules, with their messages in the language of the screens. */
+const loginSchema = (t: T) =>
+  z.object({
+    email: z.string().email(t("login.validation.email")),
+    password: z.string().min(8, t("login.validation.password")),
+  });
+type LoginValues = z.infer<ReturnType<typeof loginSchema>>;
 
 export default function Login() {
+  const t = useTranslations();
+  const schema = useMemo(() => loginSchema(t), [t]);
   const form = useForm<LoginValues>({
     resolver: zodResolver(schema),
     defaultValues: {
@@ -45,7 +50,7 @@ export default function Login() {
       });
       if (!response.ok) {
         form.setError("root", {
-          message: "Adresse e-mail ou mot de passe incorrect.",
+          message: t("login.error.credentials"),
         });
         return;
       }
@@ -59,8 +64,7 @@ export default function Login() {
       window.location.assign(destination);
     } catch {
       form.setError("root", {
-        message:
-          "Le service d’authentification est momentanément indisponible.",
+        message: t("login.error.unavailable"),
       });
     }
   }
@@ -78,34 +82,29 @@ export default function Login() {
             <div>
               <p className="font-bold">MailPilot</p>
               <p className="text-xs uppercase tracking-[.16em] text-blue-200">
-                Operations cloud
+                {t("login.tagline")}
               </p>
             </div>
           </div>
           <div>
             <p className="mb-5 text-xs font-bold uppercase tracking-[.18em] text-blue-300">
-              Dossiers e-mail intelligents
+              {t("login.eyebrow")}
             </p>
             <h1 className="max-w-xl text-5xl font-semibold leading-[1.08] tracking-[-.045em]">
-              Chaque e-mail devient une décision traçable.
+              {t("login.headline")}
             </h1>
             <p className="mt-6 max-w-lg text-lg leading-relaxed text-slate-300">
-              Centralisez les pièces jointes, contrôlez les données sensibles et
-              gardez l’humain au bon endroit.
+              {t("login.pitch")}
             </p>
           </div>
-          <p className="text-xs text-slate-500">
-            Environnement de démonstration sécurisé
-          </p>
+          <p className="text-xs text-slate-500">{t("login.environment")}</p>
         </div>
       </section>
       <section className="grid place-items-center bg-background p-6">
         <Card className="w-full max-w-md border-border/80 shadow-xl shadow-slate-900/8">
           <CardHeader className="pb-5">
-            <CardTitle className="text-2xl">Bienvenue</CardTitle>
-            <CardDescription>
-              Connectez-vous pour accéder à votre espace de traitement.
-            </CardDescription>
+            <CardTitle className="text-2xl">{t("login.welcome")}</CardTitle>
+            <CardDescription>{t("login.intro")}</CardDescription>
           </CardHeader>
           <CardContent>
             {/* method="post": a submit before hydration must never put the
@@ -116,7 +115,7 @@ export default function Login() {
               onSubmit={form.handleSubmit(submit)}
             >
               <div className="space-y-2">
-                <Label htmlFor="email">Adresse e-mail</Label>
+                <Label htmlFor="email">{t("login.email")}</Label>
                 <div className="relative">
                   <Mail className="absolute left-3 top-3 size-4 text-muted-foreground" />
                   <Input
@@ -134,7 +133,7 @@ export default function Login() {
                 )}
               </div>
               <div className="space-y-2">
-                <Label htmlFor="password">Mot de passe</Label>
+                <Label htmlFor="password">{t("login.password")}</Label>
                 <div className="relative">
                   <LockKeyhole className="absolute left-3 top-3 size-4 text-muted-foreground" />
                   <Input
@@ -154,7 +153,7 @@ export default function Login() {
               {form.formState.errors.root && (
                 <Alert className="border-red-200 bg-red-50">
                   <AlertTitle className="text-red-800">
-                    Connexion impossible
+                    {t("login.error.title")}
                   </AlertTitle>
                   <AlertDescription className="text-red-700">
                     {form.formState.errors.root.message}
@@ -166,7 +165,9 @@ export default function Login() {
                 size="lg"
                 disabled={form.formState.isSubmitting}
               >
-                {form.formState.isSubmitting ? "Connexion…" : "Se connecter"}{" "}
+                {form.formState.isSubmitting
+                  ? t("login.pending")
+                  : t("login.submit")}{" "}
                 <ArrowRight />
               </Button>
             </form>

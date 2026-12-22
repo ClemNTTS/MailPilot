@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { ExternalLink, FileText, Mail, SearchX } from "lucide-react";
 import { useEffect, useRef } from "react";
+import { useLocale, useTranslations } from "use-intl";
 
 import { apiJson } from "@/app/api";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -33,6 +34,7 @@ import {
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { containsExcerpt, highlightExcerpt } from "@/lib/highlight";
+import { intlLocale } from "@/lib/i18n";
 
 import type { CaseAttachment, CaseEmail, CaseValue } from "./types";
 
@@ -78,6 +80,8 @@ export function SourceViewer({
   onSourceChange: (id: string) => void;
   field?: CaseValue;
 }) {
+  const t = useTranslations("cases.source");
+  const locale = intlLocale(useLocale());
   const readable = attachments.filter((item) => item.status !== "quarantined");
   const email = emails.find((item) => item.id === sourceId);
   const attachment = readable.find((item) => item.id === sourceId);
@@ -120,10 +124,8 @@ export function SourceViewer({
             <EmptyMedia variant="icon">
               <Mail />
             </EmptyMedia>
-            <EmptyTitle>Aucune source</EmptyTitle>
-            <EmptyDescription>
-              Ce dossier ne contient ni e-mail ni pièce jointe lisible.
-            </EmptyDescription>
+            <EmptyTitle>{t("none")}</EmptyTitle>
+            <EmptyDescription>{t("noneDescription")}</EmptyDescription>
           </EmptyHeader>
         </Empty>
       </Card>
@@ -132,11 +134,9 @@ export function SourceViewer({
   return (
     <Card className="lg:sticky lg:top-18 lg:max-h-[calc(100dvh-5.5rem)]">
       <CardHeader>
-        <CardTitle>Source</CardTitle>
+        <CardTitle>{t("title")}</CardTitle>
         <CardDescription>
-          {field
-            ? `Preuve du champ « ${field.label} »`
-            : "Sélectionnez un champ pour localiser sa preuve."}
+          {field ? t("evidenceOf", { label: field.label }) : t("selectField")}
         </CardDescription>
         {attachment && canDownload && (
           <CardAction>
@@ -146,7 +146,7 @@ export function SourceViewer({
                 target="_blank"
                 rel="noreferrer"
               >
-                Ouvrir l’original
+                {t("openOriginal")}
                 <ExternalLink data-icon="inline-end" />
               </a>
             </Button>
@@ -155,25 +155,26 @@ export function SourceViewer({
       </CardHeader>
       <CardContent className="flex min-h-0 flex-col gap-3">
         <Select value={sourceId ?? ""} onValueChange={onSourceChange}>
-          <SelectTrigger aria-label="Source affichée" className="w-full">
-            <SelectValue placeholder="Choisir une source" />
+          <SelectTrigger aria-label={t("shown")} className="w-full">
+            <SelectValue placeholder={t("choose")} />
           </SelectTrigger>
           <SelectContent>
             {emails.length > 0 && (
               <SelectGroup>
-                <SelectLabel>E-mails</SelectLabel>
+                <SelectLabel>{t("emails")}</SelectLabel>
                 {emails.map((item) => (
                   <SelectItem key={item.id} value={item.id}>
                     <Mail />
-                    {item.direction === "inbound" ? "Reçu" : "Envoyé"} ·{" "}
-                    {item.subject}
+                    {item.direction === "inbound"
+                      ? t("received", { subject: item.subject })
+                      : t("sent", { subject: item.subject })}
                   </SelectItem>
                 ))}
               </SelectGroup>
             )}
             {readable.length > 0 && (
               <SelectGroup>
-                <SelectLabel>Pièces jointes</SelectLabel>
+                <SelectLabel>{t("attachments")}</SelectLabel>
                 {readable.map((item) => (
                   <SelectItem key={item.id} value={item.id}>
                     <FileText />
@@ -188,22 +189,26 @@ export function SourceViewer({
         {excerpt && !located && !text.isPending && (
           <Alert>
             <SearchX />
-            <AlertTitle>Extrait non localisé dans cette source</AlertTitle>
-            <AlertDescription>« {excerpt} »</AlertDescription>
+            <AlertTitle>{t("excerptNotFound")}</AlertTitle>
+            <AlertDescription>
+              {t("quoted", { text: excerpt })}
+            </AlertDescription>
           </Alert>
         )}
 
         <div
           className="min-h-48 overflow-y-auto rounded-lg border bg-muted/30 p-4"
           tabIndex={0}
-          aria-label="Contenu de la source"
+          aria-label={t("content")}
         >
           {email && (
             <>
               <p className="text-sm font-medium">{email.subject}</p>
               <p className="mb-3 text-xs text-muted-foreground">
-                De {email.sender} ·{" "}
-                {new Date(email.received_at).toLocaleString("fr-FR")}
+                {t("from", {
+                  sender: email.sender,
+                  date: new Date(email.received_at).toLocaleString(locale),
+                })}
               </p>
               <Highlighted text={email.body_text} excerpt={excerpt} />
             </>
@@ -213,10 +218,7 @@ export function SourceViewer({
             <p className="text-sm text-destructive">{text.error.message}</p>
           )}
           {attachment && text.isSuccess && !hasText && (
-            <p className="text-sm text-muted-foreground">
-              Aucun texte n’a pu être lu dans ce document. Ouvrez l’original
-              pour le consulter.
-            </p>
+            <p className="text-sm text-muted-foreground">{t("noText")}</p>
           )}
           {attachment &&
             hasText &&
@@ -224,7 +226,7 @@ export function SourceViewer({
               <section key={index} className="mb-4 last:mb-0">
                 {pages.length > 1 && (
                   <p className="mb-1 text-xs font-medium text-muted-foreground">
-                    Page {index + 1}
+                    {t("pageNumber", { page: index + 1 })}
                   </p>
                 )}
                 <Highlighted
@@ -234,16 +236,11 @@ export function SourceViewer({
               </section>
             ))}
           {!email && !attachment && (
-            <p className="text-sm text-muted-foreground">
-              Choisissez une source à afficher.
-            </p>
+            <p className="text-sm text-muted-foreground">{t("chooseToShow")}</p>
           )}
         </div>
         {attachment && (
-          <p className="text-xs text-muted-foreground">
-            Texte lu par le pipeline. Le fichier d’origine n’est jamais affiché
-            dans l’application.
-          </p>
+          <p className="text-xs text-muted-foreground">{t("pipelineText")}</p>
         )}
       </CardContent>
     </Card>

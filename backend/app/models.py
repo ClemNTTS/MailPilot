@@ -56,8 +56,13 @@ class User(Timestamped, Base):
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     # Identity behind an API key: never signs in, hidden from user management.
     is_service: Mapped[bool] = mapped_column(Boolean, default=False)
-    # Colour theme of the screens, chosen by the person: one of `schemas.THEMES`.
+    # How the person reads the screens: `theme` is the mode (system, light, dark), and each
+    # side keeps its own colour, so that following the system keeps both choices.
     theme: Mapped[str] = mapped_column(String(30), default="system", server_default="system")
+    theme_light: Mapped[str] = mapped_column(String(30), default="light", server_default="light")
+    theme_dark: Mapped[str] = mapped_column(String(30), default="dark", server_default="dark")
+    # Language of the screens: one of `schemas.Language`; empty follows the browser.
+    language: Mapped[str | None] = mapped_column(String(5))
 
     @property
     def role_name(self) -> str:

@@ -1,3 +1,4 @@
+import type { T } from "@/lib/i18n";
 import type { Can } from "@/lib/permissions";
 
 /** The two queues of the « À traiter » screen. */
@@ -9,10 +10,12 @@ export type WorkSummary = {
   problems: { open: number };
 };
 
-export const workTabLabels: Record<WorkTab, string> = {
-  decisions: "Décisions à prendre",
-  problems: "Problèmes à régler",
-};
+/** The tabs, in the order the screen shows them. */
+export const workTabs = ["decisions", "problems"] as const;
+
+export function workTabLabel(t: T, tab: WorkTab): string {
+  return t(`work.tabs.${tab}`);
+}
 
 export const workSummaryKey = ["work-summary"] as const;
 
@@ -77,7 +80,10 @@ export type DecisionRights = {
  * What the current user may do on a decision. The server says it (`can_decide`,
  * `can_claim`); nothing is guessed here, so an operator never gets « Décider ».
  */
-export function decisionActions(item: DecisionRights): {
+export function decisionActions(
+  t: T,
+  item: DecisionRights,
+): {
   decide: boolean;
   claim: boolean;
   /** One short line saying who decides, when the user can do neither. */
@@ -91,8 +97,8 @@ export function decisionActions(item: DecisionRights): {
     decide,
     claim,
     hint: item.assigned_name
-      ? `La décision revient à ${item.assigned_name}.`
-      : "La décision revient à une personne autorisée à décider.",
+      ? t("work.decisionHint.assigned", { name: item.assigned_name })
+      : t("work.decisionHint.authorised"),
   };
 }
 
@@ -106,13 +112,14 @@ export function canAssignDecisions(can: Can): boolean {
  * given to someone the page is open to.
  */
 export function problemRepairLink(
+  t: T,
   problemType: string,
   can: Can,
 ): { href: string; label: string } | null {
   if (problemType === "sync_error" && can("mailboxes.manage"))
-    return { href: "/mailboxes", label: "Ouvrir les boîtes e-mail" };
+    return { href: "/mailboxes", label: t("work.repair.mailboxes") };
   if (problemType === "credential_expiring" && can("settings.manage"))
-    return { href: "/settings", label: "Ouvrir les paramètres" };
+    return { href: "/settings", label: t("work.repair.settings") };
   return null;
 }
 
@@ -144,21 +151,30 @@ export function canReleaseDecision(item: DecisionRights, can: Can): boolean {
   return item.can_decide === true || canOverrideDecisions(can);
 }
 
-const problemEvents: Record<string, string> = {
-  exception_locked: "Pris en charge",
-  exception_unlocked: "Rendu, plus personne ne s’en occupe",
-  exception_assigned: "Confié à une personne",
-  exception_bulk_assign: "Confié à une personne",
-  exception_priority_changed: "Priorité changée",
-  exception_bulk_priority: "Priorité changée",
-  exception_commented: "Commentaire ajouté",
-  exception_resolved: "Marqué comme réglé",
-  exception_bulk_resolve: "Marqué comme réglé",
-};
+// History codes of the server → their text in `work.problemEvent`.
+const problemEvents = {
+  exception_locked: "locked",
+  exception_unlocked: "unlocked",
+  exception_assigned: "assigned",
+  exception_bulk_assign: "assigned",
+  exception_priority_changed: "priorityChanged",
+  exception_bulk_priority: "priorityChanged",
+  exception_commented: "commented",
+  exception_resolved: "resolved",
+  exception_bulk_resolve: "resolved",
+} as const;
 
 /** Plain wording of a history line; an unknown code keeps the server's sentence. */
-export function problemEventLabel(eventType: string, fallback: string): string {
-  return problemEvents[eventType] ?? fallback;
+export function problemEventLabel(
+  t: T,
+  eventType: string,
+  fallback: string,
+): string {
+  return Object.hasOwn(problemEvents, eventType)
+    ? t(
+        `work.problemEvent.${problemEvents[eventType as keyof typeof problemEvents]}`,
+      )
+    : fallback;
 }
 
 export type EvidenceLine = {
@@ -166,41 +182,51 @@ export type EvidenceLine = {
   value: string | number | boolean | null;
 };
 
+// The server writes the evidence labels in French: they are matched as it sends them.
 // Lines that only make sense to whoever configured the rules.
 const hiddenEvidence = new Set(["Règle", "Type de champ"]);
-const evidenceWording: Record<string, string> = {
-  Confiance: "Certitude de la lecture",
-  "Seuil de confiance élevée":
-    "Certitude à partir de laquelle la lecture est jugée sûre",
-  "Seuil de revue humaine":
-    "Certitude en dessous de laquelle une personne doit vérifier",
-  Erreur: "Détail de l’erreur",
-  Tentatives: "Nombre d’essais",
-};
+// Server label → its plainer text in `work.evidence`.
+const evidenceWording = {
+  Confiance: "confidence",
+  "Seuil de confiance élevée": "highThreshold",
+  "Seuil de revue humaine": "reviewThreshold",
+  Erreur: "error",
+  Tentatives: "attempts",
+} as const;
 // `format:iban`, `rib_holder_company_match`: internal names, not sentences.
 const rawKey = /^(?=.*[a-z])[a-z0-9]+([_:][a-z0-9]+)+$/;
 
-function evidenceText(value: EvidenceLine["value"]): string {
+function evidenceText(t: T, value: EvidenceLine["value"]): string {
   if (value === null || value === undefined) return "";
-  if (typeof value === "boolean") return value ? "Oui" : "Non";
+  if (typeof value === "boolean")
+    return value ? t("work.evidence.yes") : t("work.evidence.no");
   return String(value).trim();
 }
 
 /** Evidence of a problem as label/value pairs anyone can read; internal names are left out. */
 export function readableEvidence(
+  t: T,
   lines: EvidenceLine[] | undefined,
 ): Array<{ label: string; value: string }> {
   return (lines ?? []).flatMap((line) => {
     const parts = String(line.label ?? "")
       .split(" · ")
       .map((part) => part.trim());
-    const value = evidenceText(line.value);
+    const value = evidenceText(t, line.value);
     if (!value || rawKey.test(value)) return [];
     if (parts.some((part) => hiddenEvidence.has(part) || rawKey.test(part)))
       return [];
     return [
       {
-        label: parts.map((part) => evidenceWording[part] ?? part).join(" · "),
+        label: parts
+          .map((part) =>
+            Object.hasOwn(evidenceWording, part)
+              ? t(
+                  `work.evidence.${evidenceWording[part as keyof typeof evidenceWording]}`,
+                )
+              : part,
+          )
+          .join(" · "),
         value,
       },
     ];

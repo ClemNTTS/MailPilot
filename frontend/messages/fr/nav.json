@@ -1,0 +1,26 @@
+{
+  "main": "Navigation principale",
+  "groups": {
+    "steering": "Pilotage",
+    "configuration": "Configuration",
+    "administration": "Administration"
+  },
+  "items": {
+    "dashboard": "Tableau de bord",
+    "cases": "Dossiers",
+    "work": "À traiter",
+    "caseTypes": "Types de dossier",
+    "catalog": "Catalogue",
+    "mailboxes": "Boîtes e-mail",
+    "procedures": "Procédures",
+    "templates": "Templates",
+    "sandbox": "Sandbox",
+    "users": "Utilisateurs",
+    "integrations": "Connecteurs",
+    "audit": "Journal d’activité",
+    "settings": "Paramètres"
+  },
+  "keywords": {
+    "work": "À valider, Incidents, Décisions, Problèmes"
+  }
+}

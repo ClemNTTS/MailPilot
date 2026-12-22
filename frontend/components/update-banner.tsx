@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowUpCircle, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { useTranslations } from "use-intl";
 
 import { apiJson } from "@/app/api";
 import { Button } from "@/components/ui/button";
@@ -14,6 +15,7 @@ const storageKey = "mailpilot:update-dismissed";
 
 /** Tells administrators, on every page, that a newer version has been published. */
 export function UpdateBanner() {
+  const t = useTranslations();
   const [dismissed, setDismissed] = useState<string | null>(null);
   useEffect(() => setDismissed(localStorage.getItem(storageKey)), []);
   const version = useQuery({
@@ -32,16 +34,20 @@ export function UpdateBanner() {
     >
       <ArrowUpCircle className="size-4 shrink-0 text-primary" />
       <span className="min-w-0 flex-1">
-        MailPilot {latest} est disponible.{" "}
-        <Link className="font-medium underline" href="/settings">
-          Voir comment mettre à jour
-        </Link>
+        {t.rich("banners.update.message", {
+          version: latest,
+          link: (chunks) => (
+            <Link className="font-medium underline" href="/settings">
+              {chunks}
+            </Link>
+          ),
+        })}
       </span>
       <Button
         type="button"
         size="sm"
         variant="ghost"
-        aria-label="Masquer jusqu’à la prochaine version"
+        aria-label={t("banners.update.dismiss")}
         onClick={() => {
           localStorage.setItem(storageKey, latest);
           setDismissed(latest);

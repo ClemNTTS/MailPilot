@@ -1,0 +1,14 @@
+{
+  "label": {
+    "reference": "Case number",
+    "missing_fields": "Missing information",
+    "case_title": "Case title",
+    "sender_email": "Sender’s email",
+    "comment": "Operator’s comment"
+  },
+  "example": {
+    "missing_fields": "IBAN, company registration certificate",
+    "case_title": "Supplier onboarding — ACME SARL",
+    "comment": "Please reply by Friday."
+  }
+}

@@ -1,0 +1,98 @@
+{
+  "eyebrow": "Laboratory",
+  "title": "Processing sandbox",
+  "descriptionRun": "Test an email and watch each decision without touching real cases, mailboxes or recipients.",
+  "descriptionView": "View the runs already carried out and what MailPilot concluded from them.",
+  "isolated": {
+    "title": "Fully isolated area",
+    "description": "No real case is created, no file is kept and no email is sent. Only the scenario and its diagnostic results are saved."
+  },
+  "validation": {
+    "caseType": "Choose a case type.",
+    "name": "Give this simulation a name.",
+    "sender": "Invalid email address.",
+    "subject": "The subject is required.",
+    "body": "The message body is required."
+  },
+  "defaults": {
+    "name": "Supplier simulation",
+    "subject": "Supplier creation request"
+  },
+  "form": {
+    "title": "Prepare a run",
+    "description": "Use the simulated services for a reproducible result, or the AI engine set in Settings.",
+    "caseType": "Case type and version",
+    "chooseCaseType": "Choose a configuration",
+    "caseTypeOption": "{name} · v{version} · {status}",
+    "name": "Run name",
+    "mode": "Services used",
+    "modeSimulated": "Simulated — recommended",
+    "modeReal": "Configured AI engine",
+    "sender": "Sender",
+    "subject": "Subject",
+    "body": "Email body",
+    "importEml": "Import an .eml",
+    "addAttachments": "Add attachments",
+    "pending": "Simulation running…",
+    "submit": "Run the simulation"
+  },
+  "debugger": {
+    "title": "Visual debugger",
+    "selected": "{name} · {date}",
+    "empty": "Run or select a simulation to see its evidence.",
+    "placeholder": "The pipeline run will appear here.",
+    "decision": "Decision",
+    "completeness": "Completeness",
+    "percent": "{value}%",
+    "effects": "Real effects"
+  },
+  "execution": {
+    "simulated": "Simulated run — no call to an AI",
+    "real": "Real run by the AI — {model}",
+    "configuredModel": "configured model",
+    "detail": "Provider: {provider} · measured duration: {duration} ms · {tokens, plural, one {# token} other {# tokens}}. No silent fallback to the simulator is allowed.",
+    "unknownProvider": "unknown"
+  },
+  "injection": {
+    "title": "Malicious instruction ignored",
+    "description": "The content was kept as evidence but was never treated as an instruction."
+  },
+  "tabs": {
+    "timeline": "Steps",
+    "values": "Data",
+    "validations": "Checks",
+    "rag": "RAG",
+    "reply": "Reply"
+  },
+  "timeline": {
+    "simulated": "Simulated",
+    "done": "Done",
+    "timing": "{duration} ms · {attempts, plural, one {# attempt} other {# attempts}}"
+  },
+  "values": {
+    "none": "No values detected",
+    "check": "Check:",
+    "noCheck": "No checks.",
+    "reading": "Reading:",
+    "exact": "value found as it is in the message",
+    "estimated": "accuracy estimated at {percent}%",
+    "excerpt": "“{excerpt}”"
+  },
+  "rag": {
+    "note": "No conclusion is made up when no procedure excerpt supports it."
+  },
+  "reply": {
+    "previewOnly": "Preview only — not sent"
+  },
+  "history": {
+    "title": "History and comparison",
+    "description": "Tick two runs to compare the values detected.",
+    "item": "{date} · {completeness}%",
+    "compare": "Compare",
+    "delete": "Delete {name}",
+    "differences": "{count, plural, one {# difference found} other {# differences found}}",
+    "before": "Before: {value}",
+    "after": "After: {value}",
+    "absent": "absent"
+  }
+}

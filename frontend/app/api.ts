@@ -1,3 +1,12 @@
+// The server words its errors in French. For another language, the screens' own wording:
+// by code and exact sentence when a code covers several, else by code alone. An error
+// without one falls back to the server's message.
+let errorMessages: Record<string, string> = {};
+
+export function setErrorMessages(messages: Record<string, string>) {
+  errorMessages = messages;
+}
+
 export async function apiJson<T>(url: string, init?: RequestInit): Promise<T> {
   const method = (init?.method || "GET").toUpperCase();
   const headers = new Headers(init?.headers);
@@ -31,7 +40,13 @@ export async function apiJson<T>(url: string, init?: RequestInit): Promise<T> {
       );
     }
     const body = await response.json().catch(() => ({}));
-    throw new Error(body.message || "Une erreur est survenue.");
+    throw new Error(
+      errorMessages[`${body.code}|${body.message}`] ||
+        errorMessages[body.code] ||
+        body.message ||
+        errorMessages.generic ||
+        "Une erreur est survenue.",
+    );
   }
   if (response.status === 204) return undefined as T;
   return response.json() as Promise<T>;

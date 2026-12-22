@@ -3,9 +3,11 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Fragment } from "react";
+import { useTranslations } from "use-intl";
 import { useQuery } from "@tanstack/react-query";
 import {
   ChevronsUpDown,
+  Languages,
   LogOut,
   Monitor,
   Moon,
@@ -52,7 +54,10 @@ import { workTotal } from "@/lib/work";
 import { isActivePath, visibleNavigation } from "@/lib/navigation";
 import { useCan, useSession } from "@/components/session";
 import { useThemeChoice } from "@/components/theme-choice";
-import { colourThemes } from "@/lib/themes";
+import { useLanguageChoice } from "@/components/i18n";
+import { roleName } from "@/components/users/roles";
+import { localeNames, locales } from "@/lib/i18n";
+import { sideThemes } from "@/lib/themes";
 
 export { useCan, useSession, type SessionUser } from "@/components/session";
 
@@ -67,51 +72,76 @@ function initials(name: string): string {
     .join("");
 }
 
-function ThemeChoices({
-  theme,
-  choose,
-}: {
-  theme: string;
-  choose: (value: string) => void;
-}) {
+/** A dot in the colour's own class: it shows that colour whatever the page wears. */
+function Swatch({ colour }: { colour: string }) {
   return (
-    <DropdownMenuRadioGroup value={theme} onValueChange={choose}>
-      <DropdownMenuRadioItem value="light">
-        <Sun />
-        Clair
-      </DropdownMenuRadioItem>
-      <DropdownMenuRadioItem value="dark">
-        <Moon />
-        Sombre
-      </DropdownMenuRadioItem>
-      <DropdownMenuRadioItem value="system">
-        <Monitor />
-        Système
-      </DropdownMenuRadioItem>
-      <DropdownMenuSeparator />
-      {[false, true].map((dark) => (
-        <Fragment key={String(dark)}>
+    <span
+      aria-hidden
+      className={cn(
+        colour,
+        "size-4 shrink-0 rounded-full border border-border bg-background p-0.5",
+      )}
+    >
+      <span className="block size-full rounded-full bg-primary" />
+    </span>
+  );
+}
+
+function ThemeChoices() {
+  const t = useTranslations("theme");
+  const { mode, colours, chooseMode, chooseColour } = useThemeChoice();
+  return (
+    <>
+      <DropdownMenuLabel className="text-xs text-muted-foreground">
+        {t("mode")}
+      </DropdownMenuLabel>
+      <DropdownMenuRadioGroup value={mode} onValueChange={chooseMode}>
+        <DropdownMenuRadioItem value="light">
+          <Sun />
+          {t("light")}
+        </DropdownMenuRadioItem>
+        <DropdownMenuRadioItem value="dark">
+          <Moon />
+          {t("dark")}
+        </DropdownMenuRadioItem>
+        <DropdownMenuRadioItem value="system">
+          <Monitor />
+          {t("system")}
+        </DropdownMenuRadioItem>
+      </DropdownMenuRadioGroup>
+      {(["light", "dark"] as const).map((side) => (
+        <Fragment key={side}>
+          <DropdownMenuSeparator />
           <DropdownMenuLabel className="text-xs text-muted-foreground">
-            {dark ? "Couleurs sombres" : "Couleurs claires"}
+            {side === "light" ? t("lightColour") : t("darkColour")}
           </DropdownMenuLabel>
-          {colourThemes
-            .filter((item) => item.dark === dark)
-            .map((item) => (
-              <DropdownMenuRadioItem key={item.key} value={item.key}>
-                {/* The theme's own class on the dot: it shows its colours. */}
-                <span
-                  aria-hidden
-                  className={cn(
-                    item.key,
-                    "size-4 shrink-0 rounded-full border border-border bg-background p-0.5",
-                  )}
-                >
-                  <span className="block size-full rounded-full bg-primary" />
-                </span>
-                {item.label}
+          {/* Each side keeps its colour: choosing one leaves the mode as it is. */}
+          <DropdownMenuRadioGroup
+            value={colours[side]}
+            onValueChange={(value) => chooseColour(side, value)}
+          >
+            {sideThemes[side].map((colour) => (
+              <DropdownMenuRadioItem key={colour} value={colour}>
+                <Swatch colour={colour} />
+                {t(`names.${colour}`)}
               </DropdownMenuRadioItem>
             ))}
+          </DropdownMenuRadioGroup>
         </Fragment>
+      ))}
+    </>
+  );
+}
+
+function LanguageChoices() {
+  const { locale, choose } = useLanguageChoice();
+  return (
+    <DropdownMenuRadioGroup value={locale} onValueChange={choose}>
+      {locales.map((item) => (
+        // Each language in its own words, and announced as such to a screen reader.
+        <DropdownMenuRadioItem key={item} value={item} lang={item}>
+          {localeNames[item]}
+        </DropdownMenuRadioItem>
       ))}
     </DropdownMenuRadioGroup>
   );
@@ -119,8 +149,8 @@ function ThemeChoices({
 
 export function AppSidebar() {
   const pathname = usePathname();
+  const t = useTranslations();
   const { isMobile, setOpenMobile } = useSidebar();
-  const { theme, choose } = useThemeChoice();
   const user = useSession();
   const organization = useQuery({
     queryKey: ["organization"],
@@ -162,7 +192,7 @@ export function AppSidebar() {
       </SidebarHeader>
 
       <SidebarContent>
-        <nav aria-label="Navigation principale">
+        <nav aria-label={t("nav.main")}>
           {user.isPending && (
             <SidebarGroup>
               <SidebarMenu>
@@ -180,8 +210,10 @@ export function AppSidebar() {
             </SidebarGroup>
           )}
           {groups.map((group) => (
-            <SidebarGroup key={group.label}>
-              <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
+            <SidebarGroup key={group.id}>
+              <SidebarGroupLabel>
+                {t(`nav.groups.${group.id}`)}
+              </SidebarGroupLabel>
               <SidebarGroupContent>
                 <SidebarMenu>
                   {group.items.map((item) => (
@@ -189,14 +221,14 @@ export function AppSidebar() {
                       <SidebarMenuButton
                         asChild
                         isActive={isActivePath(pathname, item.href)}
-                        tooltip={item.label}
+                        tooltip={t(`nav.items.${item.id}`)}
                       >
                         <Link
                           href={item.href}
                           onClick={() => isMobile && setOpenMobile(false)}
                         >
                           <item.icon />
-                          <span>{item.label}</span>
+                          <span>{t(`nav.items.${item.id}`)}</span>
                         </Link>
                       </SidebarMenuButton>
                       {item.href === "/work" && openWork > 0 && (
@@ -231,7 +263,9 @@ export function AppSidebar() {
                         {user.data.full_name}
                       </span>
                       <span className="truncate text-xs text-muted-foreground">
-                        {user.data.role_name || "Compte"}
+                        {user.data.role_name
+                          ? roleName(t, user.data.role, user.data.role_name)
+                          : t("shell.account")}
                       </span>
                     </div>
                     <ChevronsUpDown className="ml-auto" />
@@ -255,29 +289,45 @@ export function AppSidebar() {
                   {isMobile ? (
                     <>
                       <DropdownMenuLabel className="text-xs text-muted-foreground">
-                        Thème
+                        {t("language.label")}
+                      </DropdownMenuLabel>
+                      <LanguageChoices />
+                      <DropdownMenuSeparator />
+                      <DropdownMenuLabel className="text-xs text-muted-foreground">
+                        {t("theme.label")}
                       </DropdownMenuLabel>
                       {/* A side menu has no room on a phone: the choices sit in the menu. */}
                       <div className="max-h-56 overflow-y-auto">
-                        <ThemeChoices theme={theme} choose={choose} />
+                        <ThemeChoices />
                       </div>
                     </>
                   ) : (
-                    <DropdownMenuSub>
-                      <DropdownMenuSubTrigger>
-                        <Palette />
-                        Thème
-                      </DropdownMenuSubTrigger>
-                      <DropdownMenuSubContent className="max-h-(--radix-dropdown-menu-content-available-height) min-w-48 overflow-y-auto">
-                        <ThemeChoices theme={theme} choose={choose} />
-                      </DropdownMenuSubContent>
-                    </DropdownMenuSub>
+                    <>
+                      <DropdownMenuSub>
+                        <DropdownMenuSubTrigger>
+                          <Languages />
+                          {t("language.label")}
+                        </DropdownMenuSubTrigger>
+                        <DropdownMenuSubContent className="min-w-40">
+                          <LanguageChoices />
+                        </DropdownMenuSubContent>
+                      </DropdownMenuSub>
+                      <DropdownMenuSub>
+                        <DropdownMenuSubTrigger>
+                          <Palette />
+                          {t("theme.label")}
+                        </DropdownMenuSubTrigger>
+                        <DropdownMenuSubContent className="max-h-(--radix-dropdown-menu-content-available-height) min-w-48 overflow-y-auto">
+                          <ThemeChoices />
+                        </DropdownMenuSubContent>
+                      </DropdownMenuSub>
+                    </>
                   )}
                   <DropdownMenuSeparator />
                   <DropdownMenuGroup>
                     <DropdownMenuItem onSelect={() => void logout()}>
                       <LogOut />
-                      Se déconnecter
+                      {t("shell.logout")}
                     </DropdownMenuItem>
                   </DropdownMenuGroup>
                 </DropdownMenuContent>
