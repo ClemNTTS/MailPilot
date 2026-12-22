@@ -54,7 +54,9 @@ def visit(monkeypatch):
         with factory() as db:
             yield db
 
-    monkeypatch.setattr(main, "rate_limiter", FixedWindowRateLimiter(MemoryCounter()))
+    monkeypatch.setattr(
+        main, "rate_limiter", FixedWindowRateLimiter(MemoryCounter(), clock=lambda: 1_000)
+    )
     main.app.dependency_overrides[get_db] = override_db
     try:
         yield lambda address="10.0.0.7": TestClient(main.app, client=(address, 50000))
@@ -116,7 +118,9 @@ def test_the_forwarded_address_counts_only_when_the_proxy_is_trusted(visit, monk
     ]
     assert spoofed[30] == 429  # the header is ignored: still one address
 
-    monkeypatch.setattr(main, "rate_limiter", FixedWindowRateLimiter(MemoryCounter()))
+    monkeypatch.setattr(
+        main, "rate_limiter", FixedWindowRateLimiter(MemoryCounter(), clock=lambda: 1_000)
+    )
     monkeypatch.setattr(settings, "trust_forwarded_for", True)
     trusted = [
         sign_in(

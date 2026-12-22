@@ -8,6 +8,7 @@ from .. import models, schemas
 from ..api.dependencies import require, error, tenant_item
 from ..database import get_db, settings, utcnow
 from ..services import audit
+from ..visitor import visitor_address
 from .service import (
     InvalidPortalLink,
     create_link,
@@ -141,7 +142,7 @@ def submit_portal(
             link,
             body.fields,
             [attachment.model_dump() for attachment in body.attachments],
-            request.client.host if request.client else None,
+            visitor_address(request),
             request.headers.get("user-agent"),
         )
     except InvalidPortalLink:

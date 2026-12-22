@@ -2,7 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowRight, Eye, EyeOff } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslations } from "use-intl";
 import { z } from "zod";
@@ -54,7 +54,11 @@ const setupSchema = (t: T, tokenRequired: boolean) =>
   });
 type SetupValues = z.infer<ReturnType<typeof setupSchema>>;
 
-type SetupState = { needs_setup: boolean; token_required: boolean };
+type SetupState = {
+  needs_setup: boolean;
+  token_required: boolean;
+  locked?: boolean;
+};
 
 /**
  * First run: the visitor who opens a brand-new installation creates its administrator
@@ -118,6 +122,10 @@ export default function Setup() {
         return;
       }
       const body = await response.json().catch(() => ({}));
+      if (body.code === "setup_needs_token") {
+        window.location.reload();
+        return;
+      }
       if (body.code === "invalid_setup_token") {
         form.setError("setup_token", { message: t("setup.error.token") });
         form.setFocus("setup_token");
@@ -157,6 +165,53 @@ export default function Setup() {
         </Alert>
       </AuthScreen>
     );
+  // No code was set and this visitor is not on the installation's own network: nobody
+  // creates the account from here. Most readers did not install MailPilot, so the page
+  // releases them first, then tells the person who did what to do.
+  if (state.locked) {
+    const code = (chunks: ReactNode) => (
+      <code className="rounded bg-muted px-1 py-0.5 text-xs">{chunks}</code>
+    );
+    return (
+      <AuthScreen>
+        <Card className="w-full max-w-md border-border/80 shadow-xl shadow-slate-900/8">
+          <CardHeader className="pb-5">
+            <p className="text-xs font-semibold uppercase tracking-[.14em] text-primary">
+              {t("setup.eyebrow")}
+            </p>
+            <CardTitle
+              className="text-2xl outline-none"
+              role="heading"
+              aria-level={1}
+              tabIndex={-1}
+              ref={(title) => title?.focus()}
+            >
+              {t("setup.locked.title")}
+            </CardTitle>
+            <CardDescription>{t("setup.locked.why")}</CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-4 text-sm">
+            <p>{t("setup.locked.notYou")}</p>
+            <div className="flex flex-col gap-2">
+              <p className="font-medium">{t("setup.locked.you")}</p>
+              <ol className="flex list-decimal flex-col gap-1.5 pl-5 text-muted-foreground">
+                <li>{t.rich("setup.locked.step1", { code })}</li>
+                <li>{t.rich("setup.locked.step2", { code })}</li>
+                <li>{t.rich("setup.locked.step3", { code })}</li>
+              </ol>
+            </div>
+            <Button
+              className="self-start"
+              variant="outline"
+              onClick={() => window.location.reload()}
+            >
+              {t("setup.locked.retry")}
+            </Button>
+          </CardContent>
+        </Card>
+      </AuthScreen>
+    );
+  }
   const done = errors.root?.message === t("setup.error.done");
   return (
     <AuthScreen>
