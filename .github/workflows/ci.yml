@@ -82,6 +82,16 @@ jobs:
         run: |
           mkdir install && cp deploy/docker-compose.yml install/
           docker compose --project-directory install up -d --wait
+      - name: Open nothing but the application to the network
+        working-directory: install
+        run: |
+          docker compose ps --format '{{.Service}} {{.Ports}}'
+          open="$(docker compose ps --format '{{.Ports}}' | tr ',' '\n' \
+            | grep -oE '(0\.0\.0\.0|\[::\]):[0-9]+' | sed 's/.*://' | sort -u | xargs)"
+          test "$open" = "3000"
+          # Storage and the examples' inbox still answer on the machine itself.
+          curl --fail -s -o /dev/null http://127.0.0.1:9000/minio/health/live
+          curl --fail -s -o /dev/null http://127.0.0.1:8025/
       - name: Create the first account as the first-run screen does
         working-directory: install
         env:

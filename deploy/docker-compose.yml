@@ -81,7 +81,7 @@ services:
       MINIO_ROOT_PASSWORD_FILE: /run/mailpilot/minio_password
     # Les liens de téléchargement signés pointent vers S3_PUBLIC_ENDPOINT : ce port doit
     # être joignable par le navigateur. La console d'administration n'est pas exposée.
-    ports: ["${MAILPILOT_BIND:-0.0.0.0}:${STORAGE_PORT:-9000}:9000"]
+    ports: ["${STORAGE_BIND:-127.0.0.1}:${STORAGE_PORT:-9000}:9000"]
     volumes: ["minio-data:/data", "secrets:/run/mailpilot:ro"]
     depends_on:
       init: {condition: service_completed_successfully}
@@ -142,7 +142,7 @@ services:
   mailpit:
     image: axllent/mailpit@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
     restart: unless-stopped
-    ports: ["${MAILPILOT_BIND:-0.0.0.0}:${MAIL_CATCHER_PORT:-8025}:8025"]
+    ports: ["${MAIL_CATCHER_BIND:-127.0.0.1}:${MAIL_CATCHER_PORT:-8025}:8025"]
 
   # HTTPS : docker compose --profile https up -d
   # Certificat Let's Encrypt automatique pour un nom de domaine public (ports 80 et 443

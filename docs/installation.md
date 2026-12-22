@@ -9,7 +9,9 @@ dépôt à cloner, ni secret à préparer.
 - 2 Go de mémoire libres (environ 1,1 Go utilisés au repos, mesuré sur une machine) ;
 - pour le moteur d’IA local : une carte graphique ; il n’a été mesuré que sur une
   carte de 12 Go ;
-- les ports 3000 (application) et 9000 (téléchargement des documents) libres.
+- les ports 3000 (application), 9000 (téléchargement des documents) et 8025 (boîte des
+  exemples) libres. Seul le port 3000 est ouvert au réseau ; les deux autres n’écoutent
+  que sur la machine elle-même.
 
 ## Installation
 
@@ -240,8 +242,8 @@ docker compose --profile https up -d
 
 Caddy obtient et renouvelle le certificat Let’s Encrypt. L’application répond sur
 `https://mailpilot.exemple.fr`, les téléchargements de documents sur le port 9443, à
-ouvrir aussi. `MAILPILOT_BIND=127.0.0.1` ferme l’accès direct en HTTP aux ports 3000 et
-9000. `TRUST_FORWARDED_FOR=true` fait compter les tentatives de connexion par visiteur,
+ouvrir aussi. `MAILPILOT_BIND=127.0.0.1` ferme l’accès direct en HTTP au port 3000 (le
+port 9000 n’écoute déjà que sur la machine). `TRUST_FORWARDED_FOR=true` fait compter les tentatives de connexion par visiteur,
 d’après l’adresse qu’annonce Caddy ; ne l’activez jamais sans ce profil et sans
 `MAILPILOT_BIND=127.0.0.1`, sinon cette adresse se falsifie. Les adresses de retour OAuth (`*_OAUTH_REDIRECT_URI`) doivent suivre le nouveau
 domaine.
@@ -420,8 +422,9 @@ docker compose down -v     # supprime aussi les données et les secrets
 
 - une seule machine : pas de haute disponibilité ni de répartition de charge ;
 - HTTPS intégré pour un domaine public seulement, pas pour un certificat d’entreprise ;
-- le stockage des documents reste exposé sur un port dédié (9000, ou 9443 en HTTPS) pour
-  les liens de téléchargement signés ;
+- le stockage des documents a son propre port pour les liens de téléchargement signés :
+  9000 sur la machine seulement, 9443 en HTTPS. `STORAGE_BIND=0.0.0.0` ouvre le premier
+  au réseau, `MAIL_CATCHER_BIND=0.0.0.0` la boîte des exemples, qui n’a pas de mot de passe ;
 - la sauvegarde se lance à la main : ni planification, ni rotation, ni copie hors du serveur ;
 - la sauvegarde faite par la mise à jour depuis l’application ne couvre que la base ;
 - la mise à jour depuis l’application demande le profil `self-update` et son accès à Docker ;
