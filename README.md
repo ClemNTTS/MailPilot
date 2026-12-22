@@ -126,3 +126,7 @@ Commandes et conventions : [docs/developpement.md](docs/developpement.md).
 | [docs/evaluation.md](docs/evaluation.md) | Mesure de l’extraction, jeux de cas, résultats par modèle |
 | [docs/developpement.md](docs/developpement.md) | Lancer les sources, tests, migrations |
 | [docs/traduction.md](docs/traduction.md) | Fonctionnement des deux langues |
+
+## Licence
+
+MailPilot est publié sous [licence MIT](LICENSE).

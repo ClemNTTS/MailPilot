@@ -117,3 +117,7 @@ Commands and conventions: [docs/developpement.md](docs/developpement.md).
 - **Only Gmail and Mailpit are verified end to end.** Microsoft 365 is implemented,
   not proven on a real tenant.
 - **The Azure deployment** (`infrastructure/azure`) is an unmaintained starting point.
+
+## Licence
+
+MailPilot is released under the [MIT licence](LICENSE).
