@@ -4,9 +4,9 @@ MailPilot transforme les e-mails entrants en dossiers métier structurés, contr
 
 L’interface existe en français et en anglais, au choix de chaque utilisateur. Le code, les modèles et les contrats API utilisent l’anglais.
 
-![Parcours d’un dossier dans MailPilot](docs/media/walkthrough.gif)
+![MailPilot lit un e-mail, en extrait les champs avec leur source, puis laisse la décision à une personne](docs/media/mailpilot-film.gif)
 
-La même séquence en vidéo : [docs/media/walkthrough.mp4](docs/media/walkthrough.mp4).
+Le film complet, 45 secondes sans son : [docs/media/mailpilot-film.mp4](docs/media/mailpilot-film.mp4). Il est écrit en code et se rend de nouveau à la demande : voir [docs/media/film](docs/media/film/README.md).
 
 | Fiche dossier | Conclusions citées |
 |---|---|

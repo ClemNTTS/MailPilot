@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>MailPilot — film de présentation</title>
+<style>
+  /* The film is a page: one stage of 1920 × 1080, drawn for any time t by seek(t).
+     Nothing moves on its own, so each frame can be rendered, and rendered again. */
+  @font-face { font-family: Geist; src: url(geist.woff2) format("woff2"); font-weight: 100 900; }
+  @font-face { font-family: "Geist Mono"; src: url(geist-mono.woff2) format("woff2"); font-weight: 100 900; }
+  :root {
+    --background: oklch(0.985 0.003 255); --foreground: oklch(0.21 0.03 262);
+    --primary: oklch(0.47 0.19 264); --muted: oklch(0.5 0.025 258);
+    --border: oklch(0.915 0.01 255); --success: oklch(0.5 0.13 155);
+    --warning: oklch(0.55 0.13 65); --destructive: oklch(0.55 0.22 27);
+  }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--background); }
+  body { font-family: Geist, system-ui, sans-serif; color: var(--foreground); -webkit-font-smoothing: antialiased; }
+  #stage { position: relative; width: 1920px; height: 1080px; overflow: hidden;
+    background:
+      radial-gradient(900px 520px at 8% -6%, color-mix(in oklch, var(--primary) 14%, transparent), transparent 70%),
+      radial-gradient(760px 460px at 96% -10%, color-mix(in oklch, var(--success) 10%, transparent), transparent 70%),
+      var(--background); }
+  #stage::before { content: ""; position: absolute; inset: 0; opacity: .5;
+    background-image: radial-gradient(color-mix(in oklch, var(--foreground) 9%, transparent) 1px, transparent 1.4px);
+    background-size: 26px 26px; mask-image: linear-gradient(to bottom, black, transparent 70%); }
+  .scene { position: absolute; inset: 0; opacity: 0; }
+  .caption { position: absolute; left: 120px; bottom: 76px; font-size: 68px; font-weight: 600; letter-spacing: -0.03em; line-height: 1.05; }
+  .step { position: absolute; left: 124px; bottom: 172px; font-size: 22px; font-weight: 500; color: var(--primary); letter-spacing: .08em; text-transform: uppercase; }
+  .view { position: absolute; left: 160px; top: 56px; width: 1600px; height: 760px; border-radius: 22px; overflow: hidden;
+    background: white; border: 1px solid var(--border);
+    box-shadow: 0 40px 90px -30px color-mix(in oklch, var(--foreground) 35%, transparent), 0 2px 6px color-mix(in oklch, var(--foreground) 8%, transparent); }
+  .shot { position: absolute; left: 0; top: 0; width: 1600px; height: 1300px; transform-origin: 0 0; }
+  .shot img { width: 1600px; height: 1300px; display: block; }
+  .ring { position: absolute; border-radius: 12px; opacity: 0;
+    box-shadow: 0 0 0 3px var(--primary), 0 0 0 9px color-mix(in oklch, var(--primary) 18%, transparent); }
+  .ring.warn { box-shadow: 0 0 0 3px var(--warning), 0 0 0 9px color-mix(in oklch, var(--warning) 20%, transparent); }
+  .ring.ok { box-shadow: 0 0 0 3px var(--success), 0 0 0 9px color-mix(in oklch, var(--success) 18%, transparent); }
+
+  /* 1 — the inbox that overflows */
+  .inbox { position: absolute; left: 160px; top: 70px; width: 980px; height: 720px; border-radius: 22px; background: white;
+    border: 1px solid var(--border); overflow: hidden; box-shadow: 0 40px 90px -30px color-mix(in oklch, var(--foreground) 35%, transparent); }
+  .inbox header { display: flex; justify-content: space-between; align-items: center; padding: 26px 34px; border-bottom: 1px solid var(--border); font-size: 26px; font-weight: 600; }
+  .unread { font-size: 20px; font-weight: 600; color: white; background: var(--destructive); padding: 6px 16px; border-radius: 999px; font-variant-numeric: tabular-nums; }
+  .mail { display: grid; grid-template-columns: 14px 250px 1fr auto; gap: 22px; align-items: center; height: 76px; padding: 0 34px; border-bottom: 1px solid var(--border); font-size: 22px; opacity: 0; }
+  .mail i { width: 12px; height: 12px; border-radius: 50%; background: var(--primary); }
+  .mail b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mail span { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mail em { font-style: normal; font-size: 17px; color: var(--muted); border: 1px solid var(--border); padding: 5px 12px; border-radius: 8px; font-family: "Geist Mono"; }
+  .sheet { position: absolute; left: 1200px; top: 150px; width: 560px; border-radius: 22px; background: white; border: 1px solid var(--border); padding: 30px 34px;
+    box-shadow: 0 40px 90px -30px color-mix(in oklch, var(--foreground) 35%, transparent); }
+  .sheet h3 { font-size: 22px; font-weight: 600; margin-bottom: 20px; }
+  .sheet label { display: block; font-size: 16px; color: var(--muted); margin: 16px 0 7px; }
+  .sheet div { height: 50px; border: 1px solid var(--border); border-radius: 10px; padding: 0 16px; display: flex; align-items: center; font-size: 20px; font-family: "Geist Mono"; white-space: nowrap; overflow: hidden; }
+  .sheet div::after { content: ""; width: 2px; height: 24px; background: var(--foreground); margin-left: 2px; opacity: var(--caret, 0); }
+
+  /* 5 — deliverables and the tools already in place */
+  .panel { position: absolute; left: 210px; width: 1500px; border-radius: 22px; overflow: hidden; background: white; border: 1px solid var(--border); opacity: 0;
+    box-shadow: 0 40px 90px -30px color-mix(in oklch, var(--foreground) 35%, transparent), 0 2px 6px color-mix(in oklch, var(--foreground) 8%, transparent); }
+  .panel img { display: block; width: 100%; }
+  .tag { position: absolute; left: 210px; font-size: 22px; font-weight: 600; color: var(--muted); opacity: 0; }
+
+  /* 6 — three proofs */
+  .proofs { position: absolute; left: 120px; right: 120px; top: 90px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 36px; }
+  .proof { opacity: 0; }
+  .proof .crop { height: 560px; border-radius: 20px; overflow: hidden; border: 1px solid var(--border); background: white; position: relative;
+    box-shadow: 0 30px 70px -30px color-mix(in oklch, var(--foreground) 35%, transparent); }
+  .proof img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; object-position: left top; }
+  .proof .crop::after { content: ""; position: absolute; inset: 0 0 0 auto; width: 110px; background: linear-gradient(to right, transparent, white 85%); }
+  .proof p { margin-top: 22px; font-size: 28px; font-weight: 600; letter-spacing: -0.01em; }
+  .proof small { display: block; margin-top: 6px; font-size: 20px; font-weight: 400; color: var(--muted); }
+
+  /* 7 — signature */
+  .sign { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+  .logo { display: flex; align-items: center; gap: 24px; font-size: 76px; font-weight: 650; letter-spacing: -0.03em; }
+  .logo span { width: 104px; height: 104px; border-radius: 26px; background: var(--primary); color: white; display: grid; place-items: center; }
+  .logo svg { width: 68px; height: 68px; }
+  .sign h1 { margin-top: 54px; font-size: 62px; font-weight: 600; letter-spacing: -0.03em; line-height: 1.12; max-width: 1300px; }
+  .sign code { margin-top: 58px; font-family: "Geist Mono"; font-size: 30px; padding: 18px 30px; border-radius: 14px; background: var(--foreground); color: var(--background); }
+  .sign code::before { content: "$ "; opacity: .5; }
+</style>
+</head>
+<body>
+<div id="stage">
+
+  <section class="scene" id="s1">
+    <div class="inbox">
+      <header><span>Boîte de réception — fournisseurs</span><span class="unread" id="unread">0 non lus</span></header>
+      <div id="mails"></div>
+    </div>
+    <div class="sheet" id="sheet">
+      <h3>Fiche fournisseur — saisie</h3>
+      <label>Raison sociale</label><div id="f1"></div>
+      <label>Numéro d’immatriculation</label><div id="f2"></div>
+      <label>IBAN</label><div id="f3"></div>
+    </div>
+    <p class="step">Aujourd’hui</p>
+    <p class="caption">Trop d’e-mails. Tout ressaisir.</p>
+  </section>
+
+  <section class="scene" id="s2">
+    <div class="view"><div class="shot" id="shot2"><img src="shots/atlas-data.png" alt="">
+      <div class="ring" id="r2a" style="left:288px;top:436px;width:632px;height:334px"></div>
+      <div class="ring ok" id="r2b" style="left:944px;top:522px;width:616px;height:84px"></div>
+      <div class="ring ok" id="r2c" style="left:944px;top:611px;width:616px;height:84px"></div>
+      <div class="ring ok" id="r2d" style="left:944px;top:700px;width:616px;height:84px"></div>
+    </div></div>
+    <p class="step">1 · Lecture</p>
+    <p class="caption" id="c2a">Les champs s’extraient seuls.</p>
+    <p class="caption" id="c2b">Chaque valeur garde sa source.</p>
+  </section>
+
+  <section class="scene" id="s3">
+    <div class="view"><div class="shot" id="shot3"><img src="shots/acme-checks.png" alt="">
+      <div class="ring warn" id="r3a" style="left:288px;top:196px;width:1280px;height:96px"></div>
+      <div class="ring warn" id="r3b" style="left:304px;top:1136px;width:1248px;height:92px"></div>
+    </div></div>
+    <p class="step">2 · Contrôle</p>
+    <p class="caption">Un doute ? Vous décidez.</p>
+  </section>
+
+  <section class="scene" id="s4">
+    <div class="view"><div class="shot" id="shot4"><img src="shots/nova-emails.png" alt="">
+      <div class="ring" id="r4a" style="left:304px;top:752px;width:1248px;height:232px"></div>
+      <div class="ring ok" id="r4b" style="left:296px;top:206px;width:630px;height:56px"></div>
+    </div></div>
+    <p class="step">3 · Échange</p>
+    <p class="caption">La relance part toute seule.</p>
+  </section>
+
+  <section class="scene" id="s5">
+    <p class="tag" id="t5a" style="top:40px">Vos modèles Word, Excel et PowerPoint, remplis</p>
+    <div class="panel" id="d5a" style="top:80px"><img src="shots/proof-documents.png" alt="">
+      <div class="ring ok" id="r5a" style="left:16px;top:154px;width:1468px;height:238px"></div></div>
+    <p class="tag" id="t5b" style="top:528px">Votre ERP et votre GED, alimentés à chaque dossier</p>
+    <div class="panel" id="d5b" style="top:568px"><img src="shots/proof-connectors.png" alt=""></div>
+    <p class="step">4 · Livrables et outils</p>
+    <p class="caption" id="c5a">Chaque dossier génère ses livrables.</p>
+    <p class="caption" id="c5b">S’intègre à vos outils existants.</p>
+  </section>
+
+  <section class="scene" id="s6">
+    <div class="proofs">
+      <div class="proof" id="p1"><div class="crop"><img src="shots/proof-audit.png" alt="" style="left:0;top:-10px;width:1071px;height:810px;object-fit:fill"></div><p>Journal d’activité<small>Chaque action, datée et signée</small></p></div>
+      <div class="proof" id="p2"><div class="crop"><img src="shots/proof-roles.png" alt=""></div><p>Rôles et permissions<small>Chacun voit ce qui le concerne</small></p></div>
+      <div class="proof" id="p3"><div class="crop"><img src="shots/proof-ai.png" alt=""></div><p>IA au choix, même locale<small>Vos données restent chez vous</small></p></div>
+    </div>
+    <p class="step">La preuve</p>
+    <p class="caption">Tracé. Encadré. Hébergé chez vous.</p>
+  </section>
+
+  <section class="scene" id="s7">
+    <div class="sign">
+      <div class="logo" id="logo"><span><svg viewBox="0 0 40 40" fill="none"><path d="M7.5 11.75h21.25a3.75 3.75 0 0 1 3.75 3.75v10.25a3.75 3.75 0 0 1-3.75 3.75H11.25a3.75 3.75 0 0 1-3.75-3.75v-14Z" fill="currentColor" fill-opacity=".14" stroke="currentColor" stroke-width="2.25" stroke-linejoin="round"/><path d="m8.75 13 10.5 8.1L29.8 13" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"/><path d="M19.25 21.1 23 24l3.55-2.75" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"/><path d="M28.25 8.25h3.25c2.35 0 4.25 1.9 4.25 4.25v4" stroke="currentColor" stroke-width="2.25" stroke-linecap="round"/><circle cx="35.75" cy="20" r="2.25" fill="currentColor"/></svg></span>MailPilot</div>
+      <h1 id="line">Chaque e-mail devient un dossier contrôlé, sans ressaisie.</h1>
+      <code id="cmd">docker compose up -d</code>
+    </div>
+  </section>
+</div>
+
+<script>
+const DURATION = 45;
+const SCENES = { s1: [0, 6], s2: [6, 13.5], s3: [13.5, 20.5], s4: [20.5, 27.5], s5: [27.5, 34], s6: [34, 40], s7: [40, 45] };
+const $ = (id) => document.getElementById(id);
+const clamp = (x) => Math.min(1, Math.max(0, x));
+const ease = (x) => 1 - Math.pow(1 - clamp(x), 3);              // out
+const smooth = (x) => { x = clamp(x); return x * x * (3 - 2 * x); }; // in and out
+const span = (t, from, to) => clamp((t - from) / (to - from));
+const mix = (a, b, x) => a + (b - a) * x;
+
+const MAILS = [
+  ["Atlas Énergies", "Dossier fournisseur complet", "Kbis.pdf"],
+  ["Nova Conseil", "Demande de référencement", "RIB.pdf"],
+  ["ACME SARL", "Nos coordonnées bancaires", "RIB.pdf"],
+  ["Orion Services", "Création de compte fournisseur", "Kbis.pdf"],
+  ["Pixel Industrie", "Re: pièces manquantes", "scan.jpg"],
+  ["Boréal Test", "Changement d’IBAN", "RIB.pdf"],
+  ["Helios Transports", "Référencement — urgent", "Kbis.pdf"],
+  ["Lumen Études", "Re: Re: dossier incomplet", "RIB.pdf"],
+];
+$("mails").innerHTML = MAILS.map(([who, what, file]) =>
+  `<div class="mail"><i></i><b>${who}</b><span>${what}</span><em>${file}</em></div>`).join("");
+const TYPED = [["f1", "Atlas Énergies SAS"], ["f2", "552 081 317"], ["f3", "FR76 3000 6000 0112 3456…"]];
+
+/** The camera on a capture: (x, y) of the capture at the centre of the view, at scale s. */
+function camera(shot, t, keys) {
+  let a = keys[0], b = keys[keys.length - 1];
+  for (let i = 0; i < keys.length - 1; i++) if (t >= keys[i].t) { a = keys[i]; b = keys[i + 1]; }
+  const x = smooth(span(t, a.t, b.t));
+  const s = mix(a.s, b.s, x), cx = mix(a.x, b.x, x), cy = mix(a.y, b.y, x);
+  shot.style.transform = `translate(${800 - cx * s}px, ${380 - cy * s}px) scale(${s})`;
+}
+const show = (el, t, from, to = Infinity, rise = 0) => {
+  const x = ease(span(t, from, from + 0.5)) * (to === Infinity ? 1 : 1 - ease(span(t, to - 0.35, to)));
+  el.style.opacity = x;
+  if (rise) el.style.transform = `translateY(${(1 - ease(span(t, from, from + 0.6))) * rise}px)`;
+};
+
+window.seek = (t) => {
+  for (const [id, [from, to]] of Object.entries(SCENES)) {
+    const fade = ease(span(t, from, from + 0.45)) * (1 - ease(span(t, to - 0.4, to)));
+    $(id).style.opacity = id === "s7" ? ease(span(t, from, from + 0.45)) : id === "s1" ? 1 - ease(span(t, to - 0.4, to)) : fade;
+  }
+  // 1 — mails pile up while one form is typed by hand
+  document.querySelectorAll(".mail").forEach((row, i) => {
+    const x = i < 4 ? 1 : ease(span(t, 0.3 + (i - 4) * 0.7, 0.8 + (i - 4) * 0.7));
+    row.style.opacity = x; row.style.transform = `translateY(${(1 - x) * -18}px)`;
+  });
+  $("unread").textContent = `${Math.round(mix(64, 128, smooth(span(t, 0, 4.6))))} non lus`;
+  TYPED.forEach(([id, text], i) => {
+    const x = span(t, 1.0 + i * 1.3, 2.2 + i * 1.3);
+    $(id).textContent = text.slice(0, Math.round(text.length * x));
+    $(id).style.setProperty("--caret", x > 0 && x < 1 ? 1 : 0);
+  });
+  // 2 — the case: source on the left, extracted values on the right
+  let u = t - SCENES.s2[0];
+  camera($("shot2"), u, [{ t: 0, x: 800, y: 380, s: 1 }, { t: 1, x: 800, y: 380, s: 1 }, { t: 2.3, x: 928, y: 700, s: 1.2 }, { t: 9, x: 928, y: 700, s: 1.2 }]);
+  show($("r2b"), u, 2.3, 4.4); show($("r2c"), u, 2.7, 4.4); show($("r2d"), u, 3.1, 4.4);
+  show($("r2a"), u, 4.5, 7.2);
+  show($("c2a"), u, 0.2, 3.9, 14); show($("c2b"), u, 4.0, 9, 14);
+  // 3 — a check stops the case: a person decides
+  u = t - SCENES.s3[0];
+  camera($("shot3"), u, [{ t: 0, x: 800, y: 380, s: 1 }, { t: 0.9, x: 800, y: 380, s: 1 }, { t: 2.2, x: 928, y: 400, s: 1.2 }, { t: 3.6, x: 928, y: 400, s: 1.2 }, { t: 4.8, x: 928, y: 1003, s: 1.28 }, { t: 9, x: 928, y: 1003, s: 1.28 }]);
+  show($("r3a"), u, 2.3, 3.7); show($("r3b"), u, 4.9, 6.8);
+  // 4 — the reminder leaves on its own, the case completes
+  u = t - SCENES.s4[0];
+  camera($("shot4"), u, [{ t: 0, x: 800, y: 380, s: 1 }, { t: 0.9, x: 800, y: 380, s: 1 }, { t: 2.2, x: 928, y: 930, s: 1.2 }, { t: 3.9, x: 928, y: 930, s: 1.2 }, { t: 5.1, x: 928, y: 400, s: 1.2 }, { t: 9, x: 928, y: 400, s: 1.2 }]);
+  show($("r4a"), u, 2.3, 3.9); show($("r4b"), u, 5.2, 6.8);
+  // 5 — the case leaves as documents, and as a call to the tools in place
+  u = t - SCENES.s5[0];
+  show($("t5a"), u, 0.3); show($("d5a"), u, 0.4, Infinity, 22); show($("r5a"), u, 1.6, 3.2);
+  show($("c5a"), u, 0.2, 3.2, 14); show($("c5b"), u, 3.3, 9, 14);
+  show($("t5b"), u, 3.2); show($("d5b"), u, 3.3, Infinity, 22);
+  // 6 — three proofs, one after the other
+  u = t - SCENES.s6[0];
+  ["p1", "p2", "p3"].forEach((id, i) => show($(id), u, 0.4 + i * 1.1, Infinity, 26));
+  // 7 — signature
+  u = t - SCENES.s7[0];
+  show($("logo"), u, 0.3, Infinity, 18); show($("line"), u, 1.1, Infinity, 18); show($("cmd"), u, 2.2, Infinity, 18);
+};
+window.DURATION = DURATION;
+seek(Number(new URLSearchParams(location.search).get("t") || 0));
+</script>
+</body>
+</html>

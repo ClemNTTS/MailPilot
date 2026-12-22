@@ -1,0 +1,49 @@
+# Film de présentation
+
+Le film de 45 secondes qui ouvre le README est une page web : `film.html` dessine la
+scène (1920 × 1080) pour n’importe quel instant `t`, grâce à la fonction `seek(t)`. Rien
+n’y bouge tout seul ; chaque image se rend donc à l’identique, autant de fois qu’on veut.
+
+| Fichier | Rôle |
+|---|---|
+| `film.html` | Les sept plans, leurs textes et leur minutage (`SCENES`). |
+| `render.cjs` | Rend le storyboard ou les 1 350 images avec Playwright. |
+| `shots/` | Captures de l’application, prises sur une installation neuve chargée avec la démo. |
+| `geist.woff2`, `geist-mono.woff2` | Les polices de l’application. |
+
+## Rendre le film
+
+Depuis la racine du dépôt, avec les dépendances du front installées (`npm ci` dans
+`frontend/`) et `ffmpeg` dans le chemin :
+
+```bash
+export NODE_PATH="$PWD/frontend/node_modules"
+
+# Une image par plan, pour relire les textes et les cadrages
+node docs/media/film/render.cjs storyboard /tmp/film-storyboard
+
+# Toutes les images, puis le MP4
+node docs/media/film/render.cjs frames /tmp/film-frames
+ffmpeg -y -framerate 30 -i /tmp/film-frames/f%05d.jpg -c:v libx264 -pix_fmt yuv420p \
+  -crf 18 -preset slow -movflags +faststart docs/media/mailpilot-film.mp4
+```
+
+Le GIF du README reprend dix secondes du film : le problème, la lecture d’un e-mail, le
+contrôle qui renvoie la décision à une personne, puis la signature.
+
+```bash
+ffmpeg -y -i docs/media/mailpilot-film.mp4 -filter_complex \
+  "[0]trim=3.6:5.6,setpts=PTS-STARTPTS[a];[0]trim=8.4:11.4,setpts=PTS-STARTPTS[b];[0]trim=18.4:20.4,setpts=PTS-STARTPTS[c];[0]trim=42:45,setpts=PTS-STARTPTS[d];[a][b][c][d]concat=n=4,fps=12,scale=900:-1:flags=lanczos,split[x][y];[x]palettegen=max_colors=128[p];[y][p]paletteuse=dither=bayer:bayer_scale=4" \
+  docs/media/mailpilot-film.gif
+```
+
+## Changer un plan
+
+- **Un texte** : il est dans `film.html`, dans la balise `<p class="caption">` du plan.
+- **Un minutage** : la table `SCENES` donne le début et la fin de chaque plan, en secondes.
+- **Une capture** : remplacez le fichier dans `shots/` par une image de même taille
+  (les fiches dossier font 1600 × 1300 points, capturées en densité 2).
+
+Les captures ne montrent que les données de la démo. Les deux connecteurs du plan
+« Livrables » ont été créés pour la prise de vue, vers des adresses en `.example` :
+la démo n’en contient pas.
