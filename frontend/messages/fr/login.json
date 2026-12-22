@@ -7,7 +7,9 @@
     "title": "Connexion impossible",
     "credentials": "Adresse e-mail ou mot de passe incorrect.",
     "unavailable": "Le service d’authentification est momentanément indisponible.",
-    "tooMany": "Trop de tentatives de connexion. Patientez dix minutes, puis réessayez."
+    "tooMany": "Trop de tentatives de connexion. Patientez une minute, puis réessayez.",
+    "waitSeconds": "Trop de tentatives de connexion. Réessayez dans {count, plural, one {# seconde} other {# secondes}}.",
+    "waitMinutes": "Trop de tentatives de connexion. Réessayez dans {count, plural, one {# minute} other {# minutes}}."
   },
   "tagline": "Dossiers e-mail contrôlés",
   "eyebrow": "Dossiers e-mail intelligents",

@@ -41,7 +41,7 @@ from .procedures.router import router as procedures_router
 from .portal.router import router as portal_router
 from .setup.router import router as setup_router
 from .visitor import visitor_address
-from .rate_limit import FixedWindowRateLimiter, RedisCounterStore
+from .rate_limit import FailureDelay, FixedWindowRateLimiter, RateLimitResult, RedisCounterStore
 from .reviews.router import router as reviews_router
 from .roles.router import router as roles_router
 from .sandbox.router import router as sandbox_router
@@ -197,8 +197,17 @@ RATE_LIMITS = {
 }
 
 
-# Attempts on one e-mail address, whoever makes them and wherever they come from.
-LOGIN_ACCOUNT_LIMIT = (10, 600)
+# Wrong passwords on one account from one visitor: four cost nothing, the fifth asks to
+# wait five seconds, each one after doubles that, up to ten minutes. Someone else's
+# failures do not close the account to its owner, and a right password is never counted.
+login_delay = FailureDelay(
+    lambda: rate_limiter.store, "login-visitor", free=4, first=5, longest=600, memory=900
+)
+# Wrong passwords on one account from everywhere at once: many addresses, one target.
+# This one does hold the owner back too, which is the price of stopping such a search.
+account_delay = FailureDelay(
+    lambda: rate_limiter.store, "login-account", free=30, first=30, longest=600, memory=600
+)
 # Reached before anyone is signed in: a cookie or a key sent here proves nothing.
 PRE_AUTH_SCOPES = {"login", "refresh", "public-portal", "setup"}
 
@@ -286,22 +295,25 @@ async def rate_limit_requests(request: Request, call_next):
     }
     if not result.allowed:
         return too_many_requests(request, result, headers)
-    if scope == "login" and (account := await login_account(request)):
-        limit, window = LOGIN_ACCOUNT_LIMIT
-        on_account = rate_limiter.check(
-            account, "login-account", limit=limit, window_seconds=window
-        )
-        if not on_account.allowed:
+    account = await login_account(request) if scope == "login" else None
+    if account:
+        visitor = f"{account}|{client_address(request)}"
+        wait = max(login_delay.wait(visitor), account_delay.wait(account))
+        if wait:
+            # Refused before the password is looked at: neither a failure nor a success.
             return too_many_requests(
                 request,
-                on_account,
-                {"X-RateLimit-Limit": str(limit), "X-RateLimit-Remaining": "0"},
+                RateLimitResult(False, 0, 0, wait),
+                {},
                 code="login_attempts_exceeded",
-                message=(
-                    "Trop de tentatives de connexion sur ce compte. Réessayez dans dix minutes."
-                ),
+                message="Trop de tentatives de connexion. Patientez avant de réessayer.",
             )
     response = await call_next(request)
+    if account and response.status_code == 401:
+        login_delay.failed(visitor)
+        account_delay.failed(account)
+    elif account and response.status_code == 200:
+        login_delay.succeeded(visitor)
     response.headers.update(headers)
     return response
 

@@ -67,13 +67,19 @@ export default function Login() {
         body: JSON.stringify(values),
       });
       if (!response.ok) {
-        // A refusal for too many attempts must not read as a wrong password.
+        // A refusal for too many attempts must not read as a wrong password, and says
+        // how long the wait is when the server knows.
+        const body = await response.json().catch(() => ({}));
+        const wait = Number(body?.detail?.retry_after) || 0;
         form.setError("root", {
-          message: t(
-            response.status === 429
-              ? "login.error.tooMany"
-              : "login.error.credentials",
-          ),
+          message:
+            response.status !== 429
+              ? t("login.error.credentials")
+              : wait > 90
+                ? t("login.error.waitMinutes", { count: Math.ceil(wait / 60) })
+                : wait > 0
+                  ? t("login.error.waitSeconds", { count: wait })
+                  : t("login.error.tooMany"),
         });
         return;
       }

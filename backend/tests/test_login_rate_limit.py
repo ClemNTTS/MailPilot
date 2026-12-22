@@ -18,12 +18,31 @@ PASSWORD = "A-long-enough-passphrase-1"
 
 
 class MemoryCounter:
-    def __init__(self) -> None:
-        self.values: dict[str, int] = {}
+    """Counters and waits that end when the test's clock says so."""
 
-    def increment(self, key: str, window_seconds: int) -> tuple[int, int]:
-        self.values[key] = self.values.get(key, 0) + 1
-        return self.values[key], window_seconds
+    def __init__(self) -> None:
+        self.now = 1_000
+        self.values: dict[str, tuple[int, int]] = {}
+
+    def live(self, key: str) -> tuple[int, int]:
+        count, until = self.values.get(key, (0, 0))
+        return (count, until) if until > self.now else (0, 0)
+
+    def increment(self, key: str, window_seconds: int, *, renew: bool = False) -> tuple[int, int]:
+        count, until = self.live(key)
+        until = self.now + window_seconds if renew or not until else until
+        self.values[key] = (count + 1, until)
+        return count + 1, window_seconds
+
+    def hold(self, key: str, seconds: int) -> None:
+        self.values[key] = (1, self.now + seconds)
+
+    def held(self, key: str) -> int:
+        return max(self.live(key)[1] - self.now, 0)
+
+    def forget(self, *keys: str) -> None:
+        for key in keys:
+            self.values.pop(key, None)
 
 
 @pytest.fixture
@@ -69,36 +88,98 @@ def sign_in(client, email="alice@acme.fr", password="not-the-password", **header
     return client.post("/api/v1/auth/login", json=body, headers=headers).status_code
 
 
-def test_ten_failures_on_one_account_leave_the_others_alone(visit) -> None:
-    # Behind the web front every visitor reaches the API from the same address.
+def right_password(client, email="alice@acme.fr"):
+    return client.post("/api/v1/auth/login", json={"email": email, "password": PASSWORD})
+
+
+def later(seconds: int) -> None:
+    main.rate_limiter.store.now += seconds
+
+
+def test_ten_failures_by_someone_else_do_not_keep_the_owner_out(visit) -> None:
+    stranger, owner = visit("93.184.216.34"), visit("10.0.0.7")
+    statuses = [sign_in(stranger) for _ in range(10)]
+    assert statuses[:5] == [401] * 5 and 429 in statuses[5:]
+    assert right_password(owner).status_code == 200
+    assert sign_in(visit("10.0.0.7"), "bob@acme.fr", PASSWORD) == 200
+
+
+def test_each_failure_after_the_fourth_doubles_the_wait(visit) -> None:
     client = visit()
-    assert [sign_in(client) for _ in range(10)] == [401] * 10
-    refused = client.post(
-        "/api/v1/auth/login", json={"email": "alice@acme.fr", "password": PASSWORD}
-    )
-    # The account is closed for a while, even to the right password.
-    assert refused.status_code == 429
-    assert refused.json()["code"] == "login_attempts_exceeded"
-    assert int(refused.headers["retry-after"]) > 60
-    assert sign_in(client, "bob@acme.fr", PASSWORD) == 200
+    assert [sign_in(client) for _ in range(4)] == [401] * 4
+    assert sign_in(client) == 401  # the fifth is looked at, and opens the first wait
+    waits = []
+    for _ in range(9):
+        refused = right_password(client)
+        assert refused.status_code == 429
+        assert refused.json()["code"] == "login_attempts_exceeded"
+        waits.append(refused.json()["detail"]["retry_after"])
+        assert int(refused.headers["retry-after"]) == waits[-1]
+        later(waits[-1])
+        assert sign_in(client) == 401
+    assert waits == [5, 10, 20, 40, 80, 160, 320, 600, 600]
+
+
+def test_an_attempt_refused_for_waiting_is_not_a_failure(visit) -> None:
+    client = visit()
+    for _ in range(5):
+        sign_in(client)
+    assert [sign_in(client) for _ in range(6)] == [429] * 6
+    later(5)
+    assert right_password(client).status_code == 200
+
+
+def test_the_right_password_wipes_the_slate(visit) -> None:
+    client = visit()
+    assert [sign_in(client) for _ in range(4)] == [401] * 4
+    assert right_password(client).status_code == 200
+    # Four more mistakes cost nothing again; right passwords in a row never do.
+    assert [sign_in(client) for _ in range(4)] == [401] * 4
+    assert [right_password(client).status_code for _ in range(12)] == [200] * 12
+
+
+def test_failures_are_forgotten_a_quarter_of_an_hour_after_the_last_one(visit) -> None:
+    client = visit()
+    for _ in range(4):
+        sign_in(client)
+        later(600)  # spread out, each one still remembers those before
+    assert sign_in(client) == 401 and sign_in(client) == 429
+    later(901)
+    assert [sign_in(client) for _ in range(4)] == [401] * 4
+
+
+def test_a_search_from_many_addresses_slows_the_whole_account(visit) -> None:
+    for index in range(31):
+        assert sign_in(visit(f"93.184.216.{index}")) == 401
+    refused = right_password(visit("10.0.0.7"))
+    assert refused.status_code == 429 and refused.json()["detail"]["retry_after"] == 30
+    assert sign_in(visit("10.0.0.7"), "bob@acme.fr", PASSWORD) == 200
+    later(30)
+    assert right_password(visit("10.0.0.7")).status_code == 200
+
+
+def test_without_its_store_nobody_waits(visit, monkeypatch) -> None:
+    client = visit()
+    monkeypatch.setattr(main.rate_limiter, "store", object())
+    assert [sign_in(client) for _ in range(8)] == [401] * 8
+    assert right_password(client).status_code == 200
 
 
 def test_an_invented_cookie_does_not_buy_new_attempts(visit) -> None:
     client = visit()
-    statuses = [sign_in(client, cookie=f"access_token={uuid.uuid4().hex}") for _ in range(12)]
-    assert statuses[:10] == [401] * 10
-    assert statuses[10:] == [429, 429]
+    statuses = [sign_in(client, cookie=f"access_token={uuid.uuid4().hex}") for _ in range(8)]
+    assert statuses == [401] * 5 + [429] * 3
 
 
 def test_an_invented_api_key_does_not_buy_new_attempts(visit) -> None:
     client = visit()
-    statuses = [sign_in(client, authorization=f"Bearer mp_{uuid.uuid4().hex}") for _ in range(12)]
-    assert statuses[10:] == [429, 429]
+    statuses = [sign_in(client, authorization=f"Bearer mp_{uuid.uuid4().hex}") for _ in range(8)]
+    assert statuses == [401] * 5 + [429] * 3
 
 
-def test_the_account_limit_follows_the_address_whatever_its_case(visit) -> None:
+def test_the_wait_follows_the_address_whatever_its_case(visit) -> None:
     client = visit()
-    for _ in range(10):
+    for _ in range(5):
         sign_in(client, "Alice@ACME.fr")
     assert sign_in(client, "alice@acme.fr") == 429
 
