@@ -28,6 +28,11 @@
   .scene { position: absolute; inset: 0; opacity: 0; }
   .caption { position: absolute; left: 120px; bottom: 76px; font-size: 68px; font-weight: 600; letter-spacing: -0.03em; line-height: 1.05; }
   .step { position: absolute; left: 124px; bottom: 172px; font-size: 22px; font-weight: 500; color: var(--primary); letter-spacing: .08em; text-transform: uppercase; }
+  .caption { opacity: 0; }
+  .w { display: inline-block; overflow: hidden; vertical-align: bottom; padding: .14em 0 .16em; margin: -.14em 0 -.16em; }
+  .w i { display: inline-block; font-style: normal; will-change: transform; }
+  .step { opacity: 0; }
+  .scene { will-change: transform, opacity; }
   .view { position: absolute; left: 160px; top: 56px; width: 1600px; height: 760px; border-radius: 22px; overflow: hidden;
     background: white; border: 1px solid var(--border);
     box-shadow: 0 40px 90px -30px color-mix(in oklch, var(--foreground) 35%, transparent), 0 2px 6px color-mix(in oklch, var(--foreground) 8%, transparent); }
@@ -61,15 +66,15 @@
   .panel img { display: block; width: 100%; }
   .tag { position: absolute; left: 210px; font-size: 22px; font-weight: 600; color: var(--muted); opacity: 0; }
 
-  /* 6 — three proofs */
-  .proofs { position: absolute; left: 120px; right: 120px; top: 90px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 36px; }
-  .proof { opacity: 0; }
-  .proof .crop { height: 560px; border-radius: 20px; overflow: hidden; border: 1px solid var(--border); background: white; position: relative;
+  /* 6 — three proofs, said rather than shown */
+  .proofs { position: absolute; left: 120px; right: 120px; top: 150px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 36px; }
+  .proof { opacity: 0; height: 520px; padding: 48px 44px; border-radius: 22px; background: white; border: 1px solid var(--border);
     box-shadow: 0 30px 70px -30px color-mix(in oklch, var(--foreground) 35%, transparent); }
-  .proof img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; object-position: left top; }
-  .proof .crop::after { content: ""; position: absolute; inset: 0 0 0 auto; width: 110px; background: linear-gradient(to right, transparent, white 85%); }
-  .proof p { margin-top: 22px; font-size: 28px; font-weight: 600; letter-spacing: -0.01em; }
-  .proof small { display: block; margin-top: 6px; font-size: 20px; font-weight: 400; color: var(--muted); }
+  .proof span { width: 92px; height: 92px; border-radius: 22px; display: grid; place-items: center; color: var(--primary);
+    background: color-mix(in oklch, var(--primary) 10%, white); }
+  .proof svg { width: 48px; height: 48px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .proof h2 { margin-top: 56px; font-size: 44px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.1; }
+  .proof p { margin-top: 22px; font-size: 28px; line-height: 1.35; color: var(--muted); }
 
   /* 7 — signature */
   .sign { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
@@ -77,7 +82,7 @@
   .logo span { width: 104px; height: 104px; border-radius: 26px; background: var(--primary); color: white; display: grid; place-items: center; }
   .logo svg { width: 68px; height: 68px; }
   .sign h1 { margin-top: 54px; font-size: 62px; font-weight: 600; letter-spacing: -0.03em; line-height: 1.12; max-width: 1300px; }
-  .sign code { margin-top: 58px; font-family: "Geist Mono"; font-size: 30px; padding: 18px 30px; border-radius: 14px; background: var(--foreground); color: var(--background); }
+  .sign code { margin-top: 58px; min-width: 470px; min-height: 76px; text-align: left; font-family: "Geist Mono"; font-size: 30px; padding: 18px 30px; border-radius: 14px; background: var(--foreground); color: var(--background); }
   .sign code::before { content: "$ "; opacity: .5; }
 </style>
 </head>
@@ -142,9 +147,12 @@
 
   <section class="scene" id="s6">
     <div class="proofs">
-      <div class="proof" id="p1"><div class="crop"><img src="shots/proof-audit.png" alt="" style="left:0;top:-10px;width:1071px;height:810px;object-fit:fill"></div><p>Journal d’activité<small>Chaque action, datée et signée</small></p></div>
-      <div class="proof" id="p2"><div class="crop"><img src="shots/proof-roles.png" alt=""></div><p>Rôles et permissions<small>Chacun voit ce qui le concerne</small></p></div>
-      <div class="proof" id="p3"><div class="crop"><img src="shots/proof-ai.png" alt=""></div><p>IA au choix, même locale<small>Vos données restent chez vous</small></p></div>
+      <div class="proof" id="p1"><span><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg></span>
+        <h2>Tout est tracé</h2><p>Chaque action, humaine ou automatique, est datée et attribuée.</p></div>
+      <div class="proof" id="p2"><span><svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="m16 11 2 2 4-4"/></svg></span>
+        <h2>Chacun son rôle</h2><p>Vous choisissez qui voit, qui corrige et qui décide.</p></div>
+      <div class="proof" id="p3"><span><svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>
+        <h2>Vos données chez vous</h2><p>Installé sur votre serveur, avec l’IA de votre choix, même locale.</p></div>
     </div>
     <p class="step">La preuve</p>
     <p class="caption">Tracé. Encadré. Hébergé chez vous.</p>
@@ -168,6 +176,8 @@ const ease = (x) => 1 - Math.pow(1 - clamp(x), 3);              // out
 const smooth = (x) => { x = clamp(x); return x * x * (3 - 2 * x); }; // in and out
 const span = (t, from, to) => clamp((t - from) / (to - from));
 const mix = (a, b, x) => a + (b - a) * x;
+const back = (x) => { x = clamp(x) - 1; return 1 + 2.7 * x * x * x + 1.7 * x * x; };   // out, with a small overshoot
+const inOut = (x) => { x = clamp(x); return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
 
 const MAILS = [
   ["Atlas Énergies", "Dossier fournisseur complet", "Kbis.pdf"],
@@ -181,33 +191,58 @@ const MAILS = [
 ];
 $("mails").innerHTML = MAILS.map(([who, what, file]) =>
   `<div class="mail"><i></i><b>${who}</b><span>${what}</span><em>${file}</em></div>`).join("");
+const COMMAND = "docker compose up -d";
 const TYPED = [["f1", "Atlas Énergies SAS"], ["f2", "552 081 317"], ["f3", "FR76 3000 6000 0112 3456…"]];
+
+const CAPTIONS = { s1: [[0.15, 99]], s2: [[0.25, 3.9], [4.0, 99]], s3: [[0.25, 99]], s4: [[0.25, 99]], s5: [[0.25, 3.2], [3.3, 99]], s6: [[0.25, 99]] };
+document.querySelectorAll(".caption, #line").forEach((el) => {
+  el.innerHTML = el.textContent.split(" ").map((word) => `<span class="w"><i>${word}</i></span>`).join(" ");
+});
+/** A sentence comes in word by word, each one rising out of its own line. */
+function say(el, u, from, to = 99) {
+  el.style.opacity = u < from ? 0 : 1 - ease(span(u, to - 0.3, to));
+  el.querySelectorAll("i").forEach((word, i) => {
+    const k = ease(span(u, from + i * 0.07, from + i * 0.07 + 0.5));
+    word.style.transform = `translateY(${(1 - k) * 110}%)`;
+  });
+}
 
 /** The camera on a capture: (x, y) of the capture at the centre of the view, at scale s. */
 function camera(shot, t, keys) {
   let a = keys[0], b = keys[keys.length - 1];
   for (let i = 0; i < keys.length - 1; i++) if (t >= keys[i].t) { a = keys[i]; b = keys[i + 1]; }
-  const x = smooth(span(t, a.t, b.t));
-  const s = mix(a.s, b.s, x), cx = mix(a.x, b.x, x), cy = mix(a.y, b.y, x);
+  const x = inOut(span(t, a.t, b.t));
+  const s = mix(a.s, b.s, x) * (1 + 0.018 * clamp(t / 7)), cx = mix(a.x, b.x, x), cy = mix(a.y, b.y, x);
   shot.style.transform = `translate(${800 - cx * s}px, ${380 - cy * s}px) scale(${s})`;
 }
 const show = (el, t, from, to = Infinity, rise = 0) => {
-  const x = ease(span(t, from, from + 0.5)) * (to === Infinity ? 1 : 1 - ease(span(t, to - 0.35, to)));
-  el.style.opacity = x;
-  if (rise) el.style.transform = `translateY(${(1 - ease(span(t, from, from + 0.6))) * rise}px)`;
+  const k = ease(span(t, from, from + 0.5));
+  el.style.opacity = k * (to === Infinity ? 1 : 1 - ease(span(t, to - 0.35, to)));
+  if (el.classList.contains("ring")) el.style.transform = `scale(${mix(1.06, 1, back(span(t, from, from + 0.45)))})`;
+  else if (rise) el.style.transform = `translateY(${(1 - back(span(t, from, from + 0.7))) * rise}px) scale(${mix(0.96, 1, k)})`;
 };
 
 window.seek = (t) => {
+  // A plan comes up from below as the one before lifts away and shrinks: a push, not a fade.
   for (const [id, [from, to]] of Object.entries(SCENES)) {
-    const fade = ease(span(t, from, from + 0.45)) * (1 - ease(span(t, to - 0.4, to)));
-    $(id).style.opacity = id === "s7" ? ease(span(t, from, from + 0.45)) : id === "s1" ? 1 - ease(span(t, to - 0.4, to)) : fade;
+    const come = id === "s1" ? 1 : ease(span(t, from - 0.12, from + 0.55));
+    const go = id === "s7" ? 0 : inOut(span(t, to - 0.42, to + 0.05));
+    const scene = $(id);
+    scene.style.opacity = come * (1 - go);
+    scene.style.transform = `translateY(${(1 - come) * 90 - go * 70}px) scale(${mix(1.03, 1, come) - go * 0.05})`;
+    const u = t - from;
+    const step = scene.querySelector(".step");
+    if (step) { const k = ease(span(u, 0.05, 0.6)); step.style.opacity = k; step.style.transform = `translateX(${(1 - k) * -28}px)`; }
+    scene.querySelectorAll(".caption").forEach((el, i) => say(el, u, ...CAPTIONS[id][i]));
   }
   // 1 — mails pile up while one form is typed by hand
   document.querySelectorAll(".mail").forEach((row, i) => {
     const x = i < 4 ? 1 : ease(span(t, 0.3 + (i - 4) * 0.7, 0.8 + (i - 4) * 0.7));
-    row.style.opacity = x; row.style.transform = `translateY(${(1 - x) * -18}px)`;
+    row.style.opacity = x; row.style.transform = `translateX(${(1 - back(span(t, 0.3 + (i - 4) * 0.7, 1.0 + (i - 4) * 0.7))) * (i < 4 ? 0 : -60)}px)`;
   });
   $("unread").textContent = `${Math.round(mix(64, 128, smooth(span(t, 0, 4.6))))} non lus`;
+  $("unread").style.transform = `scale(${1 + 0.07 * Math.abs(Math.sin(t * 4.5)) * (1 - span(t, 4.2, 4.8))})`;
+  $("sheet").style.transform = `translateY(${(1 - ease(span(t, 0.1, 0.9))) * 40}px)`;
   TYPED.forEach(([id, text], i) => {
     const x = span(t, 1.0 + i * 1.3, 2.2 + i * 1.3);
     $(id).textContent = text.slice(0, Math.round(text.length * x));
@@ -218,7 +253,6 @@ window.seek = (t) => {
   camera($("shot2"), u, [{ t: 0, x: 800, y: 380, s: 1 }, { t: 1, x: 800, y: 380, s: 1 }, { t: 2.3, x: 928, y: 700, s: 1.2 }, { t: 9, x: 928, y: 700, s: 1.2 }]);
   show($("r2b"), u, 2.3, 4.4); show($("r2c"), u, 2.7, 4.4); show($("r2d"), u, 3.1, 4.4);
   show($("r2a"), u, 4.5, 7.2);
-  show($("c2a"), u, 0.2, 3.9, 14); show($("c2b"), u, 4.0, 9, 14);
   // 3 — a check stops the case: a person decides
   u = t - SCENES.s3[0];
   camera($("shot3"), u, [{ t: 0, x: 800, y: 380, s: 1 }, { t: 0.9, x: 800, y: 380, s: 1 }, { t: 2.2, x: 928, y: 400, s: 1.2 }, { t: 3.6, x: 928, y: 400, s: 1.2 }, { t: 4.8, x: 928, y: 1003, s: 1.28 }, { t: 9, x: 928, y: 1003, s: 1.28 }]);
@@ -229,15 +263,18 @@ window.seek = (t) => {
   show($("r4a"), u, 2.3, 3.9); show($("r4b"), u, 5.2, 6.8);
   // 5 — the case leaves as documents, and as a call to the tools in place
   u = t - SCENES.s5[0];
-  show($("t5a"), u, 0.3); show($("d5a"), u, 0.4, Infinity, 22); show($("r5a"), u, 1.6, 3.2);
-  show($("c5a"), u, 0.2, 3.2, 14); show($("c5b"), u, 3.3, 9, 14);
-  show($("t5b"), u, 3.2); show($("d5b"), u, 3.3, Infinity, 22);
+  show($("t5a"), u, 0.3); show($("d5a"), u, 0.4, Infinity, 60); show($("r5a"), u, 1.6, 3.2);
+  show($("t5b"), u, 3.2); show($("d5b"), u, 3.3, Infinity, 60);
   // 6 — three proofs, one after the other
   u = t - SCENES.s6[0];
-  ["p1", "p2", "p3"].forEach((id, i) => show($(id), u, 0.4 + i * 1.1, Infinity, 26));
+  ["p1", "p2", "p3"].forEach((id, i) => show($(id), u, 0.35 + i * 0.55, Infinity, 70));
   // 7 — signature
   u = t - SCENES.s7[0];
-  show($("logo"), u, 0.3, Infinity, 18); show($("line"), u, 1.1, Infinity, 18); show($("cmd"), u, 2.2, Infinity, 18);
+  $("logo").style.opacity = ease(span(u, 0.25, 0.6));
+  $("logo").style.transform = `scale(${mix(0.7, 1, back(span(u, 0.25, 0.95)))})`;
+  say($("line"), u, 0.95);
+  show($("cmd"), u, 2.2, Infinity, 24);
+  $("cmd").textContent = COMMAND.slice(0, Math.round(COMMAND.length * span(u, 2.4, 3.4)));
 };
 window.DURATION = DURATION;
 seek(Number(new URLSearchParams(location.search).get("t") || 0));

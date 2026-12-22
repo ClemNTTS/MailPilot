@@ -6,7 +6,7 @@ L’interface existe en français et en anglais, au choix de chaque utilisateur.
 
 ![MailPilot lit un e-mail, en extrait les champs avec leur source, puis laisse la décision à une personne](docs/media/mailpilot-film.gif)
 
-Le film complet, 45 secondes sans son : [docs/media/mailpilot-film.mp4](docs/media/mailpilot-film.mp4). Il est écrit en code et se rend de nouveau à la demande : voir [docs/media/film](docs/media/film/README.md).
+Le film complet, 45 secondes : [docs/media/mailpilot-film.mp4](docs/media/mailpilot-film.mp4). Il est écrit en code et se rend de nouveau à la demande : voir [docs/media/film](docs/media/film/README.md).
 
 | Fiche dossier | Conclusions citées |
 |---|---|
