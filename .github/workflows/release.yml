@@ -1,15 +1,29 @@
 name: Release
-# Publie les images et le fichier d'installation quand une étiquette vX.Y.Z est poussée.
+# Publie les images et le fichier d'installation quand une étiquette vX.Y.Z est poussée,
+# à condition que la CI soit verte sur le commit étiqueté.
 on:
   push:
     tags: ["v*.*.*"]
 
 permissions:
+  actions: read
   contents: write
   packages: write
 
 jobs:
+  # A tag can be put on any commit: nothing is built until the CI passed on this one.
+  verified:
+    timeout-minutes: 50
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Refuse a commit whose CI is not green
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/require-green-ci.sh "$GITHUB_REPOSITORY" "$GITHUB_SHA"
+
   images:
+    needs: verified
     timeout-minutes: 30
     runs-on: ubuntu-latest
     strategy:
