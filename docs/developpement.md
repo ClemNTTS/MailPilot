@@ -98,6 +98,14 @@ npm run test:e2e
 
 Playwright attend l’application sur `http://localhost:3000`. La suite vérifie toutes les pages principales, les erreurs console, la création d’un type, l’ajout d’un champ, l’assistant mail, la recherche dossier et le RAG.
 
+## Mise à jour d’une installation existante
+
+Le job `upgrade` de la CI installe la dernière version publiée, y charge les exemples,
+puis remplace le fichier Compose et les images par ceux du commit. L’empreinte de
+l’installation (`python -m app.fingerprint` : lignes par table, documents relus et
+contrôlés, secrets déchiffrés) doit être identique avant et après. Une migration qui perd
+ou altère des données existantes fait donc échouer la CI.
+
 ## Publier une version
 
 Une étiquette `vX.Y.Z` poussée sur le dépôt publie les images et le fichier d’installation
