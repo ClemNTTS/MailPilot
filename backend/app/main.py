@@ -1,3 +1,4 @@
+import json
 import logging
 import secrets
 import time
@@ -38,11 +39,12 @@ from .organizations.router import router as organizations_router
 from .oauth.router import router as oauth_router
 from .procedures.router import router as procedures_router
 from .portal.router import router as portal_router
+from .setup.router import router as setup_router
 from .rate_limit import FixedWindowRateLimiter, RedisCounterStore
 from .reviews.router import router as reviews_router
 from .roles.router import router as roles_router
 from .sandbox.router import router as sandbox_router
-from .security import hash_password
+from .security import decode, hash_password
 from .services import audit
 from .storage import client as storage_client
 from .templates.router import router as templates_router
@@ -59,7 +61,7 @@ except metadata.PackageNotFoundError:  # sources run without installing the proj
 def bootstrap() -> None:
     db = next(get_db())
     try:
-        if db.scalar(select(models.User).limit(1)):
+        if db.scalar(select(models.Organization).limit(1)):
             return
         organization = models.Organization(
             name="MailPilot Démonstration",
@@ -67,15 +69,17 @@ def bootstrap() -> None:
         )
         db.add(organization)
         db.flush()
-        db.add(
-            models.User(
-                organization_id=organization.id,
-                email=settings.initial_admin_email,
-                full_name="Administrateur",
-                password_hash=hash_password(settings.initial_admin_password),
-                role="admin",
+        # Without a configured password the first visitor creates the account on screen.
+        if settings.initial_admin_password:
+            db.add(
+                models.User(
+                    organization_id=organization.id,
+                    email=settings.initial_admin_email,
+                    full_name="Administrateur",
+                    password_hash=hash_password(settings.initial_admin_password),
+                    role="admin",
+                )
             )
-        )
         case_type_id = str(uuid4())
         case_type = models.CaseType(
             id=case_type_id,
@@ -173,23 +177,88 @@ for router in (
     sandbox_router,
     oauth_router,
     portal_router,
+    setup_router,
 ):
     app.include_router(router)
 
 logger = logging.getLogger("mailpilot.api")
-CSRF_EXEMPT = {"/api/v1/auth/login", "/api/v1/auth/refresh"}
+CSRF_EXEMPT = {"/api/v1/auth/login", "/api/v1/auth/refresh", "/api/v1/setup"}
 rate_limiter = FixedWindowRateLimiter(RedisCounterStore(settings.redis_url))
 RATE_LIMITS = {
-    "/api/v1/auth/login": (10, 60),
+    # Per caller address. Behind the web front every visitor shares one address unless
+    # TRUST_FORWARDED_FOR is on, so this one is a ceiling for the whole install; what
+    # protects an account is LOGIN_ACCOUNT_LIMIT below.
+    "/api/v1/auth/login": (30, 60),
     "/api/v1/auth/refresh": (30, 60),
+    "/api/v1/setup": (10, 60),
     "/api/v1/emails/import": (20, 60),
 }
+
+
+# Attempts on one e-mail address, whoever makes them and wherever they come from.
+LOGIN_ACCOUNT_LIMIT = (10, 600)
+# Reached before anyone is signed in: a cookie or a key sent here proves nothing.
+PRE_AUTH_SCOPES = {"login", "refresh", "public-portal", "setup"}
+
+
+def client_address(request: Request) -> str:
+    """The caller's address: the peer, or what the reverse proxy says when it is trusted."""
+    if settings.trust_forwarded_for:
+        hops = [hop.strip() for hop in request.headers.get("x-forwarded-for", "").split(",")]
+        if hops[-1]:
+            return hops[-1]
+    return request.client.host if request.client else "unknown"
+
+
+def caller_identity(request: Request, scope: str) -> str:
+    """Who a request counts against. Never a credential nobody has checked."""
+    address = client_address(request)
+    if scope in PRE_AUTH_SCOPES:
+        return address
+    api_key = bearer_api_key(request.headers.get("authorization"))
+    if api_key:
+        # A forged key gets its own counter, then a 401 from the route: nothing to gain.
+        return api_key
+    try:
+        return "user:" + decode(request.cookies.get("access_token") or "", "access")
+    except Exception:
+        return address
+
+
+async def login_account(request: Request) -> str | None:
+    """The e-mail address a sign-in attempt targets, when the body says one."""
+    try:
+        email = json.loads(await request.body()).get("email")
+    except Exception:
+        return None
+    return email.strip().casefold() if isinstance(email, str) and email.strip() else None
+
+
+def too_many_requests(
+    request: Request,
+    result,
+    headers: dict[str, str],
+    code: str = "rate_limit_exceeded",
+    message: str = "Trop de requêtes. Réessayez dans quelques instants.",
+) -> JSONResponse:
+    correlation_id = request.headers.get("x-correlation-id", str(uuid4()))
+    headers.update({"Retry-After": str(result.retry_after), "x-correlation-id": correlation_id})
+    return JSONResponse(
+        status_code=429,
+        content={
+            "code": code,
+            "message": message,
+            "detail": {"retry_after": result.retry_after},
+            "correlation_id": correlation_id,
+        },
+        headers=headers,
+    )
 
 
 def rate_limit_policy(path: str, method: str) -> tuple[str, int, int] | None:
     if path.startswith("/api/v1/public/portal/"):
         return "public-portal", 15 if method == "GET" else 5, 60
-    if path in RATE_LIMITS:
+    if path in RATE_LIMITS and method == "POST":
         limit, window = RATE_LIMITS[path]
         return path.rsplit("/", 1)[-1], limit, window
     if method == "POST" and path.endswith("/test-email"):
@@ -207,13 +276,8 @@ async def rate_limit_requests(request: Request, call_next):
     if not policy:
         return await call_next(request)
     scope, limit, window = policy
-    identity = (
-        bearer_api_key(request.headers.get("authorization"))
-        or request.cookies.get("access_token")
-        or (request.client.host if request.client else "unknown")
-    )
     result = rate_limiter.check(
-        identity,
+        caller_identity(request, scope),
         scope,
         limit=limit,
         window_seconds=window,
@@ -223,23 +287,22 @@ async def rate_limit_requests(request: Request, call_next):
         "X-RateLimit-Remaining": str(result.remaining),
     }
     if not result.allowed:
-        correlation_id = request.headers.get("x-correlation-id", str(uuid4()))
-        headers.update(
-            {
-                "Retry-After": str(result.retry_after),
-                "x-correlation-id": correlation_id,
-            }
+        return too_many_requests(request, result, headers)
+    if scope == "login" and (account := await login_account(request)):
+        limit, window = LOGIN_ACCOUNT_LIMIT
+        on_account = rate_limiter.check(
+            account, "login-account", limit=limit, window_seconds=window
         )
-        return JSONResponse(
-            status_code=429,
-            content={
-                "code": "rate_limit_exceeded",
-                "message": "Trop de requêtes. Réessayez dans quelques instants.",
-                "detail": {"retry_after": result.retry_after},
-                "correlation_id": correlation_id,
-            },
-            headers=headers,
-        )
+        if not on_account.allowed:
+            return too_many_requests(
+                request,
+                on_account,
+                {"X-RateLimit-Limit": str(limit), "X-RateLimit-Remaining": "0"},
+                code="login_attempts_exceeded",
+                message=(
+                    "Trop de tentatives de connexion sur ce compte. Réessayez dans dix minutes."
+                ),
+            )
     response = await call_next(request)
     response.headers.update(headers)
     return response

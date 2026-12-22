@@ -55,6 +55,12 @@ uv run alembic downgrade -1
 
 Le conteneur API applique `alembic upgrade head` au démarrage.
 
+La migration `0001` crée les tables à partir des modèles du moment : une installation
+neuve reçoit donc d’emblée les colonnes et index des migrations suivantes. Une migration
+doit vérifier ce qui existe avant de créer ou de retirer (voir `0047`), sans quoi elle
+échoue sur une base neuve. Le test `tests/test_postgres.py` le contrôle : chaîne
+complète sur une base vide, retour à zéro, puis comparaison du schéma aux modèles.
+
 ## Qualité et tests
 
 Backend :
@@ -65,6 +71,19 @@ uv run --extra dev pytest -q
 uv run --extra dev ruff check app tests
 uv run --extra dev mypy app
 ```
+
+Ces tests tournent sur SQLite en mémoire. Ceux qui portent la marque `postgres`
+(migrations, recherche vectorielle, listes, tableau de bord) tournent aussi sur
+PostgreSQL quand `TEST_DATABASE_URL` désigne une base jetable ; la CI le fait à chaque
+modification :
+
+```powershell
+docker run -d --name mailpilot-pgtest -e POSTGRES_PASSWORD=test -p 127.0.0.1:15432:5432 pgvector/pgvector:pg16
+$env:TEST_DATABASE_URL = "postgresql+psycopg://postgres:test@127.0.0.1:15432/postgres"
+uv run --extra dev pytest -q -m postgres
+```
+
+Le schéma `public` de cette base est vidé avant chaque test : ne visez jamais une vraie base.
 
 Frontend :
 

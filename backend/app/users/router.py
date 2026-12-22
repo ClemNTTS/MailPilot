@@ -5,7 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .. import models, schemas
-from ..api.dependencies import require, error, paginated, tenant_item
+from ..api.dependencies import require, error, paginate, tenant_item
 from ..database import get_db, utcnow
 from ..permissions import permissions_of, role_permissions, roles_granting
 from ..roles.router import role_names
@@ -34,15 +34,15 @@ def users(
     user: models.User = Depends(require("users.manage")),
     db: Session = Depends(get_db),
 ) -> dict:
-    items = db.scalars(
+    statement = (
         select(models.User)
         .where(
             models.User.organization_id == user.organization_id,
             models.User.is_service.is_(False),
         )
         .order_by(models.User.full_name)
-    ).all()
-    return paginated(list(items), page, page_size)
+    )
+    return paginate(db, statement, page, page_size)
 
 
 @router.get("/assignable", response_model=schemas.AssignableUsers)
@@ -114,7 +114,9 @@ def update_user(
         # The identity behind an API key: managed with the key, never as an account.
         error("not_found", "Ressource introuvable", 404)
     changes = {
-        key: value for key, value in body.model_dump(exclude_unset=True).items() if value is not None
+        key: value
+        for key, value in body.model_dump(exclude_unset=True).items()
+        if value is not None
     }
     password = changes.pop("password", None)
     previous_role = item.role

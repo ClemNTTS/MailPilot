@@ -3,7 +3,7 @@ from sqlalchemy import Select, or_, select
 from sqlalchemy.orm import Session
 
 from .. import models, schemas
-from ..api.dependencies import require, error, paginated, tenant_item
+from ..api.dependencies import error, escape_like, paginate, require, tenant_item
 from ..database import get_db, utcnow
 from ..exceptions.router import assignee_for, person
 from ..exceptions.service import DECISION_STATUSES, is_warning_review
@@ -99,14 +99,31 @@ def list_reviews(
         stmt = stmt.where(models.HumanReview.priority == priority)
     if case_id:
         stmt = stmt.where(models.HumanReview.case_id == case_id)
-    rows = list(db.execute(stmt.order_by(models.HumanReview.created_at.desc())).all())
     if q.strip():
-        needle = q.strip().casefold()
-        rows = [
-            row
-            for row in rows
-            if needle in f"{row[1].external_reference} {row[1].title}".casefold()
-        ]
+        needle = f"%{escape_like(q.strip())}%"
+        stmt = stmt.where(
+            or_(
+                models.Case.external_reference.ilike(needle, escape="\\"),
+                models.Case.title.ilike(needle, escape="\\"),
+            )
+        )
+    result = paginate(
+        db,
+        stmt.order_by(models.HumanReview.created_at.desc(), models.HumanReview.id),
+        page,
+        page_size,
+        rows=True,
+    )
+    rows = result["items"]
+    # What blocks each case of the page, read at once rather than case by case.
+    evidence_by_case: dict[str, list[models.ValidationResult]] = {}
+    for finding in db.scalars(
+        select(models.ValidationResult).where(
+            models.ValidationResult.case_id.in_({case.id for _review, case in rows} or {""}),
+            models.ValidationResult.result.in_(["warning", "human_review", "blocked"]),
+        )
+    ):
+        evidence_by_case.setdefault(finding.case_id, []).append(finding)
     users = {
         item.id: item.full_name
         for item in db.scalars(
@@ -115,12 +132,7 @@ def list_reviews(
     }
     items = []
     for review, case in rows:
-        evidence = db.scalars(
-            select(models.ValidationResult).where(
-                models.ValidationResult.case_id == case.id,
-                models.ValidationResult.result.in_(["warning", "human_review", "blocked"]),
-            )
-        ).all()
+        evidence = evidence_by_case.get(case.id, [])
         items.append(
             {
                 "id": review.id,
@@ -142,7 +154,7 @@ def list_reviews(
                 "can_claim": can_claim(review, user),
             }
         )
-    return paginated(items, page, page_size)
+    return {**result, "items": items}
 
 
 @router.get("/{review_id}")

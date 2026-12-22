@@ -44,7 +44,8 @@ export async function apiJson<T>(url: string, init?: RequestInit): Promise<T> {
     if (
       response.status === 401 &&
       typeof window !== "undefined" &&
-      window.location.pathname !== "/login"
+      // Screens seen without a session ask who is there too; they stay where they are.
+      !["/login", "/setup"].includes(window.location.pathname)
     ) {
       window.location.assign(
         `/login?next=${encodeURIComponent(window.location.pathname)}`,

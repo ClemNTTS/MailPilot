@@ -45,17 +45,16 @@ You need Docker with Compose 2.24 or later. Download `docker-compose.yml` from t
 folder:
 
 ```bash
-docker compose --profile demo up -d
-docker compose exec backend python -m app.first_boot credentials
-docker compose exec backend python -m app.demo
+docker compose up -d
 ```
 
-The second command prints the generated login and password; the third loads five
-sample cases. Then open <http://localhost:3000>.
+Then open <http://localhost:3000>. Everything else happens on screen: create your
+account, choose the AI engine, load five sample cases with one button, connect your
+mailbox.
 
 Without an AI engine MailPilot processes no e-mail, and says so in a banner. To see the
-demo without any model, create a `.env` file next to `docker-compose.yml` containing
-`EXTRACTION_PROVIDER=deterministic` before running these commands.
+examples without any model, create a `.env` file next to `docker-compose.yml` containing
+`EXTRACTION_PROVIDER=deterministic` before starting.
 
 HTTPS, local model, backup, upgrade and limits:
 [docs/installation.md](docs/installation.md) (French).
@@ -99,9 +98,11 @@ IMAP / SMTP / OAuth ────┘      │
 
 ## Quality
 
-- 567 server tests, 98 interface unit tests, 13 Playwright scenarios.
+- 1,049 server tests, 85 of them replayed on PostgreSQL; 186 interface unit tests;
+  14 Playwright scenarios.
 - CI also runs static analysis, a dependency audit, and a full install from the
-  published Compose file alone.
+  published Compose file alone: first account, examples, then backup, removal of every
+  volume, and a restore compared with the original.
 
 Commands and conventions: [docs/developpement.md](docs/developpement.md).
 
@@ -109,11 +110,14 @@ Commands and conventions: [docs/developpement.md](docs/developpement.md).
 
 - **One organisation per install.** Data is partitioned by organisation in the code
   and in the tests, but no screen creates a second organisation.
-- **First start goes through a terminal**: the initial password and the demo are
-  handled on the command line.
-- **Server tests run on SQLite**, production on PostgreSQL. Migrations are only
-  exercised by the full install in CI.
-- **No load test.** Lists are paginated in memory.
+- **The examples need an AI engine**, or a setting in a file to see them without a
+  model.
+- **Part of the server tests only run on SQLite.** Migrations, vector search, the
+  lists and the dashboard are replayed on PostgreSQL on every change; the rest of the
+  suite is not.
+- **Measured for one user, not under load.** On 50,000 cases the dashboard answers in
+  0.8 s and the lists in under 0.2 s ([docs/performance.md](docs/performance.md));
+  concurrent calls are not measured.
 - **Only Gmail and Mailpit are verified end to end.** Microsoft 365 is implemented,
   not proven on a real tenant.
 - **The Azure deployment** (`infrastructure/azure`) is an unmaintained starting point.

@@ -8,7 +8,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from .. import models, schemas
-from ..api.dependencies import require, error, paginated, tenant_item
+from ..api.dependencies import error, paginate, require, tenant_item
 from ..case_search import FINISHED_STATUSES, CaseFilters, case_query
 from ..database import get_db, utcnow
 from ..permissions import can
@@ -17,7 +17,6 @@ from ..storage import signed_url
 from ..workers import request_missing_information, run_pipeline
 
 router = APIRouter(tags=["cases"])
-
 
 
 def case_filters(
@@ -876,13 +875,26 @@ def pipeline_runs(
     db: Session = Depends(get_db),
 ):
     tenant_item(db, models.Case, case_id, user)
-    executions = db.scalars(
+    result = paginate(
+        db,
         select(models.PipelineExecution)
         .where(models.PipelineExecution.case_id == case_id)
-        .order_by(models.PipelineExecution.created_at.desc())
-    ).all()
-    return paginated(
-        [
+        .order_by(models.PipelineExecution.created_at.desc(), models.PipelineExecution.id),
+        page,
+        page_size,
+    )
+    executions = result["items"]
+    # The steps of the page, read at once rather than run by run.
+    steps: dict[str, list[models.PipelineStep]] = {}
+    for step in db.scalars(
+        select(models.PipelineStep)
+        .where(models.PipelineStep.execution_id.in_([item.id for item in executions] or [""]))
+        .order_by(models.PipelineStep.created_at)
+    ):
+        steps.setdefault(step.execution_id, []).append(step)
+    return {
+        **result,
+        "items": [
             {
                 "id": execution.id,
                 "status": execution.status,
@@ -891,14 +903,8 @@ def pipeline_runs(
                 "started_at": execution.started_at,
                 "finished_at": execution.finished_at,
                 "error": execution.error,
-                "steps": db.scalars(
-                    select(models.PipelineStep)
-                    .where(models.PipelineStep.execution_id == execution.id)
-                    .order_by(models.PipelineStep.created_at)
-                ).all(),
+                "steps": steps.get(execution.id, []),
             }
             for execution in executions
         ],
-        page,
-        page_size,
-    )
+    }

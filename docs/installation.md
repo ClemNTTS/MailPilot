@@ -21,30 +21,59 @@ dépôt à cloner, ni secret à préparer.
    docker compose up -d
    ```
 
-3. Afficher le compte créé :
+3. Ouvrir <http://localhost:3000>. À la première ouverture, MailPilot demande de créer
+   le compte administrateur : nom, adresse e-mail, mot de passe. Vous êtes connecté
+   aussitôt.
+4. Suivre la carte **Mise en route** du tableau de bord. Elle mène à chaque réglage,
+   sans terminal :
+   - **Choisir le moteur d’IA** : un service hébergé avec sa clé, ou un modèle local.
+     Tant qu’aucun moteur n’est choisi, un bandeau le rappelle et les e-mails reçus ne
+     sont pas traités : chaque dossier s’arrête avec un incident, sans rien envoyer au
+     correspondant.
+   - **Charger les exemples** (facultatif) : voir la section suivante.
+   - **Connecter votre boîte e-mail**.
 
-   ```bash
-   docker compose exec backend python -m app.first_boot credentials
-   ```
+Le terminal ne sert donc qu’à la commande de démarrage.
 
-4. Ouvrir <http://localhost:3000> et changer le mot de passe.
-5. Choisir le moteur d’IA dans **Paramètres > Moteur d’IA** : un service hébergé avec
-   sa clé, ou un modèle local. Tant qu’aucun moteur n’est choisi, un bandeau le
-   rappelle et les e-mails reçus ne sont pas traités : chaque dossier s’arrête avec
-   un incident, sans rien envoyer au correspondant.
+### Qui peut créer le premier compte
+
+Tant qu’aucun compte n’existe, la première personne qui ouvre l’application le crée ;
+ensuite cet écran se ferme définitivement. Sur un poste ou un réseau privé, cela
+suffit. Sur un serveur joignable par d’autres avant vous, choisissez l’une de ces deux
+protections dans `.env` avant le premier démarrage :
+
+- `SETUP_TOKEN=un-code` : l’écran de création demande ce code ;
+- `INITIAL_ADMIN_EMAIL` et `INITIAL_ADMIN_PASSWORD` : le compte est créé au démarrage,
+  sans écran (installation automatisée).
+
+Une installation faite avant la version 0.8 garde son compte et son mot de passe
+généré : rien ne change pour elle.
+
+### Mot de passe perdu
+
+MailPilot n’envoie pas d’e-mail « mot de passe oublié ». Un administrateur redonne un
+mot de passe à un collègue depuis **Utilisateurs**. Si c’est le seul administrateur qui
+a perdu le sien, la commande suivante, lancée sur le serveur, lui en génère un nouveau
+et ferme ses sessions :
+
+```bash
+docker compose exec backend python -m app.reset_password SON_ADRESSE
+```
 
 ## Charger la démonstration
 
 Une installation neuve est vide. Six e-mails fournisseurs d’exemple sont livrés
-dans l’image. La commande refuse de les importer tant qu’aucun moteur d’IA n’est
-choisi (étape 5 ci-dessus) :
+dans l’image. Un administrateur les charge depuis le tableau de bord : carte **Mise en
+route**, bouton **Charger les exemples**. Le bouton reste inactif tant qu’aucun moteur
+d’IA n’est choisi. La carte suit le chargement, qui prend quelques minutes.
+
+La même chose existe en ligne de commande, pour une installation automatisée :
 
 ```bash
-docker compose --profile demo up -d
-docker compose exec backend python -m app.demo
+docker compose exec backend python -m app.demo --email VOTRE_ADRESSE --password VOTRE_MOT_DE_PASSE
 ```
 
-La commande se connecte avec le compte initial, crée une boîte de démonstration,
+Le chargement crée une boîte de démonstration,
 indexe une procédure, publie trois modèles de documents et importe les e-mails. Ils
 passent par le même pipeline que du courrier réel et donnent cinq dossiers : complet,
 RIB manquant puis reçu, titulaire incohérent, document illisible, tentative
@@ -55,21 +84,22 @@ Les réponses que MailPilot envoie arrivent dans une boîte locale, visible sur
 
 - Pour voir la démonstration sans aucun modèle, créer à côté de
   `docker-compose.yml` un fichier `.env` contenant `EXTRACTION_PROVIDER=deterministic`,
-  puis relancer `docker compose --profile demo up -d`. Des règles fixes, écrites pour
+  puis relancer `docker compose up -d`. Des règles fixes, écrites pour
   ces six e-mails, remplacent alors le modèle : elles ne lisent pas de vrais courriers.
-- Si le mot de passe du compte initial a été changé, ajouter `--email` et
-  `--password`.
-- Relancer la commande ne duplique pas les dossiers ; `--run-id <nom>` en crée un
-  nouveau jeu.
+- La ligne de commande crée aussi un compte relecteur et un compte opérateur, avec le
+  mot de passe donné ; le bouton ne crée aucun compte.
+- Recharger ne duplique pas les dossiers ; en ligne de commande, `--run-id <nom>` en
+  crée un nouveau jeu.
 - Il n’existe pas de commande pour retirer la démonstration : elle se supprime avec
   les données (`docker compose down -v`).
 
 ## Ce qui se passe au premier démarrage
 
-Le service `init` génère cinq secrets dans le volume `secrets`, un fichier par
+Le service `init` génère quatre secrets dans le volume `secrets`, un fichier par
 secret : clé de signature des sessions, clé de chiffrement des identifiants de
-boîtes e-mail, mots de passe de PostgreSQL et du stockage, mot de passe du premier
-compte. Il ne remplace jamais un fichier existant.
+boîtes e-mail, mots de passe de PostgreSQL et du stockage. Il ne remplace jamais un
+fichier existant. Aucun mot de passe de compte n’est généré : le premier compte se crée
+à l’écran.
 
 PostgreSQL et MinIO lisent leur mot de passe dans ce volume. Les services MailPilot
 le montent en lecture seule et en tirent leurs variables d’environnement au
@@ -98,6 +128,7 @@ Tous les réglages sont optionnels. Télécharger `env.example` depuis la public
 | Version précise | `MAILPILOT_VERSION` |
 | Site sans accès à Internet | `UPDATE_CHECK_ENABLED=false` |
 | Mise à jour depuis l’application | profil `self-update` |
+| Limite de connexion par visiteur | `TRUST_FORWARDED_FOR=true`, avec le profil `https` seulement |
 | Connecteur vers un réseau privé | `CONNECTOR_ALLOW_PRIVATE_NETWORKS=true` |
 | Pertinence minimale d’une procédure citée | dans l’application : Paramètres > Règles opérationnelles |
 
@@ -198,6 +229,7 @@ MAILPILOT_DOMAIN=mailpilot.exemple.fr
 FRONTEND_ORIGIN=https://mailpilot.exemple.fr
 S3_PUBLIC_ENDPOINT=https://mailpilot.exemple.fr:9443
 MAILPILOT_BIND=127.0.0.1
+TRUST_FORWARDED_FOR=true
 ```
 
 puis lancer :
@@ -209,7 +241,9 @@ docker compose --profile https up -d
 Caddy obtient et renouvelle le certificat Let’s Encrypt. L’application répond sur
 `https://mailpilot.exemple.fr`, les téléchargements de documents sur le port 9443, à
 ouvrir aussi. `MAILPILOT_BIND=127.0.0.1` ferme l’accès direct en HTTP aux ports 3000 et
-9000. Les adresses de retour OAuth (`*_OAUTH_REDIRECT_URI`) doivent suivre le nouveau
+9000. `TRUST_FORWARDED_FOR=true` fait compter les tentatives de connexion par visiteur,
+d’après l’adresse qu’annonce Caddy ; ne l’activez jamais sans ce profil et sans
+`MAILPILOT_BIND=127.0.0.1`, sinon cette adresse se falsifie. Les adresses de retour OAuth (`*_OAUTH_REDIRECT_URI`) doivent suivre le nouveau
 domaine.
 
 Sans `MAILPILOT_DOMAIN`, le profil sert `https://localhost` avec un certificat
@@ -274,7 +308,7 @@ docker compose pull
 docker compose up -d
 ```
 
-La première commande écrit une sauvegarde de la base dans `./backups`. Les migrations
+La première commande écrit une sauvegarde complète dans `./backups`. Les migrations
 s’appliquent au démarrage de l’API. Si `MAILPILOT_VERSION` est fixé dans `.env`, changer
 sa valeur avant `pull`. Revenir à une version antérieure après une migration impose de
 restaurer la sauvegarde.
@@ -298,25 +332,75 @@ exécuter son code. Le bouton n’apparaît pas si `MAILPILOT_VERSION` est fixé
 
 ## Sauvegarde et restauration
 
-Trois volumes portent les données : `postgres-data`, `minio-data` et `secrets`.
+### Sauvegarder
 
 ```bash
 docker compose --profile tools run --rm backup
 ```
 
-Restauration de la base, services applicatifs arrêtés :
+Une commande, une archive : `./backups/mailpilot-AAAAMMJJ-HHMMSS.tar`. Elle contient
+tout ce qu’il faut pour retrouver l’installation, ici ou sur un autre serveur :
+
+| Entrée | Contenu |
+|---|---|
+| `database.dump` | la base : dossiers, réglages, comptes, journal |
+| `documents.tar.gz` | les pièces jointes et les documents produits (volume `minio-data`) |
+| `secrets.tar.gz` | les clés de l’installation (volume `secrets`) |
+| `env` | votre fichier `.env`, s’il existe |
+| `MANIFEST.sha256` | l’empreinte de chaque entrée, contrôlée à la restauration |
+
+L’application peut rester en marche. La base est prise en premier : un document arrivé
+pendant la copie est en trop dans l’archive, jamais manquant.
+
+**L’archive contient les secrets.** Qui la lit peut déchiffrer les mots de passe des
+boîtes e-mail et la clé du moteur d’IA : elle se garde comme le serveur lui-même, hors
+de lui. Sans ses secrets, à l’inverse, une base restaurée ne peut plus ouvrir ce qu’elle
+a chiffré ; c’est pourquoi ils voyagent ensemble.
+
+Ne sont pas sauvegardés, parce qu’ils se reconstituent : les modèles d’un moteur local
+(retéléchargés), les certificats HTTPS (réémis), la file des tâches en cours.
+
+Rien ne supprime les anciennes archives : faites le ménage de `./backups` vous-même.
+`BACKUP_DIR` dans `.env` change ce dossier.
+
+### Restaurer
+
+Sur le même serveur pour revenir en arrière, ou sur un serveur neuf où seuls
+`docker-compose.yml` et l’archive (dans `./backups`) ont été copiés :
 
 ```bash
-docker compose stop backend worker scheduler frontend
-docker compose --profile tools run --rm --entrypoint sh backup -c \
-  'PGPASSWORD=$(cat /run/mailpilot/postgres_password) pg_restore -h postgres -U mailpilot -d mailpilot --clean --if-exists --no-owner /backups/FICHIER.dump'
+docker compose stop
+docker compose --profile tools run --rm restore mailpilot-AAAAMMJJ-HHMMSS.tar
 docker compose up -d
 ```
 
-Cette sauvegarde ne couvre que la base. Les documents (`minio-data`) et les secrets
-(`secrets`) se sauvegardent en copiant leurs volumes, services arrêtés. Sans le volume
-`secrets`, les clés chiffrées en base (boîtes mail, moteur d’IA, connecteurs) sont
-illisibles.
+La restauration remplace la base, les documents et les secrets par ceux de l’archive.
+Elle refuse de démarrer si l’application tourne, et contrôle l’archive avant de toucher
+à quoi que ce soit : une archive abîmée laisse l’installation intacte. La base est
+relue à côté de l’actuelle, qui n’est remplacée qu’une fois la lecture réussie.
+
+Sur un serveur neuf, reprenez aussi votre `.env` : il est dans l’archive
+(`tar -xf backups/mailpilot-….tar env`).
+
+Un fichier `.dump` (la sauvegarde de la base seule que fait la mise à jour depuis
+l’application) se restaure par la même commande ; documents et secrets ne sont alors
+pas touchés.
+
+### Vérifier
+
+```bash
+docker compose exec backend python -m app.fingerprint
+```
+
+Cette commande compte les lignes, relit chaque document et le compare à l’empreinte
+prise à sa réception, et vérifie que chaque secret chiffré s’ouvre encore. Lancée avant
+la sauvegarde et après la restauration, elle doit afficher la même chose ; elle sort en
+erreur si un document manque ou si un secret ne s’ouvre plus. Elle n’affiche ni contenu
+ni secret.
+
+Ce parcours est rejoué à chaque modification du code : la CI installe MailPilot, charge
+les exemples, sauvegarde, supprime tous les volumes, restaure, et compare les deux
+empreintes.
 
 ## Désinstallation
 
@@ -330,11 +414,16 @@ docker compose down -v     # supprime aussi les données et les secrets
 - **Boîtes Microsoft** : sans la connexion Microsoft ci-dessus, une boîte Outlook.com ou
   Microsoft 365 ne se connecte généralement pas.
 
+- **Connexion** : dix essais par compte toutes les dix minutes, bon mot de passe compris.
+  Quelqu’un qui connaît l’adresse d’un compte peut donc le bloquer dix minutes en se
+  trompant exprès ; sans HTTPS, trente essais par minute pour toute l’installation.
+
 - une seule machine : pas de haute disponibilité ni de répartition de charge ;
 - HTTPS intégré pour un domaine public seulement, pas pour un certificat d’entreprise ;
 - le stockage des documents reste exposé sur un port dédié (9000, ou 9443 en HTTPS) pour
   les liens de téléchargement signés ;
-- la sauvegarde outillée ne couvre que la base, pas les documents ;
+- la sauvegarde se lance à la main : ni planification, ni rotation, ni copie hors du serveur ;
+- la sauvegarde faite par la mise à jour depuis l’application ne couvre que la base ;
 - la mise à jour depuis l’application demande le profil `self-update` et son accès à Docker ;
 - le seuil de pertinence des procédures est à régler par organisation : aucune valeur n’a été mesurée ;
 - OpenRouter : seule la liste des modèles a été vérifiée, pas un traitement complet ;

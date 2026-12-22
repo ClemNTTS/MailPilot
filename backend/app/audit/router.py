@@ -3,7 +3,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .. import models
-from ..api.dependencies import require, paginated
+from ..api.dependencies import require, paginate
 from ..database import get_db
 
 router = APIRouter(prefix="/api/v1/audit", tags=["audit"])
@@ -16,10 +16,9 @@ def audit_log(
     user: models.User = Depends(require("audit.view")),
     db: Session = Depends(get_db),
 ):
-    items = db.scalars(
+    statement = (
         select(models.AuditEvent)
         .where(models.AuditEvent.organization_id == user.organization_id)
-        .order_by(models.AuditEvent.created_at.desc())
-        .limit(1000)
-    ).all()
-    return paginated(list(items), page, page_size)
+        .order_by(models.AuditEvent.created_at.desc(), models.AuditEvent.id)
+    )
+    return paginate(db, statement, page, page_size)

@@ -3,7 +3,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .. import ai_config, models, schemas
-from ..api.dependencies import require, error, paginated, tenant_item
+from ..api.dependencies import require, error, paginate, tenant_item
 from ..database import get_db
 from ..services import audit
 from .service import RealSandboxProviderUnavailable, simulate
@@ -18,12 +18,12 @@ def list_runs(
     user: models.User = Depends(require("sandbox.view")),
     db: Session = Depends(get_db),
 ) -> dict:
-    items = db.scalars(
+    statement = (
         select(models.SandboxRun)
         .where(models.SandboxRun.organization_id == user.organization_id)
         .order_by(models.SandboxRun.created_at.desc())
-    ).all()
-    return paginated(list(items), page, page_size)
+    )
+    return paginate(db, statement, page, page_size)
 
 
 @router.post("/runs", response_model=schemas.SandboxRunOut)

@@ -6,13 +6,13 @@
   "error": {
     "title": "Connexion impossible",
     "credentials": "Adresse e-mail ou mot de passe incorrect.",
-    "unavailable": "Le service d’authentification est momentanément indisponible."
+    "unavailable": "Le service d’authentification est momentanément indisponible.",
+    "tooMany": "Trop de tentatives de connexion. Patientez dix minutes, puis réessayez."
   },
-  "tagline": "Operations cloud",
+  "tagline": "Dossiers e-mail contrôlés",
   "eyebrow": "Dossiers e-mail intelligents",
   "headline": "Chaque e-mail devient une décision traçable.",
   "pitch": "Centralisez les pièces jointes, contrôlez les données sensibles et gardez l’humain au bon endroit.",
-  "environment": "Environnement de démonstration sécurisé",
   "welcome": "Bienvenue",
   "intro": "Connectez-vous pour accéder à votre espace de traitement.",
   "email": "Adresse e-mail",

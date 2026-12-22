@@ -17,7 +17,9 @@ def test_every_file_the_loader_needs_ships_with_the_package() -> None:
 
 
 def test_packaged_run_signs_in_with_the_generated_account(tmp_path: Path) -> None:
+    # Only an installation older than the on-screen first run holds such a password.
     generate(tmp_path)
+    (tmp_path / "admin_password").write_text("inherited", encoding="utf-8")
     defaults = packaged_defaults(
         {"MAILPILOT_SECRETS_DIR": str(tmp_path), "INITIAL_ADMIN_EMAIL": "ops@example.test"}
     )
@@ -33,6 +35,11 @@ def test_explicit_arguments_win_over_packaged_defaults(tmp_path: Path) -> None:
     defaults = packaged_defaults({"MAILPILOT_SECRETS_DIR": str(tmp_path)})
     args = parse_args(["--password", "changed", "--verify"], defaults)
     assert args.password == "changed" and args.verify is True
+
+
+def test_a_new_installation_has_no_password_to_sign_in_with(tmp_path: Path) -> None:
+    generate(tmp_path)
+    assert "password" not in packaged_defaults({"MAILPILOT_SECRETS_DIR": str(tmp_path)})
 
 
 def test_without_generated_secret_the_development_password_is_kept(tmp_path: Path) -> None:

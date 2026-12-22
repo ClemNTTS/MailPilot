@@ -250,7 +250,16 @@ def ensure_accounts(
 
 
 def main(argv: list[str] | None = None, defaults: dict[str, object] | None = None) -> int:
-    args = parse_args(argv, defaults)
+    return load(parse_args(argv, defaults))
+
+
+def load(
+    args: argparse.Namespace,
+    session: dict[str, str] | None = None,
+    with_accounts: bool = True,
+) -> int:
+    """Import the scenarios. ``session`` carries cookies of an account already signed in:
+    the application's own button has no password to sign in with."""
     manifest_path = DATA / "manifest.json"
     if not manifest_path.exists():
         print(
@@ -261,14 +270,18 @@ def main(argv: list[str] | None = None, defaults: dict[str, object] | None = Non
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
 
     with httpx.Client(base_url=args.api, timeout=60, follow_redirects=True) as client:
-        login = require_ok(
-            client.post("/auth/login", json={"email": args.email, "password": args.password}),
-            "Connexion",
-        )
-        # In production the session cookies are HTTPS-only and the cookie jar would not
-        # send them back over the container's plain HTTP loopback.
-        cookies = {cookie.name: cookie.value for cookie in client.cookies.jar}
-        client.cookies.clear()
+        if session:
+            login = {"email": args.email}
+            cookies = dict(session)
+        else:
+            login = require_ok(
+                client.post("/auth/login", json={"email": args.email, "password": args.password}),
+                "Connexion",
+            )
+            # In production the session cookies are HTTPS-only and the cookie jar would not
+            # send them back over the container's plain HTTP loopback.
+            cookies = {cookie.name: cookie.value or "" for cookie in client.cookies.jar}
+            client.cookies.clear()
         client.headers["Cookie"] = "; ".join(f"{name}={value}" for name, value in cookies.items())
         csrf = cookies.get("csrf_token")
         if not csrf:
@@ -380,11 +393,12 @@ def main(argv: list[str] | None = None, defaults: dict[str, object] | None = Non
         procedure_id = ensure_procedure(client, headers, args.wait)
         templates = ensure_templates(client, headers)
         print(f"Connecté comme {login['email']} — boîte : {mailbox['name']}")
-        accounts = ensure_accounts(client, headers, args.email, args.password)
-        print(
-            f"Comptes de démonstration : {', '.join(accounts)} "
-            "(même mot de passe que le compte initial)"
-        )
+        if with_accounts:
+            accounts = ensure_accounts(client, headers, args.email, args.password)
+            print(
+                f"Comptes de démonstration : {', '.join(accounts)} "
+                "(même mot de passe que le compte initial)"
+            )
         print(
             f"Procédure indexée : {procedure_id} — "
             f"templates publiés : {', '.join(sorted(templates))}"

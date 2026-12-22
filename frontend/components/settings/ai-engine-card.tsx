@@ -1,7 +1,15 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bot, Download, FlaskConical, RefreshCw, Save } from "lucide-react";
+import {
+  ArrowRight,
+  Bot,
+  Download,
+  FlaskConical,
+  RefreshCw,
+  Save,
+} from "lucide-react";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useFormatter, useTranslations } from "use-intl";
 
@@ -21,6 +29,15 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/select-native";
 import { Spinner } from "@/components/ui/spinner";
+
+/** Where each online service hands out its key: the one thing a newcomer cannot guess. */
+const KEY_PAGES: Record<string, string> = {
+  openai: "https://platform.openai.com/api-keys",
+  mistral: "https://console.mistral.ai/api-keys",
+  anthropic: "https://console.anthropic.com/settings/keys",
+  gemini: "https://aistudio.google.com/apikey",
+  openrouter: "https://openrouter.ai/keys",
+};
 
 type Provider = {
   id: string;
@@ -158,6 +175,17 @@ export function AIEngineCard() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pullStatus?.status, pullStatus?.model]);
 
+  // Arriving from the getting-started guide: the card loads after the page, so the
+  // browser's own jump to the anchor has already missed it.
+  const loaded = Boolean(remote.data && current);
+  const [guided, setGuided] = useState(false);
+  useEffect(() => {
+    if (!loaded || window.location.hash !== "#ai-engine") return;
+    setGuided(true);
+    document.getElementById("ai-engine")?.scrollIntoView({ block: "start" });
+    document.getElementById("ai-provider")?.focus({ preventScroll: true });
+  }, [loaded]);
+
   if (remote.isError || !remote.data || !current) return null;
   const installed = new Set((models.data?.models ?? []).map((item) => item.id));
   const ready =
@@ -166,7 +194,7 @@ export function AIEngineCard() {
     (!selected?.custom_url || Boolean(baseUrl));
 
   return (
-    <Card>
+    <Card id="ai-engine" className="scroll-mt-20">
       <CardHeader className="flex-row items-center gap-4">
         <div className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
           <Bot />
@@ -226,6 +254,11 @@ export function AIEngineCard() {
                 </NativeSelect>
               </div>
             </div>
+            {!selected && (
+              <p className="text-sm text-muted-foreground">
+                {t("settings.ai.providerHelp")}
+              </p>
+            )}
           </div>
           {selected?.custom_url && (
             <div className="flex flex-col gap-2">
@@ -254,9 +287,28 @@ export function AIEngineCard() {
                 type="password"
                 autoComplete="off"
                 value={apiKey}
+                aria-describedby="ai-api-key-help"
                 placeholder={keyOnFile ? t("settings.ai.apiKeyOnFile") : ""}
                 onChange={(event) => setApiKey(event.target.value)}
+                // The models are fetched as soon as the key is there: one click less.
+                onBlur={() => {
+                  if (apiKey && ready && !models.data && !models.isPending)
+                    models.mutate();
+                }}
               />
+              <p id="ai-api-key-help" className="text-sm text-muted-foreground">
+                {t("settings.ai.apiKeyHelp")}{" "}
+                {KEY_PAGES[selected.id] && (
+                  <a
+                    className="font-medium text-foreground underline"
+                    href={KEY_PAGES[selected.id]}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    {t("settings.ai.apiKeyWhere", { provider: selected.label })}
+                  </a>
+                )}
+              </p>
             </div>
           )}
           {selected && (
@@ -369,7 +421,17 @@ export function AIEngineCard() {
         )}
         {notice && (
           <Alert variant={notice.ok ? "default" : "destructive"}>
-            <AlertDescription>{notice.text}</AlertDescription>
+            <AlertDescription>
+              <p>{notice.text}</p>
+              {guided && notice.ok && current.usable && (
+                <Button asChild className="mt-2" size="sm">
+                  <Link href="/dashboard">
+                    {t("settings.ai.backToStart")}
+                    <ArrowRight data-icon="inline-end" />
+                  </Link>
+                </Button>
+              )}
+            </AlertDescription>
           </Alert>
         )}
         <div className="flex flex-wrap gap-2">

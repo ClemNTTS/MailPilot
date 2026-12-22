@@ -1,0 +1,41 @@
+{
+  "eyebrow": "First start",
+  "title": "Create your account",
+  "intro": "MailPilot has just been installed. This first account is its administrator: it configures MailPilot and invites your colleagues.",
+  "name": "Your name",
+  "email": "Email address",
+  "emailHelp": "It is your sign-in name. No email is sent to it.",
+  "password": "Password",
+  "passwordHelp": "At least {count} characters. A sentence you can remember works very well. Write it down: there is no “forgot password”.",
+  "showPassword": "Show the password",
+  "hidePassword": "Hide the password",
+  "organization": "Name of your organisation",
+  "optional": "(optional)",
+  "token": {
+    "label": "Installation code",
+    "help": "Ask the person who installed MailPilot (they know it as SETUP_TOKEN)."
+  },
+  "submit": "Create my account and start",
+  "pending": "Creating the account…",
+  "after": "You will be signed in right away. Everything else is configured from the application.",
+  "validation": {
+    "name": "Enter your name.",
+    "email": "Enter a valid email address.",
+    "password": "The password must be at least {count} characters long.",
+    "token": "Enter the installation code."
+  },
+  "error": {
+    "title": "The account was not created",
+    "token": "This installation code is not the right one.",
+    "done": "An account already exists on this installation. Sign in with it.",
+    "signIn": "Go to sign-in",
+    "tooMany": "Too many attempts. Wait a minute, then try again.",
+    "generic": "MailPilot could not create the account. Check the fields, then try again.",
+    "unavailable": "MailPilot is not answering right now. Try again in a moment."
+  },
+  "starting": {
+    "title": "MailPilot is still starting",
+    "description": "The first start takes one to two minutes. The page could not reach the application.",
+    "retry": "Try again"
+  }
+}

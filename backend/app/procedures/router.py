@@ -5,7 +5,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from .. import ai_config, models
-from ..api.dependencies import require, error, paginated, tenant_item
+from ..api.dependencies import require, error, paginate, tenant_item
 from ..database import get_db
 from ..embeddings import provider as embedding_provider
 from ..file_security import inspect_file
@@ -24,12 +24,12 @@ def list_procedures(
     user: models.User = Depends(require("procedures.view")),
     db: Session = Depends(get_db),
 ):
-    items = db.scalars(
+    statement = (
         select(models.ProcedureDocument)
         .where(models.ProcedureDocument.organization_id == user.organization_id)
         .order_by(models.ProcedureDocument.created_at.desc())
-    ).all()
-    return paginated(list(items), page, page_size)
+    )
+    return paginate(db, statement, page, page_size)
 
 
 @router.post("")

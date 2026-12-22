@@ -2,7 +2,7 @@ from collections.abc import Callable
 from typing import Any, NoReturn, TypeVar, cast
 
 from fastapi import Cookie, Depends, Header, HTTPException, Request
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from .. import models
@@ -36,6 +36,28 @@ def paginated(items: list[Any], page: int = 1, page_size: int = 25) -> dict[str,
         "page_size": page_size,
         "total": total,
     }
+
+
+def escape_like(text: str) -> str:
+    """A search typed by a person, safe inside a LIKE pattern (escape character: \\)."""
+    return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+def paginate(
+    db: Session, statement: Any, page: int = 1, page_size: int = 25, *, rows: bool = False
+) -> dict[str, Any]:
+    """One page of a query, counted and cut by the database.
+
+    ``paginated`` above slices a list already in memory: fine for a handful of settings,
+    wrong for anything that grows with the mail. ``rows`` keeps whole rows when the
+    statement selects several entities.
+    """
+    page = max(page, 1)
+    page_size = min(max(page_size, 1), 100)
+    total = db.scalar(select(func.count()).select_from(statement.order_by(None).subquery())) or 0
+    window = statement.offset((page - 1) * page_size).limit(page_size)
+    items = list(db.execute(window).all()) if rows else list(db.scalars(window).all())
+    return {"items": items, "page": page, "page_size": page_size, "total": total}
 
 
 API_KEY_PREFIX = "mp_"

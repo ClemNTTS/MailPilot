@@ -41,6 +41,67 @@ def announce_new_version():
 
 
 @celery_app.task
+def load_demonstration(user_id: str):
+    """The « Charger les exemples » button: the scenarios go through the public API,
+    signed in as the administrator who asked, exactly as the command line does."""
+    import secrets
+
+    import httpx
+
+    from . import models
+    from .database import SessionLocal
+    from .demo import loader
+    from .security import token
+    from .services import audit
+
+    db = SessionLocal()
+    try:
+        user = db.get(models.User, user_id)
+        if not user:
+            return {"status": "failed"}
+        args = loader.parse_args(
+            [],
+            {
+                "api": settings.internal_api_url,
+                "email": user.email,
+                "local_mailpit": True,
+                "wait": 300,
+            },
+        )
+        # Long enough for six e-mails on a slow local model.
+        session = {
+            "access_token": token(user.id, "access", 120),
+            "csrf_token": secrets.token_urlsafe(24),
+        }
+        try:
+            code = loader.load(args, session=session, with_accounts=False)
+            detail = (
+                None
+                if code == 0
+                else "Aucun moteur d’IA n’est configuré."
+                if code == 3
+                else "Les fichiers d’exemple sont absents de cette installation."
+            )
+        except (RuntimeError, httpx.HTTPError) as failure:
+            detail = str(failure) or type(failure).__name__
+        except Exception as failure:
+            detail = type(failure).__name__
+        audit(
+            db,
+            user.organization_id,
+            "demo_load_failed" if detail else "demo_loaded",
+            "organization",
+            user.organization_id,
+            f"Chargement des exemples interrompu : {detail}" if detail else "Exemples chargés",
+            user_id=user.id,
+        )
+        db.commit()
+        return {"status": "failed" if detail else "done"}
+    finally:
+        db.close()
+
+
+@celery_app.task
 def pull_local_model(organization_id: str, base_url: str, model: str):
     from .config import ai_service
     from .config.ai_router import set_pull_status

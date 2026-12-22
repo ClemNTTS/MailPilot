@@ -23,6 +23,31 @@ jobs:
       # as soon as a fixed Pillow is published, and bump the lock in the same change.
       - run: uv run --directory backend --with pip-audit pip-audit --strict -r requirements-audit.txt --ignore-vuln GHSA-rr9w-vmjp-9cg9
 
+  # The same queries on the database production runs: migrations from an empty base and
+  # back, the schema against the models, vector search, the lists and the dashboard.
+  postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: mailpilot_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      TEST_DATABASE_URL: postgresql+psycopg://postgres:test@localhost:5432/mailpilot_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with: {enable-cache: true}
+      - run: uv sync --directory backend --all-extras --dev
+      - run: uv run --directory backend pytest -q -m postgres
+
   frontend:
     runs-on: ubuntu-latest
     defaults:
@@ -56,25 +81,74 @@ jobs:
       - name: Start from the distribution file alone
         run: |
           mkdir install && cp deploy/docker-compose.yml install/
-          docker compose --project-directory install --profile demo up -d --wait
-      - name: Sign in with the generated account
+          docker compose --project-directory install up -d --wait
+      - name: Create the first account as the first-run screen does
+        working-directory: install
+        env:
+          ACCOUNT: '{"full_name":"CI","email":"ci@mailpilot.example","password":"ci-only-passphrase-2026","organization_name":"CI"}'
+        run: |
+          api=http://localhost:3000/api/v1
+          post() { curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' "$@"; }
+          # No account ships with the image, and the development one does not exist.
+          curl --fail -s $api/setup | grep -q '"needs_setup":true'
+          test "$(post -d '{"email":"admin@demo.mailpilot.fr","password":"ChangeMe123!"}' $api/auth/login)" = 401
+          test "$(post -c cookies.txt -d "$ACCOUNT" $api/setup)" = 201
+          # The screen closes for good once the account exists.
+          test "$(post -d "$ACCOUNT" $api/setup)" = 409
+          curl --fail -s $api/setup | grep -q '"needs_setup":false'
+          curl --fail -s -b cookies.txt $api/cases > /dev/null
+          curl --fail -s $api/health/ready | grep -q '"storage":{"ok":true}'
+      - name: Load the examples with the dashboard's button
         working-directory: install
         run: |
-          password="$(docker compose exec -T backend cat /run/mailpilot/admin_password)"
-          login() {
-            curl -s -o /dev/null -w '%{http_code}' -c cookies.txt -H 'Content-Type: application/json' \
-              -d "{\"email\":\"admin@demo.mailpilot.fr\",\"password\":\"$1\"}" \
-              http://localhost:3000/api/v1/auth/login
-          }
-          test "$(login 'ChangeMe123!')" = 401
-          test "$(login "$password")" = 200
-          curl --fail -s -b cookies.txt http://localhost:3000/api/v1/cases > /dev/null
-          curl --fail -s http://localhost:3000/api/v1/health/ready | grep -q '"storage":{"ok":true}'
-      - name: Load the demonstration shipped in the image
+          api=http://localhost:3000/api/v1
+          csrf="$(awk '$6 == "csrf_token" {print $7}' cookies.txt)"
+          test "$(curl -s -o /dev/null -w '%{http_code}' -b cookies.txt -H "x-csrf-token: $csrf" -X POST $api/demo/load)" = 202
+          for attempt in {1..60}; do
+            state="$(curl --fail -s -b cookies.txt $api/setup/checklist)"
+            if echo "$state" | grep -q '"state":"done"'; then break; fi
+            if echo "$state" | grep -q '"state":"failed"'; then echo "$state"; exit 1; fi
+            sleep 3
+          done
+          echo "$state" | grep -q '"state":"done"'
+          echo "$state" | grep -q '"cases":5'
+      - name: Check the business outcome from the command line, on a second set
         working-directory: install
-        run: docker compose exec -T backend python -m app.demo --verify --wait 90
+        run: >
+          docker compose exec -T backend python -m app.demo --verify --wait 90 --run-id cli
+          --email ci@mailpilot.example --password ci-only-passphrase-2026
+      - name: Back up everything, wipe the installation, restore it, compare
+        working-directory: install
+        run: |
+          login() { curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d '{"email":"ci@mailpilot.example","password":"ci-only-passphrase-2026"}' http://localhost:3000/api/v1/auth/login; }
+          # Nothing may write between the fingerprint and the backup.
+          docker compose stop scheduler worker frontend
+          docker compose exec -T backend python -m app.fingerprint | tee before.json
+          jq -e '.rows.cases >= 5 and .documents.read >= 5 and .secrets.opened >= 1' before.json
+          docker compose --profile tools run --rm backup
+          archive="$(ls backups | grep -E '^mailpilot-.*\.tar$' | tail -1)"
+
+          # Every volume goes: database, documents, secrets. A new server, in effect.
+          docker compose down -v
+          # A restore under a running application is refused.
+          docker compose up -d --wait
+          docker compose --profile tools run --rm restore "$archive" && exit 1
+          docker compose stop
+
+          # A damaged archive is refused before anything is touched.
+          sudo cp "backups/$archive" backups/damaged.tar
+          printf 'x' | sudo dd of=backups/damaged.tar bs=1 seek=20000 conv=notrunc status=none
+          docker compose --profile tools run --rm restore damaged.tar && exit 1
+
+          docker compose --profile tools run --rm restore "$archive"
+          docker compose up -d --wait postgres redis minio backend
+          docker compose exec -T backend python -m app.fingerprint > after.json
+          diff before.json after.json
+          docker compose up -d --wait
+          # The account of the wiped installation signs in on the restored one.
+          test "$(login)" = 200
       - if: failure()
-        run: docker compose --project-directory install --profile demo logs
+        run: docker compose --project-directory install logs
 
   e2e:
     runs-on: ubuntu-latest

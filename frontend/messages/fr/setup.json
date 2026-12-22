@@ -1,0 +1,41 @@
+{
+  "eyebrow": "Première ouverture",
+  "title": "Créez votre compte",
+  "intro": "MailPilot vient d’être installé. Ce premier compte en est l’administrateur : c’est lui qui paramètre MailPilot et invite vos collègues.",
+  "name": "Votre nom",
+  "email": "Adresse e-mail",
+  "emailHelp": "Elle sert d’identifiant. Aucun e-mail ne lui est envoyé.",
+  "password": "Mot de passe",
+  "passwordHelp": "{count} caractères au minimum. Une phrase facile à retenir convient très bien. Notez-le : il n’y a pas de « mot de passe oublié ».",
+  "showPassword": "Afficher le mot de passe",
+  "hidePassword": "Masquer le mot de passe",
+  "organization": "Nom de votre organisation",
+  "optional": "(facultatif)",
+  "token": {
+    "label": "Code d’installation",
+    "help": "Demandez-le à la personne qui a installé MailPilot (elle le connaît sous le nom SETUP_TOKEN)."
+  },
+  "submit": "Créer mon compte et commencer",
+  "pending": "Création du compte…",
+  "after": "Vous serez connecté aussitôt. Tout se règle ensuite depuis l’application.",
+  "validation": {
+    "name": "Indiquez votre nom.",
+    "email": "Saisissez une adresse e-mail valide.",
+    "password": "Le mot de passe doit contenir au moins {count} caractères.",
+    "token": "Saisissez le code d’installation."
+  },
+  "error": {
+    "title": "Le compte n’a pas été créé",
+    "token": "Ce code d’installation n’est pas le bon.",
+    "done": "Un compte existe déjà sur cette installation. Connectez-vous avec lui.",
+    "signIn": "Aller à la connexion",
+    "tooMany": "Trop d’essais. Patientez une minute, puis réessayez.",
+    "generic": "MailPilot n’a pas pu créer le compte. Vérifiez les champs, puis réessayez.",
+    "unavailable": "MailPilot ne répond pas pour l’instant. Réessayez dans un instant."
+  },
+  "starting": {
+    "title": "MailPilot démarre encore",
+    "description": "Le premier démarrage prend une à deux minutes. La page n’a pas pu joindre l’application.",
+    "retry": "Réessayer"
+  }
+}

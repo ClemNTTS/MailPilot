@@ -21,6 +21,10 @@ TEMPLATE_KEY = "fk_integration_connectors_template_id"
 DOCUMENT_KEY = "fk_integration_deliveries_generated_document_id"
 
 
+def _foreign_keys(table: str) -> set[str | None]:
+    return {key["name"] for key in inspect(op.get_bind()).get_foreign_keys(table)}
+
+
 def _columns(table: str) -> set[str]:
     return {column["name"] for column in inspect(op.get_bind()).get_columns(table)}
 
@@ -48,14 +52,17 @@ def upgrade() -> None:
 def downgrade() -> None:
     if "generated_document_id" in _columns(DELIVERIES):
         with op.batch_alter_table(DELIVERIES) as batch:
-            batch.drop_constraint(DOCUMENT_KEY, type_="foreignkey")
+            # A database built from the models names this key itself; it goes with the column.
+            if DOCUMENT_KEY in _foreign_keys(DELIVERIES):
+                batch.drop_constraint(DOCUMENT_KEY, type_="foreignkey")
             batch.drop_column("generated_document_id")
     connectors = _columns(CONNECTORS)
     with op.batch_alter_table(CONNECTORS) as batch:
         if "case_type_family" in connectors:
             batch.drop_column("case_type_family")
         if "template_id" in connectors:
-            batch.drop_constraint(TEMPLATE_KEY, type_="foreignkey")
+            if TEMPLATE_KEY in _foreign_keys(CONNECTORS):
+                batch.drop_constraint(TEMPLATE_KEY, type_="foreignkey")
             batch.drop_column("template_id")
         if "payload_kind" in connectors:
             batch.drop_column("payload_kind")

@@ -1,18 +1,21 @@
 # MailPilot — installation à partir des images publiées.
 #
 #   docker compose up -d
-#   docker compose exec backend python -m app.first_boot credentials
 #
-# Avec des dossiers d'exemple :
-#   docker compose --profile demo up -d
-#   docker compose exec backend python -m app.demo
+# Puis ouvrir http://localhost:3000 : le compte administrateur se crée à l'écran, et
+# les dossiers d'exemple se chargent d'un bouton depuis le tableau de bord.
 #
 # En HTTPS (certificat automatique) :
 #   docker compose --profile https up -d
 #
-# Mise à jour, avec sauvegarde de la base au préalable :
+# Mise à jour, avec sauvegarde complète au préalable :
 #   docker compose --profile tools run --rm backup
 #   docker compose pull && docker compose up -d
+#
+# Restauration d'une sauvegarde, sur ce serveur ou sur un autre :
+#   docker compose stop
+#   docker compose --profile tools run --rm restore mailpilot-AAAAMMJJ-HHMMSS.tar
+#   docker compose up -d
 #
 # Aucun fichier .env n'est requis : les secrets sont générés au premier démarrage
 # dans le volume « secrets ». Les réglages optionnels sont décrits dans env.example.
@@ -133,12 +136,12 @@ services:
       timeout: 5s
       retries: 20
 
-  # Démonstration : reçoit les réponses envoyées par MailPilot, sans rien émettre
-  # vers l'extérieur. Boîte de réception sur http://localhost:8025.
+  # Exemples : reçoit les réponses que MailPilot envoie aux expéditeurs fictifs, sans
+  # rien émettre vers l'extérieur. Boîte de réception sur http://localhost:8025.
+  # Toujours lancé, pour que « Charger les exemples » marche sans relancer l'installation.
   mailpit:
     image: axllent/mailpit@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
     restart: unless-stopped
-    profiles: [demo]
     ports: ["${MAILPILOT_BIND:-0.0.0.0}:${MAIL_CATCHER_PORT:-8025}:8025"]
 
   # HTTPS : docker compose --profile https up -d
@@ -159,24 +162,41 @@ services:
     configs: [{source: caddyfile, target: /etc/caddy/Caddyfile}]
     volumes: ["caddy-data:/data", "caddy-config:/config"]
 
-  # Sauvegarde de la base avant une mise à jour :
+  # Sauvegarde complète en une commande : base, documents, secrets et .env dans une
+  # seule archive de ./backups.
   #   docker compose --profile tools run --rm backup
-  # Restauration : voir docs/installation.md.
+  # L'archive contient les secrets : elle se garde comme le serveur lui-même.
   backup:
     image: pgvector/pgvector:pg16
     restart: "no"
     profiles: [tools]
     depends_on:
       postgres: {condition: service_healthy}
-    volumes: ["secrets:/run/mailpilot:ro", "${BACKUP_DIR:-./backups}:/backups"]
-    entrypoint:
-      - sh
-      - -c
-      - >-
-        file=/backups/mailpilot-$$(date +%Y%m%d-%H%M%S).dump &&
-        PGPASSWORD=$$(cat /run/mailpilot/postgres_password)
-        pg_dump -h postgres -U mailpilot -Fc -f $$file mailpilot &&
-        echo "Sauvegarde écrite : $$file ($$(du -h $$file | cut -f1))"
+    volumes:
+      - secrets:/run/mailpilot:ro
+      - minio-data:/documents:ro
+      - ${BACKUP_DIR:-./backups}:/backups
+      - .:/project:ro
+    configs: [{source: backup-script, target: /mailpilot-backup.sh}]
+    entrypoint: ["bash", "/mailpilot-backup.sh"]
+
+  # Restauration d'une archive, sur ce serveur ou sur un serveur neuf, application arrêtée :
+  #   docker compose stop
+  #   docker compose --profile tools run --rm restore mailpilot-AAAAMMJJ-HHMMSS.tar
+  #   docker compose up -d
+  # Un fichier .dump (sauvegarde de la base seule, faite avant une mise à jour) est accepté.
+  restore:
+    image: pgvector/pgvector:pg16
+    restart: "no"
+    profiles: [tools]
+    depends_on:
+      postgres: {condition: service_healthy}
+    volumes:
+      - secrets:/run/mailpilot
+      - minio-data:/documents
+      - ${BACKUP_DIR:-./backups}:/backups:ro
+    configs: [{source: restore-script, target: /mailpilot-restore.sh}]
+    entrypoint: ["bash", "/mailpilot-restore.sh"]
 
   # Mise à jour lancée par un administrateur depuis l'application :
   #   docker compose --profile self-update up -d
@@ -254,3 +274,116 @@ configs:
       ${MAILPILOT_DOMAIN:-localhost}:9443 {
         reverse_proxy minio:9000
       }
+
+  # Les deux scripts vivent ici pour que ce fichier reste le seul à télécharger.
+  # « $$ » est un « $ » : Compose garde le signe simple pour ses propres variables.
+  backup-script:
+    content: |
+      set -euo pipefail
+      umask 077
+      stamp="$$(date +%Y%m%d-%H%M%S)"
+      file="/backups/mailpilot-$$stamp.tar"
+      work="$$(mktemp -d)"
+      cd "$$work"
+
+      echo "1/3 Base de données"
+      PGPASSWORD="$$(cat /run/mailpilot/postgres_password)" \
+        pg_dump -h postgres -U mailpilot -Fc -f database.dump mailpilot
+
+      echo "2/3 Documents"
+      # Un fichier écrit pendant la copie fait sortir tar avec le code 1 : la base a été
+      # prise avant, elle ne le référence pas.
+      tar -C /documents --numeric-owner -czf documents.tar.gz . || [ "$$?" -eq 1 ]
+
+      echo "3/3 Secrets et réglages"
+      tar -C /run/mailpilot --numeric-owner -czf secrets.tar.gz .
+      parts="database.dump documents.tar.gz secrets.tar.gz VERSION"
+      if [ -f /project/.env ]; then cp /project/.env env; parts="$$parts env"; fi
+      echo "format=1 created=$$stamp" > VERSION
+      sha256sum $$parts > MANIFEST.sha256
+
+      # Écrite sous un autre nom puis renommée : une archive incomplète ne porte jamais
+      # le nom d'une sauvegarde.
+      tar -cf "$$file.partial" $$parts MANIFEST.sha256
+      mv "$$file.partial" "$$file"
+      echo "Sauvegarde complète écrite : ./backups/$$(basename "$$file") ($$(du -h "$$file" | cut -f1))"
+      echo "Elle contient les secrets de l'installation : gardez-la comme le serveur."
+
+  restore-script:
+    content: |
+      set -euo pipefail
+      name="$${1:-}"
+      if [ -z "$$name" ]; then
+        echo "Indiquez l'archive à restaurer, par exemple :"
+        echo "  docker compose --profile tools run --rm restore mailpilot-AAAAMMJJ-HHMMSS.tar"
+        echo "Archives présentes dans ./backups :"
+        ls -1 /backups | grep -E '\.(tar|dump)$$' || echo "  (aucune)"
+        exit 2
+      fi
+      file="/backups/$$(basename "$$name")"
+      if [ ! -f "$$file" ]; then echo "Archive introuvable : ./backups/$$(basename "$$name")"; exit 2; fi
+
+      # Restaurer sous une application qui écrit donnerait un mélange des deux états.
+      for target in backend:8000 minio:9000; do
+        if timeout 3 bash -c "exec 3<>/dev/tcp/$${target%:*}/$${target#*:}" 2>/dev/null; then
+          echo "MailPilot tourne encore ($${target%:*}). Arrêtez-le d'abord :"
+          echo "  docker compose stop"
+          exit 1
+        fi
+      done
+
+      work="$$(mktemp -d)"
+      full=true
+      case "$$file" in
+        *.dump) full=false; cp "$$file" "$$work/database.dump" ;;
+        *)
+          if ! tar -xf "$$file" -C "$$work" || [ ! -f "$$work/MANIFEST.sha256" ]; then
+            echo "Ce fichier n'est pas une sauvegarde MailPilot : rien n'a été modifié."
+            exit 1
+          fi ;;
+      esac
+      if $$full; then
+        echo "Contrôle de l'archive"
+        if ! (cd "$$work" && sha256sum -c --quiet MANIFEST.sha256); then
+          echo "Archive abîmée ou incomplète : rien n'a été modifié."
+          exit 1
+        fi
+      fi
+
+      export PGPASSWORD="$$(cat /run/mailpilot/postgres_password)"
+      sql() { psql -h postgres -U mailpilot -d postgres -v ON_ERROR_STOP=1 -q "$$@"; }
+
+      # La base est relue à côté de l'actuelle, qui n'est remplacée qu'à la fin : une
+      # archive illisible laisse l'installation comme elle était.
+      echo "1/4 Base de données"
+      sql -c "DROP DATABASE IF EXISTS mailpilot_restore" -c "CREATE DATABASE mailpilot_restore OWNER mailpilot"
+      pg_restore -h postgres -U mailpilot -d mailpilot_restore --no-owner --exit-on-error "$$work/database.dump"
+
+      if $$full; then
+        echo "2/4 Documents"
+        find /documents -mindepth 1 -delete
+        tar -C /documents --numeric-owner -xzf "$$work/documents.tar.gz"
+
+        echo "3/4 Secrets"
+        # Sur un serveur neuf, PostgreSQL a été créé avec un autre mot de passe : il
+        # prend celui de l'archive avant que le fichier ne soit remplacé.
+        restored="$$(tar -xzOf "$$work/secrets.tar.gz" ./postgres_password)"
+        echo "ALTER ROLE mailpilot PASSWORD :'password'" | sql -v password="$$restored"
+        tar -C /run/mailpilot --numeric-owner -xzf "$$work/secrets.tar.gz"
+        export PGPASSWORD="$$restored"
+      else
+        echo "2/4 Documents : inchangés (sauvegarde de la base seule)"
+        echo "3/4 Secrets : inchangés"
+      fi
+
+      echo "4/4 Mise en service"
+      sql -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = 'mailpilot' AND pid <> pg_backend_pid()" > /dev/null
+      sql -c "DROP DATABASE IF EXISTS mailpilot_previous" \
+          -c "ALTER DATABASE mailpilot RENAME TO mailpilot_previous" \
+          -c "ALTER DATABASE mailpilot_restore RENAME TO mailpilot" \
+          -c "DROP DATABASE mailpilot_previous"
+      echo "Restauration terminée. Relancez MailPilot : docker compose up -d"
+      if [ -f "$$work/env" ]; then
+        echo "L'archive contient aussi le fichier .env d'origine (entrée « env ») :"
+        echo "  tar -xf backups/$$(basename "$$file") env   puis comparez-le à votre .env."
+      fi

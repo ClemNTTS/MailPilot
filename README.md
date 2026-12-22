@@ -43,17 +43,16 @@ depuis la [dernière version](https://github.com/ClemNTTS/MailPilot/releases/lat
 puis, dans son dossier :
 
 ```bash
-docker compose --profile demo up -d
-docker compose exec backend python -m app.first_boot credentials
-docker compose exec backend python -m app.demo
+docker compose up -d
 ```
 
-La deuxième commande affiche l’identifiant et le mot de passe générés ; la troisième
-charge cinq dossiers d’exemple. Ouvrez ensuite <http://localhost:3000>.
+Ouvrez ensuite <http://localhost:3000>. Tout le reste se fait à l’écran : créer votre
+compte, choisir le moteur d’IA, charger cinq dossiers d’exemple d’un bouton, connecter
+votre boîte e-mail.
 
 Sans moteur d’IA, MailPilot ne traite aucun e-mail et le dit dans un bandeau. Pour voir
-la démonstration sans modèle, créez à côté de `docker-compose.yml` un fichier `.env`
-contenant `EXTRACTION_PROVIDER=deterministic` avant de lancer ces commandes.
+les exemples sans modèle, créez à côté de `docker-compose.yml` un fichier `.env`
+contenant `EXTRACTION_PROVIDER=deterministic` avant de démarrer.
 
 HTTPS, moteur local, sauvegarde, mise à jour et limites :
 [docs/installation.md](docs/installation.md).
@@ -97,9 +96,11 @@ IMAP / SMTP / OAuth ────┘      │
 
 ## Qualité
 
-- 567 tests du serveur, 98 tests unitaires de l’interface, 13 scénarios Playwright.
+- 1 049 tests du serveur, dont 85 rejoués sur PostgreSQL ; 186 tests unitaires de
+  l’interface ; 14 scénarios Playwright.
 - La CI lance aussi l’analyse statique, l’audit des dépendances et une installation
-  complète à partir du seul fichier Compose publié.
+  complète à partir du seul fichier Compose publié : premier compte, exemples, puis
+  sauvegarde, suppression de tous les volumes et restauration comparée à l’original.
 
 Commandes et conventions : [docs/developpement.md](docs/developpement.md).
 
@@ -107,11 +108,14 @@ Commandes et conventions : [docs/developpement.md](docs/developpement.md).
 
 - **Une organisation par installation.** Les données sont cloisonnées par organisation
   dans le code et dans les tests, mais aucun écran ne crée une seconde organisation.
-- **Le premier lancement passe par un terminal** : mot de passe initial et chargement
-  de la démonstration se font en ligne de commande.
-- **Les tests du serveur tournent sur SQLite**, la production sur PostgreSQL. Les
-  migrations ne sont exercées que par l’installation complète de la CI.
-- **Aucun test de charge.** Les listes sont paginées en mémoire.
+- **Les exemples demandent un moteur d’IA**, ou un réglage dans un fichier pour les voir
+  sans modèle.
+- **Une partie des tests du serveur ne tourne que sur SQLite.** Les migrations, la
+  recherche vectorielle, les listes et le tableau de bord sont rejoués sur PostgreSQL à
+  chaque modification ; le reste de la suite, non.
+- **Mesuré pour un utilisateur, pas sous charge.** Sur 50 000 dossiers, le tableau de
+  bord répond en 0,8 s et les listes en moins de 0,2 s
+  ([docs/performance.md](docs/performance.md)) ; les appels simultanés ne sont pas mesurés.
 - **Seuls Gmail et Mailpit sont vérifiés de bout en bout.** Microsoft 365 est codé,
   pas éprouvé sur un vrai locataire.
 - **Le déploiement Azure** (`infrastructure/azure`) est une base non maintenue.
@@ -125,6 +129,7 @@ Commandes et conventions : [docs/developpement.md](docs/developpement.md).
 | [docs/architecture.md](docs/architecture.md) | Modèle de données, pipeline, ingestion, recherche dans les procédures |
 | [docs/evaluation.md](docs/evaluation.md) | Mesure de l’extraction, jeux de cas, résultats par modèle |
 | [docs/developpement.md](docs/developpement.md) | Lancer les sources, tests, migrations |
+| [docs/performance.md](docs/performance.md) | Temps de réponse mesurés sur 50 000 dossiers |
 | [docs/traduction.md](docs/traduction.md) | Fonctionnement des deux langues |
 
 ## Licence

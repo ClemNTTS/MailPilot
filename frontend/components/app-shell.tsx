@@ -39,7 +39,10 @@ import {
 
 function isStandalone(pathname: string): boolean {
   return (
-    pathname === "/" || pathname === "/login" || pathname.startsWith("/portal/")
+    pathname === "/" ||
+    pathname === "/login" ||
+    pathname === "/setup" ||
+    pathname.startsWith("/portal/")
   );
 }
 

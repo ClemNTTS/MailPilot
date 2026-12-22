@@ -73,6 +73,28 @@ test("all application routes render without client errors", async ({
   assertNoErrors();
 });
 
+test("the first-run screen is closed once MailPilot has an account", async ({
+  page,
+}) => {
+  // A visitor without a session: the account of this installation already exists.
+  await page.context().clearCookies();
+  const assertNoErrors = rejectConsoleErrors(page);
+  await page.goto("/setup");
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(
+    page.getByRole("button", { name: "Se connecter" }),
+  ).toBeVisible();
+  const refused = await page.request.post("/api/v1/setup", {
+    data: {
+      full_name: "Intrus",
+      email: "intrus@example.org",
+      password: "une-phrase-assez-longue",
+    },
+  });
+  expect(refused.status()).toBe(409);
+  assertNoErrors();
+});
+
 test("all pages remain responsive without horizontal overflow", async ({
   page,
 }) => {
