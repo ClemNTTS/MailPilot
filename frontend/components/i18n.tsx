@@ -7,17 +7,20 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import { toast } from "sonner";
 import { IntlProvider } from "use-intl";
 
-import { apiJson, setErrorMessages } from "@/app/api";
+import { apiJson, setErrorMessages, setServerTexts } from "@/app/api";
 import { type SessionUser, useSession } from "@/components/session";
 import { isLocale, type Locale, localeCookie } from "@/lib/i18n";
+import { serverTexts } from "@/lib/server-text";
 import en from "@/messages/en";
 import errorsEn from "@/messages/errors.en.json";
 import fr from "@/messages/fr";
+import serverEn from "@/messages/server.en.json";
 
 const catalogues = { fr, en } as const;
 
@@ -27,6 +30,9 @@ function errorsFor(locale: Locale): Record<string, string> {
     ? { ...errorsEn, generic: en.common.genericError }
     : { generic: fr.common.genericError };
 }
+
+/** The sentences the server writes in French, said in the language of the screens. */
+const serverSays = { fr: null, en: serverTexts(serverEn) } as const;
 
 const LocaleContext = createContext<{
   locale: Locale;
@@ -43,6 +49,18 @@ export function I18nProvider({
   const [locale, setLocaleState] = useState<Locale>(initial);
   // Set while rendering: a request sent by a child's first effect already gets them.
   setErrorMessages(errorsFor(locale));
+  setServerTexts(serverSays[locale]);
+
+  // What is already on screen was read in the previous language: read it again.
+  const client = useQueryClient();
+  const read = useRef(locale);
+  useEffect(() => {
+    if (read.current === locale) return;
+    read.current = locale;
+    client.invalidateQueries({
+      predicate: (query) => query.queryKey[0] !== "session",
+    });
+  }, [client, locale]);
 
   const setLocale = useCallback((value: Locale) => {
     setLocaleState(value);
