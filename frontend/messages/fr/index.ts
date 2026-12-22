@@ -9,6 +9,7 @@ import common from "./common.json";
 import counts from "./counts.json";
 import dashboard from "./dashboard.json";
 import exchange from "./exchange.json";
+import gettingStarted from "./gettingStarted.json";
 import integrations from "./integrations.json";
 import labels from "./labels.json";
 import language from "./language.json";
@@ -20,6 +21,7 @@ import procedures from "./procedures.json";
 import roles from "./roles.json";
 import sandbox from "./sandbox.json";
 import settings from "./settings.json";
+import setup from "./setup.json";
 import shell from "./shell.json";
 import templateVars from "./templateVars.json";
 import templates from "./templates.json";
@@ -40,6 +42,7 @@ const messages = {
   counts,
   dashboard,
   exchange,
+  gettingStarted,
   integrations,
   labels,
   language,
@@ -51,6 +54,7 @@ const messages = {
   roles,
   sandbox,
   settings,
+  setup,
   shell,
   templateVars,
   templates,

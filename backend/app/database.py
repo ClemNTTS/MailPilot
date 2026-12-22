@@ -44,7 +44,13 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     frontend_origin: str = "http://localhost:3000"
     initial_admin_email: str = "admin@demo.mailpilot.fr"
+    # Empty: no account is created at start, the first visitor creates it on screen.
     initial_admin_password: str = "ChangeMe123!"
+    # When set, the first-run screen asks for it: for a server reachable by strangers
+    # before its owner has opened it.
+    setup_token: str = ""
+    # Where the worker reaches the API to load the examples through the public paths.
+    internal_api_url: str = "http://backend:8000/api/v1"
     mistral_input_cost_per_million: float = 0.2
     mistral_output_cost_per_million: float = 0.6
     google_oauth_client_id: str = ""

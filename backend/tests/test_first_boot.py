@@ -42,6 +42,7 @@ def test_without_secret_files_the_environment_is_left_alone(tmp_path: Path) -> N
 
 def test_credentials_show_the_initial_account(tmp_path: Path) -> None:
     generate(tmp_path)
+    (tmp_path / "admin_password").write_text("inherited", encoding="utf-8")
     text = credentials({"INITIAL_ADMIN_EMAIL": "ops@example.test"}, tmp_path)
     assert "ops@example.test" in text and (tmp_path / "admin_password").read_text() in text
 

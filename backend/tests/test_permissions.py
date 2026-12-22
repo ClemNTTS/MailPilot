@@ -34,6 +34,9 @@ PUBLIC = {
     ("POST", "/api/v1/auth/refresh"),
     ("POST", "/api/v1/auth/logout"),
     ("GET", "/api/v1/oauth/{provider_id}/callback"),
+    # First run: nobody has an account yet. Both refuse once one exists.
+    ("GET", "/api/v1/setup"),
+    ("POST", "/api/v1/setup"),
     ("GET", "/api/v1/public/portal/{token}"),
     ("POST", "/api/v1/public/portal/{token}/submit"),
     ("GET", "/api/v1/health/live"),

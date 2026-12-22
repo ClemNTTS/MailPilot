@@ -401,6 +401,14 @@ export default function MailboxesPage() {
     setDialogOpen(true);
   }
 
+  // « Connecter une boîte » of the getting-started guide lands with the dialog open.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("new") !== "1") return;
+    window.history.replaceState(null, "", "/mailboxes");
+    openCreate();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   function openEdit(mailbox: Mailbox) {
     setEditing(mailbox);
     save.reset();

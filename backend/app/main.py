@@ -39,6 +39,7 @@ from .organizations.router import router as organizations_router
 from .oauth.router import router as oauth_router
 from .procedures.router import router as procedures_router
 from .portal.router import router as portal_router
+from .setup.router import router as setup_router
 from .rate_limit import FixedWindowRateLimiter, RedisCounterStore
 from .reviews.router import router as reviews_router
 from .roles.router import router as roles_router
@@ -60,7 +61,7 @@ except metadata.PackageNotFoundError:  # sources run without installing the proj
 def bootstrap() -> None:
     db = next(get_db())
     try:
-        if db.scalar(select(models.User).limit(1)):
+        if db.scalar(select(models.Organization).limit(1)):
             return
         organization = models.Organization(
             name="MailPilot Démonstration",
@@ -68,15 +69,17 @@ def bootstrap() -> None:
         )
         db.add(organization)
         db.flush()
-        db.add(
-            models.User(
-                organization_id=organization.id,
-                email=settings.initial_admin_email,
-                full_name="Administrateur",
-                password_hash=hash_password(settings.initial_admin_password),
-                role="admin",
+        # Without a configured password the first visitor creates the account on screen.
+        if settings.initial_admin_password:
+            db.add(
+                models.User(
+                    organization_id=organization.id,
+                    email=settings.initial_admin_email,
+                    full_name="Administrateur",
+                    password_hash=hash_password(settings.initial_admin_password),
+                    role="admin",
+                )
             )
-        )
         case_type_id = str(uuid4())
         case_type = models.CaseType(
             id=case_type_id,
@@ -174,11 +177,12 @@ for router in (
     sandbox_router,
     oauth_router,
     portal_router,
+    setup_router,
 ):
     app.include_router(router)
 
 logger = logging.getLogger("mailpilot.api")
-CSRF_EXEMPT = {"/api/v1/auth/login", "/api/v1/auth/refresh"}
+CSRF_EXEMPT = {"/api/v1/auth/login", "/api/v1/auth/refresh", "/api/v1/setup"}
 rate_limiter = FixedWindowRateLimiter(RedisCounterStore(settings.redis_url))
 RATE_LIMITS = {
     # Per caller address. Behind the web front every visitor shares one address unless
@@ -186,6 +190,7 @@ RATE_LIMITS = {
     # protects an account is LOGIN_ACCOUNT_LIMIT below.
     "/api/v1/auth/login": (30, 60),
     "/api/v1/auth/refresh": (30, 60),
+    "/api/v1/setup": (10, 60),
     "/api/v1/emails/import": (20, 60),
 }
 
@@ -193,7 +198,7 @@ RATE_LIMITS = {
 # Attempts on one e-mail address, whoever makes them and wherever they come from.
 LOGIN_ACCOUNT_LIMIT = (10, 600)
 # Reached before anyone is signed in: a cookie or a key sent here proves nothing.
-PRE_AUTH_SCOPES = {"login", "refresh", "public-portal"}
+PRE_AUTH_SCOPES = {"login", "refresh", "public-portal", "setup"}
 
 
 def client_address(request: Request) -> str:
@@ -253,7 +258,7 @@ def too_many_requests(
 def rate_limit_policy(path: str, method: str) -> tuple[str, int, int] | None:
     if path.startswith("/api/v1/public/portal/"):
         return "public-portal", 15 if method == "GET" else 5, 60
-    if path in RATE_LIMITS:
+    if path in RATE_LIMITS and method == "POST":
         limit, window = RATE_LIMITS[path]
         return path.rsplit("/", 1)[-1], limit, window
     if method == "POST" and path.endswith("/test-email"):

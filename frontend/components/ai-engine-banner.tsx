@@ -31,7 +31,7 @@ export function AiEngineBanner() {
       <span className="min-w-0 flex-1">
         {t.rich("banners.aiEngine.message", {
           link: (chunks) => (
-            <Link className="font-medium underline" href="/settings">
+            <Link className="font-medium underline" href="/settings#ai-engine">
               {chunks}
             </Link>
           ),

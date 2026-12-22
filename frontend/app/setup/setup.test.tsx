@@ -1,0 +1,175 @@
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import { IntlProvider } from "use-intl";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import fr from "@/messages/fr";
+
+import Setup from "./page";
+
+const location = { replace: vi.fn(), assign: vi.fn(), reload: vi.fn() };
+
+function answer(status: number, body: unknown = {}) {
+  return Promise.resolve(
+    new Response(JSON.stringify(body), {
+      status,
+      headers: { "content-type": "application/json" },
+    }),
+  );
+}
+
+/** Serve the first-run state, then whatever the creation should answer. */
+function server(
+  state: { needs_setup: boolean; token_required: boolean } | "down",
+  created: () => Promise<Response> = () => answer(201),
+) {
+  const calls: Array<{ url: string; body?: Record<string, string> }> = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn((url: string, init?: RequestInit) => {
+      calls.push({
+        url,
+        body: init?.body ? JSON.parse(String(init.body)) : undefined,
+      });
+      if (!init?.method)
+        return state === "down" ? answer(502) : answer(200, state);
+      return created();
+    }),
+  );
+  return calls;
+}
+
+function open() {
+  render(
+    <IntlProvider locale="fr" messages={fr} timeZone="Europe/Paris">
+      <Setup />
+    </IntlProvider>,
+  );
+}
+
+function fill(label: RegExp, value: string) {
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+}
+
+async function fillAccount() {
+  await screen.findByRole("button", { name: /Créer mon compte/ });
+  fill(/Votre nom/, "Virginie Martin");
+  fill(/Adresse e-mail/, "virginie@martin.example");
+  fill(/^Mot de passe/, "une phrase facile à retenir");
+}
+
+beforeEach(() => {
+  vi.stubGlobal("location", location);
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.clearAllMocks();
+});
+
+describe("first run", () => {
+  it("creates the administrator and opens the dashboard", async () => {
+    const calls = server({ needs_setup: true, token_required: false });
+    open();
+    await fillAccount();
+    expect(screen.queryByLabelText(/Code d’installation/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Créer mon compte/ }));
+    await waitFor(() =>
+      expect(location.assign).toHaveBeenCalledWith("/dashboard"),
+    );
+    expect(calls[1]).toEqual({
+      url: "/api/v1/setup",
+      body: {
+        full_name: "Virginie Martin",
+        email: "virginie@martin.example",
+        password: "une phrase facile à retenir",
+        organization_name: "",
+        setup_token: "",
+      },
+    });
+  });
+
+  it("sends an installed MailPilot to the sign-in", async () => {
+    server({ needs_setup: false, token_required: false });
+    open();
+    await waitFor(() =>
+      expect(location.replace).toHaveBeenCalledWith("/login"),
+    );
+    expect(
+      screen.queryByRole("button", { name: /Créer mon compte/ }),
+    ).toBeNull();
+  });
+
+  it("explains each field it refuses, without calling the server", async () => {
+    const calls = server({ needs_setup: true, token_required: false });
+    open();
+    await screen.findByRole("button", { name: /Créer mon compte/ });
+    fill(/^Mot de passe/, "court");
+    fireEvent.click(screen.getByRole("button", { name: /Créer mon compte/ }));
+    expect(await screen.findByText("Indiquez votre nom.")).toBeTruthy();
+    expect(
+      screen.getByText("Saisissez une adresse e-mail valide."),
+    ).toBeTruthy();
+    expect(
+      screen.getByText("Le mot de passe doit contenir au moins 12 caractères."),
+    ).toBeTruthy();
+    expect(calls).toHaveLength(1);
+  });
+
+  it("shows the password on request", async () => {
+    server({ needs_setup: true, token_required: false });
+    open();
+    await fillAccount();
+    const password = screen.getByLabelText(/^Mot de passe/);
+    expect(password.getAttribute("type")).toBe("password");
+    fireEvent.click(
+      screen.getByRole("button", { name: "Afficher le mot de passe" }),
+    );
+    expect(password.getAttribute("type")).toBe("text");
+  });
+
+  it("asks for the installation code only when one is set, and says when it is wrong", async () => {
+    const calls = server({ needs_setup: true, token_required: true }, () =>
+      answer(403, { code: "invalid_setup_token" }),
+    );
+    open();
+    await fillAccount();
+    fireEvent.click(screen.getByRole("button", { name: /Créer mon compte/ }));
+    expect(
+      await screen.findByText("Saisissez le code d’installation."),
+    ).toBeTruthy();
+    expect(calls).toHaveLength(1);
+    fill(/Code d’installation/, "devine");
+    fireEvent.click(screen.getByRole("button", { name: /Créer mon compte/ }));
+    expect(
+      await screen.findByText("Ce code d’installation n’est pas le bon."),
+    ).toBeTruthy();
+    expect(location.assign).not.toHaveBeenCalled();
+  });
+
+  it("offers the sign-in when someone created the account first", async () => {
+    server({ needs_setup: true, token_required: false }, () =>
+      answer(409, { code: "setup_already_done" }),
+    );
+    open();
+    await fillAccount();
+    fireEvent.click(screen.getByRole("button", { name: /Créer mon compte/ }));
+    const link = await screen.findByRole("link", {
+      name: "Aller à la connexion",
+    });
+    expect(link.getAttribute("href")).toBe("/login");
+  });
+
+  it("says MailPilot is still starting when the server does not answer", async () => {
+    server("down");
+    open();
+    expect(await screen.findByText("MailPilot démarre encore")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Réessayer" }));
+    expect(location.reload).toHaveBeenCalled();
+  });
+});

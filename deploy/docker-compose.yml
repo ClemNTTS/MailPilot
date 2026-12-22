@@ -1,11 +1,9 @@
 # MailPilot — installation à partir des images publiées.
 #
 #   docker compose up -d
-#   docker compose exec backend python -m app.first_boot credentials
 #
-# Avec des dossiers d'exemple :
-#   docker compose --profile demo up -d
-#   docker compose exec backend python -m app.demo
+# Puis ouvrir http://localhost:3000 : le compte administrateur se crée à l'écran, et
+# les dossiers d'exemple se chargent d'un bouton depuis le tableau de bord.
 #
 # En HTTPS (certificat automatique) :
 #   docker compose --profile https up -d
@@ -133,12 +131,12 @@ services:
       timeout: 5s
       retries: 20
 
-  # Démonstration : reçoit les réponses envoyées par MailPilot, sans rien émettre
-  # vers l'extérieur. Boîte de réception sur http://localhost:8025.
+  # Exemples : reçoit les réponses que MailPilot envoie aux expéditeurs fictifs, sans
+  # rien émettre vers l'extérieur. Boîte de réception sur http://localhost:8025.
+  # Toujours lancé, pour que « Charger les exemples » marche sans relancer l'installation.
   mailpit:
     image: axllent/mailpit@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
     restart: unless-stopped
-    profiles: [demo]
     ports: ["${MAILPILOT_BIND:-0.0.0.0}:${MAIL_CATCHER_PORT:-8025}:8025"]
 
   # HTTPS : docker compose --profile https up -d

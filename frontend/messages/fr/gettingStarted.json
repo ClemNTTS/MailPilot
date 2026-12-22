@@ -1,0 +1,44 @@
+{
+  "title": "Mise en route",
+  "description": "Deux étapes pour traiter votre premier e-mail, et un essai facultatif. Tout se fait depuis l’application.",
+  "progress": "{done} sur {total}",
+  "done": "Fait",
+  "optional": "Facultatif",
+  "hide": "Masquer",
+  "hideLabel": "Masquer la mise en route",
+  "engine": {
+    "title": "Choisir le moteur d’IA",
+    "description": "C’est lui qui lit les e-mails et leurs pièces jointes : un service en ligne (il faut un compte chez lui) ou un modèle installé sur votre machine.",
+    "action": "Choisir le moteur d’IA",
+    "doneDescription": "Un moteur d’IA est en place. Il se change dans Paramètres."
+  },
+  "demo": {
+    "title": "Voir MailPilot sur des exemples",
+    "description": "Six e-mails fournisseurs fictifs deviennent cinq dossiers, comme le ferait du vrai courrier. Aucune réponse n’est envoyée à de vrais destinataires.",
+    "action": "Charger les exemples",
+    "needsEngine": "Disponible dès qu’un moteur d’IA est choisi.",
+    "running": "Chargement en cours…",
+    "runningDescription": "Les e-mails sont lus un par un : comptez quelques minutes. Vous pouvez continuer à utiliser MailPilot.",
+    "doneDescription": "Les dossiers d’exemple sont chargés.",
+    "open": "Voir les dossiers",
+    "failed": "Le chargement n’a pas abouti. Vérifiez le moteur d’IA dans Paramètres, puis réessayez.",
+    "retry": "Réessayer",
+    "started": "Chargement des exemples lancé.",
+    "progress": "{count, plural, =0 {Aucun dossier créé pour l’instant.} one {# dossier créé pour l’instant.} other {# dossiers créés pour l’instant.}}",
+    "checkEngine": "Vérifier le moteur d’IA",
+    "detail": "Détail pour l’assistance"
+  },
+  "mailbox": {
+    "title": "Connecter votre boîte e-mail",
+    "description": "Gmail, Microsoft 365 ou une autre messagerie. MailPilot la relève ensuite toutes les cinq minutes.",
+    "action": "Connecter une boîte",
+    "doneDescription": "Une boîte e-mail est connectée."
+  },
+  "resume": "Reprendre",
+  "collapsed": "Mise en route · {done} sur {total}",
+  "ready": {
+    "title": "MailPilot est prêt",
+    "description": "Il relève votre boîte e-mail toutes les cinq minutes et ouvre un dossier pour chaque message reçu.",
+    "close": "Fermer"
+  }
+}

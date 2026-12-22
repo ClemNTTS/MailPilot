@@ -43,17 +43,16 @@ depuis la [dernière version](https://github.com/ClemNTTS/MailPilot/releases/lat
 puis, dans son dossier :
 
 ```bash
-docker compose --profile demo up -d
-docker compose exec backend python -m app.first_boot credentials
-docker compose exec backend python -m app.demo
+docker compose up -d
 ```
 
-La deuxième commande affiche l’identifiant et le mot de passe générés ; la troisième
-charge cinq dossiers d’exemple. Ouvrez ensuite <http://localhost:3000>.
+Ouvrez ensuite <http://localhost:3000>. Tout le reste se fait à l’écran : créer votre
+compte, choisir le moteur d’IA, charger cinq dossiers d’exemple d’un bouton, connecter
+votre boîte e-mail.
 
 Sans moteur d’IA, MailPilot ne traite aucun e-mail et le dit dans un bandeau. Pour voir
-la démonstration sans modèle, créez à côté de `docker-compose.yml` un fichier `.env`
-contenant `EXTRACTION_PROVIDER=deterministic` avant de lancer ces commandes.
+les exemples sans modèle, créez à côté de `docker-compose.yml` un fichier `.env`
+contenant `EXTRACTION_PROVIDER=deterministic` avant de démarrer.
 
 HTTPS, moteur local, sauvegarde, mise à jour et limites :
 [docs/installation.md](docs/installation.md).
@@ -107,8 +106,8 @@ Commandes et conventions : [docs/developpement.md](docs/developpement.md).
 
 - **Une organisation par installation.** Les données sont cloisonnées par organisation
   dans le code et dans les tests, mais aucun écran ne crée une seconde organisation.
-- **Le premier lancement passe par un terminal** : mot de passe initial et chargement
-  de la démonstration se font en ligne de commande.
+- **Les exemples demandent un moteur d’IA**, ou un réglage dans un fichier pour les voir
+  sans modèle.
 - **Les tests du serveur tournent sur SQLite**, la production sur PostgreSQL. Les
   migrations ne sont exercées que par l’installation complète de la CI.
 - **Aucun test de charge.** Les listes sont paginées en mémoire.

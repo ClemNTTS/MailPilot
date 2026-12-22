@@ -56,25 +56,44 @@ jobs:
       - name: Start from the distribution file alone
         run: |
           mkdir install && cp deploy/docker-compose.yml install/
-          docker compose --project-directory install --profile demo up -d --wait
-      - name: Sign in with the generated account
+          docker compose --project-directory install up -d --wait
+      - name: Create the first account as the first-run screen does
+        working-directory: install
+        env:
+          ACCOUNT: '{"full_name":"CI","email":"ci@mailpilot.example","password":"ci-only-passphrase-2026","organization_name":"CI"}'
+        run: |
+          api=http://localhost:3000/api/v1
+          post() { curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' "$@"; }
+          # No account ships with the image, and the development one does not exist.
+          curl --fail -s $api/setup | grep -q '"needs_setup":true'
+          test "$(post -d '{"email":"admin@demo.mailpilot.fr","password":"ChangeMe123!"}' $api/auth/login)" = 401
+          test "$(post -c cookies.txt -d "$ACCOUNT" $api/setup)" = 201
+          # The screen closes for good once the account exists.
+          test "$(post -d "$ACCOUNT" $api/setup)" = 409
+          curl --fail -s $api/setup | grep -q '"needs_setup":false'
+          curl --fail -s -b cookies.txt $api/cases > /dev/null
+          curl --fail -s $api/health/ready | grep -q '"storage":{"ok":true}'
+      - name: Load the examples with the dashboard's button
         working-directory: install
         run: |
-          password="$(docker compose exec -T backend cat /run/mailpilot/admin_password)"
-          login() {
-            curl -s -o /dev/null -w '%{http_code}' -c cookies.txt -H 'Content-Type: application/json' \
-              -d "{\"email\":\"admin@demo.mailpilot.fr\",\"password\":\"$1\"}" \
-              http://localhost:3000/api/v1/auth/login
-          }
-          test "$(login 'ChangeMe123!')" = 401
-          test "$(login "$password")" = 200
-          curl --fail -s -b cookies.txt http://localhost:3000/api/v1/cases > /dev/null
-          curl --fail -s http://localhost:3000/api/v1/health/ready | grep -q '"storage":{"ok":true}'
-      - name: Load the demonstration shipped in the image
+          api=http://localhost:3000/api/v1
+          csrf="$(awk '$6 == "csrf_token" {print $7}' cookies.txt)"
+          test "$(curl -s -o /dev/null -w '%{http_code}' -b cookies.txt -H "x-csrf-token: $csrf" -X POST $api/demo/load)" = 202
+          for attempt in {1..60}; do
+            state="$(curl --fail -s -b cookies.txt $api/setup/checklist)"
+            if echo "$state" | grep -q '"state":"done"'; then break; fi
+            if echo "$state" | grep -q '"state":"failed"'; then echo "$state"; exit 1; fi
+            sleep 3
+          done
+          echo "$state" | grep -q '"state":"done"'
+          echo "$state" | grep -q '"cases":5'
+      - name: Check the business outcome from the command line, on a second set
         working-directory: install
-        run: docker compose exec -T backend python -m app.demo --verify --wait 90
+        run: >
+          docker compose exec -T backend python -m app.demo --verify --wait 90 --run-id cli
+          --email ci@mailpilot.example --password ci-only-passphrase-2026
       - if: failure()
-        run: docker compose --project-directory install --profile demo logs
+        run: docker compose --project-directory install logs
 
   e2e:
     runs-on: ubuntu-latest

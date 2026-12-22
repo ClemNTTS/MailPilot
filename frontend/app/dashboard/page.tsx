@@ -17,6 +17,7 @@ import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
 
 import { apiJson } from "../api";
 import { useCan } from "@/components/session";
+import { GettingStarted } from "@/components/onboarding/getting-started";
 import { PageHeader } from "@/components/page-header";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -240,6 +241,9 @@ export default function Dashboard() {
           </>
         }
       />
+      <div className="mb-5 empty:hidden">
+        <GettingStarted />
+      </div>
       {query.isError && (
         <Alert variant="destructive" className="mb-5">
           <CircleAlert />

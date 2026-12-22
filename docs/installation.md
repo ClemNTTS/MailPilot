@@ -21,30 +21,59 @@ dépôt à cloner, ni secret à préparer.
    docker compose up -d
    ```
 
-3. Afficher le compte créé :
+3. Ouvrir <http://localhost:3000>. À la première ouverture, MailPilot demande de créer
+   le compte administrateur : nom, adresse e-mail, mot de passe. Vous êtes connecté
+   aussitôt.
+4. Suivre la carte **Mise en route** du tableau de bord. Elle mène à chaque réglage,
+   sans terminal :
+   - **Choisir le moteur d’IA** : un service hébergé avec sa clé, ou un modèle local.
+     Tant qu’aucun moteur n’est choisi, un bandeau le rappelle et les e-mails reçus ne
+     sont pas traités : chaque dossier s’arrête avec un incident, sans rien envoyer au
+     correspondant.
+   - **Charger les exemples** (facultatif) : voir la section suivante.
+   - **Connecter votre boîte e-mail**.
 
-   ```bash
-   docker compose exec backend python -m app.first_boot credentials
-   ```
+Le terminal ne sert donc qu’à la commande de démarrage.
 
-4. Ouvrir <http://localhost:3000> et changer le mot de passe.
-5. Choisir le moteur d’IA dans **Paramètres > Moteur d’IA** : un service hébergé avec
-   sa clé, ou un modèle local. Tant qu’aucun moteur n’est choisi, un bandeau le
-   rappelle et les e-mails reçus ne sont pas traités : chaque dossier s’arrête avec
-   un incident, sans rien envoyer au correspondant.
+### Qui peut créer le premier compte
+
+Tant qu’aucun compte n’existe, la première personne qui ouvre l’application le crée ;
+ensuite cet écran se ferme définitivement. Sur un poste ou un réseau privé, cela
+suffit. Sur un serveur joignable par d’autres avant vous, choisissez l’une de ces deux
+protections dans `.env` avant le premier démarrage :
+
+- `SETUP_TOKEN=un-code` : l’écran de création demande ce code ;
+- `INITIAL_ADMIN_EMAIL` et `INITIAL_ADMIN_PASSWORD` : le compte est créé au démarrage,
+  sans écran (installation automatisée).
+
+Une installation faite avant la version 0.8 garde son compte et son mot de passe
+généré : rien ne change pour elle.
+
+### Mot de passe perdu
+
+MailPilot n’envoie pas d’e-mail « mot de passe oublié ». Un administrateur redonne un
+mot de passe à un collègue depuis **Utilisateurs**. Si c’est le seul administrateur qui
+a perdu le sien, la commande suivante, lancée sur le serveur, lui en génère un nouveau
+et ferme ses sessions :
+
+```bash
+docker compose exec backend python -m app.reset_password SON_ADRESSE
+```
 
 ## Charger la démonstration
 
 Une installation neuve est vide. Six e-mails fournisseurs d’exemple sont livrés
-dans l’image. La commande refuse de les importer tant qu’aucun moteur d’IA n’est
-choisi (étape 5 ci-dessus) :
+dans l’image. Un administrateur les charge depuis le tableau de bord : carte **Mise en
+route**, bouton **Charger les exemples**. Le bouton reste inactif tant qu’aucun moteur
+d’IA n’est choisi. La carte suit le chargement, qui prend quelques minutes.
+
+La même chose existe en ligne de commande, pour une installation automatisée :
 
 ```bash
-docker compose --profile demo up -d
-docker compose exec backend python -m app.demo
+docker compose exec backend python -m app.demo --email VOTRE_ADRESSE --password VOTRE_MOT_DE_PASSE
 ```
 
-La commande se connecte avec le compte initial, crée une boîte de démonstration,
+Le chargement crée une boîte de démonstration,
 indexe une procédure, publie trois modèles de documents et importe les e-mails. Ils
 passent par le même pipeline que du courrier réel et donnent cinq dossiers : complet,
 RIB manquant puis reçu, titulaire incohérent, document illisible, tentative
@@ -55,21 +84,22 @@ Les réponses que MailPilot envoie arrivent dans une boîte locale, visible sur
 
 - Pour voir la démonstration sans aucun modèle, créer à côté de
   `docker-compose.yml` un fichier `.env` contenant `EXTRACTION_PROVIDER=deterministic`,
-  puis relancer `docker compose --profile demo up -d`. Des règles fixes, écrites pour
+  puis relancer `docker compose up -d`. Des règles fixes, écrites pour
   ces six e-mails, remplacent alors le modèle : elles ne lisent pas de vrais courriers.
-- Si le mot de passe du compte initial a été changé, ajouter `--email` et
-  `--password`.
-- Relancer la commande ne duplique pas les dossiers ; `--run-id <nom>` en crée un
-  nouveau jeu.
+- La ligne de commande crée aussi un compte relecteur et un compte opérateur, avec le
+  mot de passe donné ; le bouton ne crée aucun compte.
+- Recharger ne duplique pas les dossiers ; en ligne de commande, `--run-id <nom>` en
+  crée un nouveau jeu.
 - Il n’existe pas de commande pour retirer la démonstration : elle se supprime avec
   les données (`docker compose down -v`).
 
 ## Ce qui se passe au premier démarrage
 
-Le service `init` génère cinq secrets dans le volume `secrets`, un fichier par
+Le service `init` génère quatre secrets dans le volume `secrets`, un fichier par
 secret : clé de signature des sessions, clé de chiffrement des identifiants de
-boîtes e-mail, mots de passe de PostgreSQL et du stockage, mot de passe du premier
-compte. Il ne remplace jamais un fichier existant.
+boîtes e-mail, mots de passe de PostgreSQL et du stockage. Il ne remplace jamais un
+fichier existant. Aucun mot de passe de compte n’est généré : le premier compte se crée
+à l’écran.
 
 PostgreSQL et MinIO lisent leur mot de passe dans ce volume. Les services MailPilot
 le montent en lecture seule et en tirent leurs variables d’environnement au

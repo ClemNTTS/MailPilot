@@ -39,8 +39,11 @@ SECRETS: dict[str, tuple[str, Callable[[], str]]] = {
     "fernet_key": ("FERNET_KEY", _fernet_key),
     "postgres_password": ("POSTGRES_PASSWORD", _password),
     "minio_password": ("S3_SECRET_KEY", _password),
-    "admin_password": ("INITIAL_ADMIN_PASSWORD", _password),
 }
+
+# Installations made before the account was created on screen hold a generated
+# administrator password. It is still read, never generated again.
+LEGACY_SECRETS = {"admin_password": "INITIAL_ADMIN_PASSWORD"}
 
 
 def secrets_directory(environ: Mapping[str, str]) -> Path:
@@ -71,6 +74,15 @@ def resolve(environ: Mapping[str, str], directory: Path) -> dict[str, str]:
         target = directory / name
         if not resolved.get(variable) and target.is_file():
             resolved[variable] = target.read_text(encoding="utf-8").strip()
+    for name, variable in LEGACY_SECRETS.items():
+        target = directory / name
+        if not resolved.get(variable) and target.is_file():
+            resolved[variable] = target.read_text(encoding="utf-8").strip()
+    # A packaged installation with no password given and none inherited: the first
+    # visitor creates the administrator on screen. An empty value says so; without it
+    # the development default would apply. Sources run without secret files: untouched.
+    if (directory / "secret_key").is_file():
+        resolved.setdefault("INITIAL_ADMIN_PASSWORD", "")
     if not resolved.get("DATABASE_URL") and (directory / "postgres_password").is_file():
         user = resolved.get("POSTGRES_USER") or "mailpilot"
         host = resolved.get("POSTGRES_HOST") or "postgres"
@@ -83,7 +95,12 @@ def resolve(environ: Mapping[str, str], directory: Path) -> dict[str, str]:
 def credentials(environ: Mapping[str, str], directory: Path) -> str:
     target = directory / "admin_password"
     if not target.is_file():
-        return "Aucun mot de passe initial généré : le compte vient de la configuration."
+        if environ.get("INITIAL_ADMIN_PASSWORD"):
+            return "Aucun mot de passe initial généré : le compte vient de la configuration."
+        return (
+            "Aucun mot de passe initial : le compte administrateur se crée à l’écran, "
+            "à la première ouverture de MailPilot."
+        )
     email = environ.get("INITIAL_ADMIN_EMAIL") or DEFAULT_ADMIN_EMAIL
     return (
         f"Identifiant : {email}\n"

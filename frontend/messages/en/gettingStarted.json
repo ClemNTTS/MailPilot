@@ -1,0 +1,44 @@
+{
+  "title": "Getting started",
+  "description": "Two steps to process your first email, and an optional trial. Everything is done from the application.",
+  "progress": "{done} of {total}",
+  "done": "Done",
+  "optional": "Optional",
+  "hide": "Hide",
+  "hideLabel": "Hide getting started",
+  "engine": {
+    "title": "Choose the AI engine",
+    "description": "It reads the emails and their attachments: an online service (you need an account with it) or a model installed on your machine.",
+    "action": "Choose the AI engine",
+    "doneDescription": "An AI engine is in place. It can be changed in Settings."
+  },
+  "demo": {
+    "title": "See MailPilot on examples",
+    "description": "Six fictitious supplier emails become five cases, as real mail would. No reply is sent to real recipients.",
+    "action": "Load the examples",
+    "needsEngine": "Available as soon as an AI engine is chosen.",
+    "running": "Loading…",
+    "runningDescription": "The emails are read one by one: allow a few minutes. You can keep using MailPilot.",
+    "doneDescription": "The example cases are loaded.",
+    "open": "See the cases",
+    "failed": "The loading did not complete. Check the AI engine in Settings, then try again.",
+    "retry": "Try again",
+    "started": "Loading of the examples started.",
+    "progress": "{count, plural, =0 {No case created yet.} one {# case created so far.} other {# cases created so far.}}",
+    "checkEngine": "Check the AI engine",
+    "detail": "Detail for support"
+  },
+  "mailbox": {
+    "title": "Connect your mailbox",
+    "description": "Gmail, Microsoft 365 or another mail service. MailPilot then checks it every five minutes.",
+    "action": "Connect a mailbox",
+    "doneDescription": "A mailbox is connected."
+  },
+  "resume": "Resume",
+  "collapsed": "Getting started · {done} of {total}",
+  "ready": {
+    "title": "MailPilot is ready",
+    "description": "It checks your mailbox every five minutes and opens a case for each message received.",
+    "close": "Close"
+  }
+}
