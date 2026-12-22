@@ -96,9 +96,11 @@ IMAP / SMTP / OAuth ────┘      │
 
 ## Qualité
 
-- 1 005 tests du serveur, 170 tests unitaires de l’interface, 13 scénarios Playwright.
+- 1 049 tests du serveur, dont 85 rejoués sur PostgreSQL ; 186 tests unitaires de
+  l’interface ; 14 scénarios Playwright.
 - La CI lance aussi l’analyse statique, l’audit des dépendances et une installation
-  complète à partir du seul fichier Compose publié.
+  complète à partir du seul fichier Compose publié : premier compte, exemples, puis
+  sauvegarde, suppression de tous les volumes et restauration comparée à l’original.
 
 Commandes et conventions : [docs/developpement.md](docs/developpement.md).
 
@@ -108,8 +110,9 @@ Commandes et conventions : [docs/developpement.md](docs/developpement.md).
   dans le code et dans les tests, mais aucun écran ne crée une seconde organisation.
 - **Les exemples demandent un moteur d’IA**, ou un réglage dans un fichier pour les voir
   sans modèle.
-- **Les tests du serveur tournent sur SQLite**, la production sur PostgreSQL. Les
-  migrations ne sont exercées que par l’installation complète de la CI.
+- **Une partie des tests du serveur ne tourne que sur SQLite.** Les migrations, la
+  recherche vectorielle, les listes et le tableau de bord sont rejoués sur PostgreSQL à
+  chaque modification ; le reste de la suite, non.
 - **Mesuré pour un utilisateur, pas sous charge.** Sur 50 000 dossiers, le tableau de
   bord répond en 0,8 s et les listes en moins de 0,2 s
   ([docs/performance.md](docs/performance.md)) ; les appels simultanés ne sont pas mesurés.

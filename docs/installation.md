@@ -308,7 +308,7 @@ docker compose pull
 docker compose up -d
 ```
 
-La première commande écrit une sauvegarde de la base dans `./backups`. Les migrations
+La première commande écrit une sauvegarde complète dans `./backups`. Les migrations
 s’appliquent au démarrage de l’API. Si `MAILPILOT_VERSION` est fixé dans `.env`, changer
 sa valeur avant `pull`. Revenir à une version antérieure après une migration impose de
 restaurer la sauvegarde.
@@ -332,25 +332,75 @@ exécuter son code. Le bouton n’apparaît pas si `MAILPILOT_VERSION` est fixé
 
 ## Sauvegarde et restauration
 
-Trois volumes portent les données : `postgres-data`, `minio-data` et `secrets`.
+### Sauvegarder
 
 ```bash
 docker compose --profile tools run --rm backup
 ```
 
-Restauration de la base, services applicatifs arrêtés :
+Une commande, une archive : `./backups/mailpilot-AAAAMMJJ-HHMMSS.tar`. Elle contient
+tout ce qu’il faut pour retrouver l’installation, ici ou sur un autre serveur :
+
+| Entrée | Contenu |
+|---|---|
+| `database.dump` | la base : dossiers, réglages, comptes, journal |
+| `documents.tar.gz` | les pièces jointes et les documents produits (volume `minio-data`) |
+| `secrets.tar.gz` | les clés de l’installation (volume `secrets`) |
+| `env` | votre fichier `.env`, s’il existe |
+| `MANIFEST.sha256` | l’empreinte de chaque entrée, contrôlée à la restauration |
+
+L’application peut rester en marche. La base est prise en premier : un document arrivé
+pendant la copie est en trop dans l’archive, jamais manquant.
+
+**L’archive contient les secrets.** Qui la lit peut déchiffrer les mots de passe des
+boîtes e-mail et la clé du moteur d’IA : elle se garde comme le serveur lui-même, hors
+de lui. Sans ses secrets, à l’inverse, une base restaurée ne peut plus ouvrir ce qu’elle
+a chiffré ; c’est pourquoi ils voyagent ensemble.
+
+Ne sont pas sauvegardés, parce qu’ils se reconstituent : les modèles d’un moteur local
+(retéléchargés), les certificats HTTPS (réémis), la file des tâches en cours.
+
+Rien ne supprime les anciennes archives : faites le ménage de `./backups` vous-même.
+`BACKUP_DIR` dans `.env` change ce dossier.
+
+### Restaurer
+
+Sur le même serveur pour revenir en arrière, ou sur un serveur neuf où seuls
+`docker-compose.yml` et l’archive (dans `./backups`) ont été copiés :
 
 ```bash
-docker compose stop backend worker scheduler frontend
-docker compose --profile tools run --rm --entrypoint sh backup -c \
-  'PGPASSWORD=$(cat /run/mailpilot/postgres_password) pg_restore -h postgres -U mailpilot -d mailpilot --clean --if-exists --no-owner /backups/FICHIER.dump'
+docker compose stop
+docker compose --profile tools run --rm restore mailpilot-AAAAMMJJ-HHMMSS.tar
 docker compose up -d
 ```
 
-Cette sauvegarde ne couvre que la base. Les documents (`minio-data`) et les secrets
-(`secrets`) se sauvegardent en copiant leurs volumes, services arrêtés. Sans le volume
-`secrets`, les clés chiffrées en base (boîtes mail, moteur d’IA, connecteurs) sont
-illisibles.
+La restauration remplace la base, les documents et les secrets par ceux de l’archive.
+Elle refuse de démarrer si l’application tourne, et contrôle l’archive avant de toucher
+à quoi que ce soit : une archive abîmée laisse l’installation intacte. La base est
+relue à côté de l’actuelle, qui n’est remplacée qu’une fois la lecture réussie.
+
+Sur un serveur neuf, reprenez aussi votre `.env` : il est dans l’archive
+(`tar -xf backups/mailpilot-….tar env`).
+
+Un fichier `.dump` (la sauvegarde de la base seule que fait la mise à jour depuis
+l’application) se restaure par la même commande ; documents et secrets ne sont alors
+pas touchés.
+
+### Vérifier
+
+```bash
+docker compose exec backend python -m app.fingerprint
+```
+
+Cette commande compte les lignes, relit chaque document et le compare à l’empreinte
+prise à sa réception, et vérifie que chaque secret chiffré s’ouvre encore. Lancée avant
+la sauvegarde et après la restauration, elle doit afficher la même chose ; elle sort en
+erreur si un document manque ou si un secret ne s’ouvre plus. Elle n’affiche ni contenu
+ni secret.
+
+Ce parcours est rejoué à chaque modification du code : la CI installe MailPilot, charge
+les exemples, sauvegarde, supprime tous les volumes, restaure, et compare les deux
+empreintes.
 
 ## Désinstallation
 
@@ -372,7 +422,8 @@ docker compose down -v     # supprime aussi les données et les secrets
 - HTTPS intégré pour un domaine public seulement, pas pour un certificat d’entreprise ;
 - le stockage des documents reste exposé sur un port dédié (9000, ou 9443 en HTTPS) pour
   les liens de téléchargement signés ;
-- la sauvegarde outillée ne couvre que la base, pas les documents ;
+- la sauvegarde se lance à la main : ni planification, ni rotation, ni copie hors du serveur ;
+- la sauvegarde faite par la mise à jour depuis l’application ne couvre que la base ;
 - la mise à jour depuis l’application demande le profil `self-update` et son accès à Docker ;
 - le seuil de pertinence des procédures est à régler par organisation : aucune valeur n’a été mesurée ;
 - OpenRouter : seule la liste des modèles a été vérifiée, pas un traitement complet ;

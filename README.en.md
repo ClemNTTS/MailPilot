@@ -98,9 +98,11 @@ IMAP / SMTP / OAuth ────┘      │
 
 ## Quality
 
-- 1,005 server tests, 170 interface unit tests, 13 Playwright scenarios.
+- 1,049 server tests, 85 of them replayed on PostgreSQL; 186 interface unit tests;
+  14 Playwright scenarios.
 - CI also runs static analysis, a dependency audit, and a full install from the
-  published Compose file alone.
+  published Compose file alone: first account, examples, then backup, removal of every
+  volume, and a restore compared with the original.
 
 Commands and conventions: [docs/developpement.md](docs/developpement.md).
 
@@ -110,8 +112,9 @@ Commands and conventions: [docs/developpement.md](docs/developpement.md).
   and in the tests, but no screen creates a second organisation.
 - **The examples need an AI engine**, or a setting in a file to see them without a
   model.
-- **Server tests run on SQLite**, production on PostgreSQL. Migrations are only
-  exercised by the full install in CI.
+- **Part of the server tests only run on SQLite.** Migrations, vector search, the
+  lists and the dashboard are replayed on PostgreSQL on every change; the rest of the
+  suite is not.
 - **Measured for one user, not under load.** On 50,000 cases the dashboard answers in
   0.8 s and the lists in under 0.2 s ([docs/performance.md](docs/performance.md));
   concurrent calls are not measured.

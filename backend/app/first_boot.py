@@ -109,6 +109,24 @@ def credentials(environ: Mapping[str, str], directory: Path) -> str:
     )
 
 
+RELOADED = "MAILPILOT_SECRETS_LOADED"
+
+
+def reload_with_secrets(module: str) -> None:
+    """Start a maintenance command again with the installation's secrets in its environment.
+
+    ``docker compose exec backend python -m app.x`` skips the image's entrypoint: without
+    this, the command would not know the database password and would open an empty local
+    file instead. Call it before importing anything that reads the settings. Outside a
+    packaged installation (no secrets directory) it does nothing.
+    """
+    directory = secrets_directory(os.environ)
+    if os.environ.get(RELOADED) or not (directory / "secret_key").is_file():
+        return
+    environment = {**resolve(os.environ, directory), RELOADED: "1"}
+    os.execvpe(sys.executable, [sys.executable, "-m", module, *sys.argv[1:]], environment)
+
+
 def main(argv: list[str]) -> int:
     directory = secrets_directory(os.environ)
     command = argv[0] if argv else ""

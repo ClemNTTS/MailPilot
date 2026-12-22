@@ -5,6 +5,13 @@ can run a command on the server already owns the installation, so this is the wa
 in when the only administrator has lost their password.
 """
 
+# ruff: noqa: E402
+from .first_boot import reload_with_secrets
+
+if __name__ == "__main__":
+    # Before the settings are read: see reload_with_secrets.
+    reload_with_secrets("app.reset_password")
+
 import secrets
 import sys
 
