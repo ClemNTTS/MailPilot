@@ -30,6 +30,9 @@ class Settings(BaseSettings):
     # True only when every request reaches the API through a reverse proxy that sets
     # X-Forwarded-For itself (the https profile): the header is then the caller's address.
     trust_forwarded_for: bool = False
+    # True in a packaged installation: the web front, the only way in, writes the address
+    # of each visitor in a header of its own (see app/visitor.py).
+    frontend_reports_peer: bool = False
     s3_endpoint: str = "http://minio:9000"
     s3_public_endpoint: str = "http://localhost:9000"
     s3_access_key: str = "minioadmin"

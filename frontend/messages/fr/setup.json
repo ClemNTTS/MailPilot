@@ -33,6 +33,16 @@
     "generic": "MailPilot n’a pas pu créer le compte. Vérifiez les champs, puis réessayez.",
     "unavailable": "MailPilot ne répond pas pour l’instant. Réessayez dans un instant."
   },
+  "locked": {
+    "title": "Il faut d’abord un code d’installation",
+    "why": "MailPilot vient d’être installé et n’a pas encore de compte. Par précaution, le premier compte ne se crée pas depuis cette adresse sans code d’installation.",
+    "notYou": "Vous n’avez pas installé MailPilot ? Vous n’avez rien à faire : prévenez la personne qui l’a installé.",
+    "you": "Vous l’avez installé ? Sur le serveur :",
+    "step1": "Ouvrez ou créez le fichier <code>.env</code>, à côté de <code>docker-compose.yml</code>.",
+    "step2": "Ajoutez-y une ligne avec un code long, que vous seul connaissez : <code>SETUP_TOKEN=votre-code</code>",
+    "step3": "Relancez MailPilot avec <code>docker compose up -d</code>, puis rechargez cette page : elle vous demandera ce code.",
+    "retry": "Recharger la page"
+  },
   "starting": {
     "title": "MailPilot démarre encore",
     "description": "Le premier démarrage prend une à deux minutes. La page n’a pas pu joindre l’application.",

@@ -39,10 +39,13 @@ Le terminal ne sert donc qu’à la commande de démarrage.
 
 ### Qui peut créer le premier compte
 
-Tant qu’aucun compte n’existe, la première personne qui ouvre l’application le crée ;
-ensuite cet écran se ferme définitivement. Sur un poste ou un réseau privé, cela
-suffit. Sur un serveur joignable par d’autres avant vous, choisissez l’une de ces deux
-protections dans `.env` avant le premier démarrage :
+Tant qu’aucun compte n’existe, la première personne qui ouvre l’application depuis la
+machine ou son réseau local le crée ; ensuite cet écran se ferme définitivement.
+
+Depuis un autre réseau, l’écran refuse et explique quoi faire : un serveur joignable
+par d’autres avant vous n’est pas à prendre. Il en va de même dès que `FRONTEND_ORIGIN`
+est une adresse publique (HTTPS avec un nom de domaine). Choisissez alors l’une de ces
+deux voies dans `.env` :
 
 - `SETUP_TOKEN=un-code` : l’écran de création demande ce code ;
 - `INITIAL_ADMIN_EMAIL` et `INITIAL_ADMIN_PASSWORD` : le compte est créé au démarrage,
@@ -50,6 +53,12 @@ protections dans `.env` avant le premier démarrage :
 
 Une installation faite avant la version 0.8 garde son compte et son mot de passe
 généré : rien ne change pour elle.
+
+Limite : MailPilot reconnaît le réseau local à l’adresse du visiteur. Docker Desktop
+(Windows, macOS) et Docker sans privilèges masquent cette adresse : tout visiteur y
+paraît local. Sur un tel poste ouvert à Internet, définissez `SETUP_TOKEN`. Derrière un
+proxy ou un tunnel que vous placez vous-même devant le port 3000, l’écran reste fermé
+sans code : MailPilot ne voit plus que l’adresse du proxy.
 
 ### Mot de passe perdu
 

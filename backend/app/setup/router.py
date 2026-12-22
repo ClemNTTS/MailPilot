@@ -1,14 +1,15 @@
 """First run: the administrator is created on screen, then guided to a working install.
 
-Until a person has an account, anyone who reaches the application may create the first
-one: that is the point, and why ``SETUP_TOKEN`` exists for a server strangers can reach
-before its owner does. Once an account exists these routes refuse for good.
+Until a person has an account, whoever reaches the application from its own network may
+create the first one: that is the point. From anywhere else the screen stays closed until
+``SETUP_TOKEN`` is set, so that a server strangers can reach before its owner does is not
+theirs for the taking. Once an account exists these routes refuse for good.
 """
 
 import secrets
 from datetime import timedelta
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -19,6 +20,7 @@ from ..auth.router import issue_tokens
 from ..database import get_db, settings, utcnow
 from ..security import hash_password
 from ..services import audit
+from ..visitor import from_the_owners_network
 
 router = APIRouter(prefix="/api/v1", tags=["setup"])
 
@@ -45,20 +47,36 @@ def needs_setup(db: Session) -> bool:
     return db.scalar(people) is None
 
 
+def closed_to(request: Request) -> bool:
+    """No code was set and this visitor is not on the installation's own network."""
+    return not settings.setup_token and not from_the_owners_network(request)
+
+
 @router.get("/setup")
-def setup_status(db: Session = Depends(get_db)) -> dict:
+def setup_status(request: Request, db: Session = Depends(get_db)) -> dict:
     waiting = needs_setup(db)
-    return {"needs_setup": waiting, "token_required": waiting and bool(settings.setup_token)}
+    return {
+        "needs_setup": waiting,
+        "token_required": waiting and bool(settings.setup_token),
+        "locked": waiting and closed_to(request),
+    }
 
 
 @router.post("/setup", response_model=schemas.UserOut, status_code=201)
 def create_first_account(
-    body: SetupIn, response: Response, db: Session = Depends(get_db)
+    body: SetupIn, request: Request, response: Response, db: Session = Depends(get_db)
 ) -> models.User:
     # The row lock makes two simultaneous first visitors queue; the loser sees an account.
     organization = db.scalar(select(models.Organization).limit(1).with_for_update())
     if organization is None or not needs_setup(db):
         error("setup_already_done", "MailPilot est déjà installé. Connectez-vous.", 409)
+    if closed_to(request):
+        error(
+            "setup_needs_token",
+            "Le premier compte ne se crée pas depuis cette adresse sans code d’installation "
+            "(SETUP_TOKEN).",
+            403,
+        )
     if settings.setup_token and not secrets.compare_digest(
         body.setup_token.strip().encode(), settings.setup_token.encode()
     ):

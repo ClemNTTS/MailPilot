@@ -40,6 +40,7 @@ from .oauth.router import router as oauth_router
 from .procedures.router import router as procedures_router
 from .portal.router import router as portal_router
 from .setup.router import router as setup_router
+from .visitor import visitor_address
 from .rate_limit import FixedWindowRateLimiter, RedisCounterStore
 from .reviews.router import router as reviews_router
 from .roles.router import router as roles_router
@@ -185,8 +186,9 @@ logger = logging.getLogger("mailpilot.api")
 CSRF_EXEMPT = {"/api/v1/auth/login", "/api/v1/auth/refresh", "/api/v1/setup"}
 rate_limiter = FixedWindowRateLimiter(RedisCounterStore(settings.redis_url))
 RATE_LIMITS = {
-    # Per caller address. Behind the web front every visitor shares one address unless
-    # TRUST_FORWARDED_FOR is on, so this one is a ceiling for the whole install; what
+    # Per visitor address (app/visitor.py). Where that address is hidden (Docker Desktop,
+    # a proxy that is not trusted) every visitor shares one, and this is a ceiling for
+    # the whole install. Someone who changes address at will is not held by it: what
     # protects an account is LOGIN_ACCOUNT_LIMIT below.
     "/api/v1/auth/login": (30, 60),
     "/api/v1/auth/refresh": (30, 60),
@@ -202,12 +204,8 @@ PRE_AUTH_SCOPES = {"login", "refresh", "public-portal", "setup"}
 
 
 def client_address(request: Request) -> str:
-    """The caller's address: the peer, or what the reverse proxy says when it is trusted."""
-    if settings.trust_forwarded_for:
-        hops = [hop.strip() for hop in request.headers.get("x-forwarded-for", "").split(",")]
-        if hops[-1]:
-            return hops[-1]
-    return request.client.host if request.client else "unknown"
+    """The caller's address, as far as this installation can know it."""
+    return visitor_address(request)
 
 
 def caller_identity(request: Request, scope: str) -> str:

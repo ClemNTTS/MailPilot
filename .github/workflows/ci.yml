@@ -89,9 +89,16 @@ jobs:
           open="$(docker compose ps --format '{{.Ports}}' | tr ',' '\n' \
             | grep -oE '(0\.0\.0\.0|\[::\]):[0-9]+' | sed 's/.*://' | sort -u | xargs)"
           test "$open" = "3000"
+          # Over IPv6 Docker would hand every visitor the address of its own gateway.
+          if curl -s -o /dev/null --max-time 5 'http://[::1]:3000/login'; then
+            echo "The application answers over IPv6: visitors would all look local."; exit 1
+          fi
           # Storage and the examples' inbox still answer on the machine itself.
           curl --fail -s -o /dev/null http://127.0.0.1:9000/minio/health/live
           curl --fail -s -o /dev/null http://127.0.0.1:8025/
+          # The address a visitor claims is not the one MailPilot believes.
+          curl --fail -s -H 'X-Mailpilot-Peer: 93.184.216.34' http://localhost:3000/api/v1/setup \
+            | grep -q '"locked":false'
       - name: Create the first account as the first-run screen does
         working-directory: install
         env:

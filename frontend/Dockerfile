@@ -19,6 +19,8 @@ WORKDIR /app
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 HOSTNAME=0.0.0.0 PORT=3000
 COPY --from=build --chown=node:node /app/.next/standalone ./
 COPY --from=build --chown=node:node /app/.next/static ./.next/static
+COPY --chown=node:node peer-address.cjs ./
 USER node
 EXPOSE 3000
-CMD ["node", "server.js"]
+# peer-address.cjs : l'adresse réelle de chaque visiteur, que l'API ne peut pas voir seule.
+CMD ["node", "--require", "./peer-address.cjs", "server.js"]

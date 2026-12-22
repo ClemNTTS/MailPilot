@@ -25,7 +25,9 @@ function answer(status: number, body: unknown = {}) {
 
 /** Serve the first-run state, then whatever the creation should answer. */
 function server(
-  state: { needs_setup: boolean; token_required: boolean } | "down",
+  state:
+    | { needs_setup: boolean; token_required: boolean; locked?: boolean }
+    | "down",
   created: () => Promise<Response> = () => answer(201),
 ) {
   const calls: Array<{ url: string; body?: Record<string, string> }> = [];
@@ -92,6 +94,29 @@ describe("first run", () => {
         setup_token: "",
       },
     });
+  });
+
+  it("offers no account to a visitor from outside, and says what to do", async () => {
+    const calls = server({
+      needs_setup: true,
+      token_required: false,
+      locked: true,
+    });
+    open();
+    expect(
+      await screen.findByRole("heading", {
+        name: "Il faut d’abord un code d’installation",
+      }),
+    ).toBeTruthy();
+    expect(screen.getByText("SETUP_TOKEN=votre-code")).toBeTruthy();
+    expect(screen.getByText(/Vous n’avez rien à faire/)).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: /Créer mon compte/ }),
+    ).toBeNull();
+    expect(screen.queryByLabelText(/^Mot de passe/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Recharger la page" }));
+    expect(location.reload).toHaveBeenCalled();
+    expect(calls).toHaveLength(1);
   });
 
   it("sends an installed MailPilot to the sign-in", async () => {

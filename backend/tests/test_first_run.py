@@ -41,7 +41,9 @@ def factory(monkeypatch):
     Base.metadata.create_all(engine)
     made = sessionmaker(engine, expire_on_commit=False)
     monkeypatch.setattr(main, "get_db", lambda: iter([made()]))
-    monkeypatch.setattr(main, "rate_limiter", FixedWindowRateLimiter(MemoryCounter()))
+    monkeypatch.setattr(
+        main, "rate_limiter", FixedWindowRateLimiter(MemoryCounter(), clock=lambda: 1_000)
+    )
     return made
 
 
@@ -71,7 +73,11 @@ def csrf(client: TestClient) -> dict[str, str]:
 
 
 def test_a_fresh_installation_has_no_account_and_says_so(fresh, factory) -> None:
-    assert fresh.get("/api/v1/setup").json() == {"needs_setup": True, "token_required": False}
+    assert fresh.get("/api/v1/setup").json() == {
+        "needs_setup": True,
+        "token_required": False,
+        "locked": False,
+    }
     with factory() as db:
         assert db.scalar(select(models.User)) is None
         assert db.scalar(select(models.CaseType)).name == "Onboarding fournisseur"
@@ -246,8 +252,11 @@ def run_worker(monkeypatch, factory, outcome) -> str:
     assert seen["session"]["access_token"] and seen["session"]["csrf_token"]
     assert seen["accounts"] is False and seen["api"] == settings.internal_api_url
     with factory() as db:
+        # Only the load's own events: the account's was written in the same instant.
         return db.scalars(
-            select(models.AuditEvent.event_type).order_by(models.AuditEvent.created_at.desc())
+            select(models.AuditEvent.event_type)
+            .where(models.AuditEvent.event_type.like("demo_%"))
+            .order_by(models.AuditEvent.created_at.desc())
         ).first()
 
 
