@@ -27,6 +27,9 @@ class Settings(BaseSettings):
     update_repository: str = "ClemNTTS/MailPilot"
     embedding_dimensions: int = 1024
     redis_url: str = "redis://localhost:6379/0"
+    # True only when every request reaches the API through a reverse proxy that sets
+    # X-Forwarded-For itself (the https profile): the header is then the caller's address.
+    trust_forwarded_for: bool = False
     s3_endpoint: str = "http://minio:9000"
     s3_public_endpoint: str = "http://localhost:9000"
     s3_access_key: str = "minioadmin"

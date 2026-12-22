@@ -97,7 +97,7 @@ IMAP / SMTP / OAuth ────┘      │
 
 ## Qualité
 
-- 567 tests du serveur, 98 tests unitaires de l’interface, 13 scénarios Playwright.
+- 1 005 tests du serveur, 170 tests unitaires de l’interface, 13 scénarios Playwright.
 - La CI lance aussi l’analyse statique, l’audit des dépendances et une installation
   complète à partir du seul fichier Compose publié.
 

@@ -99,7 +99,7 @@ IMAP / SMTP / OAuth ────┘      │
 
 ## Quality
 
-- 567 server tests, 98 interface unit tests, 13 Playwright scenarios.
+- 1,005 server tests, 170 interface unit tests, 13 Playwright scenarios.
 - CI also runs static analysis, a dependency audit, and a full install from the
   published Compose file alone.
 

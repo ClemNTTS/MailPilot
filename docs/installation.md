@@ -98,6 +98,7 @@ Tous les réglages sont optionnels. Télécharger `env.example` depuis la public
 | Version précise | `MAILPILOT_VERSION` |
 | Site sans accès à Internet | `UPDATE_CHECK_ENABLED=false` |
 | Mise à jour depuis l’application | profil `self-update` |
+| Limite de connexion par visiteur | `TRUST_FORWARDED_FOR=true`, avec le profil `https` seulement |
 | Connecteur vers un réseau privé | `CONNECTOR_ALLOW_PRIVATE_NETWORKS=true` |
 | Pertinence minimale d’une procédure citée | dans l’application : Paramètres > Règles opérationnelles |
 
@@ -198,6 +199,7 @@ MAILPILOT_DOMAIN=mailpilot.exemple.fr
 FRONTEND_ORIGIN=https://mailpilot.exemple.fr
 S3_PUBLIC_ENDPOINT=https://mailpilot.exemple.fr:9443
 MAILPILOT_BIND=127.0.0.1
+TRUST_FORWARDED_FOR=true
 ```
 
 puis lancer :
@@ -209,7 +211,9 @@ docker compose --profile https up -d
 Caddy obtient et renouvelle le certificat Let’s Encrypt. L’application répond sur
 `https://mailpilot.exemple.fr`, les téléchargements de documents sur le port 9443, à
 ouvrir aussi. `MAILPILOT_BIND=127.0.0.1` ferme l’accès direct en HTTP aux ports 3000 et
-9000. Les adresses de retour OAuth (`*_OAUTH_REDIRECT_URI`) doivent suivre le nouveau
+9000. `TRUST_FORWARDED_FOR=true` fait compter les tentatives de connexion par visiteur,
+d’après l’adresse qu’annonce Caddy ; ne l’activez jamais sans ce profil et sans
+`MAILPILOT_BIND=127.0.0.1`, sinon cette adresse se falsifie. Les adresses de retour OAuth (`*_OAUTH_REDIRECT_URI`) doivent suivre le nouveau
 domaine.
 
 Sans `MAILPILOT_DOMAIN`, le profil sert `https://localhost` avec un certificat
@@ -329,6 +333,10 @@ docker compose down -v     # supprime aussi les données et les secrets
 
 - **Boîtes Microsoft** : sans la connexion Microsoft ci-dessus, une boîte Outlook.com ou
   Microsoft 365 ne se connecte généralement pas.
+
+- **Connexion** : dix essais par compte toutes les dix minutes, bon mot de passe compris.
+  Quelqu’un qui connaît l’adresse d’un compte peut donc le bloquer dix minutes en se
+  trompant exprès ; sans HTTPS, trente essais par minute pour toute l’installation.
 
 - une seule machine : pas de haute disponibilité ni de répartition de charge ;
 - HTTPS intégré pour un domaine public seulement, pas pour un certificat d’entreprise ;
