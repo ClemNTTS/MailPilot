@@ -241,6 +241,24 @@ jobs:
       - if: failure()
         run: docker compose --project-directory install logs
 
+  upgrade:
+    # Mise à jour d'une installation existante : la version publiée précédente, avec des
+    # données, reçoit le fichier Compose et les images de ce commit.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - run: docker build -t mailpilot-api:ci backend
+      - run: docker build -t mailpilot-web:ci frontend
+      - name: Install the previous release, load the examples, update, compare
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          previous="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)"
+          bash .github/scripts/upgrade-from-previous-release.sh "$previous" mailpilot-api:ci mailpilot-web:ci
+      - if: failure()
+        run: docker compose --project-directory upgrade logs
+
   e2e:
     runs-on: ubuntu-latest
     needs: [backend, frontend]
