@@ -7,7 +7,9 @@
     "title": "Sign-in failed",
     "credentials": "Incorrect email address or password.",
     "unavailable": "The sign-in service is temporarily unavailable.",
-    "tooMany": "Too many sign-in attempts. Wait ten minutes, then try again."
+    "tooMany": "Too many sign-in attempts. Wait a minute, then try again.",
+    "waitSeconds": "Too many sign-in attempts. Try again in {count, plural, one {# second} other {# seconds}}.",
+    "waitMinutes": "Too many sign-in attempts. Try again in {count, plural, one {# minute} other {# minutes}}."
   },
   "tagline": "Controlled email cases",
   "eyebrow": "Smart email cases",

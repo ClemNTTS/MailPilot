@@ -139,7 +139,7 @@ Tous les réglages sont optionnels. Télécharger `env.example` depuis la public
 | Version précise | `MAILPILOT_VERSION` |
 | Site sans accès à Internet | `UPDATE_CHECK_ENABLED=false` |
 | Mise à jour depuis l’application | profil `self-update` |
-| Limite de connexion par visiteur | `TRUST_FORWARDED_FOR=true`, avec le profil `https` seulement |
+| Limite de connexion par visiteur derrière HTTPS | `TRUST_FORWARDED_FOR=true`, avec le profil `https` seulement |
 | Connecteur vers un réseau privé | `CONNECTOR_ALLOW_PRIVATE_NETWORKS=true` |
 | Pertinence minimale d’une procédure citée | dans l’application : Paramètres > Règles opérationnelles |
 
@@ -425,9 +425,13 @@ docker compose down -v     # supprime aussi les données et les secrets
 - **Boîtes Microsoft** : sans la connexion Microsoft ci-dessus, une boîte Outlook.com ou
   Microsoft 365 ne se connecte généralement pas.
 
-- **Connexion** : dix essais par compte toutes les dix minutes, bon mot de passe compris.
-  Quelqu’un qui connaît l’adresse d’un compte peut donc le bloquer dix minutes en se
-  trompant exprès ; sans HTTPS, trente essais par minute pour toute l’installation.
+- **Connexion** : quatre erreurs de mot de passe ne coûtent rien ; la cinquième impose
+  cinq secondes d’attente, chacune des suivantes le double, jusqu’à dix minutes. Un bon
+  mot de passe remet le compteur à zéro. Le compteur est tenu par compte et par
+  visiteur : les erreurs d’un tiers ne ferment pas le compte à son titulaire. Deux
+  réserves : là où l’adresse du visiteur est masquée (Docker Desktop), tous partagent
+  le même compteur ; et trente erreurs sur un compte en dix minutes, venues d’adresses
+  différentes, ralentissent ce compte pour tout le monde.
 
 - une seule machine : pas de haute disponibilité ni de répartition de charge ;
 - HTTPS intégré pour un domaine public seulement, pas pour un certificat d’entreprise ;
