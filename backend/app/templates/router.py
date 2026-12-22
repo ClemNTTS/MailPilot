@@ -7,7 +7,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from .. import models, schemas
-from ..api.dependencies import require, error, paginated, tenant_item
+from ..api.dependencies import require, error, paginate, tenant_item
 from ..database import get_db, settings
 from ..file_security import inspect_file
 from ..office import detect
@@ -86,12 +86,12 @@ def list_templates(
     user: models.User = Depends(require("templates.view")),
     db: Session = Depends(get_db),
 ):
-    items = db.scalars(
+    statement = (
         select(models.DocumentTemplate)
         .where(models.DocumentTemplate.organization_id == user.organization_id)
         .order_by(models.DocumentTemplate.created_at.desc())
-    ).all()
-    return paginated(list(items), page, page_size)
+    )
+    return paginate(db, statement, page, page_size)
 
 
 @router.post("/api/v1/templates", response_model=schemas.TemplateVersion)

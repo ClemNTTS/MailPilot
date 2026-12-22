@@ -5,6 +5,7 @@ from sqlalchemy import (
     DateTime,
     Float,
     ForeignKey,
+    Index,
     Integer,
     String,
     Text,
@@ -173,7 +174,12 @@ class FieldDefinition(Timestamped, Base):
 
 class Case(Timestamped, Base):
     __tablename__ = "cases"
-    __table_args__ = (UniqueConstraint("organization_id", "external_reference"),)
+    __table_args__ = (
+        UniqueConstraint("organization_id", "external_reference"),
+        # The list and the dashboard read an organisation's cases by date.
+        Index("ix_cases_organization_created", "organization_id", "created_at"),
+        Index("ix_cases_organization_status", "organization_id", "status"),
+    )
     organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), index=True)
     case_type_id: Mapped[str] = mapped_column(ForeignKey("case_types.id"))
     mailbox_id: Mapped[str | None] = mapped_column(ForeignKey("mailboxes.id"))
@@ -317,13 +323,13 @@ class ProcedureCitation(Timestamped, Base):
 
 class HumanReview(Timestamped, Base):
     __tablename__ = "human_reviews"
-    case_id: Mapped[str] = mapped_column(ForeignKey("cases.id"))
+    case_id: Mapped[str] = mapped_column(ForeignKey("cases.id"), index=True)
     assigned_to: Mapped[str | None] = mapped_column(ForeignKey("users.id"))
     assigned_at: Mapped[datetime | None] = mapped_column(DateTime)
     locked_by: Mapped[str | None] = mapped_column(ForeignKey("users.id"))
     locked_at: Mapped[datetime | None] = mapped_column(DateTime)
     due_at: Mapped[datetime | None] = mapped_column(DateTime)
-    status: Mapped[str] = mapped_column(String(30), default="open")
+    status: Mapped[str] = mapped_column(String(30), default="open", index=True)
     reason: Mapped[str] = mapped_column(Text)
     priority: Mapped[str] = mapped_column(String(20), default="normal")
     decision: Mapped[str | None] = mapped_column(String(30))
@@ -413,6 +419,11 @@ class IntegrationDelivery(Timestamped, Base):
 
 class AuditEvent(Timestamped, Base):
     __tablename__ = "audit_events"
+    __table_args__ = (
+        # The journal, newest first; and the history of one item.
+        Index("ix_audit_events_organization_created", "organization_id", "created_at"),
+        Index("ix_audit_events_entity", "entity_type", "entity_id"),
+    )
     organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), index=True)
     case_id: Mapped[str | None] = mapped_column(ForeignKey("cases.id"))
     user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"))

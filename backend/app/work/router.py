@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from .. import models, schemas
 from ..api.dependencies import require
 from ..database import get_db
-from ..exceptions.router import is_visible as exception_visible
+from ..exceptions.router import visible_to as exceptions_visible_to
 from ..reviews.router import visible_to as reviews_visible_to
 
 router = APIRouter(prefix="/api/v1/work", tags=["work"])
@@ -30,13 +30,11 @@ def work_summary(
             user,
         )
     )
-    problems = sum(
-        exception_visible(item, user)
-        for item in db.scalars(
-            select(models.OperationalException).where(
-                models.OperationalException.organization_id == user.organization_id,
-                models.OperationalException.status != "resolved",
-            )
+    problems = db.scalar(
+        select(func.count(models.OperationalException.id)).where(
+            models.OperationalException.organization_id == user.organization_id,
+            models.OperationalException.status != "resolved",
+            exceptions_visible_to(user),
         )
     )
-    return {"decisions": {"open": decisions or 0}, "problems": {"open": problems}}
+    return {"decisions": {"open": decisions or 0}, "problems": {"open": problems or 0}}

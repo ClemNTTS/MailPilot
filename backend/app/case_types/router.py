@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 import httpx
 
 from .. import ai_config, models, schemas
-from ..api.dependencies import require, error, paginated, tenant_item
+from ..api.dependencies import require, error, paginate, paginated, tenant_item
 from ..case_type_config import configuration_errors, evaluate_configuration
 from ..ai import AIEngineMissing
 from ..case_type_preview import preview_email
@@ -190,15 +190,15 @@ def type_versions(
 ) -> dict:
     item = tenant_item(db, models.CaseType, case_type_id, user)
     family_id = item.family_id or item.id
-    items = db.scalars(
+    statement = (
         select(models.CaseType)
         .where(
             models.CaseType.organization_id == user.organization_id,
             models.CaseType.family_id == family_id,
         )
         .order_by(models.CaseType.version.desc())
-    ).all()
-    return paginated(list(items), page, page_size)
+    )
+    return paginate(db, statement, page, page_size)
 
 
 @router.post(
@@ -327,12 +327,12 @@ def fields(
     db: Session = Depends(get_db),
 ) -> dict:
     tenant_item(db, models.CaseType, case_type_id, user)
-    items = db.scalars(
+    statement = (
         select(models.FieldDefinition)
         .where(models.FieldDefinition.case_type_id == case_type_id)
         .order_by(models.FieldDefinition.order_index)
-    ).all()
-    return paginated(list(items), page, page_size)
+    )
+    return paginate(db, statement, page, page_size)
 
 
 @router.get(

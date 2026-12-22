@@ -112,7 +112,9 @@ Commands and conventions: [docs/developpement.md](docs/developpement.md).
   model.
 - **Server tests run on SQLite**, production on PostgreSQL. Migrations are only
   exercised by the full install in CI.
-- **No load test.** Lists are paginated in memory.
+- **Measured for one user, not under load.** On 50,000 cases the dashboard answers in
+  0.8 s and the lists in under 0.2 s ([docs/performance.md](docs/performance.md));
+  concurrent calls are not measured.
 - **Only Gmail and Mailpit are verified end to end.** Microsoft 365 is implemented,
   not proven on a real tenant.
 - **The Azure deployment** (`infrastructure/azure`) is an unmaintained starting point.

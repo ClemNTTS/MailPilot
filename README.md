@@ -110,7 +110,9 @@ Commandes et conventions : [docs/developpement.md](docs/developpement.md).
   sans modèle.
 - **Les tests du serveur tournent sur SQLite**, la production sur PostgreSQL. Les
   migrations ne sont exercées que par l’installation complète de la CI.
-- **Aucun test de charge.** Les listes sont paginées en mémoire.
+- **Mesuré pour un utilisateur, pas sous charge.** Sur 50 000 dossiers, le tableau de
+  bord répond en 0,8 s et les listes en moins de 0,2 s
+  ([docs/performance.md](docs/performance.md)) ; les appels simultanés ne sont pas mesurés.
 - **Seuls Gmail et Mailpit sont vérifiés de bout en bout.** Microsoft 365 est codé,
   pas éprouvé sur un vrai locataire.
 - **Le déploiement Azure** (`infrastructure/azure`) est une base non maintenue.
@@ -124,6 +126,7 @@ Commandes et conventions : [docs/developpement.md](docs/developpement.md).
 | [docs/architecture.md](docs/architecture.md) | Modèle de données, pipeline, ingestion, recherche dans les procédures |
 | [docs/evaluation.md](docs/evaluation.md) | Mesure de l’extraction, jeux de cas, résultats par modèle |
 | [docs/developpement.md](docs/developpement.md) | Lancer les sources, tests, migrations |
+| [docs/performance.md](docs/performance.md) | Temps de réponse mesurés sur 50 000 dossiers |
 | [docs/traduction.md](docs/traduction.md) | Fonctionnement des deux langues |
 
 ## Licence

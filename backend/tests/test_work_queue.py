@@ -1,6 +1,7 @@
 """« À traiter » : who sees which decision and which problem, and what each may do."""
 
 from collections.abc import Callable, Iterator
+from datetime import timedelta
 
 import pytest
 from fastapi.testclient import TestClient
@@ -245,8 +246,7 @@ def test_an_operator_can_neither_claim_nor_decide(
 ) -> None:
     client = login(world.operator.id)
     assert (
-        client.post(f"/api/v1/reviews/{world.unassigned.id}/claim", headers=CSRF).status_code
-        == 403
+        client.post(f"/api/v1/reviews/{world.unassigned.id}/claim", headers=CSRF).status_code == 403
     )
     decision = {"decision": "approved", "comment": "Tout est en ordre"}
     assert (
@@ -417,7 +417,9 @@ def test_the_summary_counts_what_the_lists_show(
     assert summary.status_code == 200, summary.text
     assert summary.json() == {"decisions": {"open": decisions}, "problems": {"open": problems}}
     listed = [
-        item for item in client.get("/api/v1/reviews").json()["items"] if item["status"] != "resolved"
+        item
+        for item in client.get("/api/v1/reviews").json()["items"]
+        if item["status"] != "resolved"
     ]
     assert len(listed) == decisions
     assert client.get("/api/v1/exceptions").json()["total"] == problems
@@ -544,18 +546,14 @@ def test_bulk_assignment_refuses_a_user_of_another_organization(
 def test_bulk_assignment_assigns_and_audits(
     world: World, login: Login, factory: sessionmaker[Session]
 ) -> None:
-    response = bulk(
-        login(world.operator.id), world, action="assign", assigned_to=world.reviewer.id
-    )
+    response = bulk(login(world.operator.id), world, action="assign", assigned_to=world.reviewer.id)
     assert response.status_code == 200, response.text
     assert response.json() == {"updated": 1}
     with factory() as db:
         item = db.get(models.OperationalException, world.case_incident.id)
         assert item.assigned_to == world.reviewer.id
         event = db.scalar(
-            select(models.AuditEvent).where(
-                models.AuditEvent.event_type == "exception_bulk_assign"
-            )
+            select(models.AuditEvent).where(models.AuditEvent.event_type == "exception_bulk_assign")
         )
         assert event.previous_value == {"assigned_to": None}
         assert event.new_value == {"assigned_to": world.reviewer.id}
@@ -667,9 +665,7 @@ def test_releasing_a_review_is_audited_and_frees_it(
 ) -> None:
     client = login(world.reviewer.id)
     client.post(f"/api/v1/reviews/{world.mine.id}/claim", headers=CSRF)
-    other = login(world.colleague.id).post(
-        f"/api/v1/reviews/{world.mine.id}/release", headers=CSRF
-    )
+    other = login(world.colleague.id).post(f"/api/v1/reviews/{world.mine.id}/release", headers=CSRF)
     assert other.status_code == 403
     released = login(world.reviewer.id).post(
         f"/api/v1/reviews/{world.mine.id}/release", headers=CSRF
@@ -995,7 +991,9 @@ def test_a_review_is_not_assigned_to_someone_who_cannot_decide(
         refused = client.post(url, json={"assigned_to": target}, headers=CSRF)
         assert refused.status_code == 422, target
         assert refused.json()["code"] == "invalid_assignee"
-    assert client.post(url, json={"assigned_to": world.stranger.id}, headers=CSRF).status_code == 404
+    assert (
+        client.post(url, json={"assigned_to": world.stranger.id}, headers=CSRF).status_code == 404
+    )
     with factory() as db:
         assert db.get(models.HumanReview, world.unassigned.id).assigned_to is None
     assert client.post(url, json={"assigned_to": world.admin.id}, headers=CSRF).status_code == 200
@@ -1156,3 +1154,136 @@ def test_refresh_counts_only_what_the_user_can_see(
     assert response.status_code == 200, response.text
     assert response.json() == {"created": created}
     assert client.post("/api/v1/exceptions/refresh", headers=CSRF).json() == {"created": 0}
+
+
+# --- lists counted, sorted and cut by the database ----------------------------------------
+
+
+def statements(factory: sessionmaker[Session], call: Callable[[], object]) -> int:
+    """How many SQL statements a call sends."""
+    from sqlalchemy import event
+
+    seen: list[str] = []
+
+    def record(_conn, _cursor, statement, *_rest) -> None:
+        seen.append(statement)
+
+    engine = factory.kw["bind"]
+    event.listen(engine, "before_cursor_execute", record)
+    try:
+        call()
+    finally:
+        event.remove(engine, "before_cursor_execute", record)
+    return len(seen)
+
+
+def test_incidents_are_sorted_by_the_database(
+    world: World, login: Login, factory: sessionmaker[Session]
+) -> None:
+    with factory() as db:
+        order = {}
+        for index, (priority, due) in enumerate(
+            [("low", 3), ("urgent", None), ("high", 1), ("normal", 2)]
+        ):
+            item = make_incident(db, world.org, f"sort:{index}", case=world.case)
+            item.priority = priority
+            item.sla_due_at = utcnow() + timedelta(days=due) if due else None
+            order[priority] = item.id
+        db.get(models.OperationalException, world.case_incident.id).priority = "normal"
+        db.commit()
+    client = login(world.operator.id)
+
+    def listed(query: str) -> list[str]:
+        response = client.get(f"/api/v1/exceptions?{query}")
+        assert response.status_code == 200, response.text
+        return [item["id"] for item in response.json()["items"] if item["id"] in order.values()]
+
+    assert listed("sort_by=priority") == [order[key] for key in ("urgent", "high", "normal", "low")]
+    assert listed("sort_by=priority&sort_direction=asc") == [
+        order[key] for key in ("low", "normal", "high", "urgent")
+    ]
+    # The nearest deadline first; what has none comes last.
+    assert listed("sort_by=sla_due_at&sort_direction=asc") == [
+        order[key] for key in ("high", "normal", "low", "urgent")
+    ]
+    # A column that does not exist is not an error, nor a way to read another one.
+    assert len(listed("sort_by=password_hash")) == 4
+
+
+def test_incident_pages_are_cut_by_the_database(
+    world: World, login: Login, factory: sessionmaker[Session]
+) -> None:
+    with factory() as db:
+        for index in range(30):
+            make_incident(db, world.org, f"page:{index}", case=world.case)
+    client = login(world.operator.id)
+    first = client.get("/api/v1/exceptions?page_size=10").json()
+    last = client.get("/api/v1/exceptions?page_size=10&page=4").json()
+    assert (first["total"], len(first["items"]), len(last["items"])) == (31, 10, 1)
+    # The administrator also counts the incident that has no case.
+    assert login(world.admin.id).get("/api/v1/exceptions?page_size=1").json()["total"] == 32
+    # A page costs the same number of queries whatever it holds.
+    assert statements(factory, lambda: client.get("/api/v1/exceptions?page_size=5")) == statements(
+        factory, lambda: client.get("/api/v1/exceptions?page_size=25")
+    )
+
+
+def test_a_search_takes_its_wildcards_literally(
+    world: World, login: Login, factory: sessionmaker[Session]
+) -> None:
+    with factory() as db:
+        other = make_case(db, world.org, "FAC_100%")
+        review, incident = make_review(db, other), make_incident(db, world.org, "w:1", case=other)
+        review_id, incident_id = review.id, incident.id
+    client = login(world.admin.id)
+    assert ids(client.get("/api/v1/reviews?q=100%25")) == {review_id}
+    assert ids(client.get("/api/v1/reviews?q=FAC_1")) == {review_id}
+    assert ids(client.get("/api/v1/reviews?q=%25")) == {review_id}
+    assert ids(client.get("/api/v1/reviews?q=_")) == {review_id}
+    assert ids(client.get("/api/v1/exceptions?q=100%25")) == {incident_id}
+
+
+def test_review_pages_do_not_read_case_by_case(
+    world: World, login: Login, factory: sessionmaker[Session]
+) -> None:
+    with factory() as db:
+        for index in range(12):
+            make_review(db, make_case(db, world.org, f"MP-N{index}"))
+    client = login(world.admin.id)
+    page = client.get("/api/v1/reviews?status=todo&page_size=5&page=2").json()
+    assert (page["total"], len(page["items"]), page["page"]) == (15, 5, 2)
+    assert statements(
+        factory, lambda: client.get("/api/v1/reviews?status=todo&page_size=3")
+    ) == statements(factory, lambda: client.get("/api/v1/reviews?status=todo&page_size=15"))
+
+
+def test_the_journal_is_paged_past_its_first_thousand_lines(
+    world: World, login: Login, factory: sessionmaker[Session]
+) -> None:
+    with factory() as db:
+        db.add_all(
+            models.AuditEvent(
+                organization_id=world.org,
+                event_type="note",
+                entity_type="case",
+                entity_id=str(index),
+                message=f"Ligne {index}",
+            )
+            for index in range(1005)
+        )
+        db.add(
+            models.AuditEvent(
+                organization_id=world.other_org,
+                event_type="note",
+                entity_type="case",
+                entity_id="x",
+                message="Ailleurs",
+            )
+        )
+        db.commit()
+    client = login(world.admin.id)
+    first = client.get("/api/v1/audit?page_size=100").json()
+    assert first["total"] >= 1005 and len(first["items"]) == 100
+    last = client.get(f"/api/v1/audit?page_size=100&page={first['total'] // 100 + 1}").json()
+    assert len(last["items"]) == first["total"] % 100
+    assert "Ailleurs" not in {item["message"] for item in first["items"] + last["items"]}
