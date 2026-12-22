@@ -18,6 +18,26 @@ account='{"full_name":"CI","email":"ci@mailpilot.example","password":"ci-only-pa
 
 mkdir upgrade
 cd upgrade
+# A failure says why: which container is not well, what it and its health check wrote,
+# and what the machine had left.
+explain() {
+  code=$?
+  [ "$code" = 0 ] && return
+  echo "::endgroup::"
+  echo "::group::Why it failed"
+  docker compose ps -a || true
+  for name in $(docker compose ps -a --format '{{.Name}} {{.Health}} {{.State}}' \
+    | awk '$2 == "unhealthy" || $3 == "exited" || $3 == "restarting" {print $1}'); do
+    echo "--- $name"
+    docker inspect "$name" --format '{{.State.Status}} exit={{.State.ExitCode}} oom={{.State.OOMKilled}}' || true
+    docker inspect "$name" --format '{{range .State.Health.Log}}{{.ExitCode}} {{.Output}}{{end}}' 2> /dev/null | tail -5 || true
+    docker logs --tail 60 "$name" 2>&1 || true
+  done
+  df -h / | tail -1
+  free -m | sed -n 2p
+  echo "::endgroup::"
+}
+trap explain EXIT
 fingerprint() {
   # Nothing may write while the installation is described.
   docker compose stop scheduler worker frontend
