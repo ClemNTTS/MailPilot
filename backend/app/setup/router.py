@@ -18,13 +18,13 @@ from .. import ai_config, models, schemas
 from ..api.dependencies import error, require
 from ..auth.router import issue_tokens
 from ..database import get_db, settings, utcnow
+from ..demo import DEMO_MAILBOX
 from ..security import hash_password
 from ..services import audit
 from ..visitor import from_the_owners_network
 
 router = APIRouter(prefix="/api/v1", tags=["setup"])
 
-DEMO_MAILBOX = "Démonstration Mailpit"
 # A load that has said nothing for this long died with its worker.
 DEMO_STALE_AFTER = timedelta(minutes=45)
 DEMO_EVENTS = {
@@ -170,12 +170,7 @@ def checklist(
 def load_demo(
     user: models.User = Depends(require("settings.manage")), db: Session = Depends(get_db)
 ) -> dict:
-    if not engine_ready(db, user.organization_id):
-        error(
-            "demo_needs_ai_engine",
-            "Choisissez d’abord un moteur d’IA : sans lui, les exemples ne peuvent pas être lus.",
-            409,
-        )
+    # Without an AI engine the examples are read by fixed rules: see ai_config.for_case.
     if demo_state(db, user.organization_id)["state"] == "running":
         error("demo_load_running", "Les exemples sont déjà en cours de chargement.", 409)
     audit(

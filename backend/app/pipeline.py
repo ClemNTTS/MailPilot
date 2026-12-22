@@ -832,7 +832,7 @@ def run(
     db: Session, case: models.Case, execution: models.PipelineExecution
 ) -> models.PipelineExecution:
     """Run the pipeline with the AI engine chosen by the case's organization."""
-    with ai_config.use(ai_config.for_organization(db, case.organization_id)):
+    with ai_config.use(ai_config.for_case(db, case)):
         return _run(db, case, execution)
 
 

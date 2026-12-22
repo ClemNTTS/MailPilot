@@ -75,8 +75,11 @@ docker compose exec backend python -m app.reset_password SON_ADRESSE
 
 Une installation neuve est vide. Six e-mails fournisseurs d’exemple sont livrés
 dans l’image. Un administrateur les charge depuis le tableau de bord : carte **Mise en
-route**, bouton **Charger les exemples**. Le bouton reste inactif tant qu’aucun moteur
-d’IA n’est choisi. La carte suit le chargement, qui prend quelques minutes.
+route**, bouton **Charger les exemples**. Tant qu’aucun moteur d’IA n’est choisi, le
+bouton s’appelle **Voir les exemples sans IA** : des règles fixes, écrites pour ces six
+e-mails, remplacent alors le modèle. Elles ne s’appliquent qu’à la boîte de
+démonstration et ne lisent pas de vrais courriers. La carte suit le chargement, qui
+prend quelques minutes avec un modèle, quelques secondes sans.
 
 La même chose existe en ligne de commande, pour une installation automatisée :
 
@@ -93,10 +96,10 @@ d’injection.
 Les réponses que MailPilot envoie arrivent dans une boîte locale, visible sur
 <http://localhost:8025>. Rien ne part vers l’extérieur.
 
-- Pour voir la démonstration sans aucun modèle, créer à côté de
-  `docker-compose.yml` un fichier `.env` contenant `EXTRACTION_PROVIDER=deterministic`,
-  puis relancer `docker compose up -d`. Des règles fixes, écrites pour
-  ces six e-mails, remplacent alors le modèle : elles ne lisent pas de vrais courriers.
+- Pour interdire tout appel à un modèle, y compris après le choix d’un moteur à
+  l’écran, créer à côté de `docker-compose.yml` un fichier `.env` contenant
+  `EXTRACTION_PROVIDER=deterministic`, puis relancer `docker compose up -d`. Les règles
+  fixes s’appliquent alors à tout, vrais courriers compris, qu’elles ne savent pas lire.
 - La ligne de commande crée aussi un compte relecteur et un compte opérateur, avec le
   mot de passe donné ; le bouton ne crée aucun compte.
 - Recharger ne duplique pas les dossiers ; en ligne de commande, `--run-id <nom>` en

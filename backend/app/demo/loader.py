@@ -26,17 +26,9 @@ import httpx
 DATA = Path(__file__).resolve().parent / "data"
 
 
-NO_ENGINE = """Aucun moteur d’IA n’est configuré : la démonstration n’a pas été chargée.
-Sans moteur, MailPilot ne peut rien lire dans les pièces jointes. Deux possibilités :
-
-  1. Choisir un moteur dans l’application : Paramètres > Moteur d’IA
-     (service hébergé avec une clé, ou modèle local), puis relancer cette commande.
-
-  2. Voir la démonstration sans IA, avec des règles fixes prévues pour ces six e-mails :
-     ajouter la ligne  EXTRACTION_PROVIDER=deterministic  dans un fichier .env placé à
-     côté de docker-compose.yml, relancer  docker compose --profile demo up -d
-     puis cette commande. À réserver à la démonstration : ces règles ne lisent pas
-     de vrais courriers."""
+NO_ENGINE = """Aucun moteur d’IA n’est configuré : les exemples sont lus par des règles fixes,
+écrites pour ces six e-mails. Elles ne lisent pas de vrais courriers : pour les vôtres,
+choisissez un moteur dans Paramètres > Moteur d’IA."""
 
 
 def parse_args(
@@ -289,10 +281,10 @@ def load(
         headers = {"x-csrf-token": csrf}
 
         engine = require_ok(client.get("/settings/ai"), "Lecture du moteur d’IA")["current"]
-        if not engine.get("ready"):
-            print(NO_ENGINE, file=sys.stderr)
-            return 3
-        print(f"Moteur d’IA : {engine['label']}")
+        if engine.get("ready"):
+            print(f"Moteur d’IA : {engine['label']}")
+        else:
+            print(NO_ENGINE)
 
         mailboxes = require_ok(client.get("/mailboxes?page_size=100"), "Lecture des boîtes")
         candidates = [

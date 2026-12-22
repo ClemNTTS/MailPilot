@@ -76,11 +76,7 @@ def load_demonstration(user_id: str):
         try:
             code = loader.load(args, session=session, with_accounts=False)
             detail = (
-                None
-                if code == 0
-                else "Aucun moteur d’IA n’est configuré."
-                if code == 3
-                else "Les fichiers d’exemple sont absents de cette installation."
+                None if code == 0 else "Les fichiers d’exemple sont absents de cette installation."
             )
         except (RuntimeError, httpx.HTTPError) as failure:
             detail = str(failure) or type(failure).__name__

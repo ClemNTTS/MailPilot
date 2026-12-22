@@ -52,9 +52,9 @@ Then open <http://localhost:3000>. Everything else happens on screen: create you
 account, choose the AI engine, load five sample cases with one button, connect your
 mailbox.
 
-Without an AI engine MailPilot processes no e-mail, and says so in a banner. To see the
-examples without any model, create a `.env` file next to `docker-compose.yml` containing
-`EXTRACTION_PROVIDER=deterministic` before starting.
+Without an AI engine MailPilot processes none of your e-mails, and says so in a banner.
+The examples need neither engine nor key: the “See the examples without AI” button has
+them read by fixed rules written for these six e-mails.
 
 HTTPS, local model, backup, upgrade and limits:
 [docs/installation.md](docs/installation.md) (French).
@@ -110,8 +110,9 @@ Commands and conventions: [docs/developpement.md](docs/developpement.md).
 
 - **One organisation per install.** Data is partitioned by organisation in the code
   and in the tests, but no screen creates a second organisation.
-- **The examples need an AI engine**, or a setting in a file to see them without a
-  model.
+- **Without an AI engine, only the examples are read**, by fixed rules that can read
+  nothing else. What you see then shows the workflow, not how well a model reads your
+  own mail.
 - **Part of the server tests only run on SQLite.** Migrations, vector search, the
   lists and the dashboard are replayed on PostgreSQL on every change; the rest of the
   suite is not.
