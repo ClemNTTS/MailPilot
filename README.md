@@ -2,7 +2,7 @@
 
 MailPilot transforme les e-mails entrants en dossiers métier structurés, contrôlés et auditables. Le scénario de référence est l’onboarding fournisseur : réception IMAP, extraction par le moteur d’IA de votre choix (service hébergé ou modèle local), contrôle d’IBAN, demande automatique de RIB, enrichissement du même dossier, revue humaine, analyse de procédures citée et génération Office.
 
-L’interface et les messages utilisateur sont en français. Le code, les modèles et les contrats API utilisent l’anglais.
+L’interface existe en français et en anglais, au choix de chaque utilisateur. Le code, les modèles et les contrats API utilisent l’anglais.
 
 ![Parcours d’un dossier dans MailPilot](docs/media/walkthrough.gif)
 
@@ -17,13 +17,20 @@ La même séquence en vidéo : [docs/media/walkthrough.mp4](docs/media/walkthrou
 | ![Dossiers à valider](docs/media/reviews.png) | ![Incidents](docs/media/incidents.png) |
 | **Ajouter un champ, sans notion technique** | **Connecteurs sortants** |
 | ![Ajouter un champ](docs/media/case-type-field.png) | ![Connecteurs](docs/media/connectors.png) |
+| **Rôles et permissions** | **Interface en anglais** |
+| ![Droits d’un rôle](docs/media/roles.png) | ![Fiche dossier en anglais](docs/media/case-english.png) |
+| **Thème : un mode, une couleur en clair, une en sombre** | **Les douze couleurs** |
+| ![Menu Thème](docs/media/theme-menu.png) | ![Les thèmes sur le tableau de bord](docs/media/themes-dashboard.png) |
 
-Ces images sont produites par `frontend/scripts/capture-readme.mjs` sur une installation
-neuve de la version 0.3 chargée avec la démonstration, moteur local `qwen2.5:7b`.
+Les huit premières images sont produites par `frontend/scripts/capture-readme.mjs` sur une
+installation neuve de la version 0.3 chargée avec la démonstration, moteur local
+`qwen2.5:7b`. Les quatre dernières datent de la version 0.7.
 
 ## Fonctionnalités
 
-- comptes locaux multi-tenant et rôles `admin`, `operator`, `reviewer`, `viewer` ;
+- comptes locaux multi-tenant, quatre rôles fournis et rôles personnalisés : 34 permissions, vérifiées sur chaque route ;
+- interface en français et en anglais, choisie par chaque utilisateur et gardée avec son compte ;
+- dix thèmes de couleur en plus du clair et du sombre, avec une couleur pour chaque mode ;
 - cookies HTTP-only, rotation des refresh tokens, Argon2 et protection CSRF ;
 - boîtes IMAP/SMTP réelles avec diagnostic séparé et synchronisation Celery Beat toutes les cinq minutes ;
 - déduplication UID, `Message-ID`, hash du message et clé d’envoi automatique ;
@@ -130,6 +137,42 @@ ClamAV est optionnel :
 docker compose --profile security up --build
 ```
 
+## Rôles et permissions
+
+Un administrateur gère les accès dans **Utilisateurs > Rôles**, sans développeur.
+
+- Quatre rôles sont fournis et ne se modifient pas : Administrateur, Relecteur, Opérateur
+  et Lecteur. Ils servent de modèles : dupliquez-en un pour l’adapter.
+- Un rôle personnalisé coche, groupe par groupe, ce qu’il permet de voir et de faire
+  (34 permissions : dossiers, décisions, configuration, administration).
+- Personne ne peut accorder un droit qu’il n’a pas lui-même, ni modifier un compte qui en
+  a davantage. Une clé d’API ne dépasse jamais les droits de la personne qui la crée.
+- Il reste toujours au moins un administrateur, et un rôle encore porté par un compte ne
+  se supprime pas.
+- Chaque changement de droits est écrit dans le journal d’activité, avec l’avant et
+  l’après.
+
+Chaque route de l’API déclare la permission qu’elle exige ; un test échoue si une route
+n’en déclare aucune.
+
+## Langue et thème
+
+Les deux réglages se trouvent dans le menu du profil, en bas de la barre latérale, et
+suivent le compte d’un navigateur à l’autre.
+
+**Langue.** Français ou anglais. Sans choix enregistré, et sur les pages sans compte
+(connexion, portail externe), c’est la langue du navigateur. Les dates, les nombres et
+les tailles suivent la langue. Trois choses restent volontairement dans la langue de
+l’organisation : les e-mails envoyés aux correspondants, le contenu saisi (types de
+dossier, modèles, procédures) et les préconfigurations du catalogue. L’organisation des
+textes et la marche à suivre pour en ajouter sont dans
+[docs/traduction.md](docs/traduction.md).
+
+**Thème.** Le mode (clair, sombre ou celui du système) se choisit séparément de la
+couleur, et chaque mode garde la sienne : sept couleurs en clair, cinq en sombre. Avec
+le mode « Système », l’application passe de l’une à l’autre en même temps que
+l’ordinateur. Chaque couleur respecte un contraste AA sur les textes.
+
 ## Configuration d’une boîte IMAP/SMTP
 
 Dans **Boîtes e-mail**, cliquez sur **Connecter une boîte** et saisissez l’adresse.
@@ -205,7 +248,7 @@ Le scheduler lance `sync_all_mailboxes` toutes les cinq minutes pour les boîtes
 
 ## Tester sans effet réel avec le sandbox
 
-La page **Sandbox** permet aux administrateurs, opérateurs et relecteurs de choisir
+La page **Sandbox** permet aux comptes qui en ont le droit de choisir
 une version précise de type de dossier, saisir un e-mail ou importer un fichier
 `.eml`, puis observer l’extraction, les preuves, les validations, la complétude, la
 décision, le RAG et l’aperçu de réponse étape par étape.
