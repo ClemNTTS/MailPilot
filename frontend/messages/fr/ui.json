@@ -1,0 +1,10 @@
+{
+  "loading": "Chargement",
+  "more": "Plus",
+  "sidebar": {
+    "title": "Navigation MailPilot",
+    "description": "Accédez aux espaces autorisés pour votre rôle.",
+    "open": "Ouvrir la navigation",
+    "collapse": "Replier la navigation"
+  }
+}

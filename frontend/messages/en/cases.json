@@ -1,0 +1,218 @@
+{
+  "percent": "{value}%",
+  "completeness": "Completeness",
+  "list": {
+    "saveView": "Save view",
+    "exportCsv": "Export data as CSV",
+    "search": "Search",
+    "searchPlaceholder": "Reference, sender or extracted value",
+    "allStatuses": "All statuses",
+    "bySituation": "By situation",
+    "byStatus": "By status",
+    "risk": "Risk",
+    "allRisks": "All risk levels",
+    "riskLevel": {
+      "low": "Low",
+      "medium": "Medium",
+      "high": "High"
+    },
+    "completenessMin": "Minimum completeness (%)",
+    "completenessMax": "Maximum completeness (%)",
+    "showFinished": "Show finished cases",
+    "clearAll": "Clear all",
+    "savedView": "Saved view",
+    "savedViews": "Saved views",
+    "sharedView": "{name} · shared",
+    "removeView": "Delete the selected view",
+    "showThem": "Show them",
+    "columns": {
+      "reference": "Reference",
+      "case": "Case",
+      "received": "Received"
+    },
+    "retryHint": "The AI engine was overloaded: MailPilot is retrying on its own.",
+    "empty": {
+      "noneOpen": "No open cases",
+      "noneFound": "No cases found",
+      "changeFilters": "Try changing or resetting the filters.",
+      "resetFilters": "Reset filters"
+    },
+    "pagination": "Page {page} of {pages} · {total, plural, one {# result} other {# results}}",
+    "saveDialog": {
+      "title": "Save this view",
+      "description": "The current filters and sort order will be available from this page.",
+      "name": "View name",
+      "namePlaceholder": "E.g. High-risk cases",
+      "share": "Share with the team",
+      "shareDescription": "Every account that can see cases will find this view."
+    }
+  },
+  "fields": {
+    "title": "Extracted data",
+    "description": "{filled, plural, one {# field} other {# fields}} filled in out of {total}. Each value keeps its source and its confidence.",
+    "showEvidence": "View the evidence for {label}",
+    "empty": "Not filled in",
+    "invalidFormat": "Invalid format",
+    "readingHint": "How faithfully the document was read. It does not say whether the value is right: see the checks.",
+    "reading": "Reading {percent}%",
+    "page": "page {page}",
+    "corrected": "corrected",
+    "correct": "Correct",
+    "fill": "Fill in",
+    "correctField": "Correct {label}",
+    "fillField": "Fill in {label}"
+  },
+  "source": {
+    "none": "No source",
+    "noneDescription": "This case contains no email and no readable attachment.",
+    "title": "Source",
+    "evidenceOf": "Evidence for the field “{label}”",
+    "selectField": "Select a field to locate its evidence.",
+    "openOriginal": "Open the original",
+    "shown": "Source shown",
+    "choose": "Choose a source",
+    "emails": "Emails",
+    "attachments": "Attachments",
+    "received": "Received · {subject}",
+    "sent": "Sent · {subject}",
+    "excerptNotFound": "Excerpt not found in this source",
+    "quoted": "“{text}”",
+    "content": "Source content",
+    "from": "From {sender} · {date}",
+    "noText": "No text could be read in this document. Open the original to view it.",
+    "pageNumber": "Page {page}",
+    "chooseToShow": "Choose a source to display.",
+    "pipelineText": "Text read by the pipeline. The original file is never displayed in the application."
+  },
+  "detail": {
+    "notFound": "Case not found.",
+    "back": "Back to cases",
+    "actions": {
+      "reanalyse": "Run the analysis again",
+      "createLink": "Create a secure link",
+      "requestInformation": "Request more information"
+    },
+    "toast": {
+      "valueSaved": "Value saved. The checks and the completeness have been recalculated.",
+      "requestQueued": "Request queued for: {fields}.",
+      "stepRestarted": "Step “{step}” restarted.",
+      "analysisRestarted": "Full analysis restarted.",
+      "generationQueued": "Generation queued. This page refreshes its status automatically."
+    },
+    "decision": {
+      "title": "This case is waiting for a decision",
+      "decide": "Decide in “To do”",
+      "waiting": "Waiting for the decision of an authorised person."
+    },
+    "problems": {
+      "title": "{count, plural, one {A problem prevents this case from being processed} other {# problems prevent this case from being processed}}",
+      "settle": "Fix in “To do”"
+    },
+    "summary": {
+      "state": "State",
+      "fields": "Fields",
+      "fieldCounts": "<n>{missing}</n> missing · <n>{uncertain}</n> to check",
+      "checks": "Checks",
+      "checkCounts": "<n>{failed}</n> flagged out of {total}"
+    },
+    "exchange": {
+      "title": "Exchanges with the sender",
+      "missing": "Missing: {fields}.",
+      "turn": "Whose turn: {turn}",
+      "counts": "{received} received · {sent} sent"
+    },
+    "tabs": {
+      "data": "Data",
+      "validations": "Checks",
+      "procedures": "Procedures",
+      "emails": "Emails",
+      "attachments": "Attachments",
+      "documents": "Documents",
+      "pipeline": "Pipeline",
+      "audit": "Audit"
+    },
+    "validations": {
+      "title": "Explainable checks",
+      "description": "Decisions are deterministic whenever possible.",
+      "meta": "Confidence {confidence}% · severity {severity}",
+      "empty": "No checks recorded."
+    },
+    "procedures": {
+      "title": "What your internal procedures say",
+      "description": "MailPilot has read through your procedures for this case. Each instruction is followed by the passage that supports it, so that you can check it.",
+      "proven": "Backed by a procedure",
+      "unproven": "No procedure confirms it",
+      "quoted": "“{text}”",
+      "origin": "Excerpt from “{name}”, version {version}{page, plural, =0 {} other {, page #}} · {match, select, close {passage very close to the case} near {passage close to the case} other {passage far from the case, to be reread}}",
+      "checkYourself": "Check it yourself: MailPilot found no passage about it.",
+      "empty": "No internal procedure has been matched to this case yet. Add your procedures in Configuration > Procedures."
+    },
+    "emails": {
+      "title": "Conversation thread",
+      "description": "{state}. From oldest to most recent.",
+      "route": "From {sender} to {recipients} · {date}",
+      "inbound": "Received from the sender",
+      "notSent": "Not sent",
+      "outbound": "Sent by MailPilot",
+      "empty": "No emails linked."
+    },
+    "attachments": {
+      "title": "Attachments",
+      "description": "Dangerous files are quarantined and never executed.",
+      "size": "{size} KB",
+      "pages": "{count, plural, one {# page} other {# pages}}",
+      "quarantined": "File quarantined: {reason}",
+      "empty": "No attachments."
+    },
+    "documents": {
+      "title": "Generated documents",
+      "descriptionGenerate": "Choose a published template, then follow the generation, which runs in the background.",
+      "description": "The documents produced for this case.",
+      "generate": "Generate from a template",
+      "generatePlaceholder": "Generate from a template…",
+      "templateVersion": "template v{version}",
+      "variables": "{count, plural, one {# variable} other {# variables}}",
+      "empty": "No documents generated."
+    },
+    "pipeline": {
+      "title": "Pipeline runs",
+      "descriptionReprocess": "Each step is saved and can be run again without duplicating data or emails.",
+      "description": "The steps this case has gone through.",
+      "stepToRestart": "Step to run again",
+      "restartStep": "Run the step again",
+      "restartNamedStep": "Run the step {step} again",
+      "attempts": "{count, plural, one {# attempt} other {# attempts}}",
+      "empty": "No detailed runs."
+    },
+    "audit": {
+      "title": "Immutable history",
+      "description": "Important automatic and human actions are timestamped.",
+      "empty": "No events recorded."
+    },
+    "portal": {
+      "title": "Create secure external access",
+      "description": "The recipient will only see the selected fields and documents. The link will expire after 72 hours or after its first use.",
+      "ready": "Link ready to send",
+      "copyLink": "Copy the link",
+      "recipient": "Recipient’s address",
+      "allowedFields": "Allowed fields",
+      "documents": "Requested documents, separated by commas",
+      "documentsDefault": "RIB",
+      "documentsPlaceholder": "Bank details, company registration certificate",
+      "previousLinks": "Previous links",
+      "uses": "{used} of {max, plural, one {# use} other {# uses}}",
+      "revoke": "Revoke this link",
+      "generate": "Generate the link"
+    },
+    "correction": {
+      "noField": "No field selected.",
+      "defaultComment": "Correction from the case details",
+      "titleCorrect": "Correct — {label}",
+      "titleFill": "Fill in — {label}",
+      "description": "The new value, your identity and your comment will be kept in the activity log.",
+      "value": "Value",
+      "justification": "Justification",
+      "save": "Save and recalculate"
+    }
+  }
+}

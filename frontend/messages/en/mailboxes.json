@@ -1,0 +1,166 @@
+{
+  "eyebrow": "Connections",
+  "title": "Mailboxes",
+  "description": "Connect an IMAP/SMTP mailbox, check each service, then start the first synchronisation.",
+  "connect": "Connect a mailbox",
+  "validation": {
+    "email": "The email address is not valid.",
+    "imapHost": "Enter the IMAP server.",
+    "smtpHost": "Enter the SMTP server.",
+    "passwordRequired": "A password is required for a new mailbox."
+  },
+  "status": {
+    "connectedSimulated": "Demo OAuth",
+    "connected": "Connected",
+    "failed": "Needs fixing",
+    "syncing": "Synchronising",
+    "pending": "To test"
+  },
+  "stats": {
+    "configured": "Mailboxes set up",
+    "collected": "Mailboxes checked for mail",
+    "noneYet": "None yet",
+    "connectFirst": "Connect a mailbox to receive your first cases.",
+    "frequency": "Automatic frequency",
+    "everyFiveMinutes": "Every 5 minutes"
+  },
+  "syncRequested": {
+    "title": "Synchronisation requested",
+    "description": "The worker will fetch new messages without duplicating those already processed."
+  },
+  "list": {
+    "title": "Configured connections",
+    "description": "Passwords are encrypted and never shown again.",
+    "columns": {
+      "mailbox": "Mailbox",
+      "servers": "Servers",
+      "caseType": "Case type",
+      "state": "State"
+    },
+    "smtpSecurity": {
+      "plain": "local without TLS",
+      "starttls": "STARTTLS",
+      "ssl": "SSL/TLS",
+      "auto": "automatic"
+    },
+    "noCaseType": "Not linked",
+    "sendOnlyDemo": "Send only · demo",
+    "syncPaused": "Synchronisation paused",
+    "noProviderCall": "No provider call",
+    "secureOauth": "Secure OAuth",
+    "sendOnlyNote": "No messages collected: this mailbox is used for sending.",
+    "lastSync": "{date} · UID {uid}",
+    "neverSynced": "Never synchronised · UID {uid}",
+    "reconnect": "Reconnect",
+    "revokeOauth": "Revoke OAuth for {name}",
+    "editMailbox": "Edit {name}",
+    "sync": "Synchronise",
+    "emptyTitle": "No mailboxes set up",
+    "emptyDescription": "The assistant guides you without needless technical jargon.",
+    "connectFirst": "Connect the first mailbox"
+  },
+  "form": {
+    "editTitle": "Edit the mailbox",
+    "createTitle": "Connect a mailbox",
+    "description": "Enter the address: MailPilot recognises the service and fills in the technical settings. The connection is tested as soon as you save.",
+    "email": "Email address of the mailbox",
+    "emailPlaceholder": "billing@company.com",
+    "service": "Service: <provider></provider>",
+    "recognisedFromAddress": "Recognised from the address.",
+    "recognisedFromDomain": "Recognised from the domain {domain}.",
+    "wrongService": "This is not the right service",
+    "notRecognised": "MailPilot did not recognise this service: choose it below.",
+    "whichService": "Which service hosts this mailbox?",
+    "chooseProvider": "Choose {provider}",
+    "otherService": "Other service",
+    "connectionMethod": "Connection method",
+    "oauthOption": "Sign in with {provider} — no password",
+    "simulatedOption": "Simulated connection — development only",
+    "mailboxPassword": "Mailbox password",
+    "mailboxPasswordKeep": "Mailbox password (leave empty to keep it)",
+    "appPassword": "App password",
+    "appPasswordKeep": "App password (leave empty to keep it)",
+    "oauthNote": "No password to enter: after saving, you will authorise MailPilot on the provider’s official page.",
+    "mailpitNote": "Local Mailpit needs neither a username nor a password.",
+    "goodToKnow": "Good to know",
+    "prepareOauth": "Prepare the {provider} connection",
+    "beforeContinuing": "Before you continue",
+    "whatYouNeed": "What you need",
+    "createAppPassword": "Create the app password",
+    "openProviderPage": "Open the provider’s page",
+    "caseType": "Emails from this mailbox create cases of type",
+    "noCaseType": "None yet",
+    "advanced": "Advanced settings",
+    "displayName": "Name shown in MailPilot",
+    "displayNamePlaceholder": "E.g. Billing",
+    "username": "Username",
+    "usernamePlaceholder": "Usually the email address",
+    "imapHost": "IMAP server",
+    "imapPort": "IMAP port",
+    "smtpHost": "SMTP server",
+    "smtpPort": "SMTP port",
+    "smtpSecurity": "SMTP security",
+    "smtpSecurityOptions": {
+      "auto": "Automatic detection",
+      "ssl": "Direct SSL/TLS — port 465",
+      "starttls": "STARTTLS — port 587",
+      "plain": "No TLS or authentication — local only"
+    },
+    "imapTls": "Secure IMAP connection",
+    "syncEnabled": "Check this mailbox for mail automatically",
+    "autoReply": "Allow MailPilot to reply from this mailbox",
+    "incomplete": "A setting is incomplete: open “Advanced settings”.",
+    "saving": "Saving…",
+    "saveAndAuthorise": "Save and authorise",
+    "saveAndTest": "Save and test the connection",
+    "savedTesting": "Mailbox saved. Testing the connection…"
+  },
+  "oauth": {
+    "title": "Authorise the mailbox with OAuth",
+    "description": "{email} — reading new messages and sending replies only.",
+    "consentTitle": "Controlled consent",
+    "consentDescription": "You can revoke this access at any time. Tokens are encrypted and never shown or logged.",
+    "notReadyTitle": "Connection not enabled on this installation",
+    "notReadyDescription": "The {provider} connection must first be prepared, once, in <link>Settings</link>. In the meantime, edit the mailbox to use its password.",
+    "demo": "Demo connection",
+    "usePassword": "Use a password",
+    "continue": "Continue with the provider"
+  },
+  "diagnostic": {
+    "title": "Connection diagnostic",
+    "description": "{name} — each service is checked separately to tell you exactly what to fix.",
+    "suggestion": "<strong>Try this:</strong> {suggestion}",
+    "editSettings": "Edit the settings",
+    "retest": "Run the test again"
+  },
+  "ignored": {
+    "title": "Ignored emails",
+    "description": "Messages received for which no case was opened, because they do not come from a person. Check here that no real request was set aside. The last 50 are shown.",
+    "empty": "No ignored emails yet.",
+    "columns": {
+      "receivedAt": "Received",
+      "senderAndSubject": "Sender and subject",
+      "reason": "Reason"
+    },
+    "noSubject": "(no subject)",
+    "receivedOn": "{sender} · received on {mailbox}",
+    "reasons": {
+      "bounce": {
+        "label": "Undelivered message",
+        "help": "Non-delivery notice: one of our replies did not arrive."
+      },
+      "automatic_reply": {
+        "label": "Automatic reply",
+        "help": "Out-of-office message or automatic acknowledgement."
+      },
+      "notification": {
+        "label": "Notification",
+        "help": "Automatic email without an attachment (newsletter, alert)."
+      },
+      "own_message": {
+        "label": "Our own email",
+        "help": "Copy of a message sent by MailPilot."
+      }
+    }
+  }
+}

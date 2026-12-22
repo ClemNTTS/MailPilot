@@ -11,6 +11,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useTranslations } from "use-intl";
 
 import { apiJson } from "@/app/api";
 import { ProviderLogo } from "@/components/provider-logo";
@@ -53,16 +54,8 @@ type OAuthApp = {
 };
 type Notice = { ok: boolean; text: string };
 
-const WORDS = {
-  microsoft: {
-    id: "ID d’application (client)",
-    secret: "Valeur du secret client",
-    tenant: "ID de l’annuaire (locataire)",
-  },
-  gmail: { id: "ID client", secret: "Code secret du client", tenant: "" },
-};
-
 function CopyValue({ value }: { value: string }) {
+  const t = useTranslations();
   const [copied, setCopied] = useState(false);
   return (
     <div className="flex items-center gap-2">
@@ -73,7 +66,7 @@ function CopyValue({ value }: { value: string }) {
         type="button"
         variant="outline"
         size="sm"
-        aria-label={`Copier ${value}`}
+        aria-label={t("settings.oauth.copyValue", { value })}
         onClick={async () => {
           await navigator.clipboard.writeText(value);
           setCopied(true);
@@ -85,15 +78,15 @@ function CopyValue({ value }: { value: string }) {
         ) : (
           <Copy data-icon="inline-start" />
         )}
-        {copied ? "Copié" : "Copier"}
+        {copied ? t("common.copied") : t("common.copy")}
       </Button>
     </div>
   );
 }
 
 function AppSetup({ app }: { app: OAuthApp }) {
+  const t = useTranslations();
   const queryClient = useQueryClient();
-  const words = WORDS[app.provider];
   const microsoft = app.provider === "microsoft";
   const [open, setOpen] = useState(false);
   const [clientId, setClientId] = useState(app.client_id);
@@ -139,7 +132,7 @@ function AppSetup({ app }: { app: OAuthApp }) {
       setSecret("");
       setNotice({
         ok: true,
-        text: "Enregistré. Le bouton de connexion est maintenant proposé dans Boîtes e-mail.",
+        text: t("settings.oauth.saved"),
       });
       await refresh();
     },
@@ -149,7 +142,7 @@ function AppSetup({ app }: { app: OAuthApp }) {
     mutationFn: () => send<OAuthApp>("", "DELETE"),
     onSuccess: async () => {
       setSecret("");
-      setNotice({ ok: true, text: "Application retirée." });
+      setNotice({ ok: true, text: t("settings.oauth.removed") });
       await refresh();
     },
     onError: fail,
@@ -175,10 +168,10 @@ function AppSetup({ app }: { app: OAuthApp }) {
           <span className="font-medium">{app.label}</span>
           <span className="text-sm text-muted-foreground">
             {app.source === "environment"
-              ? "Réglée dans la configuration du serveur."
+              ? t("settings.oauth.fromEnvironment")
               : app.configured
-                ? "Le bouton de connexion est proposé dans Boîtes e-mail."
-                : "Non préparée : la connexion en un clic n’est pas proposée."}
+                ? t("settings.oauth.ready")
+                : t("settings.oauth.notReady")}
           </span>
         </div>
         {app.secret_days_left !== null && app.secret_days_left <= 30 && (
@@ -186,14 +179,18 @@ function AppSetup({ app }: { app: OAuthApp }) {
             variant={app.secret_days_left <= 7 ? "destructive" : "warning"}
           >
             {app.secret_days_left < 0
-              ? "Secret expiré"
+              ? t("settings.oauth.secretExpired")
               : app.secret_days_left === 0
-                ? "Secret expire aujourd’hui"
-                : `Secret expire dans ${app.secret_days_left} j`}
+                ? t("settings.oauth.secretExpiresToday")
+                : t("settings.oauth.secretExpiresIn", {
+                    days: app.secret_days_left,
+                  })}
           </Badge>
         )}
         <Badge variant={app.configured ? "default" : "secondary"}>
-          {app.configured ? "Prête" : "À préparer"}
+          {app.configured
+            ? t("settings.oauth.badgeReady")
+            : t("settings.oauth.badgeToPrepare")}
         </Badge>
         <Button
           type="button"
@@ -206,7 +203,7 @@ function AppSetup({ app }: { app: OAuthApp }) {
             data-icon="inline-start"
             className={open ? "rotate-180" : undefined}
           />
-          {app.configured ? "Modifier" : "Préparer"}
+          {app.configured ? t("common.edit") : t("settings.oauth.prepare")}
         </Button>
       </div>
 
@@ -254,7 +251,9 @@ function AppSetup({ app }: { app: OAuthApp }) {
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="flex flex-col gap-2">
-              <Label htmlFor={field("id")}>{words.id}</Label>
+              <Label htmlFor={field("id")}>
+                {t(`settings.oauth.fields.${app.provider}.id`)}
+              </Label>
               <Input
                 id={field("id")}
                 autoComplete="off"
@@ -264,7 +263,9 @@ function AppSetup({ app }: { app: OAuthApp }) {
             </div>
             {microsoft && (
               <div className="flex flex-col gap-2">
-                <Label htmlFor={field("tenant")}>{words.tenant}</Label>
+                <Label htmlFor={field("tenant")}>
+                  {t("settings.oauth.fields.microsoft.tenant")}
+                </Label>
                 <Input
                   id={field("tenant")}
                   autoComplete="off"
@@ -274,16 +275,16 @@ function AppSetup({ app }: { app: OAuthApp }) {
               </div>
             )}
             <div className="flex flex-col gap-2">
-              <Label htmlFor={field("secret")}>{words.secret}</Label>
+              <Label htmlFor={field("secret")}>
+                {t(`settings.oauth.fields.${app.provider}.secret`)}
+              </Label>
               <Input
                 id={field("secret")}
                 type="password"
                 autoComplete="off"
                 value={secret}
                 placeholder={
-                  app.has_secret
-                    ? "Secret enregistré — vide pour le conserver"
-                    : ""
+                  app.has_secret ? t("settings.oauth.secretOnFile") : ""
                 }
                 onChange={(event) => setSecret(event.target.value)}
               />
@@ -291,7 +292,7 @@ function AppSetup({ app }: { app: OAuthApp }) {
             {microsoft && (
               <div className="flex flex-col gap-2">
                 <Label htmlFor={field("expires")}>
-                  Date de fin du secret (facultatif)
+                  {t("settings.oauth.secretEnd")}
                 </Label>
                 <Input
                   id={field("expires")}
@@ -300,9 +301,7 @@ function AppSetup({ app }: { app: OAuthApp }) {
                   onChange={(event) => setExpiresOn(event.target.value)}
                 />
                 <p className="text-xs text-muted-foreground">
-                  Microsoft l’affiche dans la colonne « Expire le ». MailPilot
-                  vous préviendra un mois avant, dans « À traiter » : ce
-                  jour-là, les boîtes Microsoft cessent d’être relevées.
+                  {t("settings.oauth.secretEndHelp")}
                 </p>
               </div>
             )}
@@ -328,7 +327,7 @@ function AppSetup({ app }: { app: OAuthApp }) {
               ) : (
                 <Save data-icon="inline-start" />
               )}
-              Enregistrer
+              {t("common.save")}
             </Button>
             <Button
               type="button"
@@ -341,7 +340,7 @@ function AppSetup({ app }: { app: OAuthApp }) {
               ) : (
                 <FlaskConical data-icon="inline-start" />
               )}
-              Vérifier
+              {t("settings.oauth.verify")}
             </Button>
             {saved && (
               <Button
@@ -351,14 +350,14 @@ function AppSetup({ app }: { app: OAuthApp }) {
                 onClick={() => {
                   if (
                     window.confirm(
-                      `Retirer l’application ${app.label} ? Les boîtes déjà connectées par ce moyen devront être reconnectées.`,
+                      t("settings.oauth.confirmRemove", { label: app.label }),
                     )
                   )
                     remove.mutate();
                 }}
               >
                 <Trash2 data-icon="inline-start" />
-                Retirer
+                {t("common.remove")}
               </Button>
             )}
           </div>
@@ -369,6 +368,7 @@ function AppSetup({ app }: { app: OAuthApp }) {
 }
 
 export function OAuthAppsCard() {
+  const t = useTranslations();
   const remote = useQuery({
     queryKey: ["settings", "oauth"],
     queryFn: () => apiJson<OAuthApp[]>("/api/v1/settings/oauth"),
@@ -378,12 +378,8 @@ export function OAuthAppsCard() {
   return (
     <Card id="connexions">
       <CardHeader>
-        <CardTitle>Connexion Google et Microsoft</CardTitle>
-        <CardDescription>
-          Une préparation unique, faite par l’informatique : ensuite, chacun
-          connecte sa boîte en cliquant sur « Se connecter », sans mot de passe
-          à créer ni réglage technique.
-        </CardDescription>
+        <CardTitle>{t("settings.oauth.title")}</CardTitle>
+        <CardDescription>{t("settings.oauth.description")}</CardDescription>
       </CardHeader>
       <CardContent>
         <ul className="flex flex-col divide-y rounded-lg border">

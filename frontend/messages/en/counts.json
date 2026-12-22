@@ -1,0 +1,17 @@
+{
+  "audit": {
+    "shown": "{count, plural, one {# action shown} other {# actions shown}}, most recent first."
+  },
+  "cases": {
+    "open": "{count, plural, one {# open case} other {# open cases}}.",
+    "openMatching": "{count, plural, one {# open case} other {# open cases}} matching the filters.",
+    "matching": "{count, plural, one {# case} other {# cases}} matching the filters.",
+    "total": "{count, plural, one {# case} other {# cases}} in total.",
+    "finishedHidden": "{count, plural, one {# finished case is not shown} other {# finished cases are not shown}}."
+  },
+  "mailboxes": {
+    "connected": "{connected, plural, other {connected}} out of {total, plural, one {# mailbox} other {# mailboxes}} to check for mail.",
+    "sendOnly": "{count, plural, one {# mailbox is} other {# mailboxes are}} used for sending only: MailPilot collects no messages from {count, plural, one {it} other {them}}.",
+    "messages": "{count, plural, one {# message} other {# messages}}"
+  }
+}

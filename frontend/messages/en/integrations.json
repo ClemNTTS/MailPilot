@@ -1,0 +1,136 @@
+{
+  "title": "Outbound connectors",
+  "description": "Tell another tool (ERP, CRM, document management…) automatically when a case moves forward: MailPilot sends it the case data or a filled-in document. Every delivery is signed and recorded.",
+  "new": "New connector",
+  "optionsError": "The list of templates and case types could not be loaded: connectors cannot be edited. Reload the page.",
+  "notices": {
+    "created": "Connector “{name}” created and switched on. Send a test to check it is received.",
+    "saved": "Connector “{name}” saved.",
+    "deleted": "Connector “{name}” deleted."
+  },
+  "events": {
+    "finished": {
+      "label": "Case finished",
+      "when": "When a case is finished (complete or approved)",
+      "detail": "The case is complete without review, or a reviewer has approved it."
+    },
+    "case_completed": {
+      "label": "Case complete without review",
+      "when": "When a case is complete without review",
+      "detail": "All the information is there and nobody had to review the case. A case approved by a reviewer is not included."
+    },
+    "case_approved": {
+      "label": "Case approved",
+      "when": "When a case is approved by a reviewer",
+      "detail": "A reviewer has approved the case. A case complete without review is not included."
+    },
+    "case_rejected": {
+      "label": "Case rejected",
+      "when": "When a case is rejected",
+      "detail": "A reviewer has rejected the case."
+    },
+    "case_exception": {
+      "label": "Action needed",
+      "when": "When a case needs someone to step in",
+      "detail": "A human review is needed or processing is blocked."
+    },
+    "case_incomplete": {
+      "label": "Case incomplete",
+      "when": "When information is missing",
+      "detail": "The case is waiting for documents or answers."
+    }
+  },
+  "delivery": {
+    "delivered": "Delivered",
+    "failed": "Failed",
+    "queued": "Pending",
+    "sending": "Sending",
+    "cancelled": "Cancelled"
+  },
+  "empty": {
+    "title": "No connectors",
+    "description": "A connector (or webhook) sends the data of a case, or a document filled in from that case, to the address of your choice as soon as its status changes."
+  },
+  "list": {
+    "connector": "Connector",
+    "when": "When",
+    "payload": "What is sent",
+    "lastDelivery": "Last delivery",
+    "unsigned": "Unsigned deliveries",
+    "onlyType": "Only: {name}",
+    "onlyDeletedType": "Only: deleted type",
+    "document": "Document “{name}”",
+    "documentUnnamed": "Document “template”",
+    "templateUnavailable": "Template unavailable",
+    "caseData": "Case data",
+    "enable": "Switch on {name}",
+    "sendTest": "Send a test",
+    "history": "History",
+    "moreActions": "More actions for {name}",
+    "guide": "What the recipient receives"
+  },
+  "form": {
+    "editTitle": "Edit “{name}”",
+    "description": "Say where to send, when, and what. MailPilot does the rest for every case concerned.",
+    "namePlaceholder": "Document management – supplier records",
+    "url": "Receiving address",
+    "urlPlaceholder": "https://erp.example.com/webhooks/mailpilot",
+    "urlHint": "The address (webhook URL) given by the tool that is to receive the deliveries.",
+    "when": "When to send?",
+    "partial": "This connector only receives some of the finished cases. To receive them all, tick both “complete without review” and “approved by a reviewer”.",
+    "caseType": "For which cases?",
+    "currentTypeKept": "Current type kept ({name})",
+    "currentTypeKeptDeleted": "Current type kept (deleted)",
+    "allTypes": "All case types",
+    "what": "What to send?",
+    "caseTab": "The case data",
+    "documentTab": "A filled-in document",
+    "caseHint": "The reference, the status and all the values extracted from the case, in a format another program can read (JSON).",
+    "template": "Document template",
+    "chooseTemplate": "Choose a published template…",
+    "templateOption": "{name} (.{fileType}, version {version})",
+    "noTemplate": "No published template: import and publish a template in “Templates” before creating this connector.",
+    "templateHint": "MailPilot fills in this template with the case, then sends the file together with the case data. The latest published version is always used. Maximum size: {limit} MB.",
+    "secret": "Signing secret",
+    "secretKeep": "Leave empty to keep the current secret",
+    "secretMin": "At least 16 characters",
+    "generate": "Generate",
+    "secretHint": "Recommended. It lets the recipient check that the delivery really comes from MailPilot. MailPilot never shows it again.",
+    "secretHintShown": "Recommended. It lets the recipient check that the delivery really comes from MailPilot. Copy it now and give it to the receiving tool: it will not be shown again.",
+    "removeSecret": "Stop signing deliveries (not recommended)",
+    "createSubmit": "Create and switch on"
+  },
+  "test": {
+    "title": "Test · {name}",
+    "description": "A sample case, marked as a test, has just been sent. No real case was transmitted.",
+    "delivered": "The recipient received the delivery",
+    "deliveredCode": "The recipient received the delivery · code {code}",
+    "failed": "The delivery did not go through",
+    "failedCode": "The delivery did not go through · code {code}",
+    "response": "Recipient’s response"
+  },
+  "guide": {
+    "description": "To pass on to the person setting up the tool that receives “{name}”. MailPilot sends a POST request in JSON and expects a 2xx response within 10 seconds.",
+    "headers": "Headers",
+    "body": "Body (example)",
+    "extract": "Get the file ({limit} MB at most)",
+    "verify": "Check the signature (Python)",
+    "noSecret": "This connector has no secret: the recipient cannot check where the deliveries come from. Add one with “Edit”.",
+    "signature": "The signature covers the timestamp and the exact body of the request, document included. A test delivery carries <code>\"test\": true</code> and the event <code>integration.test</code>. Redirects are not followed."
+  },
+  "remove": {
+    "title": "Delete “{name}”?",
+    "description": "No more deliveries will go to this address and the history of its deliveries will be erased. The activity log keeps a record of the deletion. For a pause, switch the connector off instead."
+  },
+  "history": {
+    "title": "History · {name}",
+    "description": "The last 100 deliveries. A delivery refused by the recipient is retried automatically, three attempts in all; a failed delivery can also be sent again here.",
+    "empty": "No deliveries.",
+    "delivery": "Delivery",
+    "result": "Result",
+    "attempts": "Attempts",
+    "test": "Test",
+    "resultWithCode": "{label} · {code}",
+    "retry": "Send again"
+  }
+}

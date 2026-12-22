@@ -10,12 +10,9 @@ import {
   Loader2Icon,
 } from "lucide-react";
 
-import { isDarkTheme } from "@/lib/themes";
-
 const Toaster = ({ ...props }: ToasterProps) => {
-  const { theme, resolvedTheme } = useTheme();
-  // The toasts only know light and dark: a colour theme is one or the other.
-  const tone = isDarkTheme(theme, resolvedTheme) ? "dark" : "light";
+  const { resolvedTheme } = useTheme();
+  const tone = resolvedTheme === "dark" ? "dark" : "light";
 
   return (
     <Sonner

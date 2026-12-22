@@ -17,16 +17,17 @@ import {
   ShieldCheck,
   XCircle,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
+import { useLocale, useTranslations } from "use-intl";
 import { apiJson, apiList } from "../api";
 import { PageHeader } from "@/components/page-header";
 import { useCan } from "@/components/session";
 import { IgnoredEmailsCard } from "@/components/mailboxes/ignored-emails-card";
 import { ProviderLogo } from "@/components/provider-logo";
-import { plural } from "@/lib/case-groups";
+import { intlLocale, type T } from "@/lib/i18n";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -113,23 +114,25 @@ type ProviderPreset = {
 };
 type Detection = { provider: ProviderPreset; confidence: number };
 
-const schema = z.object({
-  provider: z.string().min(2),
-  name: z.string().trim(),
-  email_address: z.string().trim().email("L’adresse e-mail n’est pas valide."),
-  host: z.string().trim().min(3, "Indiquez le serveur IMAP."),
-  port: z.coerce.number<number>().int().min(1).max(65535),
-  smtp_host: z.string().trim().min(3, "Indiquez le serveur SMTP."),
-  smtp_port: z.coerce.number<number>().int().min(1).max(65535),
-  smtp_security: z.enum(["auto", "ssl", "starttls", "plain"]),
-  username: z.string().trim(),
-  password: z.string(),
-  use_tls: z.boolean(),
-  sync_enabled: z.boolean(),
-  auto_reply_enabled: z.boolean(),
-  case_type_id: z.string(),
-});
-type FormValues = z.infer<typeof schema>;
+function buildSchema(t: T) {
+  return z.object({
+    provider: z.string().min(2),
+    name: z.string().trim(),
+    email_address: z.string().trim().email(t("mailboxes.validation.email")),
+    host: z.string().trim().min(3, t("mailboxes.validation.imapHost")),
+    port: z.coerce.number<number>().int().min(1).max(65535),
+    smtp_host: z.string().trim().min(3, t("mailboxes.validation.smtpHost")),
+    smtp_port: z.coerce.number<number>().int().min(1).max(65535),
+    smtp_security: z.enum(["auto", "ssl", "starttls", "plain"]),
+    username: z.string().trim(),
+    password: z.string(),
+    use_tls: z.boolean(),
+    sync_enabled: z.boolean(),
+    auto_reply_enabled: z.boolean(),
+    case_type_id: z.string(),
+  });
+}
+type FormValues = z.infer<ReturnType<typeof buildSchema>>;
 
 const defaults: FormValues = {
   provider: "custom",
@@ -156,15 +159,24 @@ function isSendOnly(mailbox: Mailbox) {
   return mailbox.host.endsWith(".invalid") && !mailbox.sync_enabled;
 }
 
-function statusLabel(status: string) {
-  if (status === "connected_simulated") return "OAuth de démonstration";
-  if (status === "connected") return "Connectée";
-  if (status === "failed") return "À corriger";
-  if (status === "syncing") return "Synchronisation";
-  return "À tester";
+function mailboxStatusLabel(t: T, status: string) {
+  if (status === "connected_simulated")
+    return t("mailboxes.status.connectedSimulated");
+  if (status === "connected") return t("mailboxes.status.connected");
+  if (status === "failed") return t("mailboxes.status.failed");
+  if (status === "syncing") return t("mailboxes.status.syncing");
+  return t("mailboxes.status.pending");
+}
+
+/** The company behind a one-click connection: a proper noun, the same in every language. */
+function oauthCompany(provider: ProviderPreset["oauth_provider"]) {
+  return provider === "gmail" ? "Google" : "Microsoft";
 }
 
 export default function MailboxesPage() {
+  const t = useTranslations();
+  const locale = intlLocale(useLocale());
+  const schema = useMemo(() => buildSchema(t), [t]);
   const queryClient = useQueryClient();
   const can = useCan();
   const [editing, setEditing] = useState<Mailbox>();
@@ -218,7 +230,7 @@ export default function MailboxesPage() {
       provider.domains.includes(domain),
     );
     if (known) {
-      fillFrom(known, "Reconnu à partir de l’adresse.");
+      fillFrom(known, t("mailboxes.form.recognisedFromAddress"));
       return;
     }
     // A company address says nothing by its name: ask who hosts the domain's mail.
@@ -231,7 +243,10 @@ export default function MailboxesPage() {
         );
         if (cancelled) return;
         if (found.confidence > 0)
-          fillFrom(found.provider, `Reconnu d’après le domaine ${domain}.`);
+          fillFrom(
+            found.provider,
+            t("mailboxes.form.recognisedFromDomain", { domain }),
+          );
         else setRecognised(false);
       } catch {
         if (!cancelled) setRecognised(false);
@@ -280,7 +295,7 @@ export default function MailboxesPage() {
         connectionMethod === "password" &&
         !values.password
       )
-        throw new Error("Le mot de passe est requis pour une nouvelle boîte.");
+        throw new Error(t("mailboxes.validation.passwordRequired"));
       const payload: Record<string, unknown> = {
         ...values,
         name: values.name || values.email_address,
@@ -310,7 +325,7 @@ export default function MailboxesPage() {
         setDiagnostic({
           mailbox,
           checks: [],
-          message: "Boîte enregistrée. Test de la connexion…",
+          message: t("mailboxes.form.savedTesting"),
         });
         // Nobody should have to ask for the test: it is the point of connecting.
         test.mutate(mailbox);
@@ -437,13 +452,13 @@ export default function MailboxesPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Connexions"
-        title="Boîtes e-mail"
-        description="Connectez une boîte IMAP/SMTP, vérifiez chaque service puis lancez la première synchronisation."
+        eyebrow={t("mailboxes.eyebrow")}
+        title={t("mailboxes.title")}
+        description={t("mailboxes.description")}
         actions={
           <Button onClick={openCreate}>
             <Plus className="size-4" />
-            Connecter une boîte
+            {t("mailboxes.connect")}
           </Button>
         }
       />
@@ -451,7 +466,7 @@ export default function MailboxesPage() {
       <div className="grid gap-4 md:grid-cols-3">
         <Card>
           <CardHeader className="pb-3">
-            <CardDescription>Boîtes configurées</CardDescription>
+            <CardDescription>{t("mailboxes.stats.configured")}</CardDescription>
             <CardTitle className="text-3xl">
               {mailboxes.data?.length ?? "—"}
             </CardTitle>
@@ -459,7 +474,7 @@ export default function MailboxesPage() {
         </Card>
         <Card>
           <CardHeader className="pb-3">
-            <CardDescription>Boîtes relevées</CardDescription>
+            <CardDescription>{t("mailboxes.stats.collected")}</CardDescription>
             {!mailboxes.data ? (
               <CardTitle className="text-3xl">—</CardTitle>
             ) : collected.length ? (
@@ -467,25 +482,29 @@ export default function MailboxesPage() {
                 {connectedCount} / {collected.length}
               </CardTitle>
             ) : (
-              <CardTitle className="text-xl">Aucune pour l’instant</CardTitle>
+              <CardTitle className="text-xl">
+                {t("mailboxes.stats.noneYet")}
+              </CardTitle>
             )}
           </CardHeader>
           {mailboxes.data && (
             <CardContent className="text-xs text-muted-foreground">
               {collected.length
-                ? `${connectedCount < 2 ? "connectée" : "connectées"} sur ${plural(collected.length, "boîte à relever", "boîtes à relever")}. `
+                ? `${t("counts.mailboxes.connected", { connected: connectedCount, total: collected.length })} `
                 : sendOnlyCount > 0
                   ? ""
-                  : "Connectez une boîte pour recevoir vos premiers dossiers."}
+                  : t("mailboxes.stats.connectFirst")}
               {sendOnlyCount > 0 &&
-                `${plural(sendOnlyCount, "boîte sert", "boîtes servent")} uniquement aux envois : MailPilot n’y relève aucun message.`}
+                t("counts.mailboxes.sendOnly", { count: sendOnlyCount })}
             </CardContent>
           )}
         </Card>
         <Card>
           <CardHeader className="pb-3">
-            <CardDescription>Fréquence automatique</CardDescription>
-            <CardTitle className="text-xl">Toutes les 5 minutes</CardTitle>
+            <CardDescription>{t("mailboxes.stats.frequency")}</CardDescription>
+            <CardTitle className="text-xl">
+              {t("mailboxes.stats.everyFiveMinutes")}
+            </CardTitle>
           </CardHeader>
         </Card>
       </div>
@@ -498,10 +517,9 @@ export default function MailboxesPage() {
       {sync.isSuccess && (
         <Alert>
           <CheckCircle2 className="size-4" />
-          <AlertTitle>Synchronisation demandée</AlertTitle>
+          <AlertTitle>{t("mailboxes.syncRequested.title")}</AlertTitle>
           <AlertDescription>
-            Le worker va récupérer les nouveaux messages sans dupliquer ceux
-            déjà traités.
+            {t("mailboxes.syncRequested.description")}
           </AlertDescription>
         </Alert>
       )}
@@ -513,10 +531,8 @@ export default function MailboxesPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Connexions configurées</CardTitle>
-          <CardDescription>
-            Les mots de passe sont chiffrés et ne sont jamais réaffichés.
-          </CardDescription>
+          <CardTitle>{t("mailboxes.list.title")}</CardTitle>
+          <CardDescription>{t("mailboxes.list.description")}</CardDescription>
         </CardHeader>
         <CardContent>
           {mailboxes.isPending ? (
@@ -530,11 +546,15 @@ export default function MailboxesPage() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Boîte</TableHead>
-                    <TableHead>Serveurs</TableHead>
-                    <TableHead>Type de dossier</TableHead>
-                    <TableHead>État</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
+                    <TableHead>{t("mailboxes.list.columns.mailbox")}</TableHead>
+                    <TableHead>{t("mailboxes.list.columns.servers")}</TableHead>
+                    <TableHead>
+                      {t("mailboxes.list.columns.caseType")}
+                    </TableHead>
+                    <TableHead>{t("mailboxes.list.columns.state")}</TableHead>
+                    <TableHead className="text-right">
+                      {t("common.actions")}
+                    </TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -564,24 +584,24 @@ export default function MailboxesPage() {
                           {mailbox.smtp_port}
                           {" · "}
                           {mailbox.smtp_security === "plain"
-                            ? "local sans TLS"
+                            ? t("mailboxes.list.smtpSecurity.plain")
                             : mailbox.smtp_security === "starttls"
-                              ? "STARTTLS"
+                              ? t("mailboxes.list.smtpSecurity.starttls")
                               : mailbox.smtp_security === "ssl"
-                                ? "SSL/TLS"
-                                : "automatique"}
+                                ? t("mailboxes.list.smtpSecurity.ssl")
+                                : t("mailboxes.list.smtpSecurity.auto")}
                         </p>
                       </TableCell>
                       <TableCell>
                         {caseTypes.data?.find(
                           (item) => item.id === mailbox.case_type_id,
-                        )?.name || "Non associé"}
+                        )?.name || t("mailboxes.list.noCaseType")}
                       </TableCell>
                       <TableCell>
                         <div className="space-y-1.5">
                           {isSendOnly(mailbox) && (
                             <Badge variant="outline">
-                              Envoi seul · démonstration
+                              {t("mailboxes.list.sendOnlyDemo")}
                             </Badge>
                           )}
                           {/* "À tester" would read as a pending fault here. */}
@@ -597,44 +617,48 @@ export default function MailboxesPage() {
                                     : "secondary"
                               }
                             >
-                              {statusLabel(mailbox.status)}
+                              {mailboxStatusLabel(t, mailbox.status)}
                             </Badge>
                           )}
                           {!mailbox.sync_enabled && !isSendOnly(mailbox) && (
                             <Badge variant="secondary">
-                              Synchronisation en pause
+                              {t("mailboxes.list.syncPaused")}
                             </Badge>
                           )}
                           {mailbox.auth_mode === "oauth" && (
                             <Badge variant="outline">
                               {mailbox.status === "connected_simulated"
-                                ? "Aucun appel fournisseur"
-                                : "OAuth sécurisé"}
+                                ? t("mailboxes.list.noProviderCall")
+                                : t("mailboxes.list.secureOauth")}
                             </Badge>
                           )}
                           {isSendOnly(mailbox) && !mailbox.last_sync_at ? (
                             <p className="text-xs text-muted-foreground">
-                              Aucun message relevé : cette boîte sert aux
-                              envois.
+                              {t("mailboxes.list.sendOnlyNote")}
                             </p>
                           ) : (
                             <p className="text-xs text-muted-foreground">
                               {mailbox.last_sync_at
-                                ? new Date(mailbox.last_sync_at).toLocaleString(
-                                    "fr-FR",
-                                  )
-                                : "Jamais synchronisée"}
-                              {" · UID "}
-                              {mailbox.last_uid_processed ?? "—"}
+                                ? t("mailboxes.list.lastSync", {
+                                    date: new Date(
+                                      mailbox.last_sync_at,
+                                    ).toLocaleString(locale),
+                                    uid: String(
+                                      mailbox.last_uid_processed ?? "—",
+                                    ),
+                                  })
+                                : t("mailboxes.list.neverSynced", {
+                                    uid: String(
+                                      mailbox.last_uid_processed ?? "—",
+                                    ),
+                                  })}
                             </p>
                           )}
                           {mailbox.last_sync_duration_ms !== undefined && (
                             <p className="text-xs text-muted-foreground">
-                              {plural(
-                                mailbox.last_sync_message_count ?? 0,
-                                "message",
-                                "messages",
-                              )}{" "}
+                              {t("counts.mailboxes.messages", {
+                                count: mailbox.last_sync_message_count ?? 0,
+                              })}{" "}
                               · {Math.round(mailbox.last_sync_duration_ms)} ms
                             </p>
                           )}
@@ -655,7 +679,7 @@ export default function MailboxesPage() {
                                 onClick={() => setOauthMailbox(mailbox)}
                               >
                                 <KeyRound className="size-4" />
-                                Reconnecter
+                                {t("mailboxes.list.reconnect")}
                               </Button>
                             )}
                           {mailbox.auth_mode === "oauth" &&
@@ -663,7 +687,9 @@ export default function MailboxesPage() {
                               <Button
                                 size="icon"
                                 variant="ghost"
-                                aria-label={`Révoquer OAuth ${mailbox.name}`}
+                                aria-label={t("mailboxes.list.revokeOauth", {
+                                  name: mailbox.name,
+                                })}
                                 disabled={oauthDisconnect.isPending}
                                 onClick={() => oauthDisconnect.mutate(mailbox)}
                               >
@@ -673,9 +699,11 @@ export default function MailboxesPage() {
                           <Button
                             size="sm"
                             variant="ghost"
-                            aria-label={`Modifier ${mailbox.name}`}
+                            aria-label={t("mailboxes.list.editMailbox", {
+                              name: mailbox.name,
+                            })}
                             onClick={() => openEdit(mailbox)}
-                            title="Modifier"
+                            title={t("common.edit")}
                           >
                             <Pencil className="size-4" />
                           </Button>
@@ -686,7 +714,7 @@ export default function MailboxesPage() {
                             onClick={() => test.mutate(mailbox)}
                           >
                             <ShieldCheck className="size-4" />
-                            Tester
+                            {t("common.test")}
                           </Button>
                           {!isSendOnly(mailbox) && (
                             <Button
@@ -697,7 +725,7 @@ export default function MailboxesPage() {
                               <RefreshCw
                                 className={`size-4 ${sync.isPending ? "animate-spin" : ""}`}
                               />
-                              Synchroniser
+                              {t("mailboxes.list.sync")}
                             </Button>
                           )}
                         </div>
@@ -713,14 +741,14 @@ export default function MailboxesPage() {
                 <Server className="size-6 text-muted-foreground" />
               </div>
               <div>
-                <p className="font-medium">Aucune boîte configurée</p>
+                <p className="font-medium">{t("mailboxes.list.emptyTitle")}</p>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  L’assistant vous guide sans jargon technique inutile.
+                  {t("mailboxes.list.emptyDescription")}
                 </p>
               </div>
               <Button onClick={openCreate}>
                 <Plus className="size-4" />
-                Connecter la première boîte
+                {t("mailboxes.list.connectFirst")}
               </Button>
             </div>
           )}
@@ -737,23 +765,23 @@ export default function MailboxesPage() {
           >
             <DialogHeader>
               <DialogTitle>
-                {editing ? "Modifier la boîte" : "Connecter une boîte e-mail"}
+                {editing
+                  ? t("mailboxes.form.editTitle")
+                  : t("mailboxes.form.createTitle")}
               </DialogTitle>
               <DialogDescription>
-                Indiquez l’adresse : MailPilot reconnaît le service et remplit
-                les réglages techniques. La connexion est testée dès
-                l’enregistrement.
+                {t("mailboxes.form.description")}
               </DialogDescription>
             </DialogHeader>
             <input type="hidden" {...form.register("provider")} />
             <Field
-              label="Adresse e-mail de la boîte"
+              label={t("mailboxes.form.email")}
               error={form.formState.errors.email_address?.message}
             >
               <Input
                 type="email"
                 autoFocus={!editing}
-                placeholder="facturation@entreprise.fr"
+                placeholder={t("mailboxes.form.emailPlaceholder")}
                 {...form.register("email_address")}
               />
             </Field>
@@ -765,13 +793,18 @@ export default function MailboxesPage() {
               >
                 <span className="flex items-center gap-2">
                   <CheckCircle2 className="size-4 text-success" />
-                  Service :{" "}
-                  <ProviderLogo
-                    provider={selectedProvider.id}
-                    label={selectedProvider.label}
-                    className="size-6"
-                  />
-                  <strong>{selectedProvider.label}</strong>
+                  {t.rich("mailboxes.form.service", {
+                    provider: () => (
+                      <>
+                        <ProviderLogo
+                          provider={selectedProvider.id}
+                          label={selectedProvider.label}
+                          className="size-6"
+                        />
+                        <strong>{selectedProvider.label}</strong>
+                      </>
+                    ),
+                  })}
                   {detectionMessage && (
                     <span className="text-xs text-muted-foreground">
                       {detectionMessage}
@@ -784,15 +817,14 @@ export default function MailboxesPage() {
                   variant="ghost"
                   onClick={() => setChooserOpen((value) => !value)}
                 >
-                  Ce n’est pas le bon service
+                  {t("mailboxes.form.wrongService")}
                 </Button>
               </div>
             ) : (
               emailAddress.includes("@") &&
               !detecting && (
                 <p className="text-sm text-muted-foreground">
-                  MailPilot n’a pas reconnu ce service : choisissez-le
-                  ci-dessous.
+                  {t("mailboxes.form.notRecognised")}
                 </p>
               )
             )}
@@ -800,7 +832,7 @@ export default function MailboxesPage() {
             {(chooserOpen ||
               (!recognised && emailAddress.includes("@") && !detecting)) && (
               <section className="space-y-2">
-                <Label>Quel service héberge cette boîte ?</Label>
+                <Label>{t("mailboxes.form.whichService")}</Label>
                 {providers.isPending ? (
                   <Skeleton className="h-20 rounded-xl" />
                 ) : (
@@ -809,7 +841,9 @@ export default function MailboxesPage() {
                       <button
                         type="button"
                         key={provider.id}
-                        aria-label={`Choisir ${provider.label}`}
+                        aria-label={t("mailboxes.form.chooseProvider", {
+                          provider: provider.label,
+                        })}
                         aria-pressed={selectedProviderId === provider.id}
                         onClick={() => applyProvider(provider)}
                         className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-left text-sm font-medium transition-all ${
@@ -826,7 +860,7 @@ export default function MailboxesPage() {
                           className="size-6"
                         />
                         {provider.id === "custom"
-                          ? "Autre service"
+                          ? t("mailboxes.form.otherService")
                           : provider.label}
                       </button>
                     ))}
@@ -841,7 +875,7 @@ export default function MailboxesPage() {
                   selectedProvider.oauth_demo) && (
                   <div className="space-y-2">
                     <Label htmlFor="connection-method">
-                      Méthode de connexion
+                      {t("mailboxes.form.connectionMethod")}
                     </Label>
                     <NativeSelect
                       id="connection-method"
@@ -854,29 +888,36 @@ export default function MailboxesPage() {
                     >
                       <option value="oauth">
                         {selectedProvider.oauth_ready
-                          ? `Se connecter avec ${selectedProvider.oauth_provider === "gmail" ? "Google" : "Microsoft"} — sans mot de passe`
-                          : "Connexion simulée — développement uniquement"}
+                          ? t("mailboxes.form.oauthOption", {
+                              provider: oauthCompany(
+                                selectedProvider.oauth_provider,
+                              ),
+                            })
+                          : t("mailboxes.form.simulatedOption")}
                       </option>
-                      <option value="password">Mot de passe de la boîte</option>
+                      <option value="password">
+                        {t("mailboxes.form.mailboxPassword")}
+                      </option>
                     </NativeSelect>
                   </div>
                 )}
 
                 {connectionMethod === "oauth" ? (
                   <div className="rounded-xl border border-success/30 bg-success/10 p-3 text-sm text-success">
-                    Aucun mot de passe à saisir : après l’enregistrement, vous
-                    autoriserez MailPilot sur la page officielle du fournisseur.
+                    {t("mailboxes.form.oauthNote")}
                   </div>
                 ) : selectedProviderId === "mailpit" ? (
                   <div className="rounded-xl border border-success/30 bg-success/10 p-3 text-sm text-success">
-                    Mailpit local ne demande ni identifiant ni mot de passe.
+                    {t("mailboxes.form.mailpitNote")}
                   </div>
                 ) : (
                   <>
                     {selectedProvider.notice && (
                       <Alert>
                         <CircleAlert className="size-4" />
-                        <AlertTitle>À savoir</AlertTitle>
+                        <AlertTitle>
+                          {t("mailboxes.form.goodToKnow")}
+                        </AlertTitle>
                         <AlertDescription>
                           {selectedProvider.notice}
                           {selectedProvider.oauth_provider &&
@@ -885,10 +926,11 @@ export default function MailboxesPage() {
                                 className="mt-1 block font-medium underline"
                                 href="/settings#connexions"
                               >
-                                Préparer la connexion{" "}
-                                {selectedProvider.oauth_provider === "gmail"
-                                  ? "Google"
-                                  : "Microsoft"}
+                                {t("mailboxes.form.prepareOauth", {
+                                  provider: oauthCompany(
+                                    selectedProvider.oauth_provider,
+                                  ),
+                                })}
                               </a>
                             )}
                         </AlertDescription>
@@ -898,8 +940,8 @@ export default function MailboxesPage() {
                       <div className="rounded-xl border bg-primary/5 p-4">
                         <p className="text-sm font-medium">
                           {selectedProvider.setup_steps.length > 1
-                            ? "Avant de continuer"
-                            : "Ce qu’il vous faut"}
+                            ? t("mailboxes.form.beforeContinuing")
+                            : t("mailboxes.form.whatYouNeed")}
                         </p>
                         <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
                           {selectedProvider.setup_steps.map((step) => (
@@ -919,8 +961,8 @@ export default function MailboxesPage() {
                               rel="noreferrer"
                             >
                               {selectedProvider.requires_app_password
-                                ? "Créer le mot de passe d’application"
-                                : "Ouvrir la page du fournisseur"}
+                                ? t("mailboxes.form.createAppPassword")
+                                : t("mailboxes.form.openProviderPage")}
                               <ExternalLink />
                             </a>
                           </Button>
@@ -928,7 +970,15 @@ export default function MailboxesPage() {
                       </div>
                     )}
                     <Field
-                      label={`${selectedProvider.requires_app_password ? "Mot de passe d’application" : "Mot de passe de la boîte"}${editing ? " (laisser vide pour conserver)" : ""}`}
+                      label={
+                        selectedProvider.requires_app_password
+                          ? editing
+                            ? t("mailboxes.form.appPasswordKeep")
+                            : t("mailboxes.form.appPassword")
+                          : editing
+                            ? t("mailboxes.form.mailboxPasswordKeep")
+                            : t("mailboxes.form.mailboxPassword")
+                      }
                     >
                       <Input
                         type="password"
@@ -941,13 +991,13 @@ export default function MailboxesPage() {
 
                 <div className="space-y-2">
                   <Label htmlFor="mailbox-case-type">
-                    Les e-mails de cette boîte créent des dossiers de type
+                    {t("mailboxes.form.caseType")}
                   </Label>
                   <NativeSelect
                     id="mailbox-case-type"
                     {...form.register("case_type_id")}
                   >
-                    <option value="">Aucun pour l’instant</option>
+                    <option value="">{t("mailboxes.form.noCaseType")}</option>
                     {caseTypes.data?.map((item) => (
                       <option key={item.id} value={item.id}>
                         {item.name}
@@ -964,7 +1014,7 @@ export default function MailboxesPage() {
                   }
                 >
                   <summary className="cursor-pointer text-sm font-medium">
-                    Réglages avancés
+                    {t("mailboxes.form.advanced")}
                     {selectedProviderId !== "custom" && (
                       <span className="ml-2 text-xs font-normal text-muted-foreground">
                         IMAP {form.watch("host")}:{form.watch("port")} · SMTP{" "}
@@ -974,62 +1024,72 @@ export default function MailboxesPage() {
                   </summary>
                   <div className="mt-4 grid gap-4 sm:grid-cols-2">
                     <Field
-                      label="Nom affiché dans MailPilot"
+                      label={t("mailboxes.form.displayName")}
                       error={form.formState.errors.name?.message}
                     >
                       <Input
-                        placeholder="Ex. Facturation"
+                        placeholder={t("mailboxes.form.displayNamePlaceholder")}
                         {...form.register("name")}
                       />
                     </Field>
                     {selectedProviderId !== "mailpit" &&
                       connectionMethod === "password" && (
                         <Field
-                          label="Identifiant de connexion"
+                          label={t("mailboxes.form.username")}
                           error={form.formState.errors.username?.message}
                         >
                           <Input
                             autoComplete="username"
-                            placeholder="L’adresse e-mail, le plus souvent"
+                            placeholder={t(
+                              "mailboxes.form.usernamePlaceholder",
+                            )}
                             {...form.register("username")}
                           />
                         </Field>
                       )}
                     <Field
-                      label="Serveur IMAP"
+                      label={t("mailboxes.form.imapHost")}
                       error={form.formState.errors.host?.message}
                     >
                       <Input {...form.register("host")} />
                     </Field>
                     <Field
-                      label="Port IMAP"
+                      label={t("mailboxes.form.imapPort")}
                       error={form.formState.errors.port?.message}
                     >
                       <Input type="number" {...form.register("port")} />
                     </Field>
                     <Field
-                      label="Serveur SMTP"
+                      label={t("mailboxes.form.smtpHost")}
                       error={form.formState.errors.smtp_host?.message}
                     >
                       <Input {...form.register("smtp_host")} />
                     </Field>
                     <Field
-                      label="Port SMTP"
+                      label={t("mailboxes.form.smtpPort")}
                       error={form.formState.errors.smtp_port?.message}
                     >
                       <Input type="number" {...form.register("smtp_port")} />
                     </Field>
                     <div className="space-y-2 sm:col-span-2">
-                      <Label htmlFor="smtp-security">Sécurité SMTP</Label>
+                      <Label htmlFor="smtp-security">
+                        {t("mailboxes.form.smtpSecurity")}
+                      </Label>
                       <NativeSelect
                         id="smtp-security"
                         {...form.register("smtp_security")}
                       >
-                        <option value="auto">Détection automatique</option>
-                        <option value="ssl">SSL/TLS direct — port 465</option>
-                        <option value="starttls">STARTTLS — port 587</option>
+                        <option value="auto">
+                          {t("mailboxes.form.smtpSecurityOptions.auto")}
+                        </option>
+                        <option value="ssl">
+                          {t("mailboxes.form.smtpSecurityOptions.ssl")}
+                        </option>
+                        <option value="starttls">
+                          {t("mailboxes.form.smtpSecurityOptions.starttls")}
+                        </option>
                         <option value="plain">
-                          Sans TLS ni authentification — local uniquement
+                          {t("mailboxes.form.smtpSecurityOptions.plain")}
                         </option>
                       </NativeSelect>
                     </div>
@@ -1039,7 +1099,7 @@ export default function MailboxesPage() {
                         className="size-4 accent-primary"
                         {...form.register("use_tls")}
                       />
-                      Connexion IMAP sécurisée
+                      {t("mailboxes.form.imapTls")}
                     </label>
                     <label className="flex cursor-pointer items-center gap-3 text-sm">
                       <input
@@ -1047,7 +1107,7 @@ export default function MailboxesPage() {
                         className="size-4 accent-primary"
                         {...form.register("sync_enabled")}
                       />
-                      Relever la boîte automatiquement
+                      {t("mailboxes.form.syncEnabled")}
                     </label>
                     <label className="flex cursor-pointer items-center gap-3 text-sm sm:col-span-2">
                       <input
@@ -1055,7 +1115,7 @@ export default function MailboxesPage() {
                         className="size-4 accent-primary"
                         {...form.register("auto_reply_enabled")}
                       />
-                      Autoriser MailPilot à répondre depuis cette boîte
+                      {t("mailboxes.form.autoReply")}
                     </label>
                   </div>
                 </details>
@@ -1069,16 +1129,16 @@ export default function MailboxesPage() {
             )}
             {Object.keys(form.formState.errors).length > 0 && !showAdvanced && (
               <p className="text-sm text-destructive">
-                Un réglage est incomplet : ouvrez « Réglages avancés ».
+                {t("mailboxes.form.incomplete")}
               </p>
             )}
             <DialogFooter>
               <Button type="submit" disabled={save.isPending || !recognised}>
                 {save.isPending
-                  ? "Enregistrement…"
+                  ? t("mailboxes.form.saving")
                   : connectionMethod === "oauth"
-                    ? "Enregistrer et autoriser"
-                    : "Enregistrer et tester la connexion"}
+                    ? t("mailboxes.form.saveAndAuthorise")
+                    : t("mailboxes.form.saveAndTest")}
                 <Play className="size-4" />
               </Button>
             </DialogFooter>
@@ -1092,39 +1152,35 @@ export default function MailboxesPage() {
       >
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>Autoriser la boîte avec OAuth</DialogTitle>
+            <DialogTitle>{t("mailboxes.oauth.title")}</DialogTitle>
             <DialogDescription>
-              {oauthMailbox?.email_address} — lecture des nouveaux messages et
-              envoi des réponses uniquement.
+              {t("mailboxes.oauth.description", {
+                email: oauthMailbox?.email_address ?? "",
+              })}
             </DialogDescription>
           </DialogHeader>
           <Alert>
             <ShieldCheck className="size-4" />
-            <AlertTitle>Consentement contrôlé</AlertTitle>
+            <AlertTitle>{t("mailboxes.oauth.consentTitle")}</AlertTitle>
             <AlertDescription>
-              Vous pourrez révoquer cet accès à tout moment. Les jetons sont
-              chiffrés et ne sont jamais affichés ni journalisés.
+              {t("mailboxes.oauth.consentDescription")}
             </AlertDescription>
           </Alert>
           {oauthPreset && !oauthPreset.oauth_ready && (
             <Alert variant="destructive">
-              <AlertTitle>
-                Connexion non activée sur cette installation
-              </AlertTitle>
+              <AlertTitle>{t("mailboxes.oauth.notReadyTitle")}</AlertTitle>
               <AlertDescription>
-                La connexion{" "}
-                {oauthPreset.oauth_provider === "gmail"
-                  ? "Google"
-                  : "Microsoft"}{" "}
-                doit d’abord être préparée, une fois, dans{" "}
-                <a
-                  className="font-medium underline"
-                  href="/settings#connexions"
-                >
-                  Paramètres
-                </a>
-                . En attendant, modifiez la boîte pour utiliser son mot de
-                passe.
+                {t.rich("mailboxes.oauth.notReadyDescription", {
+                  provider: oauthCompany(oauthPreset.oauth_provider),
+                  link: (chunks) => (
+                    <a
+                      className="font-medium underline"
+                      href="/settings#connexions"
+                    >
+                      {chunks}
+                    </a>
+                  ),
+                })}
               </AlertDescription>
             </Alert>
           )}
@@ -1143,7 +1199,7 @@ export default function MailboxesPage() {
                   oauthStart.mutate({ mailbox: oauthMailbox, simulated: true })
                 }
               >
-                Connexion de démonstration
+                {t("mailboxes.oauth.demo")}
               </Button>
             ) : (
               <span />
@@ -1158,7 +1214,7 @@ export default function MailboxesPage() {
                 }}
               >
                 <Pencil className="size-4" />
-                Utiliser un mot de passe
+                {t("mailboxes.oauth.usePassword")}
               </Button>
             ) : (
               <Button
@@ -1169,7 +1225,7 @@ export default function MailboxesPage() {
                 }
               >
                 <KeyRound className="size-4" />
-                Continuer chez le fournisseur
+                {t("mailboxes.oauth.continue")}
               </Button>
             )}
           </DialogFooter>
@@ -1182,10 +1238,11 @@ export default function MailboxesPage() {
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Diagnostic de connexion</DialogTitle>
+            <DialogTitle>{t("mailboxes.diagnostic.title")}</DialogTitle>
             <DialogDescription>
-              {diagnostic?.mailbox.name} — chaque service est contrôlé
-              séparément pour vous indiquer précisément quoi corriger.
+              {t("mailboxes.diagnostic.description", {
+                name: diagnostic?.mailbox.name ?? "",
+              })}
             </DialogDescription>
           </DialogHeader>
           {test.isPending ? (
@@ -1212,7 +1269,10 @@ export default function MailboxesPage() {
                     </p>
                     {check.suggestion && (
                       <p className="mt-2 rounded-lg bg-muted/60 px-3 py-2 text-xs text-foreground">
-                        <strong>À essayer :</strong> {check.suggestion}
+                        {t.rich("mailboxes.diagnostic.suggestion", {
+                          strong: (chunks) => <strong>{chunks}</strong>,
+                          suggestion: check.suggestion,
+                        })}
                       </p>
                     )}
                   </div>
@@ -1237,14 +1297,14 @@ export default function MailboxesPage() {
                   onClick={() => openEdit(diagnostic.mailbox)}
                 >
                   <Pencil className="size-4" />
-                  Modifier les réglages
+                  {t("mailboxes.diagnostic.editSettings")}
                 </Button>
                 <Button
                   disabled={test.isPending}
                   onClick={() => test.mutate(diagnostic.mailbox)}
                 >
                   <ShieldCheck className="size-4" />
-                  Relancer le test
+                  {t("mailboxes.diagnostic.retest")}
                 </Button>
               </>
             )}

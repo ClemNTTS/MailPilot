@@ -13,8 +13,9 @@ import {
   Trash2,
   Upload,
 } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
+import { useFormatter, useLocale, useTranslations } from "use-intl";
 import { z } from "zod";
 
 import { apiJson, apiList } from "../api";
@@ -97,34 +98,52 @@ type SandboxRun = {
 };
 
 import { sandboxStepLabel, versionStatusLabel } from "@/lib/case-labels";
+import { intlLocale, type T } from "@/lib/i18n";
 
-const formSchema = z.object({
-  case_type_id: z.string().min(1, "Choisissez un type de dossier."),
-  name: z.string().min(2, "Donnez un nom à cette simulation."),
-  sender: z.string().email("Adresse e-mail invalide."),
-  subject: z.string().min(1, "L’objet est obligatoire."),
-  body: z.string().min(1, "Le corps du message est obligatoire."),
-  raw_eml: z.string().optional(),
-  service_mode: z.enum(["simulated", "real"]),
-});
-type FormValues = z.infer<typeof formSchema>;
+/** The form's rules, with their messages in the language of the screens. */
+const formSchema = (t: T) =>
+  z.object({
+    case_type_id: z.string().min(1, t("sandbox.validation.caseType")),
+    name: z.string().min(2, t("sandbox.validation.name")),
+    sender: z.string().email(t("sandbox.validation.sender")),
+    subject: z.string().min(1, t("sandbox.validation.subject")),
+    body: z.string().min(1, t("sandbox.validation.body")),
+    raw_eml: z.string().optional(),
+    service_mode: z.enum(["simulated", "real"]),
+  });
+type FormValues = z.infer<ReturnType<typeof formSchema>>;
 type AttachmentInput = {
   filename: string;
   mime_type: string;
   extracted_text: string;
 };
 
-const resultLabel: Record<string, string> = {
-  pass: "Conforme",
-  warning: "À vérifier",
-  missing: "Manquant",
-  optional_missing: "Optionnel",
-  human_review: "À valider",
-  complete: "Complet",
-  incomplete: "Incomplet",
-};
+const resultKeys = {
+  pass: "labels.validation.pass",
+  warning: "labels.validation.warning",
+  missing: "labels.validation.missing",
+  optional_missing: "labels.validation.optional_missing",
+  human_review: "labels.validation.human_review",
+  complete: "labels.status.complete",
+  incomplete: "labels.status.incomplete",
+} as const;
+
+/** A result in plain words; one the screens do not know is shown as the server names it. */
+const resultLabel = (t: T, result: string) =>
+  Object.hasOwn(resultKeys, result)
+    ? t(resultKeys[result as keyof typeof resultKeys])
+    : result;
+
+// The simulated services read these French labels: the sample stays as it is in every language.
+const sampleSender = "fournisseur@exemple.fr";
+const sampleBody =
+  "Raison sociale : Exemple SAS\nIBAN : FR7630006000011234567890189";
 
 export default function SandboxPage() {
+  const t = useTranslations();
+  const format = useFormatter();
+  const locale = intlLocale(useLocale());
+  const schema = useMemo(() => formSchema(t), [t]);
   const queryClient = useQueryClient();
   const can = useCan();
   // Without this right the page shows past trials only.
@@ -133,13 +152,13 @@ export default function SandboxPage() {
   const [selected, setSelected] = useState<SandboxRun>();
   const [compareIds, setCompareIds] = useState<string[]>([]);
   const form = useForm<FormValues>({
-    resolver: zodResolver(formSchema),
+    resolver: zodResolver(schema),
     defaultValues: {
       case_type_id: "",
-      name: "Simulation fournisseur",
-      sender: "fournisseur@exemple.fr",
-      subject: "Demande de création fournisseur",
-      body: "Raison sociale : Exemple SAS\nIBAN : FR7630006000011234567890189",
+      name: t("sandbox.defaults.name"),
+      sender: sampleSender,
+      subject: t("sandbox.defaults.subject"),
+      body: sampleBody,
       raw_eml: "",
       service_mode: "simulated",
     },
@@ -222,23 +241,17 @@ export default function SandboxPage() {
   return (
     <main>
       <PageHeader
-        eyebrow="Laboratoire"
-        title="Sandbox de traitement"
+        eyebrow={t("sandbox.eyebrow")}
+        title={t("sandbox.title")}
         description={
-          run
-            ? "Testez un e-mail et observez chaque décision sans toucher aux dossiers, aux boîtes ni aux destinataires réels."
-            : "Consultez les essais déjà réalisés et ce que MailPilot en a conclu."
+          run ? t("sandbox.descriptionRun") : t("sandbox.descriptionView")
         }
       />
 
       <Alert className="mb-6 border-success/30 bg-success/10">
         <ShieldCheck className="h-4 w-4 text-success" />
-        <AlertTitle>Zone totalement isolée</AlertTitle>
-        <AlertDescription>
-          Aucun dossier réel n’est créé, aucun fichier n’est conservé et aucun
-          e-mail n’est envoyé. Seuls le scénario et ses résultats de diagnostic
-          sont enregistrés.
-        </AlertDescription>
+        <AlertTitle>{t("sandbox.isolated.title")}</AlertTitle>
+        <AlertDescription>{t("sandbox.isolated.description")}</AlertDescription>
       </Alert>
 
       <div
@@ -253,12 +266,9 @@ export default function SandboxPage() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <FlaskConical className="h-5 w-5 text-primary" />
-                Préparer un essai
+                {t("sandbox.form.title")}
               </CardTitle>
-              <CardDescription>
-                Utilisez les services simulés pour un résultat reproductible ou
-                le moteur d’IA réglé dans Paramètres.
-              </CardDescription>
+              <CardDescription>{t("sandbox.form.description")}</CardDescription>
             </CardHeader>
             <CardContent>
               <form
@@ -267,17 +277,20 @@ export default function SandboxPage() {
               >
                 <div className="space-y-2">
                   <Label htmlFor="sandbox-case-type">
-                    Type et version du dossier
+                    {t("sandbox.form.caseType")}
                   </Label>
                   <NativeSelect
                     id="sandbox-case-type"
                     {...form.register("case_type_id")}
                   >
-                    <option value="">Choisir une configuration</option>
+                    <option value="">{t("sandbox.form.chooseCaseType")}</option>
                     {caseTypes.data?.map((item) => (
                       <option key={item.id} value={item.id}>
-                        {item.name} · v{item.version} ·{" "}
-                        {versionStatusLabel(item.status)}
+                        {t("sandbox.form.caseTypeOption", {
+                          name: item.name,
+                          version: item.version,
+                          status: versionStatusLabel(t, item.status),
+                        })}
                       </option>
                     ))}
                   </NativeSelect>
@@ -289,30 +302,40 @@ export default function SandboxPage() {
                 </div>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div className="space-y-2">
-                    <Label htmlFor="sandbox-name">Nom de l’essai</Label>
+                    <Label htmlFor="sandbox-name">
+                      {t("sandbox.form.name")}
+                    </Label>
                     <Input id="sandbox-name" {...form.register("name")} />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="sandbox-mode">Services utilisés</Label>
+                    <Label htmlFor="sandbox-mode">
+                      {t("sandbox.form.mode")}
+                    </Label>
                     <NativeSelect
                       id="sandbox-mode"
                       {...form.register("service_mode")}
                     >
-                      <option value="simulated">Simulés — recommandé</option>
-                      <option value="real">Moteur d’IA configuré</option>
+                      <option value="simulated">
+                        {t("sandbox.form.modeSimulated")}
+                      </option>
+                      <option value="real">{t("sandbox.form.modeReal")}</option>
                     </NativeSelect>
                   </div>
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="sandbox-sender">Expéditeur</Label>
+                  <Label htmlFor="sandbox-sender">
+                    {t("sandbox.form.sender")}
+                  </Label>
                   <Input id="sandbox-sender" {...form.register("sender")} />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="sandbox-subject">Objet</Label>
+                  <Label htmlFor="sandbox-subject">
+                    {t("sandbox.form.subject")}
+                  </Label>
                   <Input id="sandbox-subject" {...form.register("subject")} />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="sandbox-body">Corps de l’e-mail</Label>
+                  <Label htmlFor="sandbox-body">{t("sandbox.form.body")}</Label>
                   <Textarea
                     id="sandbox-body"
                     className="min-h-36"
@@ -322,7 +345,7 @@ export default function SandboxPage() {
                 <div className="grid gap-3 sm:grid-cols-2">
                   <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed p-3 text-sm font-medium hover:bg-muted/50">
                     <Mail className="h-4 w-4" />
-                    Importer un .eml
+                    {t("sandbox.form.importEml")}
                     <input
                       className="sr-only"
                       type="file"
@@ -334,7 +357,7 @@ export default function SandboxPage() {
                   </label>
                   <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed p-3 text-sm font-medium hover:bg-muted/50">
                     <Upload className="h-4 w-4" />
-                    Ajouter des pièces
+                    {t("sandbox.form.addAttachments")}
                     <input
                       className="sr-only"
                       type="file"
@@ -367,8 +390,8 @@ export default function SandboxPage() {
                 >
                   <Play className="h-4 w-4" />
                   {create.isPending
-                    ? "Simulation en cours…"
-                    : "Lancer la simulation"}
+                    ? t("sandbox.form.pending")
+                    : t("sandbox.form.submit")}
                 </Button>
               </form>
             </CardContent>
@@ -377,11 +400,14 @@ export default function SandboxPage() {
 
         <Card className="min-w-0">
           <CardHeader>
-            <CardTitle>Debugger visuel</CardTitle>
+            <CardTitle>{t("sandbox.debugger.title")}</CardTitle>
             <CardDescription>
               {selected
-                ? `${selected.name} · ${new Date(selected.created_at).toLocaleString("fr-FR")}`
-                : "Lancez ou sélectionnez une simulation pour afficher ses preuves."}
+                ? t("sandbox.debugger.selected", {
+                    name: selected.name,
+                    date: new Date(selected.created_at).toLocaleString(locale),
+                  })
+                : t("sandbox.debugger.empty")}
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -389,29 +415,37 @@ export default function SandboxPage() {
               <div className="grid min-h-80 place-items-center rounded-2xl border border-dashed text-center text-sm text-muted-foreground">
                 <div>
                   <FlaskConical className="mx-auto mb-3 h-9 w-9 opacity-50" />
-                  Le déroulé du pipeline apparaîtra ici.
+                  {t("sandbox.debugger.placeholder")}
                 </div>
               </div>
             ) : (
               <>
                 <div className="mb-5 grid gap-3 sm:grid-cols-3">
                   <div className="rounded-xl border bg-background/70 p-3">
-                    <p className="text-xs text-muted-foreground">Décision</p>
-                    <p className="mt-1 font-semibold">
-                      {resultLabel[result.decision] || result.decision}
+                    <p className="text-xs text-muted-foreground">
+                      {t("sandbox.debugger.decision")}
                     </p>
-                  </div>
-                  <div className="rounded-xl border bg-background/70 p-3">
-                    <p className="text-xs text-muted-foreground">Complétude</p>
                     <p className="mt-1 font-semibold">
-                      {result.completeness} %
+                      {resultLabel(t, result.decision)}
                     </p>
                   </div>
                   <div className="rounded-xl border bg-background/70 p-3">
                     <p className="text-xs text-muted-foreground">
-                      Effets réels
+                      {t("sandbox.debugger.completeness")}
                     </p>
-                    <p className="mt-1 font-semibold text-success">Aucun</p>
+                    <p className="mt-1 font-semibold">
+                      {t("sandbox.debugger.percent", {
+                        value: result.completeness,
+                      })}
+                    </p>
+                  </div>
+                  <div className="rounded-xl border bg-background/70 p-3">
+                    <p className="text-xs text-muted-foreground">
+                      {t("sandbox.debugger.effects")}
+                    </p>
+                    <p className="mt-1 font-semibold text-success">
+                      {t("common.none")}
+                    </p>
                   </div>
                 </div>
                 <Alert
@@ -424,36 +458,49 @@ export default function SandboxPage() {
                   <FlaskConical className="h-4 w-4" />
                   <AlertTitle>
                     {result.service_mode_used === "simulated"
-                      ? "Exécution simulée — aucun appel à une IA"
-                      : `Exécution réelle par l’IA — ${
-                          result.execution?.model || "modèle configuré"
-                        }`}
+                      ? t("sandbox.execution.simulated")
+                      : t("sandbox.execution.real", {
+                          model:
+                            result.execution?.model ||
+                            t("sandbox.execution.configuredModel"),
+                        })}
                   </AlertTitle>
                   <AlertDescription>
-                    Fournisseur : {result.execution?.provider || "inconnu"} ·
-                    durée mesurée :{" "}
-                    {Math.round(result.execution?.duration_ms || 0)} ms ·{" "}
-                    {result.execution?.tokens || 0} token(s). Aucun repli
-                    silencieux vers le simulateur n’est autorisé.
+                    {t("sandbox.execution.detail", {
+                      provider:
+                        result.execution?.provider ||
+                        t("sandbox.execution.unknownProvider"),
+                      duration: Math.round(result.execution?.duration_ms || 0),
+                      tokens: result.execution?.tokens || 0,
+                    })}
                   </AlertDescription>
                 </Alert>
                 {result.prompt_injection_detected && (
                   <Alert className="mb-5 border-warning/30 bg-warning/10/90">
                     <AlertTriangle className="h-4 w-4 text-warning" />
-                    <AlertTitle>Instruction malveillante ignorée</AlertTitle>
+                    <AlertTitle>{t("sandbox.injection.title")}</AlertTitle>
                     <AlertDescription>
-                      Le contenu a été conservé comme preuve mais n’a jamais été
-                      traité comme une instruction.
+                      {t("sandbox.injection.description")}
                     </AlertDescription>
                   </Alert>
                 )}
                 <Tabs defaultValue="timeline">
                   <TabsList>
-                    <TabsTrigger value="timeline">Étapes</TabsTrigger>
-                    <TabsTrigger value="values">Données</TabsTrigger>
-                    <TabsTrigger value="validations">Contrôles</TabsTrigger>
-                    <TabsTrigger value="rag">RAG</TabsTrigger>
-                    <TabsTrigger value="reply">Réponse</TabsTrigger>
+                    <TabsTrigger value="timeline">
+                      {t("sandbox.tabs.timeline")}
+                    </TabsTrigger>
+                    <TabsTrigger value="values">
+                      {t("sandbox.tabs.values")}
+                    </TabsTrigger>
+                    <TabsTrigger value="validations">
+                      {t("sandbox.tabs.validations")}
+                    </TabsTrigger>
+                    <TabsTrigger value="rag">
+                      {t("sandbox.tabs.rag")}
+                    </TabsTrigger>
+                    <TabsTrigger value="reply">
+                      {t("sandbox.tabs.reply")}
+                    </TabsTrigger>
                   </TabsList>
                   <TabsContent value="timeline" className="space-y-3">
                     {result.timeline.map((step) => (
@@ -469,20 +516,25 @@ export default function SandboxPage() {
                         <div>
                           <div className="flex flex-wrap items-center gap-2">
                             <p className="font-medium">
-                              {step.index}. {sandboxStepLabel(step.step)}
+                              {step.index}. {sandboxStepLabel(t, step.step)}
                             </p>
                             <Badge variant="outline">
                               {step.status === "simulated"
-                                ? "Simulé"
-                                : "Terminé"}
+                                ? t("sandbox.timeline.simulated")
+                                : t("sandbox.timeline.done")}
                             </Badge>
                           </div>
                           <p className="text-sm text-muted-foreground">
                             {step.detail}
                           </p>
                           <p className="mt-1 text-xs text-muted-foreground">
-                            {(step.duration_ms || 0).toFixed(1)} ms ·{" "}
-                            {step.attempts || 1} tentative
+                            {t("sandbox.timeline.timing", {
+                              duration: format.number(step.duration_ms || 0, {
+                                minimumFractionDigits: 1,
+                                maximumFractionDigits: 1,
+                              }),
+                              attempts: step.attempts || 1,
+                            })}
                           </p>
                         </div>
                       </div>
@@ -505,11 +557,11 @@ export default function SandboxPage() {
                                   : "warning"
                             }
                           >
-                            {resultLabel[value.result] || value.result}
+                            {resultLabel(t, value.result)}
                           </Badge>
                         </div>
                         <p className="mt-2 break-words text-sm">
-                          {value.raw_value || "Aucune valeur détectée"}
+                          {value.raw_value || t("sandbox.values.none")}
                         </p>
                         {value.found && (
                           // Two different questions: is the value right, and was it
@@ -517,25 +569,34 @@ export default function SandboxPage() {
                           <dl className="mt-2 grid gap-1 text-xs text-muted-foreground">
                             <div className="flex gap-1.5">
                               <dt className="shrink-0 font-medium">
-                                Contrôle :
+                                {t("sandbox.values.check")}
                               </dt>
-                              <dd>{value.explanation || "Aucun contrôle."}</dd>
+                              <dd>
+                                {value.explanation ||
+                                  t("sandbox.values.noCheck")}
+                              </dd>
                             </div>
                             <div className="flex gap-1.5">
                               <dt className="shrink-0 font-medium">
-                                Lecture :
+                                {t("sandbox.values.reading")}
                               </dt>
                               <dd>
                                 {value.confidence >= 0.95
-                                  ? "valeur retrouvée telle quelle dans le message"
-                                  : `fidélité estimée à ${Math.round(value.confidence * 100)} %`}
+                                  ? t("sandbox.values.exact")
+                                  : t("sandbox.values.estimated", {
+                                      percent: Math.round(
+                                        value.confidence * 100,
+                                      ),
+                                    })}
                               </dd>
                             </div>
                           </dl>
                         )}
                         {value.source?.excerpt && (
                           <blockquote className="mt-3 border-l-2 pl-3 text-xs text-muted-foreground">
-                            « {value.source.excerpt} »
+                            {t("sandbox.values.excerpt", {
+                              excerpt: value.source.excerpt,
+                            })}
                           </blockquote>
                         )}
                       </div>
@@ -550,8 +611,7 @@ export default function SandboxPage() {
                         <div className="flex flex-wrap justify-between gap-2">
                           <p className="font-semibold">{validation.label}</p>
                           <Badge variant="outline">
-                            {resultLabel[validation.result] ||
-                              validation.result}
+                            {resultLabel(t, validation.result)}
                           </Badge>
                         </div>
                         <p className="mt-2 text-sm text-muted-foreground">
@@ -565,15 +625,14 @@ export default function SandboxPage() {
                       <AlertTriangle className="h-4 w-4" />
                       <AlertTitle>{result.rag.conclusion}</AlertTitle>
                       <AlertDescription>
-                        Aucune conclusion n’est inventée lorsqu’aucun extrait de
-                        procédure ne la justifie.
+                        {t("sandbox.rag.note")}
                       </AlertDescription>
                     </Alert>
                   </TabsContent>
                   <TabsContent value="reply">
                     <div className="rounded-xl border bg-background/70 p-4">
                       <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
-                        Aperçu uniquement — non envoyé
+                        {t("sandbox.reply.previewOnly")}
                       </p>
                       <p className="mt-3 font-semibold">
                         {result.reply_preview.subject}
@@ -594,11 +653,9 @@ export default function SandboxPage() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <GitCompareArrows className="h-5 w-5 text-primary" />
-            Historique et comparaison
+            {t("sandbox.history.title")}
           </CardTitle>
-          <CardDescription>
-            Cochez deux essais pour comparer les valeurs détectées.
-          </CardDescription>
+          <CardDescription>{t("sandbox.history.description")}</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
@@ -615,8 +672,10 @@ export default function SandboxPage() {
                 >
                   <p className="font-semibold">{item.name}</p>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    {new Date(item.created_at).toLocaleString("fr-FR")} ·{" "}
-                    {item.result_snapshot.completeness} %
+                    {t("sandbox.history.item", {
+                      date: new Date(item.created_at).toLocaleString(locale),
+                      completeness: item.result_snapshot.completeness,
+                    })}
                   </p>
                 </button>
                 <div className="mt-3 flex items-center justify-between gap-2">
@@ -626,11 +685,13 @@ export default function SandboxPage() {
                       checked={compareIds.includes(item.id)}
                       onChange={() => toggleCompare(item.id)}
                     />
-                    Comparer
+                    {t("sandbox.history.compare")}
                   </label>
                   {run && (
                     <Button
-                      aria-label={`Supprimer ${item.name}`}
+                      aria-label={t("sandbox.history.delete", {
+                        name: item.name,
+                      })}
                       size="icon"
                       variant="ghost"
                       onClick={() => remove.mutate(item.id)}
@@ -645,7 +706,9 @@ export default function SandboxPage() {
           {comparison.data && (
             <div className="mt-5 rounded-xl border bg-background/70 p-4">
               <p className="font-semibold">
-                {comparison.data.changes.length} différence(s) détectée(s)
+                {t("sandbox.history.differences", {
+                  count: comparison.data.changes.length,
+                })}
               </p>
               <div className="mt-3 space-y-2">
                 {comparison.data.changes.map((change) => (
@@ -655,10 +718,18 @@ export default function SandboxPage() {
                   >
                     <strong>{change.key}</strong>
                     <span className="break-words">
-                      Avant : {change.before?.raw_value || "absent"}
+                      {t("sandbox.history.before", {
+                        value:
+                          change.before?.raw_value ||
+                          t("sandbox.history.absent"),
+                      })}
                     </span>
                     <span className="break-words">
-                      Après : {change.after?.raw_value || "absent"}
+                      {t("sandbox.history.after", {
+                        value:
+                          change.after?.raw_value ||
+                          t("sandbox.history.absent"),
+                      })}
                     </span>
                   </div>
                 ))}

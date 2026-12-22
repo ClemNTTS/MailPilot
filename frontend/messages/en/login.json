@@ -1,0 +1,22 @@
+{
+  "validation": {
+    "email": "Enter a valid email address.",
+    "password": "The password must be at least 8 characters long."
+  },
+  "error": {
+    "title": "Sign-in failed",
+    "credentials": "Incorrect email address or password.",
+    "unavailable": "The sign-in service is temporarily unavailable."
+  },
+  "tagline": "Cloud operations",
+  "eyebrow": "Smart email cases",
+  "headline": "Every email becomes a traceable decision.",
+  "pitch": "Bring attachments together, check sensitive data and keep people where they matter.",
+  "environment": "Secure demonstration environment",
+  "welcome": "Welcome",
+  "intro": "Sign in to open your workspace.",
+  "email": "Email address",
+  "password": "Password",
+  "pending": "Signing in…",
+  "submit": "Sign in"
+}

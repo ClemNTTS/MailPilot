@@ -19,101 +19,121 @@ import type { Can, Permission } from "@/lib/permissions";
 
 export type NavItem = {
   href: string;
-  label: string;
+  /** Names the entry in the messages: `nav.items.<id>`, and `nav.keywords.<id>` if any. */
+  id: NavId;
   icon: LucideIcon;
   /** Permission that opens the page; none means every signed-in account. */
   permission?: Permission;
-  /** Other words the command palette matches on. */
-  keywords?: string[];
+  /** Whether `nav.keywords.<id>` holds other words the command palette matches on. */
+  keywords?: boolean;
 };
 
-export type NavGroup = { label: string; items: NavItem[] };
+export type NavId =
+  | "dashboard"
+  | "cases"
+  | "work"
+  | "caseTypes"
+  | "catalog"
+  | "mailboxes"
+  | "procedures"
+  | "templates"
+  | "sandbox"
+  | "users"
+  | "integrations"
+  | "audit"
+  | "settings";
+
+/** `id` names the group in the messages: `nav.groups.<id>`. */
+export type NavGroup = {
+  id: "steering" | "configuration" | "administration";
+  items: NavItem[];
+};
 
 export const navigation: NavGroup[] = [
   {
-    label: "Pilotage",
+    id: "steering",
     items: [
       {
         href: "/dashboard",
-        label: "Tableau de bord",
+        id: "dashboard",
         icon: Gauge,
         permission: "dashboard.view",
       },
       {
         href: "/cases",
-        label: "Dossiers",
+        id: "cases",
         icon: FileStack,
         permission: "cases.view",
       },
       {
         href: "/work",
-        label: "À traiter",
+        id: "work",
         icon: ListTodo,
         permission: "work.view",
         // Former names of the two screens merged here: the search still finds them.
-        keywords: ["À valider", "Incidents", "Décisions", "Problèmes"],
+        keywords: true,
       },
     ],
   },
   {
-    label: "Configuration",
+    id: "configuration",
     items: [
       {
         href: "/case-types",
-        label: "Types de dossier",
+        id: "caseTypes",
         icon: Boxes,
         permission: "case_types.view",
       },
       {
         href: "/catalog",
-        label: "Catalogue",
+        id: "catalog",
         icon: LibraryBig,
         permission: "case_types.view",
       },
       {
         href: "/mailboxes",
-        label: "Boîtes e-mail",
+        id: "mailboxes",
         icon: Mail,
         permission: "mailboxes.manage",
       },
       {
         href: "/procedures",
-        label: "Procédures",
+        id: "procedures",
         icon: BookOpenText,
         permission: "procedures.view",
       },
       {
         href: "/templates",
-        label: "Templates",
+        id: "templates",
         icon: Archive,
         permission: "templates.view",
       },
       {
         href: "/sandbox",
-        label: "Sandbox",
+        id: "sandbox",
         icon: FlaskConical,
         permission: "sandbox.view",
       },
     ],
   },
   {
-    label: "Administration",
+    id: "administration",
     items: [
       {
         href: "/users",
-        label: "Utilisateurs",
+        id: "users",
         icon: Users,
         permission: "users.manage",
       },
       {
         href: "/integrations",
-        label: "Connecteurs",
+        id: "integrations",
         icon: Webhook,
         permission: "integrations.manage",
       },
       {
         href: "/audit",
-        label: "Journal d’activité",
+        id: "audit",
         icon: History,
         permission: "audit.view",
       },
@@ -121,7 +141,7 @@ export const navigation: NavGroup[] = [
         // Open to all: everyone changes their own password there. Each card of the page
         // asks for its own permission.
         href: "/settings",
-        label: "Paramètres",
+        id: "settings",
         icon: Settings,
       },
     ],
@@ -150,14 +170,14 @@ export function isActivePath(pathname: string, href: string): boolean {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-/** Breadcrumb trail for a pathname: the section, then "Détail" for a nested page. */
+/** Breadcrumb trail for a pathname: the section, then a « detail » step for a nested page. */
 export function breadcrumbFor(
   pathname: string,
-): Array<{ label: string; href?: string }> {
+): Array<{ id: NavId | "detail"; href?: string }> {
   const item = navigation
     .flatMap((group) => group.items)
     .find((entry) => isActivePath(pathname, entry.href));
   if (!item) return [];
-  if (pathname === item.href) return [{ label: item.label }];
-  return [{ label: item.label, href: item.href }, { label: "Détail" }];
+  if (pathname === item.href) return [{ id: item.id }];
+  return [{ id: item.id, href: item.href }, { id: "detail" }];
 }

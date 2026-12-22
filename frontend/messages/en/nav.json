@@ -1,0 +1,26 @@
+{
+  "main": "Main navigation",
+  "groups": {
+    "steering": "Overview",
+    "configuration": "Configuration",
+    "administration": "Administration"
+  },
+  "items": {
+    "dashboard": "Dashboard",
+    "cases": "Cases",
+    "work": "To do",
+    "caseTypes": "Case types",
+    "catalog": "Catalogue",
+    "mailboxes": "Mailboxes",
+    "procedures": "Procedures",
+    "templates": "Templates",
+    "sandbox": "Sandbox",
+    "users": "Users",
+    "integrations": "Connectors",
+    "audit": "Activity log",
+    "settings": "Settings"
+  },
+  "keywords": {
+    "work": "To review, Incidents, Decisions, Problems"
+  }
+}

@@ -1,0 +1,124 @@
+{
+  "status": {
+    "received": "Received",
+    "processing": "Processing",
+    "incomplete": "Incomplete",
+    "complete": "Complete",
+    "human_review": "To review",
+    "blocked": "Blocked",
+    "approved": "Approved",
+    "rejected": "Rejected",
+    "completed": "Finished",
+    "failed": "Failed",
+    "warning_sent": "Reminder sent"
+  },
+  "caseGroup": {
+    "to_review": "To review or blocked",
+    "waiting": "Waiting or in progress",
+    "finished": "Finished"
+  },
+  "risk": {
+    "low": "Low risk",
+    "medium": "Medium risk",
+    "high": "High risk"
+  },
+  "priority": {
+    "low": "Low priority",
+    "normal": "Normal priority",
+    "high": "High priority",
+    "urgent": "Urgent"
+  },
+  "reviewStatus": {
+    "open": "To do",
+    "claimed": "Taken on",
+    "in_progress": "In progress",
+    "approved": "Approved",
+    "rejected": "Rejected",
+    "resolved": "Resolved",
+    "closed": "Closed"
+  },
+  "validation": {
+    "pass": "Compliant",
+    "warning": "To check",
+    "fail": "Non-compliant",
+    "blocked": "Blocking",
+    "human_review": "To review",
+    "missing": "Missing",
+    "optional_missing": "Optional"
+  },
+  "severity": {
+    "info": "information",
+    "low": "low",
+    "medium": "medium",
+    "warning": "warning",
+    "high": "high",
+    "blocking": "blocking",
+    "critical": "critical"
+  },
+  "runStatus": {
+    "queued": "Queued",
+    "pending": "Pending",
+    "running": "In progress",
+    "waiting": "Retry scheduled",
+    "completed": "Finished",
+    "failed": "Failed",
+    "skipped": "Skipped"
+  },
+  "trigger": {
+    "automatic": "Automatic processing",
+    "email": "Email received",
+    "manual": "Manual rerun",
+    "correction": "Value corrected",
+    "portal": "Portal submission",
+    "scheduled": "Scheduled"
+  },
+  "step": {
+    "ingestion": "Receipt",
+    "security": "Security check",
+    "antivirus": "Antivirus",
+    "text_extraction": "Document reading",
+    "classification": "Classification",
+    "structured_extraction": "Field extraction",
+    "normalization": "Normalisation",
+    "validation": "Business checks",
+    "completeness": "Completeness",
+    "decision": "Decision",
+    "automatic_response": "Automatic reply",
+    "rag": "Procedure analysis",
+    "review": "Human review",
+    "indexing": "Indexing"
+  },
+  "sandboxStep": {
+    "ingestion": "Loading the email",
+    "attachments": "Attachment check",
+    "text_ocr": "Text reading",
+    "completeness_risk": "Completeness and risk",
+    "reply": "Preparing the reply"
+  },
+  "source": {
+    "email": "Email body",
+    "attachment": "Attachment",
+    "combined": "Email and attachments",
+    "human": "Manual entry",
+    "portal": "External portal",
+    "external": "External source"
+  },
+  "linkStatus": {
+    "active": "Active",
+    "used": "Used",
+    "expired": "Expired",
+    "revoked": "Revoked"
+  },
+  "attachmentStatus": {
+    "queued": "Waiting to be read",
+    "completed": "Read",
+    "empty": "No readable text",
+    "failed": "Reading failed",
+    "quarantined": "Quarantined"
+  },
+  "versionStatus": {
+    "draft": "draft",
+    "published": "published",
+    "archived": "archived"
+  }
+}

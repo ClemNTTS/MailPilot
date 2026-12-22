@@ -1,0 +1,9 @@
+{
+  "aiEngine": {
+    "message": "Aucun moteur d’IA n’est configuré : les e-mails reçus ne peuvent pas être traités. <link>Choisir un moteur d’IA</link>"
+  },
+  "update": {
+    "message": "MailPilot {version} est disponible. <link>Voir comment mettre à jour</link>",
+    "dismiss": "Masquer jusqu’à la prochaine version"
+  }
+}

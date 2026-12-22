@@ -1,0 +1,92 @@
+{
+  "title": "Internal procedures",
+  "description": "Your written rules, which MailPilot quotes in cases to help you decide.",
+  "status": {
+    "queued": "Queued",
+    "indexing": "Being read",
+    "indexed": "Ready to be quoted",
+    "superseded": "Replaced by a newer version",
+    "quarantined": "Blocked by the antivirus",
+    "failed": "Cannot be read",
+    "received": "Received"
+  },
+  "security": {
+    "clean": "Safe file",
+    "notEnabled": "Antivirus off",
+    "infected": "Infected",
+    "scanning": "Antivirus scan"
+  },
+  "intro": {
+    "title": "What is a procedure for?",
+    "description": "A procedure is one of your company’s documents that says what to do in a given situation. Import it here: when a case raises a question, MailPilot shows the relevant passage in the case, with the name of the document. You no longer have to look for it.",
+    "examplesTitle": "Examples of useful documents",
+    "examples": {
+      "bankDetails": "the procedure for checking bank details",
+      "invoices": "the rules for approving supplier invoices",
+      "supplierAccount": "the list of documents required to open a supplier account",
+      "thresholds": "approval thresholds and delegations of signature",
+      "fraud": "what to do when fraud is suspected"
+    },
+    "how": "How it works",
+    "steps": {
+      "import": {
+        "title": "You import a document",
+        "text": "PDF, Word (.docx), Excel (.xlsx), text (.txt) or CSV, with a meaningful name. MailPilot checks the file type, then passes it to the antivirus if it is on."
+      },
+      "read": {
+        "title": "MailPilot reads it and splits it into passages",
+        "text": "Reading happens in the background. Once the document shows “Ready to be quoted”, its passages can be used. A document with no readable text shows “Cannot be read”."
+      },
+      "search": {
+        "title": "For each case analysed, it looks for the useful passages",
+        "text": "For each point raised by the checks (or for the case as a whole if there is none), MailPilot keeps at most two passages. You find them in the “Procedures” tab of the case, with the name of the document and its version."
+      },
+      "decide": {
+        "title": "You decide, with the rule in front of you",
+        "text": "A procedure neither approves nor blocks a case: it shows you the rule to apply. If no passage covers it, the case says so (“No procedure confirms it”) rather than making up a rule."
+      },
+      "update": {
+        "title": "To update a procedure",
+        "text": "Import the new document with exactly the same name: it becomes a new version, and the old one is no longer quoted once the new one is ready. “Read again” restarts the reading of a document already imported."
+      }
+    }
+  },
+  "upload": {
+    "title": "Import a procedure",
+    "description": "PDF, Word (.docx), Excel (.xlsx), text (.txt) or CSV. The file is checked before it is read.",
+    "namePlaceholder": "E.g. Checking bank details",
+    "descriptionPlaceholder": "When this procedure applies",
+    "file": "Document",
+    "pending": "Importing…",
+    "submit": "Import the procedure",
+    "received": "Document received. MailPilot is reading it in the background: it can be quoted as soon as it shows “Ready to be quoted”."
+  },
+  "search": {
+    "title": "Test a question",
+    "description": "Check that a procedure gives the answer: MailPilot shows the passages it would find. If it finds none, it says that the source is insufficient.",
+    "label": "Question to test",
+    "placeholder": "Which rule applies?",
+    "excerpt": "“{excerpt}”",
+    "relevance": "Relevance {score}%",
+    "relevancePage": "Relevance {score}% · page {page}"
+  },
+  "list": {
+    "title": "Your procedures",
+    "description": "View the passages kept, restart the reading of a document or remove it: it will no longer be quoted.",
+    "file": "{filename} · version {version}",
+    "passages": "View passages",
+    "reread": "Read again",
+    "rereadRequested": "Rereading requested: it happens in the background.",
+    "removeLabel": "Remove the procedure {name}",
+    "removeConfirm": "Remove this procedure? It will no longer be quoted in cases.",
+    "emptyTitle": "No procedures imported",
+    "emptyDescription": "Without procedures, cases show no internal rules. Start with the document your team consults most often."
+  },
+  "passages": {
+    "title": "Passages of “{name}”",
+    "description": "These are the passages MailPilot can quote in a case.",
+    "item": "Passage {index}",
+    "itemPage": "Passage {index} · page {page}",
+    "empty": "No passages yet: the document has not been read yet."
+  }
+}

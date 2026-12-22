@@ -1,147 +1,171 @@
 import type { BadgeTone } from "./case-status";
+import type { T } from "./i18n";
 
-type Entry = { label: string; tone?: BadgeTone };
+type Tones<K extends string> = Record<K, BadgeTone | undefined>;
+type Labelled = { label: string; tone: BadgeTone };
 
-function lookup(map: Record<string, Entry>, key?: string): Required<Entry> {
-  const entry = key ? map[key] : undefined;
-  return {
-    label: entry?.label ?? key ?? "—",
-    tone: entry?.tone ?? "secondary",
-  };
+/** The label and tone of a known key; an unknown key is shown as it came. */
+function lookup<K extends string>(
+  tones: Tones<K>,
+  key: string | undefined,
+  label: (key: K) => string,
+  aliases: Record<string, K> = {},
+): Labelled {
+  const known = key === undefined ? undefined : (aliases[key] ?? key);
+  if (known !== undefined && Object.hasOwn(tones, known))
+    return {
+      label: label(known as K),
+      tone: tones[known as K] ?? "secondary",
+    };
+  return { label: key ?? "—", tone: "secondary" };
 }
 
-const risks: Record<string, Entry> = {
-  low: { label: "Risque faible", tone: "success" },
-  medium: { label: "Risque moyen", tone: "warning" },
-  high: { label: "Risque élevé", tone: "destructive" },
-};
-const priorities: Record<string, Entry> = {
-  low: { label: "Priorité basse" },
-  normal: { label: "Priorité normale" },
-  high: { label: "Priorité haute", tone: "warning" },
-  urgent: { label: "Urgent", tone: "destructive" },
-};
-const reviewStatuses: Record<string, Entry> = {
-  open: { label: "À traiter", tone: "warning" },
-  claimed: { label: "Prise en charge" },
-  in_progress: { label: "En cours" },
-  approved: { label: "Approuvée", tone: "success" },
-  rejected: { label: "Rejetée", tone: "destructive" },
-  resolved: { label: "Résolue", tone: "success" },
-  closed: { label: "Clôturée" },
-};
-const validationResults: Record<string, Entry> = {
-  pass: { label: "Conforme", tone: "success" },
-  passed: { label: "Conforme", tone: "success" },
-  warning: { label: "À vérifier", tone: "warning" },
-  fail: { label: "Non conforme", tone: "destructive" },
-  failed: { label: "Non conforme", tone: "destructive" },
-  blocked: { label: "Bloquant", tone: "destructive" },
-  human_review: { label: "À valider", tone: "warning" },
-  missing: { label: "Manquant" },
-  optional_missing: { label: "Optionnel" },
-};
-const severities: Record<string, Entry> = {
-  info: { label: "information" },
-  low: { label: "faible" },
-  medium: { label: "moyenne" },
-  warning: { label: "avertissement" },
-  high: { label: "élevée" },
-  blocking: { label: "bloquante" },
-  critical: { label: "critique" },
-};
-const runStatuses: Record<string, Entry> = {
-  queued: { label: "En file" },
-  pending: { label: "En attente" },
-  running: { label: "En cours" },
-  waiting: { label: "Nouvel essai programmé", tone: "warning" },
-  completed: { label: "Terminé", tone: "success" },
-  failed: { label: "Échec", tone: "destructive" },
-  skipped: { label: "Ignoré" },
-};
-const triggers: Record<string, Entry> = {
-  automatic: { label: "Traitement automatique" },
-  email_import: { label: "Réception d’un e-mail" },
-  ingestion: { label: "Réception d’un e-mail" },
-  email: { label: "Réception d’un e-mail" },
-  manual: { label: "Relance manuelle" },
-  retry: { label: "Relance manuelle" },
-  correction: { label: "Correction d’une valeur" },
-  portal: { label: "Dépôt sur le portail" },
-  scheduled: { label: "Planifié" },
-};
-const steps: Record<string, Entry> = {
-  ingestion: { label: "Réception" },
-  security: { label: "Contrôle de sécurité" },
-  antivirus: { label: "Antivirus" },
-  text_extraction: { label: "Lecture des documents" },
-  classification: { label: "Classification" },
-  structured_extraction: { label: "Extraction des champs" },
-  normalization: { label: "Normalisation" },
-  validation: { label: "Contrôles métier" },
-  completeness: { label: "Complétude" },
-  decision: { label: "Décision" },
-  automatic_response: { label: "Réponse automatique" },
-  rag: { label: "Analyse des procédures" },
-  review: { label: "Validation humaine" },
-  indexing: { label: "Indexation" },
-};
-const sources: Record<string, Entry> = {
-  email: { label: "Corps de l’e-mail" },
-  email_body: { label: "Corps de l’e-mail" },
-  attachment: { label: "Pièce jointe" },
-  combined: { label: "E-mail et pièces jointes" },
-  human: { label: "Saisie manuelle" },
-  portal: { label: "Portail externe" },
-  external_portal: { label: "Portail externe" },
-  external: { label: "Source externe" },
-};
-const linkStatuses: Record<string, Entry> = {
-  active: { label: "Actif", tone: "success" },
-  used: { label: "Utilisé" },
-  expired: { label: "Expiré" },
-  revoked: { label: "Révoqué" },
-};
-
-const attachmentStatuses: Record<string, Entry> = {
-  queued: { label: "En attente de lecture" },
-  completed: { label: "Lu", tone: "success" },
-  empty: { label: "Aucun texte lisible", tone: "warning" },
-  failed: { label: "Lecture en échec", tone: "destructive" },
-  quarantined: { label: "Isolé", tone: "destructive" },
-};
-
-export const attachmentStatusLabel = (key?: string) =>
-  lookup(attachmentStatuses, key);
-export const stepKeys = Object.keys(steps);
+// Each map lists the keys that have a text in `messages/*/labels.json`, with their tone.
+const risks = {
+  low: "success",
+  medium: "warning",
+  high: "destructive",
+} satisfies Tones<string>;
+const priorities = {
+  low: undefined,
+  normal: undefined,
+  high: "warning",
+  urgent: "destructive",
+} satisfies Tones<string>;
+const reviewStatuses = {
+  open: "warning",
+  claimed: undefined,
+  in_progress: undefined,
+  approved: "success",
+  rejected: "destructive",
+  resolved: "success",
+  closed: undefined,
+} satisfies Tones<string>;
+const validationResults = {
+  pass: "success",
+  warning: "warning",
+  fail: "destructive",
+  blocked: "destructive",
+  human_review: "warning",
+  missing: undefined,
+  optional_missing: undefined,
+} satisfies Tones<string>;
+const severities = {
+  info: undefined,
+  low: undefined,
+  medium: undefined,
+  warning: undefined,
+  high: undefined,
+  blocking: undefined,
+  critical: undefined,
+} satisfies Tones<string>;
+const runStatuses = {
+  queued: undefined,
+  pending: undefined,
+  running: undefined,
+  waiting: "warning",
+  completed: "success",
+  failed: "destructive",
+  skipped: undefined,
+} satisfies Tones<string>;
+const triggers = {
+  automatic: undefined,
+  email: undefined,
+  manual: undefined,
+  correction: undefined,
+  portal: undefined,
+  scheduled: undefined,
+} satisfies Tones<string>;
+const steps = {
+  ingestion: undefined,
+  security: undefined,
+  antivirus: undefined,
+  text_extraction: undefined,
+  classification: undefined,
+  structured_extraction: undefined,
+  normalization: undefined,
+  validation: undefined,
+  completeness: undefined,
+  decision: undefined,
+  automatic_response: undefined,
+  rag: undefined,
+  review: undefined,
+  indexing: undefined,
+} satisfies Tones<string>;
 // The sandbox plays a shorter pipeline with a few steps of its own.
-const sandboxSteps: Record<string, Entry> = {
-  ...steps,
-  ingestion: { label: "Chargement de l’e-mail" },
-  attachments: { label: "Contrôle des pièces jointes" },
-  text_ocr: { label: "Lecture du texte" },
-  completeness_risk: { label: "Complétude et risque" },
-  reply: { label: "Préparation de la réponse" },
-};
-export const sandboxStepLabel = (key?: string) =>
-  lookup(sandboxSteps, key).label;
-const versionStatuses: Record<string, Entry> = {
-  draft: { label: "brouillon" },
-  published: { label: "publié" },
-  archived: { label: "archivé" },
-};
-export const versionStatusLabel = (key?: string) =>
-  lookup(versionStatuses, key).label;
-export const riskLabel = (key?: string) => lookup(risks, key);
-export const priorityLabel = (key?: string) => lookup(priorities, key);
-export const reviewStatusLabel = (key?: string) => lookup(reviewStatuses, key);
-export const validationLabel = (key?: string) => lookup(validationResults, key);
-export const severityLabel = (key?: string) => lookup(severities, key).label;
-export const runStatusLabel = (key?: string) => lookup(runStatuses, key);
-export const triggerLabel = (key?: string) => lookup(triggers, key).label;
-export const stepLabel = (key?: string) => lookup(steps, key).label;
-export const sourceLabel = (key?: string) => lookup(sources, key).label;
-export const linkStatusLabel = (key?: string) => lookup(linkStatuses, key);
+const sandboxSteps = {
+  ingestion: undefined,
+  attachments: undefined,
+  text_ocr: undefined,
+  completeness_risk: undefined,
+  reply: undefined,
+} satisfies Tones<string>;
+const sources = {
+  email: undefined,
+  attachment: undefined,
+  combined: undefined,
+  human: undefined,
+  portal: undefined,
+  external: undefined,
+} satisfies Tones<string>;
+const linkStatuses = {
+  active: "success",
+  used: undefined,
+  expired: undefined,
+  revoked: undefined,
+} satisfies Tones<string>;
+const attachmentStatuses = {
+  queued: undefined,
+  completed: "success",
+  empty: "warning",
+  failed: "destructive",
+  quarantined: "destructive",
+} satisfies Tones<string>;
+const versionStatuses = {
+  draft: undefined,
+  published: undefined,
+  archived: undefined,
+} satisfies Tones<string>;
+
+export const attachmentStatusLabel = (t: T, key?: string) =>
+  lookup(attachmentStatuses, key, (id) => t(`labels.attachmentStatus.${id}`));
+export const stepKeys = Object.keys(steps);
+export const stepLabel = (t: T, key?: string) =>
+  lookup(steps, key, (id) => t(`labels.step.${id}`)).label;
+export const sandboxStepLabel = (t: T, key?: string) =>
+  key !== undefined && Object.hasOwn(sandboxSteps, key)
+    ? lookup(sandboxSteps, key, (id) => t(`labels.sandboxStep.${id}`)).label
+    : stepLabel(t, key);
+export const versionStatusLabel = (t: T, key?: string) =>
+  lookup(versionStatuses, key, (id) => t(`labels.versionStatus.${id}`)).label;
+export const riskLabel = (t: T, key?: string) =>
+  lookup(risks, key, (id) => t(`labels.risk.${id}`));
+export const priorityLabel = (t: T, key?: string) =>
+  lookup(priorities, key, (id) => t(`labels.priority.${id}`));
+export const reviewStatusLabel = (t: T, key?: string) =>
+  lookup(reviewStatuses, key, (id) => t(`labels.reviewStatus.${id}`));
+export const validationLabel = (t: T, key?: string) =>
+  lookup(validationResults, key, (id) => t(`labels.validation.${id}`), {
+    passed: "pass",
+    failed: "fail",
+  });
+export const severityLabel = (t: T, key?: string) =>
+  lookup(severities, key, (id) => t(`labels.severity.${id}`)).label;
+export const runStatusLabel = (t: T, key?: string) =>
+  lookup(runStatuses, key, (id) => t(`labels.runStatus.${id}`));
+export const triggerLabel = (t: T, key?: string) =>
+  lookup(triggers, key, (id) => t(`labels.trigger.${id}`), {
+    email_import: "email",
+    ingestion: "email",
+    retry: "manual",
+  }).label;
+export const sourceLabel = (t: T, key?: string) =>
+  lookup(sources, key, (id) => t(`labels.source.${id}`), {
+    email_body: "email",
+    external_portal: "portal",
+  }).label;
+export const linkStatusLabel = (t: T, key?: string) =>
+  lookup(linkStatuses, key, (id) => t(`labels.linkStatus.${id}`));
 
 /** Display tiers only: the acceptance threshold itself lives in the case type. */
 export function confidenceTone(confidence: number): BadgeTone {

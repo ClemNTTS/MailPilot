@@ -2,6 +2,7 @@
 
 import { FileText, Mail, Pencil, UserPen } from "lucide-react";
 
+import { useTranslations } from "use-intl";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -34,14 +35,14 @@ export function FieldList({
   /** Left out for a reader who may not correct a value: no button is shown. */
   onEdit?: (field: CaseValue) => void;
 }) {
+  const t = useTranslations();
   const filled = values.filter((item) => item.value).length;
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Données extraites</CardTitle>
+        <CardTitle>{t("cases.fields.title")}</CardTitle>
         <CardDescription>
-          {filled} champ(s) renseigné(s) sur {values.length}. Chaque valeur
-          conserve sa source et sa confiance.
+          {t("cases.fields.description", { filled, total: values.length })}
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -61,14 +62,16 @@ export function FieldList({
                 <button
                   type="button"
                   aria-pressed={selected}
-                  aria-label={`Voir la preuve de ${item.label}`}
+                  aria-label={t("cases.fields.showEvidence", {
+                    label: item.label,
+                  })}
                   onClick={() => onSelect(item)}
                   className="min-w-0 flex-1 rounded-md text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
                 >
                   <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
                     {item.label}
                     {item.required && !value && (
-                      <Badge variant="warning">Obligatoire</Badge>
+                      <Badge variant="warning">{t("common.required")}</Badge>
                     )}
                   </span>
                   <span
@@ -77,27 +80,33 @@ export function FieldList({
                       !value && "font-normal text-muted-foreground italic",
                     )}
                   >
-                    {value?.display_value || "Non renseigné"}
+                    {value?.display_value || t("cases.fields.empty")}
                   </span>
                   {value && (
                     <span className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                       {value.status === "invalid" && (
-                        <Badge variant="destructive">Format invalide</Badge>
+                        <Badge variant="destructive">
+                          {t("cases.fields.invalidFormat")}
+                        </Badge>
                       )}
                       <Badge
                         variant={confidenceTone(value.confidence)}
-                        title="Fidélité de la lecture dans le document. Elle ne dit pas si la valeur est juste : voir les contrôles."
+                        title={t("cases.fields.readingHint")}
                       >
-                        Lecture {Math.round(value.confidence * 100)} %
+                        {t("cases.fields.reading", {
+                          percent: Math.round(value.confidence * 100),
+                        })}
                       </Badge>
                       <span className="inline-flex items-center gap-1">
                         <SourceIcon className="size-3.5" />
-                        {sourceLabel(value.source_type)}
+                        {sourceLabel(t, value.source_type)}
                         {value.source_page
-                          ? ` · page ${value.source_page}`
+                          ? ` · ${t("cases.fields.page", { page: value.source_page })}`
                           : ""}
                       </span>
-                      {value.manually_corrected && <span>· corrigé</span>}
+                      {value.manually_corrected && (
+                        <span>· {t("cases.fields.corrected")}</span>
+                      )}
                     </span>
                   )}
                 </button>
@@ -106,10 +115,14 @@ export function FieldList({
                     variant="ghost"
                     size="sm"
                     onClick={() => onEdit(item)}
-                    aria-label={`${value ? "Corriger" : "Renseigner"} ${item.label}`}
+                    aria-label={
+                      value
+                        ? t("cases.fields.correctField", { label: item.label })
+                        : t("cases.fields.fillField", { label: item.label })
+                    }
                   >
                     <Pencil data-icon="inline-start" />
-                    {value ? "Corriger" : "Renseigner"}
+                    {value ? t("cases.fields.correct") : t("cases.fields.fill")}
                   </Button>
                 )}
               </li>

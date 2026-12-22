@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { navigation, visibleNavigation } from "./navigation";
 import { canFrom } from "./permissions";
 import { shippedRoles } from "./permissions.fixtures";
+import { enT, frT } from "./translators.fixtures";
 import {
   canAssignDecisions,
   canDecideCases,
@@ -16,6 +17,8 @@ import {
   problemRepairLink,
   readableEvidence,
   workHref,
+  workTabLabel,
+  workTabs,
   workTotal,
 } from "./work";
 
@@ -81,7 +84,7 @@ describe("visibility by permission", () => {
       expect(
         visibleNavigation(can)
           .flatMap((group) => group.items)
-          .some((item) => item.href === "/work" && item.label === "À traiter"),
+          .some((item) => item.href === "/work" && item.id === "work"),
       ).toBe(true);
     }
     expect(canSeeWork(viewer)).toBe(false);
@@ -101,23 +104,27 @@ describe("visibility by permission", () => {
 
   it("follows the server for « Décider » and « Prendre en charge »", () => {
     expect(
-      decisionActions({ status: "open", can_decide: false, can_claim: true }),
+      decisionActions(frT, {
+        status: "open",
+        can_decide: false,
+        can_claim: true,
+      }),
     ).toEqual({ decide: false, claim: true });
     expect(
-      decisionActions({
+      decisionActions(frT, {
         status: "in_progress",
         can_decide: true,
         can_claim: false,
       }),
     ).toEqual({ decide: true, claim: false });
     // Flags missing from the response never open an action.
-    expect(decisionActions({ status: "open" }).decide).toBe(false);
-    expect(decisionActions({ status: "open" }).claim).toBe(false);
+    expect(decisionActions(frT, { status: "open" }).decide).toBe(false);
+    expect(decisionActions(frT, { status: "open" }).claim).toBe(false);
   });
 
   it("says who decides when the user can do neither", () => {
     expect(
-      decisionActions({
+      decisionActions(frT, {
         status: "open",
         can_decide: false,
         can_claim: false,
@@ -125,11 +132,14 @@ describe("visibility by permission", () => {
       }).hint,
     ).toBe("La décision revient à Virginie Morel.");
     expect(
-      decisionActions({ status: "open", can_decide: false, can_claim: false })
-        .hint,
+      decisionActions(frT, {
+        status: "open",
+        can_decide: false,
+        can_claim: false,
+      }).hint,
     ).toBe("La décision revient à une personne autorisée à décider.");
     expect(
-      decisionActions({
+      decisionActions(frT, {
         status: "resolved",
         can_decide: true,
         can_claim: true,
@@ -146,16 +156,20 @@ describe("visibility by permission", () => {
   });
 
   it("links a problem to an administration page only when that page is open", () => {
-    expect(problemRepairLink("sync_error", admin)?.href).toBe("/mailboxes");
-    expect(problemRepairLink("credential_expiring", admin)?.href).toBe(
+    expect(problemRepairLink(frT, "sync_error", admin)?.href).toBe(
+      "/mailboxes",
+    );
+    expect(problemRepairLink(frT, "credential_expiring", admin)?.href).toBe(
       "/settings",
     );
-    expect(problemRepairLink("sync_error", operator)).toBeNull();
-    expect(problemRepairLink("credential_expiring", reviewer)).toBeNull();
-    expect(problemRepairLink("unreadable_document", admin)).toBeNull();
+    expect(problemRepairLink(frT, "sync_error", operator)).toBeNull();
+    expect(problemRepairLink(frT, "credential_expiring", reviewer)).toBeNull();
+    expect(problemRepairLink(frT, "unreadable_document", admin)).toBeNull();
     const mailboxes = canFrom(["mailboxes.manage"]);
-    expect(problemRepairLink("sync_error", mailboxes)?.href).toBe("/mailboxes");
-    expect(problemRepairLink("credential_expiring", mailboxes)).toBeNull();
+    expect(problemRepairLink(frT, "sync_error", mailboxes)?.href).toBe(
+      "/mailboxes",
+    );
+    expect(problemRepairLink(frT, "credential_expiring", mailboxes)).toBeNull();
   });
 });
 
@@ -200,21 +214,23 @@ describe("decisions: who decides, who gives back", () => {
 
 describe("problem wording", () => {
   it("turns history codes into plain French", () => {
-    expect(problemEventLabel("exception_locked", "x")).toBe("Pris en charge");
-    expect(problemEventLabel("exception_resolved", "x")).toBe(
+    expect(problemEventLabel(frT, "exception_locked", "x")).toBe(
+      "Pris en charge",
+    );
+    expect(problemEventLabel(frT, "exception_resolved", "x")).toBe(
       "Marqué comme réglé",
     );
-    expect(problemEventLabel("exception_commented", "x")).toBe(
+    expect(problemEventLabel(frT, "exception_commented", "x")).toBe(
       "Commentaire ajouté",
     );
-    expect(problemEventLabel("autre_code", "Phrase du serveur")).toBe(
+    expect(problemEventLabel(frT, "autre_code", "Phrase du serveur")).toBe(
       "Phrase du serveur",
     );
   });
 
   it("hides internal names from the evidence and rewords thresholds", () => {
     expect(
-      readableEvidence([
+      readableEvidence(frT, [
         { label: "Contrôle", value: "Format de l’IBAN" },
         { label: "Règle", value: "format:iban" },
         { label: "Type de champ", value: "iban" },
@@ -234,6 +250,48 @@ describe("problem wording", () => {
       { label: "Certitude de la lecture", value: "0.4" },
       { label: "Infecté", value: "Non" },
     ]);
-    expect(readableEvidence(undefined)).toEqual([]);
+    expect(readableEvidence(frT, undefined)).toEqual([]);
+  });
+
+  it("names the tabs and the repair links in French", () => {
+    expect(workTabs.map((tab) => workTabLabel(frT, tab))).toEqual([
+      "Décisions à prendre",
+      "Problèmes à régler",
+    ]);
+    expect(problemRepairLink(frT, "sync_error", admin)?.label).toBe(
+      "Ouvrir les boîtes e-mail",
+    );
+    expect(problemRepairLink(frT, "credential_expiring", admin)?.label).toBe(
+      "Ouvrir les paramètres",
+    );
+    expect(problemEventLabel(frT, "exception_unlocked", "x")).toBe(
+      "Rendu, plus personne ne s’en occupe",
+    );
+  });
+
+  it("says the same in English, and keeps what the server wrote", () => {
+    expect(workTabLabel(enT, "decisions")).toBe("Decisions to make");
+    expect(problemEventLabel(enT, "exception_resolved", "x")).toBe(
+      "Marked as fixed",
+    );
+    expect(problemEventLabel(enT, "autre_code", "Phrase du serveur")).toBe(
+      "Phrase du serveur",
+    );
+    expect(
+      decisionActions(enT, { status: "open", assigned_name: "Virginie Morel" })
+        .hint,
+    ).toBe("The decision is up to Virginie Morel.");
+    expect(
+      readableEvidence(enT, [
+        { label: "Contrôle", value: "Format de l’IBAN" },
+        { label: "Règle", value: "format:iban" },
+        { label: "Confiance", value: 0.4 },
+        { label: "Infecté", value: false },
+      ]),
+    ).toEqual([
+      { label: "Contrôle", value: "Format de l’IBAN" },
+      { label: "Reading certainty", value: "0.4" },
+      { label: "Infecté", value: "No" },
+    ]);
   });
 });

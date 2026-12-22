@@ -1,0 +1,73 @@
+{
+  "eyebrow": "Documents",
+  "title": "Templates Office",
+  "descriptionManage": "Importez, mappez, testez et publiez vos modèles DOCX, PPTX et XLSX.",
+  "descriptionView": "Les modèles DOCX, PPTX et XLSX utilisés pour produire les documents.",
+  "upload": {
+    "title": "Importer un nouveau template",
+    "description": "Seules les variables simples sont acceptées. Les blocs if et each sont refusés explicitement.",
+    "namePlaceholder": "Ex. Fiche fournisseur",
+    "descriptionPlaceholder": "Usage attendu et contexte de génération",
+    "file": "Fichier Office",
+    "pending": "Analyse…",
+    "submit": "Analyser"
+  },
+  "status": {
+    "published": "Publié",
+    "quarantined": "Quarantaine",
+    "draft": "Brouillon"
+  },
+  "versionStatus": "v{version} · {status}",
+  "security": {
+    "clean": "Fichier sûr",
+    "notEnabled": "Antivirus désactivé",
+    "infected": "Infecté",
+    "scanning": "Analyse antivirus"
+  },
+  "card": {
+    "summary": "{type} · {count} variable(s)",
+    "configure": "Configurer",
+    "view": "Consulter",
+    "empty": "Aucun template importé"
+  },
+  "detail": {
+    "notFound": "Template introuvable.",
+    "back": "Retour aux templates",
+    "eyebrow": "Template Office · version {version}",
+    "newVersion": "Nouvelle version",
+    "mappingSaved": "Mapping enregistré et ajouté à l’audit.",
+    "published": "Template publié. Il peut être utilisé dans les dossiers.",
+    "testQueued": "Test « {filename} » mis en file. Le résultat apparaîtra dans le dossier.",
+    "history": {
+      "title": "Historique des versions",
+      "description": "Les documents générés conservent la version exacte du modèle."
+    },
+    "mapping": {
+      "title": "Mapping des variables",
+      "description": "Chaque variable doit pointer vers une donnée connue avant publication.",
+      "unmapped": "Variables à mapper : {variables}",
+      "fieldFor": "Champ pour {variable}",
+      "choose": "Sélectionner un champ…",
+      "none": "Aucune variable détectée : le template peut être publié tel quel."
+    },
+    "test": {
+      "title": "Tester avec un dossier",
+      "description": "Le rendu est produit en arrière-plan sans publier le brouillon.",
+      "label": "Dossier de test",
+      "choose": "Choisir un dossier…",
+      "submit": "Tester la génération"
+    },
+    "syntax": {
+      "title": "Syntaxe prise en charge",
+      "simple": "Variables simples : <code>company_name</code> et <code>case.reference</code>.",
+      "blocks": "Les blocs conditionnels et les boucles sont détectés puis refusés explicitement."
+    }
+  },
+  "editor": {
+    "hint": "Glissez un bloc dans le texte, ou cliquez dessus pour l’insérer là où se trouve le curseur.",
+    "example": "Exemple : {example}",
+    "subject": "Objet",
+    "body": "Corps",
+    "preview": "Aperçu avec des valeurs d’exemple"
+  }
+}

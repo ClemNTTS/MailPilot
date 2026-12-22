@@ -7,6 +7,9 @@ export default defineConfig({
     baseURL: process.env.PLAYWRIGHT_BASE_URL || "http://localhost:3000",
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
+    // The scenarios read the screens in French; without an account, the language is
+    // the browser's.
+    locale: "fr-FR",
   },
   reporter: process.env.CI ? [["html", { open: "never" }], ["list"]] : "list",
 });

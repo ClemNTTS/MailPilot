@@ -1,0 +1,73 @@
+{
+  "eyebrow": "Documents",
+  "title": "Office templates",
+  "descriptionManage": "Import, map, test and publish your DOCX, PPTX and XLSX templates.",
+  "descriptionView": "The DOCX, PPTX and XLSX templates used to produce documents.",
+  "upload": {
+    "title": "Import a new template",
+    "description": "Only simple variables are accepted. “if” and “each” blocks are explicitly rejected.",
+    "namePlaceholder": "E.g. Supplier record",
+    "descriptionPlaceholder": "Intended use and generation context",
+    "file": "Office file",
+    "pending": "Analysing…",
+    "submit": "Analyse"
+  },
+  "status": {
+    "published": "Published",
+    "quarantined": "Quarantined",
+    "draft": "Draft"
+  },
+  "versionStatus": "v{version} · {status}",
+  "security": {
+    "clean": "Safe file",
+    "notEnabled": "Antivirus off",
+    "infected": "Infected",
+    "scanning": "Antivirus scan"
+  },
+  "card": {
+    "summary": "{type} · {count, plural, one {# variable} other {# variables}}",
+    "configure": "Configure",
+    "view": "View",
+    "empty": "No templates imported"
+  },
+  "detail": {
+    "notFound": "Template not found.",
+    "back": "Back to templates",
+    "eyebrow": "Office template · version {version}",
+    "newVersion": "New version",
+    "mappingSaved": "Mapping saved and added to the activity log.",
+    "published": "Template published. It can be used in cases.",
+    "testQueued": "Test “{filename}” queued. The result will appear in the case.",
+    "history": {
+      "title": "Version history",
+      "description": "Generated documents keep the exact version of the template."
+    },
+    "mapping": {
+      "title": "Variable mapping",
+      "description": "Each variable must point to known data before publishing.",
+      "unmapped": "Variables to map: {variables}",
+      "fieldFor": "Field for {variable}",
+      "choose": "Select a field…",
+      "none": "No variables detected: the template can be published as it is."
+    },
+    "test": {
+      "title": "Test with a case",
+      "description": "The document is rendered in the background without publishing the draft.",
+      "label": "Test case",
+      "choose": "Choose a case…",
+      "submit": "Test the generation"
+    },
+    "syntax": {
+      "title": "Supported syntax",
+      "simple": "Simple variables: <code>company_name</code> and <code>case.reference</code>.",
+      "blocks": "Conditional blocks and loops are detected, then explicitly rejected."
+    }
+  },
+  "editor": {
+    "hint": "Drag a block into the text, or click it to insert it where the cursor is.",
+    "example": "Example: {example}",
+    "subject": "Subject",
+    "body": "Body",
+    "preview": "Preview with example values"
+  }
+}

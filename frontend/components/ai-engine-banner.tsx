@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { TriangleAlert } from "lucide-react";
 import Link from "next/link";
+import { useTranslations } from "use-intl";
 
 import { apiJson } from "@/app/api";
 
@@ -13,6 +14,7 @@ type AiSettings = { current: { ready?: boolean } };
  * dismissed: until one is chosen, incoming e-mails are not processed.
  */
 export function AiEngineBanner() {
+  const t = useTranslations();
   const settings = useQuery({
     queryKey: ["settings", "ai", "banner"],
     queryFn: () => apiJson<AiSettings>("/api/v1/settings/ai"),
@@ -27,11 +29,13 @@ export function AiEngineBanner() {
     >
       <TriangleAlert className="size-4 shrink-0 text-destructive" />
       <span className="min-w-0 flex-1">
-        Aucun moteur d’IA n’est configuré : les e-mails reçus ne peuvent pas
-        être traités.{" "}
-        <Link className="font-medium underline" href="/settings">
-          Choisir un moteur d’IA
-        </Link>
+        {t.rich("banners.aiEngine.message", {
+          link: (chunks) => (
+            <Link className="font-medium underline" href="/settings">
+              {chunks}
+            </Link>
+          ),
+        })}
       </span>
     </div>
   );

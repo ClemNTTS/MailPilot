@@ -1,0 +1,58 @@
+{
+  "eyebrow": "Guided setup",
+  "title": "Case type catalogue",
+  "descriptionManage": "Install a complete business workflow as a draft, then adapt it to your organisation before publishing it.",
+  "descriptionView": "Ready-to-use business workflows. Installing them is up to someone who manages case types.",
+  "safeTitle": "Installing never overwrites",
+  "safeBody": "Each installation creates a draft case type. When a catalogue preset is improved, “Update available” offers to create a new draft version of it: your cases and your published versions stay unchanged.",
+  "unavailable": "Catalogue unavailable",
+  "installed": "Installed",
+  "updateAvailable": "Update available",
+  "updateHint": "This preset has been improved since you installed it.",
+  "stats": {
+    "fields": "{count, plural, one {field} other {fields}}",
+    "documents": "{count, plural, one {document} other {documents}}",
+    "scenarios": "{count, plural, one {scenario} other {scenarios}}"
+  },
+  "includedProcedure": "Procedure and checkpoints included",
+  "includedReplies": "Standard replies and Word template provided",
+  "preview": "Preview",
+  "install": "Install",
+  "installing": "Installing…",
+  "view": "View",
+  "update": "Update",
+  "updating": "Updating…",
+  "updateLabel": "Create an update of {name}",
+  "emptyTitle": "No presets available",
+  "emptyBody": "The catalogue will be available as soon as it has loaded.",
+  "fieldTypes": {
+    "text": "Text",
+    "long_text": "Long text",
+    "integer": "Whole number",
+    "decimal": "Amount or number",
+    "date": "Date",
+    "datetime": "Date and time",
+    "email": "Email",
+    "phone": "Phone",
+    "iban": "IBAN (check digits verified)",
+    "address": "Address",
+    "registration_number": "SIREN, SIRET or VAT number (check digits verified)"
+  },
+  "details": {
+    "fields": "Fields and checks",
+    "fieldBadge": "{type} · {required, select, true {required} other {optional}}",
+    "documents": "Expected documents",
+    "checkpoints": "Procedure checkpoints",
+    "scenarios": "Typical scenarios",
+    "templateNote": "This document template and the standard procedure are installed as drafts with the case type.",
+    "closeLabel": "Close the preview",
+    "installDraft": "Install as a draft"
+  },
+  "ready": {
+    "title": "The draft is ready",
+    "body": "{name} v{version} was created without changing your existing configurations.",
+    "successTitle": "Installation successful",
+    "successBody": "Review the fields, the rules and the replies before publishing.",
+    "open": "Open the draft"
+  }
+}

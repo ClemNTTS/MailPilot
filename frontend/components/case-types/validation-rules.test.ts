@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { frT as t } from "@/lib/translators.fixtures";
+
 import { fieldFromSuggestion, matchesSearch } from "./field-suggestions";
 import {
   ignoredRules,
@@ -11,10 +13,10 @@ import {
 
 describe("readRules", () => {
   it("reads an object and treats an empty box as no rule", () => {
-    expect(readRules('{"regex": "\\\\d{5}"}').rules).toEqual({
+    expect(readRules(t, '{"regex": "\\\\d{5}"}').rules).toEqual({
       regex: "\\d{5}",
     });
-    expect(readRules("  ").rules).toEqual({});
+    expect(readRules(t, "  ").rules).toEqual({});
   });
 
   it("explains a mistake in French instead of quoting the parser", () => {
@@ -27,34 +29,36 @@ describe("readRules", () => {
       "[1]",
       "12",
     ]) {
-      const { rules, error } = readRules(text);
+      const { rules, error } = readRules(t, text);
       expect(rules).toBeUndefined();
       expect(error).toBeTruthy();
       expect(error).not.toMatch(/JSON|Unexpected|token|position/i);
     }
-    expect(readRules('{"min_length": 3,}').error).toContain("virgule en trop");
-    expect(readRules("{'regex': 'a'}").error).toContain("guillemets droits");
+    expect(readRules(t, '{"min_length": 3,}').error).toContain(
+      "virgule en trop",
+    );
+    expect(readRules(t, "{'regex': 'a'}").error).toContain("guillemets droits");
   });
 });
 
 describe("rule examples", () => {
   it("only documents keys the server reads for that type", () => {
     for (const type of ["text", "date", "phone", "iban", "enum", "integer"]) {
-      for (const item of ruleExamples(type, [
+      for (const item of ruleExamples(t, type, [
         { key: "siret", label: "SIRET" },
       ])) {
         expect(ignoredRules(item.example, type)).toEqual([]);
-        expect(ruleErrors(item.example, ["siret"])).toEqual([]);
+        expect(ruleErrors(t, item.example, ["siret"])).toEqual([]);
       }
     }
-    expect(ruleExamples("integer").map((item) => item.id)).toEqual([
+    expect(ruleExamples(t, "integer").map((item) => item.id)).toEqual([
       "cross-check",
       "on-failure",
     ]);
   });
 
   it("does not offer a comparison before another field exists", () => {
-    const [check] = ruleExamples("boolean");
+    const [check] = ruleExamples(t, "boolean");
     expect(check.unavailable).toBeTruthy();
   });
 
@@ -81,11 +85,11 @@ describe("rule warnings", () => {
   });
 
   it("names what the server would refuse", () => {
-    expect(ruleErrors({ regex: "(" })).toHaveLength(1);
-    expect(ruleErrors({ allowed_values: "A" })).toHaveLength(1);
-    expect(ruleErrors({ on_failure: "stop" })).toHaveLength(1);
+    expect(ruleErrors(t, { regex: "(" })).toHaveLength(1);
+    expect(ruleErrors(t, { allowed_values: "A" })).toHaveLength(1);
+    expect(ruleErrors(t, { on_failure: "stop" })).toHaveLength(1);
     expect(
-      ruleErrors({ cross_checks: [{ with: "ghost", operator: "like" }] }, [
+      ruleErrors(t, { cross_checks: [{ with: "ghost", operator: "like" }] }, [
         "siret",
       ]),
     ).toHaveLength(2);

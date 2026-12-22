@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { CircleAlert } from "lucide-react";
 import { Fragment } from "react";
+import { useTranslations } from "use-intl";
 
 import { AppSidebar } from "@/components/app-sidebar";
 import { useCan, useSession } from "@/components/session";
@@ -28,7 +29,9 @@ import {
 } from "@/components/ui/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ThemeSync } from "@/components/theme-choice";
+import { LanguageSync } from "@/components/i18n";
 import {
+  type NavId,
   breadcrumbFor,
   pagePermission,
   visibleNavigation,
@@ -54,6 +57,9 @@ function Workspace({
   children: React.ReactNode;
 }) {
   const trail = breadcrumbFor(pathname);
+  const t = useTranslations();
+  const label = (id: NavId | "detail") =>
+    id === "detail" ? t("common.detail") : t(`nav.items.${id}`);
   const can = useCan();
   const session = useSession();
   // A page reached by its address still needs the right that shows it in the menu.
@@ -66,6 +72,7 @@ function Workspace({
     <SidebarProvider>
       <AppSidebar />
       <ThemeSync />
+      <LanguageSync />
       <SidebarInset className="isolate min-w-0">
         <div
           aria-hidden
@@ -82,16 +89,16 @@ function Workspace({
           <Breadcrumb className="min-w-0">
             <BreadcrumbList className="flex-nowrap">
               {trail.map((item, index) => (
-                <Fragment key={item.label}>
+                <Fragment key={item.id}>
                   {index > 0 && <BreadcrumbSeparator />}
                   <BreadcrumbItem className="min-w-0">
                     {item.href ? (
                       <BreadcrumbLink asChild>
-                        <Link href={item.href}>{item.label}</Link>
+                        <Link href={item.href}>{label(item.id)}</Link>
                       </BreadcrumbLink>
                     ) : (
                       <BreadcrumbPage className="truncate">
-                        {item.label}
+                        {label(item.id)}
                       </BreadcrumbPage>
                     )}
                   </BreadcrumbItem>
@@ -114,15 +121,15 @@ function Workspace({
           ) : closed ? (
             <Alert>
               <CircleAlert />
-              <AlertTitle>
-                Cette page n’est pas ouverte à votre profil
-              </AlertTitle>
+              <AlertTitle>{t("shell.pageClosedTitle")}</AlertTitle>
               <AlertDescription className="flex flex-col items-start gap-3">
-                Demandez à un administrateur si vous devez y accéder.
+                {t("shell.pageClosedBody")}
                 {fallback && (
                   <Button asChild size="sm" variant="outline">
                     <Link href={fallback.href}>
-                      Ouvrir « {fallback.label} »
+                      {t("shell.openFallback", {
+                        page: t(`nav.items.${fallback.id}`),
+                      })}
                     </Link>
                   </Button>
                 )}

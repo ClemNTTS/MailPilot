@@ -1,0 +1,31 @@
+{
+  "tabs": {
+    "decisions": "Décisions à prendre",
+    "problems": "Problèmes à régler"
+  },
+  "decisionHint": {
+    "assigned": "La décision revient à {name}.",
+    "authorised": "La décision revient à une personne autorisée à décider."
+  },
+  "repair": {
+    "mailboxes": "Ouvrir les boîtes e-mail",
+    "settings": "Ouvrir les paramètres"
+  },
+  "problemEvent": {
+    "locked": "Pris en charge",
+    "unlocked": "Rendu, plus personne ne s’en occupe",
+    "assigned": "Confié à une personne",
+    "priorityChanged": "Priorité changée",
+    "commented": "Commentaire ajouté",
+    "resolved": "Marqué comme réglé"
+  },
+  "evidence": {
+    "confidence": "Certitude de la lecture",
+    "highThreshold": "Certitude à partir de laquelle la lecture est jugée sûre",
+    "reviewThreshold": "Certitude en dessous de laquelle une personne doit vérifier",
+    "error": "Détail de l’erreur",
+    "attempts": "Nombre d’essais",
+    "yes": "Oui",
+    "no": "Non"
+  }
+}

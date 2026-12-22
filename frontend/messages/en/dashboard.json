@@ -1,0 +1,81 @@
+{
+  "title": "Dashboard",
+  "description": "See at a glance the cases received, what is waiting for your team and what is finished.",
+  "actions": {
+    "work": "To do",
+    "cases": "View cases"
+  },
+  "error": {
+    "title": "Metrics unavailable",
+    "retry": "Try again in a few moments."
+  },
+  "units": {
+    "percent": "{value}%",
+    "milliseconds": "{value} ms",
+    "megabytes": "{value} MB"
+  },
+  "kpi": {
+    "open": "Open: {label}",
+    "received": {
+      "label": "Cases received",
+      "detail": "All cases, including finished ones"
+    },
+    "toReview": {
+      "label": "Cases to review",
+      "detail": "{share}% of cases · to review or blocked, your team has to decide"
+    },
+    "waiting": {
+      "label": "Cases waiting",
+      "detail": "{share}% of cases · {awaitingSender, plural, one {# is waiting} other {# are waiting}} for the sender’s reply{inProgress, plural, =0 {} other {, # being analysed}}"
+    },
+    "finished": {
+      "label": "Cases finished",
+      "detail": "{share}% of cases · {complete, number} complete, {decided, number} approved or rejected"
+    }
+  },
+  "activity": {
+    "title": "Cases received",
+    "description": "{received, number} over the last {days, number} days",
+    "series": "Cases received",
+    "emptyTitle": "No cases in this period",
+    "emptyDescription": "Cases will appear here once a mailbox has synchronised for the first time."
+  },
+  "statuses": {
+    "title": "Breakdown by status",
+    "description": "Current state of all cases",
+    "empty": "No cases yet.",
+    "share": "{count, number} · {percent}%"
+  },
+  "pipeline": {
+    "title": "Pipeline reliability",
+    "description": "{executions, plural, one {# run} other {# runs}}, {steps, plural, one {# step} other {# steps}}",
+    "extractionSuccess": "Successful extractions",
+    "failedSteps": "Steps with errors",
+    "averageDuration": "Average step duration",
+    "failedExecutions": "Failed runs",
+    "aiVolume": "Volume processed by AI",
+    "aiVolumeHint": "In tokens, the AI engine’s unit of measurement"
+  },
+  "files": {
+    "title": "Attachments",
+    "description": "Files received and checked",
+    "count": "Files",
+    "stored": "Storage used",
+    "quarantined": "In quarantine"
+  },
+  "mailboxes": {
+    "title": "Mailboxes",
+    "description": "Connections and last synchronisation",
+    "manage": "Manage",
+    "empty": "No mailboxes set up. Add a connection to get started.",
+    "sendOnly": "Send only",
+    "sendOnlyDetail": "Used for sending, no messages collected",
+    "syncedOn": "Synchronised on {date}",
+    "neverSynced": "Never synchronised",
+    "status": {
+      "connected": "Connected",
+      "failed": "Failed",
+      "pending": "Pending"
+    }
+  }
+}

@@ -18,26 +18,32 @@ class OrganizationUpdate(BaseModel):
     name: str = Field(min_length=2, max_length=200)
 
 
-# The colour themes of the screens; the stylesheet holds one class per coloured theme.
-Theme = Literal[
-    "system",
+# How the screens look: a mode, and the colour worn on each side. « light » and « dark »
+# are the base colours; the stylesheet holds one class per other colour.
+ThemeMode = Literal["system", "light", "dark"]
+LightTheme = Literal[
     "light",
-    "dark",
     "theme-ocean",
     "theme-forest",
     "theme-coral",
     "theme-lavender",
     "theme-amber",
     "theme-peony",
-    "theme-midnight",
-    "theme-aurora",
-    "theme-emerald",
-    "theme-ember",
 ]
+DarkTheme = Literal["dark", "theme-midnight", "theme-aurora", "theme-emerald", "theme-ember"]
+
+
+# The languages the screens exist in.
+Language = Literal["fr", "en"]
 
 
 class PreferencesIn(BaseModel):
-    theme: Theme
+    """Only what is sent changes."""
+
+    theme: ThemeMode | None = None
+    theme_light: LightTheme | None = None
+    theme_dark: DarkTheme | None = None
+    language: Language | None = None
 
 
 class UserOut(BaseModel):
@@ -56,6 +62,9 @@ class SessionUser(UserOut):
 
     permissions: list[str]
     theme: str = "system"
+    theme_light: str = "light"
+    theme_dark: str = "dark"
+    language: str | None = None
 
 
 class UserPage(BaseModel):

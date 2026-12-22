@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
+import { useLocale, useTranslations } from "use-intl";
 import { apiJson, apiList } from "../../api";
 import { useCan } from "@/components/session";
 import { FieldList } from "@/components/case/field-list";
@@ -82,6 +83,7 @@ import {
 } from "@/lib/case-labels";
 import { exchangeState } from "@/lib/exchange";
 import { statusLabel, statusTone } from "@/lib/case-status";
+import { intlLocale } from "@/lib/i18n";
 import { canDecideCases, canSeeWork, workHref } from "@/lib/work";
 
 type PipelineStep = {
@@ -169,13 +171,9 @@ type PortalLink = {
   public_url?: string;
 };
 
-const matchLabel = (score: number) =>
-  score >= 0.5
-    ? "passage très proche du dossier"
-    : score >= 0.3
-      ? "passage proche du dossier"
-      : "passage éloigné, à relire";
-const dateTime = (value: string) => new Date(value).toLocaleString("fr-FR");
+/** How close the quoted passage is to the case, as `cases.detail.procedures.origin` names it. */
+const matchKey = (score: number) =>
+  score >= 0.5 ? "close" : score >= 0.3 ? "near" : "far";
 
 function StepIcon({ status }: { status: string }) {
   if (status === "completed") return <CircleCheck className="text-success" />;
@@ -192,11 +190,14 @@ export default function CaseDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = use(params);
+  const t = useTranslations();
+  const locale = intlLocale(useLocale());
+  const dateTime = (value: string) => new Date(value).toLocaleString(locale);
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState<CaseValue>();
   const [draft, setDraft] = useState("");
-  const [comment, setComment] = useState(
-    "Correction depuis le détail du dossier",
+  const [comment, setComment] = useState(() =>
+    t("cases.detail.correction.defaultComment"),
   );
   const [step, setStep] = useState("validation");
   const [selectedKey, setSelectedKey] = useState<string>();
@@ -204,7 +205,9 @@ export default function CaseDetailPage({
   const [portalOpen, setPortalOpen] = useState(false);
   const [portalRecipient, setPortalRecipient] = useState("");
   const [portalFields, setPortalFields] = useState<string[]>([]);
-  const [portalDocuments, setPortalDocuments] = useState("RIB");
+  const [portalDocuments, setPortalDocuments] = useState(() =>
+    t("cases.detail.portal.documentsDefault"),
+  );
   const [createdPortalUrl, setCreatedPortalUrl] = useState("");
   const can = useCan();
   const staff = canSeeWork(can);
@@ -249,7 +252,7 @@ export default function CaseDetailPage({
     queryClient.invalidateQueries({ queryKey: ["case-detail", id] });
   const correct = useMutation({
     mutationFn: () => {
-      if (!editing) throw new Error("Aucun champ sélectionné.");
+      if (!editing) throw new Error(t("cases.detail.correction.noField"));
       return apiJson(`/api/v1/cases/${id}/values/${editing.field_id}`, {
         method: "PUT",
         headers: { "content-type": "application/json" },
@@ -262,9 +265,7 @@ export default function CaseDetailPage({
     },
     onSuccess: async () => {
       setEditing(undefined);
-      toast.success(
-        "Valeur enregistrée. Les contrôles et la complétude ont été recalculés.",
-      );
+      toast.success(t("cases.detail.toast.valueSaved"));
       await refresh();
     },
   });
@@ -276,7 +277,11 @@ export default function CaseDetailPage({
         body: JSON.stringify({ fields }),
       }),
     onSuccess: (result) =>
-      toast.success(`Demande mise en file pour : ${result.fields.join(", ")}.`),
+      toast.success(
+        t("cases.detail.toast.requestQueued", {
+          fields: result.fields.join(", "),
+        }),
+      ),
   });
   const retry = useMutation({
     mutationFn: (selected?: string) =>
@@ -287,8 +292,10 @@ export default function CaseDetailPage({
     onSuccess: async (_, selected) => {
       toast.success(
         selected
-          ? `Étape « ${stepLabel(selected)} » relancée.`
-          : "Analyse complète relancée.",
+          ? t("cases.detail.toast.stepRestarted", {
+              step: stepLabel(t, selected),
+            })
+          : t("cases.detail.toast.analysisRestarted"),
       );
       await refresh();
     },
@@ -297,9 +304,7 @@ export default function CaseDetailPage({
     mutationFn: (templateId: string) =>
       apiJson(`/api/v1/cases/${id}/generate/${templateId}`, { method: "POST" }),
     onSuccess: async () => {
-      toast.success(
-        "Génération mise en file. Cette page actualise automatiquement son statut.",
-      );
+      toast.success(t("cases.detail.toast.generationQueued"));
       await refresh();
     },
   });
@@ -344,7 +349,7 @@ export default function CaseDetailPage({
       <Alert variant="destructive">
         <CircleAlert />
         <AlertDescription>
-          {detail.error?.message || "Dossier introuvable."}
+          {detail.error?.message || t("cases.detail.notFound")}
         </AlertDescription>
       </Alert>
     );
@@ -360,7 +365,7 @@ export default function CaseDetailPage({
   const openProblems = (problems.data ?? []).filter(
     (item) => item.case_id === id,
   );
-  const exchange = exchangeState({
+  const exchange = exchangeState(t, {
     status: data.case.status,
     emails: data.emails,
     missing: missing.length,
@@ -378,13 +383,17 @@ export default function CaseDetailPage({
     generate.isPending;
   const error =
     correct.error || requestInfo.error || retry.error || generate.error;
-  const risk = riskLabel(data.case.risk_level);
+  const risk = riskLabel(t, data.case.risk_level);
   const selectedField = data.values.find((item) => item.key === selectedKey);
   const sourceId =
     chosenSource ??
     data.emails.find((item) => item.direction === "inbound")?.id ??
     data.emails[0]?.id ??
     data.attachments.find((item) => item.status !== "quarantined")?.id;
+
+  const figure = (chunks: React.ReactNode) => (
+    <span className="font-medium tabular-nums">{chunks}</span>
+  );
 
   function selectField(field: CaseValue) {
     setSelectedKey(field.key);
@@ -402,7 +411,7 @@ export default function CaseDetailPage({
       <Button asChild variant="ghost" size="sm" className="mb-2 -ml-2.5">
         <Link href="/cases">
           <ArrowLeft data-icon="inline-start" />
-          Retour aux dossiers
+          {t("cases.detail.back")}
         </Link>
       </Button>
       <PageHeader
@@ -417,7 +426,7 @@ export default function CaseDetailPage({
                 onClick={() => retry.mutate(undefined)}
               >
                 <RefreshCw data-icon="inline-start" />
-                Relancer l’analyse
+                {t("cases.detail.actions.reanalyse")}
               </Button>
             )}
             {mayContact && (
@@ -431,7 +440,7 @@ export default function CaseDetailPage({
                 }}
               >
                 <Link2 data-icon="inline-start" />
-                Créer un lien sécurisé
+                {t("cases.detail.actions.createLink")}
               </Button>
             )}
             {mayContact && (
@@ -442,7 +451,7 @@ export default function CaseDetailPage({
                 }
               >
                 <Send data-icon="inline-start" />
-                Demander un complément
+                {t("cases.detail.actions.requestInformation")}
               </Button>
             )}
           </>
@@ -458,12 +467,12 @@ export default function CaseDetailPage({
       {openReviews.length > 0 && (
         <Alert className="mb-4">
           <TriangleAlert />
-          <AlertTitle>Ce dossier attend une décision</AlertTitle>
+          <AlertTitle>{t("cases.detail.decision.title")}</AlertTitle>
           <AlertDescription className="min-w-0">
             <ul className="flex flex-col gap-1">
               {openReviews.map((review) => (
                 <li key={review.id} className="break-words">
-                  {review.reason} ({priorityLabel(review.priority).label})
+                  {review.reason} ({priorityLabel(t, review.priority).label})
                 </li>
               ))}
             </ul>
@@ -474,12 +483,12 @@ export default function CaseDetailPage({
                     q: data.case.external_reference,
                   })}
                 >
-                  Décider dans « À traiter »
+                  {t("cases.detail.decision.decide")}
                 </Link>
               </Button>
             ) : (
               <p className="mt-2 text-muted-foreground">
-                En attente de la décision d’une personne autorisée.
+                {t("cases.detail.decision.waiting")}
               </p>
             )}
           </AlertDescription>
@@ -489,9 +498,7 @@ export default function CaseDetailPage({
         <Alert className="mb-4">
           <TriangleAlert />
           <AlertTitle>
-            {openProblems.length > 1
-              ? `${openProblems.length} problèmes empêchent de traiter ce dossier`
-              : "Un problème empêche de traiter ce dossier"}
+            {t("cases.detail.problems.title", { count: openProblems.length })}
           </AlertTitle>
           <AlertDescription className="min-w-0">
             <ul className="flex flex-col gap-1">
@@ -507,7 +514,7 @@ export default function CaseDetailPage({
                   q: data.case.external_reference,
                 })}
               >
-                Régler dans « À traiter »
+                {t("cases.detail.problems.settle")}
               </Link>
             </Button>
           </AlertDescription>
@@ -517,44 +524,54 @@ export default function CaseDetailPage({
       <Card className="mb-4">
         <CardContent className="grid gap-x-8 gap-y-4 sm:grid-cols-2 xl:grid-cols-4">
           <div>
-            <p className="text-xs text-muted-foreground">État</p>
+            <p className="text-xs text-muted-foreground">
+              {t("cases.detail.summary.state")}
+            </p>
             <div className="mt-1.5 flex flex-wrap gap-1.5">
               <Badge variant={statusTone(data.case.status)}>
-                {statusLabel(data.case.status)}
+                {statusLabel(t, data.case.status)}
               </Badge>
               <Badge variant={risk.tone}>{risk.label}</Badge>
             </div>
           </div>
           <div>
-            <p className="text-xs text-muted-foreground">Complétude</p>
+            <p className="text-xs text-muted-foreground">
+              {t("cases.completeness")}
+            </p>
             <div className="mt-1.5 flex items-center gap-3">
               <Progress
                 value={Math.max(0, Math.min(data.case.completeness_score, 100))}
-                aria-label="Complétude"
+                aria-label={t("cases.completeness")}
               />
               <span className="text-sm font-medium whitespace-nowrap tabular-nums">
-                {Math.round(data.case.completeness_score)} %
+                {t("cases.percent", {
+                  value: Math.round(data.case.completeness_score),
+                })}
               </span>
             </div>
           </div>
           <div>
-            <p className="text-xs text-muted-foreground">Champs</p>
+            <p className="text-xs text-muted-foreground">
+              {t("cases.detail.summary.fields")}
+            </p>
             <p className="mt-1 text-sm">
-              <span className="font-medium tabular-nums">{missing.length}</span>{" "}
-              manquant(s) ·{" "}
-              <span className="font-medium tabular-nums">
-                {uncertain.length}
-              </span>{" "}
-              à vérifier
+              {t.rich("cases.detail.summary.fieldCounts", {
+                missing: missing.length,
+                uncertain: uncertain.length,
+                n: figure,
+              })}
             </p>
           </div>
           <div>
-            <p className="text-xs text-muted-foreground">Contrôles</p>
+            <p className="text-xs text-muted-foreground">
+              {t("cases.detail.summary.checks")}
+            </p>
             <p className="mt-1 text-sm">
-              <span className="font-medium tabular-nums">
-                {failedChecks.length}
-              </span>{" "}
-              en alerte sur {data.validations.length}
+              {t.rich("cases.detail.summary.checkCounts", {
+                failed: failedChecks.length,
+                total: data.validations.length,
+                n: figure,
+              })}
             </p>
           </div>
         </CardContent>
@@ -566,7 +583,7 @@ export default function CaseDetailPage({
             <Mail className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
             <div className="min-w-0">
               <p className="text-xs text-muted-foreground">
-                Échanges avec le correspondant
+                {t("cases.detail.exchange.title")}
               </p>
               <p className="mt-0.5 text-sm font-medium">{exchange.title}</p>
               <p className="mt-1 text-sm text-muted-foreground">
@@ -574,7 +591,9 @@ export default function CaseDetailPage({
               </p>
               {missing.length > 0 && (
                 <p className="mt-1 text-sm text-muted-foreground">
-                  Il manque : {missing.map((item) => item.label).join(", ")}.
+                  {t("cases.detail.exchange.missing", {
+                    fields: missing.map((item) => item.label).join(", "),
+                  })}
                 </p>
               )}
               {exchange.next && (
@@ -584,11 +603,13 @@ export default function CaseDetailPage({
           </div>
           <div className="flex shrink-0 flex-col gap-1.5 sm:items-end">
             <Badge variant={exchange.tone}>
-              À qui d’agir : {exchange.turn}
+              {t("cases.detail.exchange.turn", { turn: exchange.turn })}
             </Badge>
             <p className="text-xs text-muted-foreground tabular-nums">
-              {received.length} reçu(s) · {data.emails.length - received.length}{" "}
-              envoyé(s)
+              {t("cases.detail.exchange.counts", {
+                received: received.length,
+                sent: data.emails.length - received.length,
+              })}
             </p>
           </div>
         </CardContent>
@@ -596,19 +617,31 @@ export default function CaseDetailPage({
 
       <Tabs defaultValue="data">
         <TabsList>
-          <TabsTrigger value="data">Données</TabsTrigger>
+          <TabsTrigger value="data">{t("cases.detail.tabs.data")}</TabsTrigger>
           <TabsTrigger value="validations">
-            Validations
+            {t("cases.detail.tabs.validations")}
             {failedChecks.length > 0 && (
               <Badge variant="warning">{failedChecks.length}</Badge>
             )}
           </TabsTrigger>
-          <TabsTrigger value="procedures">Procédures</TabsTrigger>
-          <TabsTrigger value="emails">E-mails</TabsTrigger>
-          <TabsTrigger value="attachments">Pièces jointes</TabsTrigger>
-          <TabsTrigger value="documents">Documents</TabsTrigger>
-          <TabsTrigger value="pipeline">Pipeline</TabsTrigger>
-          <TabsTrigger value="audit">Audit</TabsTrigger>
+          <TabsTrigger value="procedures">
+            {t("cases.detail.tabs.procedures")}
+          </TabsTrigger>
+          <TabsTrigger value="emails">
+            {t("cases.detail.tabs.emails")}
+          </TabsTrigger>
+          <TabsTrigger value="attachments">
+            {t("cases.detail.tabs.attachments")}
+          </TabsTrigger>
+          <TabsTrigger value="documents">
+            {t("cases.detail.tabs.documents")}
+          </TabsTrigger>
+          <TabsTrigger value="pipeline">
+            {t("cases.detail.tabs.pipeline")}
+          </TabsTrigger>
+          <TabsTrigger value="audit">
+            {t("cases.detail.tabs.audit")}
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="data">
@@ -632,12 +665,12 @@ export default function CaseDetailPage({
 
         <TabsContent value="validations">
           <Section
-            title="Contrôles explicables"
-            description="Les décisions sont déterministes lorsque cela est possible."
+            title={t("cases.detail.validations.title")}
+            description={t("cases.detail.validations.description")}
           >
             {data.validations.length ? (
               data.validations.map((item) => {
-                const result = validationLabel(item.result);
+                const result = validationLabel(t, item.result);
                 return (
                   <Row key={item.id}>
                     {result.tone === "success" ? (
@@ -654,23 +687,25 @@ export default function CaseDetailPage({
                         {item.explanation}
                       </p>
                       <p className="mt-1 text-xs text-muted-foreground">
-                        Confiance {Math.round(item.confidence * 100)} % ·
-                        sévérité {severityLabel(item.severity)}
+                        {t("cases.detail.validations.meta", {
+                          confidence: Math.round(item.confidence * 100),
+                          severity: severityLabel(t, item.severity),
+                        })}
                       </p>
                     </div>
                   </Row>
                 );
               })
             ) : (
-              <Nothing text="Aucun contrôle enregistré." />
+              <Nothing text={t("cases.detail.validations.empty")} />
             )}
           </Section>
         </TabsContent>
 
         <TabsContent value="procedures">
           <Section
-            title="Ce que disent vos procédures internes"
-            description="MailPilot a relu vos procédures pour ce dossier. Chaque consigne est suivie du passage qui la justifie, pour que vous puissiez la vérifier."
+            title={t("cases.detail.procedures.title")}
+            description={t("cases.detail.procedures.description")}
           >
             {data.procedure_citations.length ? (
               data.procedure_citations.map((item) => {
@@ -683,27 +718,30 @@ export default function CaseDetailPage({
                         <p className="text-sm font-medium">{item.conclusion}</p>
                         <Badge variant={proven ? "success" : "warning"}>
                           {proven
-                            ? "Appuyé par une procédure"
-                            : "Aucune procédure ne le confirme"}
+                            ? t("cases.detail.procedures.proven")
+                            : t("cases.detail.procedures.unproven")}
                         </Badge>
                       </div>
                       {item.excerpt && (
                         <blockquote className="mt-2 border-l-2 pl-3 text-sm text-muted-foreground">
-                          « {item.excerpt} »
+                          {t("cases.detail.procedures.quoted", {
+                            text: item.excerpt,
+                          })}
                         </blockquote>
                       )}
                       {item.procedure_name ? (
                         <p className="mt-2 text-xs text-muted-foreground">
-                          Extrait de « {item.procedure_name} », version{" "}
-                          {item.procedure_version}
-                          {item.page ? `, page ${item.page}` : ""} ·{" "}
-                          {matchLabel(item.score)}
+                          {t("cases.detail.procedures.origin", {
+                            name: item.procedure_name,
+                            version: item.procedure_version ?? "",
+                            page: item.page ?? 0,
+                            match: matchKey(item.score),
+                          })}
                         </p>
                       ) : (
                         !proven && (
                           <p className="mt-2 text-xs text-muted-foreground">
-                            À vérifier par vous-même : MailPilot n’a trouvé
-                            aucun passage qui en parle.
+                            {t("cases.detail.procedures.checkYourself")}
                           </p>
                         )
                       )}
@@ -712,15 +750,17 @@ export default function CaseDetailPage({
                 );
               })
             ) : (
-              <Nothing text="Aucune procédure interne n’a encore été rapprochée de ce dossier. Ajoutez vos procédures dans Configuration > Procédures." />
+              <Nothing text={t("cases.detail.procedures.empty")} />
             )}
           </Section>
         </TabsContent>
 
         <TabsContent value="emails">
           <Section
-            title="Fil de discussion"
-            description={`${exchange.title}. Du plus ancien au plus récent.`}
+            title={t("cases.detail.emails.title")}
+            description={t("cases.detail.emails.description", {
+              state: exchange.title,
+            })}
           >
             {data.emails.length ? (
               data.emails.map((item) => (
@@ -731,8 +771,11 @@ export default function CaseDetailPage({
                       <div className="min-w-0">
                         <p className="text-sm font-medium">{item.subject}</p>
                         <p className="text-xs text-muted-foreground">
-                          De {item.sender} vers {item.recipients.join(", ")} ·{" "}
-                          {dateTime(item.received_at)}
+                          {t("cases.detail.emails.route", {
+                            sender: item.sender,
+                            recipients: item.recipients.join(", "),
+                            date: dateTime(item.received_at),
+                          })}
                         </p>
                       </div>
                       <Badge
@@ -741,11 +784,11 @@ export default function CaseDetailPage({
                         }
                       >
                         {item.direction === "inbound"
-                          ? "Reçu du correspondant"
+                          ? t("cases.detail.emails.inbound")
                           : item.send_status === "failed" ||
                               item.send_status === "blocked"
-                            ? "Non parti"
-                            : "Envoyé par MailPilot"}
+                            ? t("cases.detail.emails.notSent")
+                            : t("cases.detail.emails.outbound")}
                       </Badge>
                     </div>
                     <p className="mt-2 text-sm whitespace-pre-wrap">
@@ -755,19 +798,19 @@ export default function CaseDetailPage({
                 </Row>
               ))
             ) : (
-              <Nothing text="Aucun e-mail rattaché." />
+              <Nothing text={t("cases.detail.emails.empty")} />
             )}
           </Section>
         </TabsContent>
 
         <TabsContent value="attachments">
           <Section
-            title="Pièces jointes"
-            description="Les fichiers dangereux restent isolés et ne sont jamais exécutés."
+            title={t("cases.detail.attachments.title")}
+            description={t("cases.detail.attachments.description")}
           >
             {data.attachments.length ? (
               data.attachments.map((item) => {
-                const state = attachmentStatusLabel(item.status);
+                const state = attachmentStatusLabel(t, item.status);
                 return (
                   <Row key={item.id}>
                     <FileText className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
@@ -779,12 +822,18 @@ export default function CaseDetailPage({
                         <Badge variant={state.tone}>{state.label}</Badge>
                       </div>
                       <p className="text-xs text-muted-foreground">
-                        {Math.ceil(item.size / 1024)} Ko
-                        {item.page_count ? ` · ${item.page_count} page(s)` : ""}
+                        {t("cases.detail.attachments.size", {
+                          size: Math.ceil(item.size / 1024),
+                        })}
+                        {item.page_count
+                          ? ` · ${t("cases.detail.attachments.pages", { count: item.page_count })}`
+                          : ""}
                       </p>
                       {item.security_reason && (
                         <p className="mt-1 text-sm text-destructive">
-                          Fichier isolé : {item.security_reason}
+                          {t("cases.detail.attachments.quarantined", {
+                            reason: item.security_reason,
+                          })}
                         </p>
                       )}
                     </div>
@@ -792,7 +841,7 @@ export default function CaseDetailPage({
                       <Button asChild variant="outline" size="sm">
                         <a href={item.download_url}>
                           <Download data-icon="inline-start" />
-                          Télécharger
+                          {t("common.download")}
                         </a>
                       </Button>
                     )}
@@ -800,18 +849,18 @@ export default function CaseDetailPage({
                 );
               })
             ) : (
-              <Nothing text="Aucune pièce jointe." />
+              <Nothing text={t("cases.detail.attachments.empty")} />
             )}
           </Section>
         </TabsContent>
 
         <TabsContent value="documents">
           <Section
-            title="Documents générés"
+            title={t("cases.detail.documents.title")}
             description={
               mayGenerate
-                ? "Choisissez un template publié puis suivez la génération asynchrone."
-                : "Les documents produits pour ce dossier."
+                ? t("cases.detail.documents.descriptionGenerate")
+                : t("cases.detail.documents.description")
             }
             action={
               <Button
@@ -820,13 +869,13 @@ export default function CaseDetailPage({
                 onClick={() => void refresh()}
               >
                 <RefreshCw data-icon="inline-start" />
-                Actualiser
+                {t("common.refresh")}
               </Button>
             }
           >
             {mayGenerate && (
               <NativeSelect
-                aria-label="Générer depuis un template"
+                aria-label={t("cases.detail.documents.generate")}
                 className="mb-2 sm:max-w-sm"
                 defaultValue=""
                 disabled={busy}
@@ -834,7 +883,9 @@ export default function CaseDetailPage({
                   event.target.value && generate.mutate(event.target.value)
                 }
               >
-                <option value="">Générer depuis un template…</option>
+                <option value="">
+                  {t("cases.detail.documents.generatePlaceholder")}
+                </option>
                 {data.templates.map((item) => (
                   <option key={item.id} value={item.id}>
                     {item.name} ({item.file_type.toUpperCase()})
@@ -844,7 +895,7 @@ export default function CaseDetailPage({
             )}
             {data.documents.length ? (
               data.documents.map((item) => {
-                const state = runStatusLabel(item.status);
+                const state = runStatusLabel(t, item.status);
                 return (
                   <Row key={item.id}>
                     <FileText className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
@@ -858,10 +909,10 @@ export default function CaseDetailPage({
                       <p className="text-xs text-muted-foreground">
                         {dateTime(item.created_at)}
                         {item.input_snapshot?.template_version
-                          ? ` · template v${item.input_snapshot.template_version}`
+                          ? ` · ${t("cases.detail.documents.templateVersion", { version: item.input_snapshot.template_version })}`
                           : ""}
                         {item.input_snapshot?.values
-                          ? ` · ${Object.keys(item.input_snapshot.values).length} variable(s)`
+                          ? ` · ${t("cases.detail.documents.variables", { count: Object.keys(item.input_snapshot.values).length })}`
                           : ""}
                       </p>
                     </div>
@@ -869,7 +920,7 @@ export default function CaseDetailPage({
                       <Button asChild variant="outline" size="sm">
                         <a href={item.download_url}>
                           <Download data-icon="inline-start" />
-                          Télécharger
+                          {t("common.download")}
                         </a>
                       </Button>
                     )}
@@ -877,31 +928,31 @@ export default function CaseDetailPage({
                 );
               })
             ) : (
-              <Nothing text="Aucun document généré." />
+              <Nothing text={t("cases.detail.documents.empty")} />
             )}
           </Section>
         </TabsContent>
 
         <TabsContent value="pipeline">
           <Section
-            title="Exécutions du pipeline"
+            title={t("cases.detail.pipeline.title")}
             description={
               mayReprocess
-                ? "Chaque étape est persistée et relançable sans dupliquer les données ou les e-mails."
-                : "Les étapes par lesquelles ce dossier est passé."
+                ? t("cases.detail.pipeline.descriptionReprocess")
+                : t("cases.detail.pipeline.description")
             }
           >
             {mayReprocess && (
               <div className="mb-2 flex flex-wrap gap-2">
                 <NativeSelect
-                  aria-label="Étape à relancer"
+                  aria-label={t("cases.detail.pipeline.stepToRestart")}
                   className="sm:max-w-xs"
                   value={step}
                   onChange={(event) => setStep(event.target.value)}
                 >
                   {stepKeys.map((item) => (
                     <option key={item} value={item}>
-                      {stepLabel(item)}
+                      {stepLabel(t, item)}
                     </option>
                   ))}
                 </NativeSelect>
@@ -911,19 +962,19 @@ export default function CaseDetailPage({
                   onClick={() => retry.mutate(step)}
                 >
                   <Play data-icon="inline-start" />
-                  Relancer l’étape
+                  {t("cases.detail.pipeline.restartStep")}
                 </Button>
               </div>
             )}
             {data.pipeline.length ? (
               data.pipeline.map((run) => {
-                const state = runStatusLabel(run.status);
+                const state = runStatusLabel(t, run.status);
                 return (
                   <article key={run.id} className="rounded-lg border">
                     <div className="flex items-center justify-between gap-3 border-b px-3 py-2">
                       <div>
                         <p className="text-sm font-medium">
-                          {triggerLabel(run.trigger)}
+                          {triggerLabel(t, run.trigger)}
                         </p>
                         <p className="text-xs text-muted-foreground">
                           {dateTime(run.started_at)}
@@ -940,12 +991,12 @@ export default function CaseDetailPage({
                           <StepIcon status={pipelineStep.status} />
                           <div className="min-w-0 flex-1">
                             <p className="truncate text-sm">
-                              {stepLabel(pipelineStep.name)}
+                              {stepLabel(t, pipelineStep.name)}
                             </p>
                             <p className="truncate text-xs text-muted-foreground">
-                              {runStatusLabel(pipelineStep.status).label}
+                              {runStatusLabel(t, pipelineStep.status).label}
                               {pipelineStep.attempts > 1
-                                ? ` · ${pipelineStep.attempts} tentatives`
+                                ? ` · ${t("cases.detail.pipeline.attempts", { count: pipelineStep.attempts })}`
                                 : ""}
                               {pipelineStep.error
                                 ? ` · ${pipelineStep.error}`
@@ -956,7 +1007,12 @@ export default function CaseDetailPage({
                             <Button
                               variant="ghost"
                               size="icon-sm"
-                              aria-label={`Relancer l’étape ${stepLabel(pipelineStep.name)}`}
+                              aria-label={t(
+                                "cases.detail.pipeline.restartNamedStep",
+                                {
+                                  step: stepLabel(t, pipelineStep.name),
+                                },
+                              )}
                               disabled={
                                 busy || pipelineStep.status === "running"
                               }
@@ -972,15 +1028,15 @@ export default function CaseDetailPage({
                 );
               })
             ) : (
-              <Nothing text="Aucune exécution détaillée." />
+              <Nothing text={t("cases.detail.pipeline.empty")} />
             )}
           </Section>
         </TabsContent>
 
         <TabsContent value="audit">
           <Section
-            title="Historique immuable"
-            description="Les actions automatiques et humaines importantes sont horodatées."
+            title={t("cases.detail.audit.title")}
+            description={t("cases.detail.audit.description")}
           >
             {data.audit.length ? (
               <ol className="relative flex flex-col gap-4 before:absolute before:top-2 before:bottom-2 before:left-[5px] before:w-px before:bg-border">
@@ -997,7 +1053,7 @@ export default function CaseDetailPage({
                 ))}
               </ol>
             ) : (
-              <Nothing text="Aucun événement enregistré." />
+              <Nothing text={t("cases.detail.audit.empty")} />
             )}
           </Section>
         </TabsContent>
@@ -1006,10 +1062,9 @@ export default function CaseDetailPage({
       <Dialog open={portalOpen} onOpenChange={setPortalOpen}>
         <DialogContent className="max-h-[calc(100dvh-2rem)] sm:max-w-2xl overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>Créer un accès externe sécurisé</DialogTitle>
+            <DialogTitle>{t("cases.detail.portal.title")}</DialogTitle>
             <DialogDescription>
-              Le destinataire ne verra que les champs et documents sélectionnés.
-              Le lien expirera après 72 heures ou après sa première utilisation.
+              {t("cases.detail.portal.description")}
             </DialogDescription>
           </DialogHeader>
           {createPortal.error && (
@@ -1021,7 +1076,7 @@ export default function CaseDetailPage({
           {createdPortalUrl ? (
             <Alert>
               <CircleCheck />
-              <AlertTitle>Lien prêt à envoyer</AlertTitle>
+              <AlertTitle>{t("cases.detail.portal.ready")}</AlertTitle>
               <AlertDescription>
                 <span className="block break-all">{createdPortalUrl}</span>
                 <Button
@@ -1033,7 +1088,7 @@ export default function CaseDetailPage({
                   }
                 >
                   <Copy data-icon="inline-start" />
-                  Copier le lien
+                  {t("cases.detail.portal.copyLink")}
                 </Button>
               </AlertDescription>
             </Alert>
@@ -1041,7 +1096,7 @@ export default function CaseDetailPage({
             <FieldGroup>
               <Field>
                 <FieldLabel htmlFor="portal-recipient">
-                  Adresse du destinataire
+                  {t("cases.detail.portal.recipient")}
                 </FieldLabel>
                 <Input
                   id="portal-recipient"
@@ -1051,7 +1106,9 @@ export default function CaseDetailPage({
                 />
               </Field>
               <FieldSet>
-                <FieldLegend variant="label">Champs autorisés</FieldLegend>
+                <FieldLegend variant="label">
+                  {t("cases.detail.portal.allowedFields")}
+                </FieldLegend>
                 <div className="grid gap-2 rounded-lg border p-3 sm:grid-cols-2">
                   {data.values.map((field) => (
                     <Field key={field.key} orientation="horizontal">
@@ -1078,20 +1135,22 @@ export default function CaseDetailPage({
               </FieldSet>
               <Field>
                 <FieldLabel htmlFor="portal-documents">
-                  Documents demandés, séparés par des virgules
+                  {t("cases.detail.portal.documents")}
                 </FieldLabel>
                 <Input
                   id="portal-documents"
                   value={portalDocuments}
                   onChange={(event) => setPortalDocuments(event.target.value)}
-                  placeholder="RIB, extrait Kbis"
+                  placeholder={t("cases.detail.portal.documentsPlaceholder")}
                 />
               </Field>
             </FieldGroup>
           )}
           {portalLinks.data?.length ? (
             <div className="flex flex-col gap-2 border-t pt-4">
-              <p className="text-sm font-medium">Liens précédents</p>
+              <p className="text-sm font-medium">
+                {t("cases.detail.portal.previousLinks")}
+              </p>
               {portalLinks.data.slice(0, 5).map((link) => (
                 <div
                   key={link.id}
@@ -1100,15 +1159,18 @@ export default function CaseDetailPage({
                   <div>
                     <p>{link.recipient_email}</p>
                     <p className="text-xs text-muted-foreground">
-                      {linkStatusLabel(link.status).label} · {link.use_count}/
-                      {link.max_uses} utilisation
+                      {linkStatusLabel(t, link.status).label} ·{" "}
+                      {t("cases.detail.portal.uses", {
+                        used: link.use_count,
+                        max: link.max_uses,
+                      })}
                     </p>
                   </div>
                   {link.status === "active" && (
                     <Button
                       size="icon"
                       variant="ghost"
-                      aria-label="Révoquer ce lien"
+                      aria-label={t("cases.detail.portal.revoke")}
                       disabled={revokePortal.isPending}
                       onClick={() => revokePortal.mutate(link.id)}
                     >
@@ -1130,7 +1192,7 @@ export default function CaseDetailPage({
                 onClick={() => createPortal.mutate()}
               >
                 <Link2 data-icon="inline-start" />
-                Générer le lien
+                {t("cases.detail.portal.generate")}
               </Button>
             </DialogFooter>
           )}
@@ -1144,11 +1206,16 @@ export default function CaseDetailPage({
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>
-              {editing?.value ? "Corriger" : "Renseigner"} — {editing?.label}
+              {editing?.value
+                ? t("cases.detail.correction.titleCorrect", {
+                    label: editing.label,
+                  })
+                : t("cases.detail.correction.titleFill", {
+                    label: editing?.label ?? "",
+                  })}
             </DialogTitle>
             <DialogDescription>
-              La nouvelle valeur, votre identité et votre commentaire seront
-              conservés dans l’audit.
+              {t("cases.detail.correction.description")}
             </DialogDescription>
           </DialogHeader>
           {correct.error && (
@@ -1159,7 +1226,9 @@ export default function CaseDetailPage({
           )}
           <FieldGroup>
             <Field>
-              <FieldLabel htmlFor="correction-value">Valeur</FieldLabel>
+              <FieldLabel htmlFor="correction-value">
+                {t("cases.detail.correction.value")}
+              </FieldLabel>
               <Input
                 id="correction-value"
                 autoFocus
@@ -1169,7 +1238,7 @@ export default function CaseDetailPage({
             </Field>
             <Field>
               <FieldLabel htmlFor="correction-comment">
-                Justification
+                {t("cases.detail.correction.justification")}
               </FieldLabel>
               <Textarea
                 id="correction-comment"
@@ -1186,7 +1255,7 @@ export default function CaseDetailPage({
               onClick={() => correct.mutate()}
             >
               <Pencil data-icon="inline-start" />
-              Enregistrer et recalculer
+              {t("cases.detail.correction.save")}
             </Button>
           </DialogFooter>
         </DialogContent>

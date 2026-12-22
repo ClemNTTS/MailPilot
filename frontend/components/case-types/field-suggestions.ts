@@ -1,3 +1,5 @@
+import type { T } from "@/lib/i18n";
+
 import { type Rules, withoutDanglingChecks } from "./validation-rules";
 
 export type FieldSuggestionOrigin = {
@@ -24,28 +26,40 @@ export type FieldSuggestion = {
   already_added: boolean;
 };
 
-export const fieldTypeLabels: Record<string, string> = {
-  text: "Texte",
-  long_text: "Texte long",
-  integer: "Nombre entier",
-  decimal: "Montant ou nombre",
-  boolean: "Oui / non",
-  date: "Date",
-  datetime: "Date et heure",
-  email: "E-mail",
-  phone: "Téléphone",
-  iban: "IBAN",
-  registration_number: "SIREN / SIRET",
-  address: "Adresse",
-  enum: "Liste",
-  document: "Document",
-  json: "Données structurées",
-};
+// The types that have a text in `messages/*/caseTypeEditor.json`.
+const fieldTypes = [
+  "text",
+  "long_text",
+  "integer",
+  "decimal",
+  "boolean",
+  "date",
+  "datetime",
+  "email",
+  "phone",
+  "iban",
+  "registration_number",
+  "address",
+  "enum",
+  "document",
+  "json",
+] as const;
+
+/** The name of a kind of field; an unknown one is shown as it came. */
+export function fieldTypeLabel(t: T, type: string): string {
+  const known = fieldTypes.find((item) => item === type);
+  return known ? t(`caseTypeEditor.fieldTypes.${known}`) : type;
+}
 
 /** "Type : Onboarding fournisseur", "Template : Fiche fournisseur (brouillon)". */
-export function originLabel(origin: FieldSuggestionOrigin): string {
-  const kind = origin.kind === "template" ? "Template" : "Type";
-  return `${kind} : ${origin.name}${origin.status === "draft" ? " (brouillon)" : ""}`;
+export function originLabel(t: T, origin: FieldSuggestionOrigin): string {
+  const values = {
+    name: origin.name,
+    draft: String(origin.status === "draft"),
+  };
+  return origin.kind === "template"
+    ? t("caseTypeEditor.origin.template", values)
+    : t("caseTypeEditor.origin.caseType", values);
 }
 
 const plain = (text: string) =>
@@ -64,12 +78,12 @@ export function matchesSearch(haystack: string, search: string): boolean {
 }
 
 /** What the picker searches in: the name, the identifier, the type and where it comes from. */
-export function searchText(suggestion: FieldSuggestion): string {
+export function searchText(t: T, suggestion: FieldSuggestion): string {
   return [
     suggestion.label,
     suggestion.key,
-    fieldTypeLabels[suggestion.field_type] ?? suggestion.field_type,
-    ...suggestion.origins.map(originLabel),
+    fieldTypeLabel(t, suggestion.field_type),
+    ...suggestion.origins.map((origin) => originLabel(t, origin)),
   ].join(" ");
 }
 

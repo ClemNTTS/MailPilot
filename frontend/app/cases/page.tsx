@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { Suspense, useEffect, useMemo, useState } from "react";
 
+import { useLocale, useTranslations } from "use-intl";
 import { apiJson, apiList } from "../api";
 import { PageHeader } from "@/components/page-header";
 import { useCan, useSession } from "@/components/session";
@@ -83,13 +84,10 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import {
-  type CaseGroup,
-  caseGroups,
-  groupFilter,
-  plural,
-} from "@/lib/case-groups";
-import { statusLabel, statusLabels, statusTone } from "@/lib/case-status";
+import { type CaseGroup, groupFilter, groupLabel } from "@/lib/case-groups";
+import { riskLabel } from "@/lib/case-labels";
+import { statusKeys, statusLabel, statusTone } from "@/lib/case-status";
+import { intlLocale, type T as Translator } from "@/lib/i18n";
 
 type Case = {
   id: string;
@@ -148,22 +146,18 @@ const filterKeys = [
   "completeness_min",
   "completeness_max",
 ] as const;
-const riskLabels: Record<string, string> = {
-  low: "Faible",
-  medium: "Moyen",
-  high: "Élevé",
-};
+const riskLevels = ["low", "medium", "high"] as const;
+/** A risk level as the table shows it; an unknown one keeps its code. */
+function riskLevelLabel(t: Translator, risk: string): string {
+  return (riskLevels as readonly string[]).includes(risk)
+    ? t(`cases.list.riskLevel.${risk as (typeof riskLevels)[number]}`)
+    : risk;
+}
 const riskTone = (risk: string) =>
   risk === "high" ? "destructive" : risk === "medium" ? "warning" : "success";
 const ALL = "all";
 const groupOrder: CaseGroup[] = ["to_review", "waiting", "finished"];
 const PAGE_SIZE = 20;
-const receivedFormat = new Intl.DateTimeFormat("fr-FR", {
-  day: "numeric",
-  month: "short",
-  hour: "2-digit",
-  minute: "2-digit",
-});
 
 function filtersFromUrl(params: URLSearchParams): Filters {
   const next = { ...defaults };
@@ -192,6 +186,18 @@ export default function CasesPage() {
 }
 
 function CasesWorkspace() {
+  const t = useTranslations();
+  const locale = intlLocale(useLocale());
+  const receivedFormat = useMemo(
+    () =>
+      new Intl.DateTimeFormat(locale, {
+        day: "numeric",
+        month: "short",
+        hour: "2-digit",
+        minute: "2-digit",
+      }),
+    [locale],
+  );
   const router = useRouter();
   const searchParams = useSearchParams();
   const queryClient = useQueryClient();
@@ -322,9 +328,9 @@ function CasesWorkspace() {
   const error = cases.error || saveView.error || removeView.error;
   const openOnly = !filters.status && filters.scope !== ALL;
   const finishedHidden = openOnly ? (result?.finished_hidden ?? 0) : 0;
-  const hiddenNotice = `${plural(finishedHidden, "dossier terminé", "dossiers terminés")} ${
-    finishedHidden > 1 ? "ne sont pas affichés" : "n’est pas affiché"
-  }.`;
+  const hiddenNotice = t("counts.cases.finishedHidden", {
+    count: finishedHidden,
+  });
   const showFinished = () => update({ scope: ALL });
   const chosenView = views.data?.find((item) => item.id === selectedView);
   // Someone else's shared view can only be removed by who may share views.
@@ -374,19 +380,22 @@ function CasesWorkspace() {
   return (
     <>
       <PageHeader
-        title="Dossiers"
-        description={`${plural(total, "dossier", "dossiers")}${openOnly ? " en cours" : ""}${
+        title={t("nav.items.cases")}
+        description={t(
           activeFilters > 0
-            ? " correspondant aux critères"
+            ? openOnly
+              ? "counts.cases.openMatching"
+              : "counts.cases.matching"
             : openOnly
-              ? ""
-              : " au total"
-        }.`}
+              ? "counts.cases.open"
+              : "counts.cases.total",
+          { count: total },
+        )}
         actions={
           <>
             <Button variant="outline" onClick={() => setSaveDialog(true)}>
               <Save data-icon="inline-start" />
-              Enregistrer la vue
+              {t("cases.list.saveView")}
             </Button>
             {can("cases.export") && (
               <Button
@@ -398,7 +407,7 @@ function CasesWorkspace() {
                 }
               >
                 <Download data-icon="inline-start" />
-                Exporter les données CSV
+                {t("cases.list.exportCsv")}
               </Button>
             )}
           </>
@@ -418,8 +427,8 @@ function CasesWorkspace() {
             <Search />
           </InputGroupAddon>
           <InputGroupInput
-            aria-label="Recherche"
-            placeholder="Référence, expéditeur ou valeur extraite"
+            aria-label={t("cases.list.search")}
+            placeholder={t("cases.list.searchPlaceholder")}
             value={search}
             onChange={(event) => setSearch(event.target.value)}
           />
@@ -431,28 +440,28 @@ function CasesWorkspace() {
             update({ status: value === ALL ? "" : value })
           }
         >
-          <SelectTrigger aria-label="Statut" className="w-52">
+          <SelectTrigger aria-label={t("common.status")} className="w-52">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
             <SelectGroup>
-              <SelectItem value={ALL}>Tous les statuts</SelectItem>
+              <SelectItem value={ALL}>{t("cases.list.allStatuses")}</SelectItem>
             </SelectGroup>
             <SelectSeparator />
             <SelectGroup>
-              <SelectLabel>Par situation</SelectLabel>
+              <SelectLabel>{t("cases.list.bySituation")}</SelectLabel>
               {groupOrder.map((group) => (
                 <SelectItem key={group} value={groupFilter(group)}>
-                  {caseGroups[group].label}
+                  {groupLabel(t, group)}
                 </SelectItem>
               ))}
             </SelectGroup>
             <SelectSeparator />
             <SelectGroup>
-              <SelectLabel>Par statut</SelectLabel>
-              {Object.entries(statusLabels).map(([value, label]) => (
+              <SelectLabel>{t("cases.list.byStatus")}</SelectLabel>
+              {statusKeys.map((value) => (
                 <SelectItem key={value} value={value}>
-                  {label}
+                  {statusLabel(t, value)}
                 </SelectItem>
               ))}
             </SelectGroup>
@@ -465,15 +474,15 @@ function CasesWorkspace() {
             update({ risk_level: value === ALL ? "" : value })
           }
         >
-          <SelectTrigger aria-label="Risque" className="w-40">
+          <SelectTrigger aria-label={t("cases.list.risk")} className="w-40">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
             <SelectGroup>
-              <SelectItem value={ALL}>Tous les risques</SelectItem>
-              {Object.entries(riskLabels).map(([value, label]) => (
+              <SelectItem value={ALL}>{t("cases.list.allRisks")}</SelectItem>
+              {riskLevels.map((value) => (
                 <SelectItem key={value} value={value}>
-                  Risque {label.toLowerCase()}
+                  {riskLabel(t, value).label}
                 </SelectItem>
               ))}
             </SelectGroup>
@@ -484,7 +493,7 @@ function CasesWorkspace() {
           <PopoverTrigger asChild>
             <Button variant="outline">
               <SlidersHorizontal data-icon="inline-start" />
-              Complétude
+              {t("cases.completeness")}
               {rangeFilters > 0 && (
                 <Badge variant="secondary">{rangeFilters}</Badge>
               )}
@@ -494,7 +503,7 @@ function CasesWorkspace() {
             <FieldGroup>
               <Field>
                 <FieldLabel htmlFor="completeness-min">
-                  Complétude minimale (%)
+                  {t("cases.list.completenessMin")}
                 </FieldLabel>
                 <Input
                   id="completeness-min"
@@ -509,7 +518,7 @@ function CasesWorkspace() {
               </Field>
               <Field>
                 <FieldLabel htmlFor="completeness-max">
-                  Complétude maximale (%)
+                  {t("cases.list.completenessMax")}
                 </FieldLabel>
                 <Input
                   id="completeness-max"
@@ -536,7 +545,7 @@ function CasesWorkspace() {
               }
             />
             <Label htmlFor="show-finished" className="font-normal">
-              Afficher les dossiers terminés
+              {t("cases.list.showFinished")}
             </Label>
           </div>
         )}
@@ -544,22 +553,26 @@ function CasesWorkspace() {
         {activeFilters > 0 && (
           <Button variant="ghost" onClick={reset}>
             <X data-icon="inline-start" />
-            Tout effacer
+            {t("cases.list.clearAll")}
           </Button>
         )}
 
         {views.data && views.data.length > 0 && (
           <div className="flex items-center gap-1 sm:ml-auto">
             <Select value={selectedView} onValueChange={applyView}>
-              <SelectTrigger aria-label="Vue sauvegardée" className="w-52">
-                <SelectValue placeholder="Vues sauvegardées" />
+              <SelectTrigger
+                aria-label={t("cases.list.savedView")}
+                className="w-52"
+              >
+                <SelectValue placeholder={t("cases.list.savedViews")} />
               </SelectTrigger>
               <SelectContent>
                 <SelectGroup>
                   {views.data.map((view) => (
                     <SelectItem key={view.id} value={view.id}>
-                      {view.name}
-                      {view.is_shared ? " · partagée" : ""}
+                      {view.is_shared
+                        ? t("cases.list.sharedView", { name: view.name })
+                        : view.name}
                     </SelectItem>
                   ))}
                 </SelectGroup>
@@ -569,7 +582,7 @@ function CasesWorkspace() {
               <Button
                 variant="ghost"
                 size="icon"
-                aria-label="Supprimer la vue sélectionnée"
+                aria-label={t("cases.list.removeView")}
                 disabled={!selectedView || removeView.isPending}
                 onClick={() => selectedView && removeView.mutate(selectedView)}
               >
@@ -584,7 +597,7 @@ function CasesWorkspace() {
         <p className="mb-3 text-sm text-muted-foreground">
           {hiddenNotice}{" "}
           <Button variant="link" className="h-auto p-0" onClick={showFinished}>
-            Les afficher
+            {t("cases.list.showThem")}
           </Button>
         </p>
       )}
@@ -601,15 +614,21 @@ function CasesWorkspace() {
             <TableHeader>
               <TableRow className="bg-muted/40 hover:bg-muted/40">
                 <SortableHead column="external_reference">
-                  Référence
+                  {t("cases.list.columns.reference")}
                 </SortableHead>
-                <TableHead>Dossier</TableHead>
-                <SortableHead column="status">Statut</SortableHead>
+                <TableHead>{t("cases.list.columns.case")}</TableHead>
+                <SortableHead column="status">
+                  {t("common.status")}
+                </SortableHead>
                 <SortableHead column="completeness_score">
-                  Complétude
+                  {t("cases.completeness")}
                 </SortableHead>
-                <SortableHead column="risk_level">Risque</SortableHead>
-                <SortableHead column="received_at">Reçu</SortableHead>
+                <SortableHead column="risk_level">
+                  {t("cases.list.risk")}
+                </SortableHead>
+                <SortableHead column="received_at">
+                  {t("cases.list.columns.received")}
+                </SortableHead>
                 <TableHead className="w-0" />
               </TableRow>
             </TableHeader>
@@ -632,15 +651,15 @@ function CasesWorkspace() {
                   </TableCell>
                   <TableCell>
                     <Badge variant={statusTone(item.status)}>
-                      {statusLabel(item.status)}
+                      {statusLabel(t, item.status)}
                     </Badge>
                     {item.retry_scheduled && (
                       <p
                         className="mt-1 flex items-center gap-1 text-xs text-muted-foreground"
-                        title="Le moteur d’IA était saturé : MailPilot réessaie tout seul."
+                        title={t("cases.list.retryHint")}
                       >
                         <Clock className="size-3" />
-                        Nouvel essai programmé
+                        {t("labels.runStatus.waiting")}
                       </p>
                     )}
                   </TableCell>
@@ -651,16 +670,18 @@ function CasesWorkspace() {
                           0,
                           Math.min(item.completeness_score, 100),
                         )}
-                        aria-label="Complétude"
+                        aria-label={t("cases.completeness")}
                       />
                       <span className="w-9 text-right text-xs tabular-nums text-muted-foreground">
-                        {Math.round(item.completeness_score)} %
+                        {t("cases.percent", {
+                          value: Math.round(item.completeness_score),
+                        })}
                       </span>
                     </div>
                   </TableCell>
                   <TableCell>
                     <Badge variant={riskTone(item.risk_level)}>
-                      {riskLabels[item.risk_level] || item.risk_level}
+                      {riskLevelLabel(t, item.risk_level)}
                     </Badge>
                   </TableCell>
                   <TableCell className="whitespace-nowrap text-muted-foreground">
@@ -670,7 +691,7 @@ function CasesWorkspace() {
                   </TableCell>
                   <TableCell>
                     <Button asChild variant="ghost" size="sm">
-                      <Link href={`/cases/${item.id}`}>Ouvrir</Link>
+                      <Link href={`/cases/${item.id}`}>{t("common.open")}</Link>
                     </Button>
                   </TableCell>
                 </TableRow>
@@ -685,25 +706,25 @@ function CasesWorkspace() {
               </EmptyMedia>
               <EmptyTitle>
                 {finishedHidden > 0
-                  ? "Aucun dossier en cours"
-                  : "Aucun dossier trouvé"}
+                  ? t("cases.list.empty.noneOpen")
+                  : t("cases.list.empty.noneFound")}
               </EmptyTitle>
               <EmptyDescription>
                 {finishedHidden > 0
                   ? hiddenNotice
-                  : "Essayez de modifier ou de réinitialiser les filtres."}
+                  : t("cases.list.empty.changeFilters")}
               </EmptyDescription>
             </EmptyHeader>
             {(finishedHidden > 0 || activeFilters > 0) && (
               <EmptyContent>
                 {finishedHidden > 0 && (
                   <Button onClick={showFinished}>
-                    Afficher les dossiers terminés
+                    {t("cases.list.showFinished")}
                   </Button>
                 )}
                 {activeFilters > 0 && (
                   <Button variant="outline" onClick={reset}>
-                    Réinitialiser les filtres
+                    {t("cases.list.empty.resetFilters")}
                   </Button>
                 )}
               </EmptyContent>
@@ -712,8 +733,11 @@ function CasesWorkspace() {
         )}
         <div className="flex items-center justify-between gap-4 border-t px-4 py-3">
           <p className="text-sm text-muted-foreground">
-            Page {result?.page || page} sur {pages} · {total}{" "}
-            {total > 1 ? "résultats" : "résultat"}
+            {t("cases.list.pagination", {
+              page: result?.page || page,
+              pages,
+              total,
+            })}
           </p>
           <div className="flex gap-2">
             <Button
@@ -722,7 +746,7 @@ function CasesWorkspace() {
               disabled={page <= 1}
               onClick={() => setPage((current) => current - 1)}
             >
-              Précédent
+              {t("common.previous")}
             </Button>
             <Button
               variant="outline"
@@ -730,7 +754,7 @@ function CasesWorkspace() {
               disabled={page >= pages}
               onClick={() => setPage((current) => current + 1)}
             >
-              Suivant
+              {t("common.next")}
             </Button>
           </div>
         </div>
@@ -739,31 +763,31 @@ function CasesWorkspace() {
       <Dialog open={saveDialog} onOpenChange={setSaveDialog}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Enregistrer cette vue</DialogTitle>
+            <DialogTitle>{t("cases.list.saveDialog.title")}</DialogTitle>
             <DialogDescription>
-              Les filtres et le tri actuels seront disponibles depuis cette
-              page.
+              {t("cases.list.saveDialog.description")}
             </DialogDescription>
           </DialogHeader>
           <Field>
-            <FieldLabel htmlFor="view-name">Nom de la vue</FieldLabel>
+            <FieldLabel htmlFor="view-name">
+              {t("cases.list.saveDialog.name")}
+            </FieldLabel>
             <Input
               id="view-name"
               autoFocus
               value={viewName}
               onChange={(event) => setViewName(event.target.value)}
-              placeholder="Ex. Dossiers à risque élevé"
+              placeholder={t("cases.list.saveDialog.namePlaceholder")}
             />
           </Field>
           {can("views.share") && (
             <Field orientation="horizontal" className="rounded-xl border p-4">
               <FieldContent>
                 <FieldLabel htmlFor="view-shared">
-                  Partager avec l’équipe
+                  {t("cases.list.saveDialog.share")}
                 </FieldLabel>
                 <FieldDescription>
-                  Tous les comptes qui voient les dossiers retrouveront cette
-                  vue.
+                  {t("cases.list.saveDialog.shareDescription")}
                 </FieldDescription>
               </FieldContent>
               <Switch
@@ -779,7 +803,7 @@ function CasesWorkspace() {
               onClick={() => saveView.mutate()}
             >
               <Save data-icon="inline-start" />
-              Enregistrer
+              {t("common.save")}
             </Button>
           </DialogFooter>
         </DialogContent>

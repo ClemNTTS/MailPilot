@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowUpCircle, ExternalLink } from "lucide-react";
 import { useState } from "react";
+import { useTranslations } from "use-intl";
 
 import { apiJson } from "@/app/api";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -36,6 +37,7 @@ type Version = {
 };
 
 export function VersionCard() {
+  const t = useTranslations();
   const queryClient = useQueryClient();
   const [error, setError] = useState<string>();
   const [confirming, setConfirming] = useState(false);
@@ -73,19 +75,23 @@ export function VersionCard() {
           <ArrowUpCircle />
         </div>
         <div className="flex-1">
-          <CardTitle>Version {data.current}</CardTitle>
+          <CardTitle>
+            {t("settings.version.title", { version: data.current })}
+          </CardTitle>
           <CardDescription>
             {!data.check_enabled
-              ? "La vérification des nouvelles versions est désactivée sur cette installation."
+              ? t("settings.version.checkDisabled")
               : data.update_available
-                ? "Une nouvelle version est publiée."
+                ? t("settings.version.updateAvailable")
                 : data.latest
-                  ? "Cette installation est à jour."
-                  : "Dernière version publiée inconnue : le serveur n’a pas pu joindre GitHub."}
+                  ? t("settings.version.upToDate")
+                  : t("settings.version.latestUnknown")}
           </CardDescription>
         </div>
         {data.update_available && (
-          <Badge variant="secondary">Version {data.latest} disponible</Badge>
+          <Badge variant="secondary">
+            {t("settings.version.available", { version: data.latest ?? "" })}
+          </Badge>
         )}
       </CardHeader>
       {(data.update_available || self.state !== "idle" || busy) && (
@@ -93,24 +99,21 @@ export function VersionCard() {
           {busy && (
             <Alert>
               <AlertDescription className="flex items-center gap-2">
-                <Spinner /> Mise à jour en cours. L’application redémarre :
-                cette page peut cesser de répondre une minute.
+                <Spinner /> {t("settings.version.running")}
               </AlertDescription>
             </Alert>
           )}
           {!busy && self.state === "done" && (
             <Alert>
               <AlertDescription>
-                Dernière mise à jour terminée. Version en service :{" "}
-                {data.current}.
+                {t("settings.version.done", { version: data.current })}
               </AlertDescription>
             </Alert>
           )}
           {!busy && self.state === "failed" && (
             <Alert variant="destructive">
               <AlertDescription>
-                La dernière mise à jour a échoué. La base a été sauvegardée
-                avant toute modification.
+                {t("settings.version.failed")}
               </AlertDescription>
             </Alert>
           )}
@@ -124,28 +127,29 @@ export function VersionCard() {
               {confirming ? (
                 <>
                   <span className="text-sm">
-                    La base est sauvegardée, puis l’application redémarre
-                    (environ une minute d’interruption).
+                    {t("settings.version.confirmText")}
                   </span>
                   <Button
                     type="button"
                     disabled={update.isPending}
                     onClick={() => update.mutate()}
                   >
-                    Confirmer la mise à jour
+                    {t("settings.version.confirm")}
                   </Button>
                   <Button
                     type="button"
                     variant="ghost"
                     onClick={() => setConfirming(false)}
                   >
-                    Annuler
+                    {t("common.cancel")}
                   </Button>
                 </>
               ) : (
                 <Button type="button" onClick={() => setConfirming(true)}>
                   <ArrowUpCircle data-icon="inline-start" />
-                  Mettre à jour vers {data.latest}
+                  {t("settings.version.updateTo", {
+                    version: data.latest ?? "",
+                  })}
                 </Button>
               )}
             </div>
@@ -154,8 +158,8 @@ export function VersionCard() {
             <>
               <p className="text-sm text-muted-foreground">
                 {self.pinned
-                  ? "La version est fixée par MAILPILOT_VERSION : changez-la dans .env sur le serveur, puis lancez :"
-                  : "La mise à jour depuis l’application n’est pas activée (profil « self-update »). Sur le serveur :"}
+                  ? t("settings.version.pinned")
+                  : t("settings.version.notEnabled")}
               </p>
               <pre className="overflow-x-auto rounded-lg bg-muted p-3 text-sm">
                 {data.commands.join("\n")}
@@ -174,7 +178,7 @@ export function VersionCard() {
               target="_blank"
               rel="noreferrer"
             >
-              Notes de version
+              {t("settings.version.releaseNotes")}
               <ExternalLink className="size-3.5" />
             </a>
           )}

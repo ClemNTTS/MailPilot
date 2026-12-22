@@ -21,6 +21,7 @@ import {
 import Link from "next/link";
 import { useMemo, useState } from "react";
 
+import { useLocale, useTranslations } from "use-intl";
 import { apiJson, apiList } from "@/app/api";
 import { useCan, useSession } from "@/components/session";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -48,8 +49,14 @@ import { NativeSelect } from "@/components/ui/select-native";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  workPriorities,
+  workPriorityChoice,
+  workPriorityName,
+} from "@/components/work/priority";
 import { useAssignableUsers } from "@/components/work/use-work";
 import { riskLabel } from "@/lib/case-labels";
+import { intlLocale, type T } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import {
   canHandleIncidents,
@@ -102,27 +109,26 @@ type SavedView = {
   sort_direction: string;
 };
 
-const typeLabels: Record<string, string> = {
-  low_confidence: "Lecture peu sûre",
-  missing_document: "Document absent",
-  unreadable_document: "Document illisible",
-  source_inconsistency: "Informations contradictoires",
-  iban_changed: "IBAN nouveau ou modifié",
-  holder_mismatch: "Titulaire différent",
-  potential_duplicate: "Doublon possible",
-  prompt_injection: "Tentative de manipulation",
-  pipeline_error: "Traitement interrompu",
-  sync_error: "Boîte e-mail en panne",
-  credential_expiring: "Accès à une boîte bientôt expiré",
-  automatic_reply_blocked: "Réponse automatique non envoyée",
-  sla_breach: "Délai dépassé",
-};
-const priorityLabels: Record<string, string> = {
-  low: "Basse",
-  normal: "Normale",
-  high: "Haute",
-  urgent: "Urgente",
-};
+// Problem types of the server, in the order of the filter; their text is in
+// `workQueue.problems.types`.
+const problemTypes = [
+  "low_confidence",
+  "missing_document",
+  "unreadable_document",
+  "source_inconsistency",
+  "iban_changed",
+  "holder_mismatch",
+  "potential_duplicate",
+  "prompt_injection",
+  "pipeline_error",
+  "sync_error",
+  "credential_expiring",
+  "automatic_reply_blocked",
+  "sla_breach",
+] as const;
+type ProblemType = (typeof problemTypes)[number];
+/** The least pressing first, as the menus of this panel list them. */
+const priorityChoices = [...workPriorities].reverse();
 const priorityVariants: Record<
   string,
   "secondary" | "outline" | "warning" | "destructive"
@@ -133,8 +139,10 @@ const priorityVariants: Record<
   urgent: "destructive",
 };
 
-function typeLabel(type: string): string {
-  return typeLabels[type] || "Autre problème";
+function typeLabel(t: T, type: string): string {
+  return (problemTypes as readonly string[]).includes(type)
+    ? t(`workQueue.problems.types.${type as ProblemType}`)
+    : t("workQueue.problems.otherType");
 }
 
 /** Every problem still to settle: the server's own filter. */
@@ -145,6 +153,8 @@ export function ProblemsPanel({
 }: {
   initialQuery?: string;
 }) {
+  const t = useTranslations();
+  const locale = intlLocale(useLocale());
   const queryClient = useQueryClient();
   const can = useCan();
   const userId = useSession().data?.id;
@@ -284,19 +294,35 @@ export function ProblemsPanel({
     };
   }, [problems.data]);
   const statCards = [
-    { label: "Dans cette liste", value: stats.total, icon: ShieldAlert },
-    { label: "Urgents", value: stats.urgent, icon: AlertTriangle },
-    { label: "Confiés à personne", value: stats.unassigned, icon: UserRound },
-    { label: "Délai dépassé", value: stats.late, icon: Clock3 },
+    {
+      label: t("workQueue.problems.stats.total"),
+      value: stats.total,
+      icon: ShieldAlert,
+    },
+    {
+      label: t("workQueue.problems.stats.urgent"),
+      value: stats.urgent,
+      icon: AlertTriangle,
+    },
+    {
+      label: t("workQueue.problems.stats.unassigned"),
+      value: stats.unassigned,
+      icon: UserRound,
+    },
+    {
+      label: t("workQueue.problems.stats.late"),
+      value: stats.late,
+      icon: Clock3,
+    },
   ];
   const filtered = Boolean(
     query || type || priority || risk || assignee || status !== TODO,
   );
   const actionError = refresh.error || bulk.error || saveView.error;
   const dialogError = mutateItem.error || addComment.error;
-  const evidence = readableEvidence(selected?.evidence_lines);
+  const evidence = readableEvidence(t, selected?.evidence_lines);
   const repairLink = selected
-    ? problemRepairLink(selected.exception_type, can)
+    ? problemRepairLink(t, selected.exception_type, can)
     : null;
   // Someone else took it: only who may take over can give it back or close it.
   const heldByOther = Boolean(
@@ -327,9 +353,7 @@ export function ProblemsPanel({
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <p className="max-w-3xl min-w-0 flex-1 basis-64 text-sm text-muted-foreground">
-          Quelque chose empêche le traitement : pièce illisible, boîte e-mail en
-          panne, réponse non envoyée, délai dépassé… Vous réglez la cause, puis
-          vous indiquez que c’est réglé.
+          {t("workQueue.problems.intro")}
         </p>
         {handle && (
           <Button
@@ -341,7 +365,7 @@ export function ProblemsPanel({
               data-icon="inline-start"
               className={cn(refresh.isPending && "animate-spin")}
             />
-            Rechercher de nouveaux problèmes
+            {t("workQueue.problems.scan")}
           </Button>
         )}
       </div>
@@ -366,67 +390,87 @@ export function ProblemsPanel({
             <div className="relative min-w-0 xl:col-span-2">
               <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
-                aria-label="Rechercher un problème"
+                aria-label={t("workQueue.problems.filters.searchLabel")}
                 className="pl-9"
-                placeholder="Cause, dossier, référence…"
+                placeholder={t("workQueue.problems.filters.searchPlaceholder")}
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
               />
             </div>
             <NativeSelect
-              aria-label="Avancement des problèmes"
+              aria-label={t("workQueue.problems.filters.progressLabel")}
               value={status}
               onChange={(event) => setStatus(event.target.value)}
             >
-              <option value={TODO}>À régler</option>
-              <option value="resolved">Réglés</option>
-              <option value="">Tous</option>
+              <option value={TODO}>
+                {t("workQueue.problems.filters.todo")}
+              </option>
+              <option value="resolved">
+                {t("workQueue.problems.filters.resolved")}
+              </option>
+              <option value="">{t("workQueue.problems.filters.all")}</option>
             </NativeSelect>
             <NativeSelect
-              aria-label="Type de problème"
+              aria-label={t("workQueue.problems.filters.typeLabel")}
               value={type}
               onChange={(event) => setType(event.target.value)}
             >
-              <option value="">Tous les types</option>
-              {Object.entries(typeLabels).map(([value, label]) => (
+              <option value="">
+                {t("workQueue.problems.filters.allTypes")}
+              </option>
+              {problemTypes.map((value) => (
                 <option key={value} value={value}>
-                  {label}
+                  {typeLabel(t, value)}
                 </option>
               ))}
             </NativeSelect>
             <NativeSelect
-              aria-label="Priorité"
+              aria-label={t("workQueue.priorityLabel")}
               value={priority}
               onChange={(event) => setPriority(event.target.value)}
             >
-              <option value="">Toutes priorités</option>
-              {Object.entries(priorityLabels).map(([value, label]) => (
+              <option value="">
+                {t("workQueue.problems.filters.allPriorities")}
+              </option>
+              {priorityChoices.map((value) => (
                 <option key={value} value={value}>
-                  {label}
+                  {workPriorityName(t, value)}
                 </option>
               ))}
             </NativeSelect>
             <NativeSelect
-              aria-label="Risque"
+              aria-label={t("workQueue.problems.filters.riskLabel")}
               value={risk}
               onChange={(event) => setRisk(event.target.value)}
             >
-              <option value="">Tous risques</option>
-              <option value="low">Faible</option>
-              <option value="medium">Moyen</option>
-              <option value="high">Élevé</option>
+              <option value="">
+                {t("workQueue.problems.filters.allRisks")}
+              </option>
+              <option value="low">
+                {t("workQueue.problems.filters.riskLow")}
+              </option>
+              <option value="medium">
+                {t("workQueue.problems.filters.riskMedium")}
+              </option>
+              <option value="high">
+                {t("workQueue.problems.filters.riskHigh")}
+              </option>
             </NativeSelect>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Filter className="size-4 text-muted-foreground max-sm:hidden" />
             <div className="min-w-0 max-sm:w-full sm:w-56">
               <NativeSelect
-                aria-label="Personne en charge"
+                aria-label={t("workQueue.problems.filters.assigneeLabel")}
                 value={assignee}
                 onChange={(event) => setAssignee(event.target.value)}
               >
-                <option value="">Tout le monde</option>
-                <option value="unassigned">Confiés à personne</option>
+                <option value="">
+                  {t("workQueue.problems.filters.everyone")}
+                </option>
+                <option value="unassigned">
+                  {t("workQueue.problems.stats.unassigned")}
+                </option>
                 {users.data?.map((item) => (
                   <option key={item.id} value={item.id}>
                     {item.full_name}
@@ -436,13 +480,19 @@ export function ProblemsPanel({
             </div>
             <div className="min-w-0 max-sm:w-full sm:w-48">
               <NativeSelect
-                aria-label="Trier les problèmes"
+                aria-label={t("workQueue.problems.filters.sortLabel")}
                 value={sortBy}
                 onChange={(event) => setSortBy(event.target.value)}
               >
-                <option value="priority">Trier par priorité</option>
-                <option value="created_at">Trier par date</option>
-                <option value="sla_due_at">Trier par date limite</option>
+                <option value="priority">
+                  {t("workQueue.problems.filters.sortPriority")}
+                </option>
+                <option value="created_at">
+                  {t("workQueue.problems.filters.sortDate")}
+                </option>
+                <option value="sla_due_at">
+                  {t("workQueue.problems.filters.sortDueDate")}
+                </option>
               </NativeSelect>
             </div>
             {views.data?.map((view) => (
@@ -458,15 +508,17 @@ export function ProblemsPanel({
             {handle && (
               <div className="flex max-w-full min-w-0 gap-2 max-sm:w-full sm:ml-auto">
                 <Input
-                  aria-label="Nom de ce jeu de filtres"
+                  aria-label={t("workQueue.problems.filters.viewNameLabel")}
                   className="min-w-0 sm:w-48"
-                  placeholder="Garder ces filtres sous…"
+                  placeholder={t(
+                    "workQueue.problems.filters.viewNamePlaceholder",
+                  )}
                   value={viewName}
                   onChange={(event) => setViewName(event.target.value)}
                 />
                 <Button
-                  aria-label="Enregistrer ces filtres"
-                  title="Enregistrer ces filtres"
+                  aria-label={t("workQueue.problems.filters.saveView")}
+                  title={t("workQueue.problems.filters.saveView")}
                   disabled={viewName.trim().length < 2 || saveView.isPending}
                   size="icon"
                   variant="outline"
@@ -484,16 +536,20 @@ export function ProblemsPanel({
       {handle && checked.length > 0 && (
         <Alert>
           <CheckCircle2 />
-          <AlertTitle>{checked.length} problème(s) sélectionné(s)</AlertTitle>
+          <AlertTitle>
+            {t("workQueue.problems.selection.count", { count: checked.length })}
+          </AlertTitle>
           <AlertDescription className="min-w-0">
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <div className="min-w-0 max-sm:w-full sm:w-64">
                 <NativeSelect
-                  aria-label="Personne à qui confier la sélection"
+                  aria-label={t("workQueue.problems.selection.assigneeLabel")}
                   value={bulkAssignee}
                   onChange={(event) => setBulkAssignee(event.target.value)}
                 >
-                  <option value="">Choisir une personne…</option>
+                  <option value="">
+                    {t("workQueue.problems.selection.choosePerson")}
+                  </option>
                   {users.data?.map((item) => (
                     <option key={item.id} value={item.id}>
                       {item.full_name}
@@ -514,7 +570,7 @@ export function ProblemsPanel({
                 }
               >
                 <UserCheck data-icon="inline-start" />
-                Confier à cette personne
+                {t("workQueue.problems.selection.assign")}
               </Button>
               <Button
                 size="sm"
@@ -528,10 +584,10 @@ export function ProblemsPanel({
                   })
                 }
               >
-                Passer en priorité haute
+                {t("workQueue.problems.selection.raisePriority")}
               </Button>
               <Button size="sm" variant="ghost" onClick={() => setChecked([])}>
-                Tout désélectionner
+                {t("workQueue.problems.selection.clear")}
               </Button>
             </div>
           </AlertDescription>
@@ -543,8 +599,8 @@ export function ProblemsPanel({
           <AlertTriangle />
           <AlertTitle>
             {problems.error
-              ? "Chargement impossible"
-              : "L’action n’a pas abouti"}
+              ? t("workQueue.problems.loadFailed")
+              : t("workQueue.problems.actionFailed")}
           </AlertTitle>
           <AlertDescription>
             {(problems.error || actionError)?.message}
@@ -571,7 +627,9 @@ export function ProblemsPanel({
               >
                 {handle && (
                   <Checkbox
-                    aria-label={`Sélectionner : ${item.cause}`}
+                    aria-label={t("workQueue.problems.select", {
+                      cause: item.cause,
+                    })}
                     className="mt-1 lg:mt-0"
                     checked={checked.includes(item.id)}
                     onCheckedChange={() => toggle(item.id)}
@@ -584,15 +642,15 @@ export function ProblemsPanel({
                 >
                   <span className="flex flex-wrap items-center gap-2">
                     <Badge variant={priorityVariants[item.priority]}>
-                      {priorityLabels[item.priority] || item.priority}
+                      {workPriorityName(t, item.priority)}
                     </Badge>
                     <Badge variant="outline">
-                      {typeLabel(item.exception_type)}
+                      {typeLabel(t, item.exception_type)}
                     </Badge>
                     {item.locked_by && (
                       <Badge variant="secondary">
                         <UserCheck />
-                        Quelqu’un s’en occupe
+                        {t("workQueue.problems.beingHandled")}
                       </Badge>
                     )}
                   </span>
@@ -602,7 +660,7 @@ export function ProblemsPanel({
                   <span className="mt-1 block truncate text-sm text-muted-foreground">
                     {item.case_reference
                       ? `${item.case_reference} · ${item.case_title}`
-                      : "Problème général, sans dossier"}
+                      : t("workQueue.problems.noCase")}
                   </span>
                 </button>
                 <Button
@@ -610,7 +668,7 @@ export function ProblemsPanel({
                   className={cn(handle && "max-lg:col-span-2")}
                   onClick={() => setSelected(item)}
                 >
-                  Examiner
+                  {t("workQueue.problems.examine")}
                 </Button>
               </CardContent>
             </Card>
@@ -625,15 +683,15 @@ export function ProblemsPanel({
               </EmptyMedia>
               <EmptyTitle>
                 {filtered
-                  ? "Aucun problème ne correspond à ces filtres"
-                  : "Aucun problème à régler"}
+                  ? t("workQueue.problems.empty.filteredTitle")
+                  : t("workQueue.problems.empty.title")}
               </EmptyTitle>
               <EmptyDescription>
                 {filtered
-                  ? "Changez les filtres pour en voir d’autres."
+                  ? t("workQueue.problems.empty.filteredDescription")
                   : handle
-                    ? "Tout fonctionne. « Rechercher de nouveaux problèmes » relance une vérification."
-                    : "Tout fonctionne."}
+                    ? t("workQueue.problems.empty.descriptionScan")
+                    : t("workQueue.problems.empty.description")}
               </EmptyDescription>
             </EmptyHeader>
           </Empty>
@@ -650,10 +708,10 @@ export function ProblemsPanel({
               <DialogHeader className="min-w-0 pr-8">
                 <div className="flex flex-wrap gap-2">
                   <Badge variant={priorityVariants[selected.priority]}>
-                    {priorityLabels[selected.priority] || selected.priority}
+                    {workPriorityName(t, selected.priority)}
                   </Badge>
                   <Badge variant="outline">
-                    {typeLabel(selected.exception_type)}
+                    {typeLabel(t, selected.exception_type)}
                   </Badge>
                 </div>
                 <DialogTitle className="break-words">
@@ -662,7 +720,7 @@ export function ProblemsPanel({
                 <DialogDescription className="break-words">
                   {selected.case_reference
                     ? `${selected.case_reference} · ${selected.case_title ?? ""}`
-                    : "Problème général, sans dossier"}
+                    : t("workQueue.problems.noCase")}
                 </DialogDescription>
               </DialogHeader>
               {dialogError && (
@@ -676,7 +734,7 @@ export function ProblemsPanel({
                   <Button asChild size="sm" variant="outline">
                     <Link href={`/cases/${selected.case_id}`}>
                       <Link2 data-icon="inline-start" />
-                      Ouvrir le dossier
+                      {t("workQueue.problems.detail.openCase")}
                     </Link>
                   </Button>
                 )}
@@ -705,14 +763,16 @@ export function ProblemsPanel({
                     ) : (
                       <UserCheck data-icon="inline-start" />
                     )}
-                    {selected.locked_by ? "Rendre" : "Prendre en charge"}
+                    {selected.locked_by
+                      ? t("workQueue.release")
+                      : t("workQueue.take")}
                   </Button>
                 )}
               </div>
               {handle && (
                 <div className="grid min-w-0 gap-2 sm:grid-cols-2">
                   <NativeSelect
-                    aria-label="Confier le problème à"
+                    aria-label={t("workQueue.problems.detail.assignLabel")}
                     value={selected.assigned_to || ""}
                     onChange={(event) =>
                       mutateItem.mutate({
@@ -723,7 +783,7 @@ export function ProblemsPanel({
                       })
                     }
                   >
-                    <option value="">Confié à personne</option>
+                    <option value="">{t("workQueue.unassigned")}</option>
                     {users.data?.map((item) => (
                       <option key={item.id} value={item.id}>
                         {item.full_name}
@@ -731,7 +791,7 @@ export function ProblemsPanel({
                     ))}
                   </NativeSelect>
                   <NativeSelect
-                    aria-label="Modifier la priorité"
+                    aria-label={t("workQueue.problems.detail.changePriority")}
                     value={selected.priority}
                     onChange={(event) =>
                       mutateItem.mutate({
@@ -742,9 +802,9 @@ export function ProblemsPanel({
                       })
                     }
                   >
-                    {Object.entries(priorityLabels).map(([value, label]) => (
+                    {priorityChoices.map((value) => (
                       <option key={value} value={value}>
-                        Priorité : {label.toLowerCase()}
+                        {workPriorityChoice(t, value)}
                       </option>
                     ))}
                   </NativeSelect>
@@ -752,12 +812,22 @@ export function ProblemsPanel({
               )}
               <Tabs defaultValue="analysis" className="min-w-0">
                 <TabsList>
-                  <TabsTrigger value="analysis">Analyse</TabsTrigger>
-                  <TabsTrigger value="evidence">Preuves</TabsTrigger>
-                  <TabsTrigger value="comments">Commentaires</TabsTrigger>
-                  <TabsTrigger value="history">Historique</TabsTrigger>
+                  <TabsTrigger value="analysis">
+                    {t("workQueue.problems.detail.tabs.analysis")}
+                  </TabsTrigger>
+                  <TabsTrigger value="evidence">
+                    {t("workQueue.problems.detail.tabs.evidence")}
+                  </TabsTrigger>
+                  <TabsTrigger value="comments">
+                    {t("workQueue.problems.detail.tabs.comments")}
+                  </TabsTrigger>
+                  <TabsTrigger value="history">
+                    {t("workQueue.problems.detail.tabs.history")}
+                  </TabsTrigger>
                   {(handle || selected.status === "resolved") && (
-                    <TabsTrigger value="resolve">Régler</TabsTrigger>
+                    <TabsTrigger value="resolve">
+                      {t("workQueue.problems.detail.tabs.resolve")}
+                    </TabsTrigger>
                   )}
                 </TabsList>
                 <TabsContent
@@ -766,18 +836,22 @@ export function ProblemsPanel({
                 >
                   <Card className="min-w-0">
                     <CardHeader>
-                      <CardTitle>Ce qui se passe</CardTitle>
+                      <CardTitle>
+                        {t("workQueue.problems.detail.whatHappens")}
+                      </CardTitle>
                     </CardHeader>
                     <CardContent className="flex flex-col items-start gap-3">
                       <p className="text-sm break-words">{selected.cause}</p>
                       <Badge variant="secondary">
-                        {riskLabel(selected.risk_level).label}
+                        {riskLabel(t, selected.risk_level).label}
                       </Badge>
                     </CardContent>
                   </Card>
                   <Card className="min-w-0">
                     <CardHeader>
-                      <CardTitle>Ce que vous pouvez faire</CardTitle>
+                      <CardTitle>
+                        {t("workQueue.problems.detail.whatToDo")}
+                      </CardTitle>
                     </CardHeader>
                     <CardContent>
                       {selected.recommended_actions.length ? (
@@ -795,7 +869,7 @@ export function ProblemsPanel({
                         </ol>
                       ) : (
                         <p className="text-sm text-muted-foreground">
-                          Aucune action conseillée pour ce problème.
+                          {t("workQueue.problems.detail.noAdvice")}
                         </p>
                       )}
                     </CardContent>
@@ -820,8 +894,7 @@ export function ProblemsPanel({
                     </dl>
                   ) : (
                     <p className="text-sm text-muted-foreground">
-                      Aucun élément complémentaire n’a été relevé pour ce
-                      problème.
+                      {t("workQueue.problems.detail.noEvidence")}
                     </p>
                   )}
                 </TabsContent>
@@ -833,27 +906,31 @@ export function ProblemsPanel({
                     >
                       <p className="text-sm break-words">{item.comment}</p>
                       <p className="mt-1 text-xs text-muted-foreground">
-                        {new Date(item.created_at).toLocaleString("fr-FR")}
+                        {new Date(item.created_at).toLocaleString(locale)}
                       </p>
                     </div>
                   ))}
                   {selected.comments.length === 0 && (
                     <p className="text-sm text-muted-foreground">
-                      Aucun commentaire pour le moment.
+                      {t("workQueue.problems.detail.noComments")}
                     </p>
                   )}
                   {handle && (
                     <div className="flex min-w-0 gap-2">
                       <Input
-                        aria-label="Ajouter un commentaire"
+                        aria-label={t("workQueue.problems.detail.commentLabel")}
                         className="min-w-0"
-                        placeholder="Ajouter un commentaire utile…"
+                        placeholder={t(
+                          "workQueue.problems.detail.commentPlaceholder",
+                        )}
                         value={comment}
                         onChange={(event) => setComment(event.target.value)}
                       />
                       <Button
-                        aria-label="Publier le commentaire"
-                        title="Publier le commentaire"
+                        aria-label={t(
+                          "workQueue.problems.detail.publishComment",
+                        )}
+                        title={t("workQueue.problems.detail.publishComment")}
                         disabled={
                           comment.trim().length < 2 || addComment.isPending
                         }
@@ -875,17 +952,21 @@ export function ProblemsPanel({
                       <History className="mt-0.5 size-4 shrink-0 text-primary" />
                       <div className="min-w-0">
                         <p className="text-sm font-medium break-words">
-                          {problemEventLabel(event.event_type, event.message)}
+                          {problemEventLabel(
+                            t,
+                            event.event_type,
+                            event.message,
+                          )}
                         </p>
                         <p className="text-xs text-muted-foreground">
-                          {new Date(event.created_at).toLocaleString("fr-FR")}
+                          {new Date(event.created_at).toLocaleString(locale)}
                         </p>
                       </div>
                     </div>
                   ))}
                   {selected.history.length === 0 && (
                     <p className="text-sm text-muted-foreground">
-                      Personne n’est encore intervenu sur ce problème.
+                      {t("workQueue.problems.detail.noHistory")}
                     </p>
                   )}
                 </TabsContent>
@@ -893,34 +974,37 @@ export function ProblemsPanel({
                   {selected.status === "resolved" ? (
                     <Alert>
                       <CheckCircle2 />
-                      <AlertTitle>Problème réglé</AlertTitle>
+                      <AlertTitle>
+                        {t("workQueue.problems.detail.resolvedTitle")}
+                      </AlertTitle>
                       <AlertDescription className="break-words">
-                        {selected.resolution || "Aucune explication saisie."}
+                        {selected.resolution ||
+                          t("workQueue.problems.detail.noResolution")}
                       </AlertDescription>
                     </Alert>
                   ) : !handle ? null : heldByOther ? (
                     <p className="text-sm text-muted-foreground">
-                      Une autre personne s’occupe de ce problème : c’est à elle
-                      de dire qu’il est réglé.
+                      {t("workQueue.problems.detail.heldByOther")}
                     </p>
                   ) : (
                     <>
                       <Field>
                         <FieldLabel htmlFor="problem-resolution">
-                          Ce que vous avez fait
+                          {t("workQueue.problems.detail.resolutionLabel")}
                         </FieldLabel>
                         <Textarea
                           id="problem-resolution"
                           className="min-h-28"
-                          placeholder="Expliquez ce que vous avez vérifié ou corrigé."
+                          placeholder={t(
+                            "workQueue.problems.detail.resolutionPlaceholder",
+                          )}
                           value={resolution}
                           onChange={(event) =>
                             setResolution(event.target.value)
                           }
                         />
                         <FieldDescription>
-                          Les contrôles du dossier sont refaits automatiquement
-                          avant la clôture du problème.
+                          {t("workQueue.problems.detail.resolutionHint")}
                         </FieldDescription>
                       </Field>
                       <Button
@@ -937,7 +1021,7 @@ export function ProblemsPanel({
                         }
                       >
                         <CheckCircle2 data-icon="inline-start" />
-                        Marquer comme réglé
+                        {t("workQueue.problems.detail.markResolved")}
                       </Button>
                     </>
                   )}

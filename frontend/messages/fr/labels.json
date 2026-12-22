@@ -1,0 +1,124 @@
+{
+  "status": {
+    "received": "Reçu",
+    "processing": "En traitement",
+    "incomplete": "Incomplet",
+    "complete": "Complet",
+    "human_review": "À valider",
+    "blocked": "Bloqué",
+    "approved": "Approuvé",
+    "rejected": "Rejeté",
+    "completed": "Terminé",
+    "failed": "Échec",
+    "warning_sent": "Relance envoyée"
+  },
+  "caseGroup": {
+    "to_review": "À valider ou bloqués",
+    "waiting": "En attente ou en cours",
+    "finished": "Terminés"
+  },
+  "risk": {
+    "low": "Risque faible",
+    "medium": "Risque moyen",
+    "high": "Risque élevé"
+  },
+  "priority": {
+    "low": "Priorité basse",
+    "normal": "Priorité normale",
+    "high": "Priorité haute",
+    "urgent": "Urgent"
+  },
+  "reviewStatus": {
+    "open": "À traiter",
+    "claimed": "Prise en charge",
+    "in_progress": "En cours",
+    "approved": "Approuvée",
+    "rejected": "Rejetée",
+    "resolved": "Résolue",
+    "closed": "Clôturée"
+  },
+  "validation": {
+    "pass": "Conforme",
+    "warning": "À vérifier",
+    "fail": "Non conforme",
+    "blocked": "Bloquant",
+    "human_review": "À valider",
+    "missing": "Manquant",
+    "optional_missing": "Optionnel"
+  },
+  "severity": {
+    "info": "information",
+    "low": "faible",
+    "medium": "moyenne",
+    "warning": "avertissement",
+    "high": "élevée",
+    "blocking": "bloquante",
+    "critical": "critique"
+  },
+  "runStatus": {
+    "queued": "En file",
+    "pending": "En attente",
+    "running": "En cours",
+    "waiting": "Nouvel essai programmé",
+    "completed": "Terminé",
+    "failed": "Échec",
+    "skipped": "Ignoré"
+  },
+  "trigger": {
+    "automatic": "Traitement automatique",
+    "email": "Réception d’un e-mail",
+    "manual": "Relance manuelle",
+    "correction": "Correction d’une valeur",
+    "portal": "Dépôt sur le portail",
+    "scheduled": "Planifié"
+  },
+  "step": {
+    "ingestion": "Réception",
+    "security": "Contrôle de sécurité",
+    "antivirus": "Antivirus",
+    "text_extraction": "Lecture des documents",
+    "classification": "Classification",
+    "structured_extraction": "Extraction des champs",
+    "normalization": "Normalisation",
+    "validation": "Contrôles métier",
+    "completeness": "Complétude",
+    "decision": "Décision",
+    "automatic_response": "Réponse automatique",
+    "rag": "Analyse des procédures",
+    "review": "Validation humaine",
+    "indexing": "Indexation"
+  },
+  "sandboxStep": {
+    "ingestion": "Chargement de l’e-mail",
+    "attachments": "Contrôle des pièces jointes",
+    "text_ocr": "Lecture du texte",
+    "completeness_risk": "Complétude et risque",
+    "reply": "Préparation de la réponse"
+  },
+  "source": {
+    "email": "Corps de l’e-mail",
+    "attachment": "Pièce jointe",
+    "combined": "E-mail et pièces jointes",
+    "human": "Saisie manuelle",
+    "portal": "Portail externe",
+    "external": "Source externe"
+  },
+  "linkStatus": {
+    "active": "Actif",
+    "used": "Utilisé",
+    "expired": "Expiré",
+    "revoked": "Révoqué"
+  },
+  "attachmentStatus": {
+    "queued": "En attente de lecture",
+    "completed": "Lu",
+    "empty": "Aucun texte lisible",
+    "failed": "Lecture en échec",
+    "quarantined": "Isolé"
+  },
+  "versionStatus": {
+    "draft": "brouillon",
+    "published": "publié",
+    "archived": "archivé"
+  }
+}

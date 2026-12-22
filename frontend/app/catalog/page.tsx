@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
+import { useTranslations } from "use-intl";
 
 import { apiJson, apiList } from "../api";
 import { PageHeader } from "@/components/page-header";
@@ -35,6 +36,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import type { T } from "@/lib/i18n";
 
 type CatalogField = {
   key: string;
@@ -60,19 +62,26 @@ type Preset = {
   installed_catalog_version?: number;
   update_available: boolean;
 };
-const FIELD_TYPE_LABELS: Record<string, string> = {
-  text: "Texte",
-  long_text: "Texte long",
-  integer: "Nombre entier",
-  decimal: "Montant ou nombre",
-  date: "Date",
-  datetime: "Date et heure",
-  email: "E-mail",
-  phone: "Téléphone",
-  iban: "IBAN (clé vérifiée)",
-  address: "Adresse",
-  registration_number: "SIREN, SIRET ou TVA (clé vérifiée)",
-};
+// The types that have a text in `messages/*/catalog.json`.
+const fieldTypes = [
+  "text",
+  "long_text",
+  "integer",
+  "decimal",
+  "date",
+  "datetime",
+  "email",
+  "phone",
+  "iban",
+  "address",
+  "registration_number",
+] as const;
+
+/** The name of a kind of field; an unknown one is shown as it came. */
+function fieldTypeLabel(t: T, type: string): string {
+  const known = fieldTypes.find((item) => item === type);
+  return known ? t(`catalog.fieldTypes.${known}`) : type;
+}
 
 type InstalledType = {
   id: string;
@@ -82,6 +91,7 @@ type InstalledType = {
 };
 
 export default function CatalogPage() {
+  const t = useTranslations();
   const queryClient = useQueryClient();
   const manage = useCan()("case_types.manage");
   const [selected, setSelected] = useState<Preset>();
@@ -121,24 +131,17 @@ export default function CatalogPage() {
   return (
     <main>
       <PageHeader
-        eyebrow="Configuration guidée"
-        title="Catalogue de types de dossiers"
+        eyebrow={t("catalog.eyebrow")}
+        title={t("catalog.title")}
         description={
-          manage
-            ? "Installez un parcours métier complet en brouillon, puis adaptez-le à votre organisation avant de le publier."
-            : "Les parcours métier prêts à l’emploi. Leur installation revient à une personne qui gère les types de dossier."
+          manage ? t("catalog.descriptionManage") : t("catalog.descriptionView")
         }
       />
 
       <Alert className="mb-6 border-primary/30 bg-primary/10">
         <ShieldCheck className="h-4 w-4 text-primary" />
-        <AlertTitle>Installation sans écrasement</AlertTitle>
-        <AlertDescription>
-          Chaque installation crée un type de dossier en brouillon. Quand un
-          modèle du catalogue est amélioré, « Mise à jour disponible » vous
-          propose d’en créer une nouvelle version en brouillon : vos dossiers et
-          vos versions publiées restent inchangés.
-        </AlertDescription>
+        <AlertTitle>{t("catalog.safeTitle")}</AlertTitle>
+        <AlertDescription>{t("catalog.safeBody")}</AlertDescription>
       </Alert>
 
       {catalog.isLoading && (
@@ -153,7 +156,7 @@ export default function CatalogPage() {
       )}
       {catalog.error && (
         <Alert variant="destructive">
-          <AlertTitle>Catalogue indisponible</AlertTitle>
+          <AlertTitle>{t("catalog.unavailable")}</AlertTitle>
           <AlertDescription>{catalog.error.message}</AlertDescription>
         </Alert>
       )}
@@ -168,15 +171,15 @@ export default function CatalogPage() {
                 <div className="flex flex-wrap justify-end gap-2">
                   {preset.installed && (
                     <Badge className="bg-success/10 text-success hover:bg-success/10">
-                      Installé
+                      {t("catalog.installed")}
                     </Badge>
                   )}
                   {preset.update_available && (
                     <Badge
                       className="bg-warning/10 text-warning hover:bg-warning/10"
-                      title="Ce modèle a été amélioré depuis votre installation."
+                      title={t("catalog.updateHint")}
                     >
-                      Mise à jour disponible
+                      {t("catalog.updateAvailable")}
                     </Badge>
                   )}
                 </div>
@@ -191,7 +194,9 @@ export default function CatalogPage() {
                     {preset.fields.length}
                   </strong>
                   <span className="text-[11px] text-muted-foreground">
-                    champs
+                    {t("catalog.stats.fields", {
+                      count: preset.fields.length,
+                    })}
                   </span>
                 </div>
                 <div className="rounded-lg bg-muted/60 p-2">
@@ -199,7 +204,9 @@ export default function CatalogPage() {
                     {preset.expected_documents.length}
                   </strong>
                   <span className="text-[11px] text-muted-foreground">
-                    documents
+                    {t("catalog.stats.documents", {
+                      count: preset.expected_documents.length,
+                    })}
                   </span>
                 </div>
                 <div className="rounded-lg bg-muted/60 p-2">
@@ -207,23 +214,25 @@ export default function CatalogPage() {
                     {preset.demo.length}
                   </strong>
                   <span className="text-[11px] text-muted-foreground">
-                    cas types
+                    {t("catalog.stats.scenarios", {
+                      count: preset.demo.length,
+                    })}
                   </span>
                 </div>
               </div>
               <ul className="mb-5 space-y-2 text-sm text-muted-foreground">
                 <li className="flex gap-2">
                   <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-success" />
-                  Procédure et points de contrôle inclus
+                  {t("catalog.includedProcedure")}
                 </li>
                 <li className="flex gap-2">
                   <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-success" />
-                  Réponses types et modèle Word fournis
+                  {t("catalog.includedReplies")}
                 </li>
               </ul>
               <div className="mt-auto flex flex-wrap gap-2">
                 <Button variant="outline" onClick={() => setSelected(preset)}>
-                  Aperçu
+                  {t("catalog.preview")}
                 </Button>
                 {!preset.installed ? (
                   manage && (
@@ -233,8 +242,8 @@ export default function CatalogPage() {
                     >
                       <Download className="size-4" />
                       {pendingKey === preset.key
-                        ? "Installation…"
-                        : "Installer"}
+                        ? t("catalog.installing")
+                        : t("catalog.install")}
                     </Button>
                   )
                 ) : (
@@ -243,21 +252,23 @@ export default function CatalogPage() {
                       <Link
                         href={`/case-types/${preset.installed_case_type_id}`}
                       >
-                        {manage ? "Modifier" : "Consulter"}
+                        {manage ? t("common.edit") : t("catalog.view")}
                         <ArrowRight className="size-4" />
                       </Link>
                     </Button>
                     {manage && preset.update_available && (
                       <Button
-                        aria-label={`Créer une mise à jour de ${preset.name}`}
+                        aria-label={t("catalog.updateLabel", {
+                          name: preset.name,
+                        })}
                         disabled={update.isPending}
                         variant="outline"
                         onClick={() => update.mutate(preset.key)}
                       >
                         <RefreshCw className="size-4" />
                         {pendingKey === preset.key && update.isPending
-                          ? "Mise à jour…"
-                          : "Mettre à jour"}
+                          ? t("catalog.updating")
+                          : t("catalog.update")}
                       </Button>
                     )}
                   </>
@@ -273,11 +284,9 @@ export default function CatalogPage() {
           <CardContent className="grid min-h-56 place-items-center text-center">
             <div>
               <LibraryBig className="mx-auto mb-3 size-9 text-muted-foreground" />
-              <p className="font-semibold">
-                Aucune préconfiguration disponible
-              </p>
+              <p className="font-semibold">{t("catalog.emptyTitle")}</p>
               <p className="text-sm text-muted-foreground">
-                Le catalogue sera proposé dès qu’il sera chargé.
+                {t("catalog.emptyBody")}
               </p>
             </div>
           </CardContent>
@@ -299,7 +308,7 @@ export default function CatalogPage() {
                 <section>
                   <h3 className="mb-3 flex items-center gap-2 font-semibold">
                     <Sparkles className="size-4 text-primary" />
-                    Champs et validations
+                    {t("catalog.details.fields")}
                   </h3>
                   <div className="space-y-2">
                     {selected.fields.map((field) => (
@@ -307,9 +316,10 @@ export default function CatalogPage() {
                         <div className="flex flex-wrap justify-between gap-2">
                           <strong className="text-sm">{field.label}</strong>
                           <Badge variant="outline">
-                            {FIELD_TYPE_LABELS[field.field_type] ??
-                              field.field_type}{" "}
-                            · {field.required ? "obligatoire" : "optionnel"}
+                            {t("catalog.details.fieldBadge", {
+                              type: fieldTypeLabel(t, field.field_type),
+                              required: String(field.required),
+                            })}
                           </Badge>
                         </div>
                       </div>
@@ -318,7 +328,9 @@ export default function CatalogPage() {
                 </section>
                 <section className="space-y-5">
                   <div>
-                    <h3 className="mb-2 font-semibold">Documents attendus</h3>
+                    <h3 className="mb-2 font-semibold">
+                      {t("catalog.details.documents")}
+                    </h3>
                     <div className="flex flex-wrap gap-2">
                       {selected.expected_documents.map((document) => (
                         <Badge key={document} variant="secondary">
@@ -330,7 +342,7 @@ export default function CatalogPage() {
                   </div>
                   <div>
                     <h3 className="mb-2 font-semibold">
-                      Points de contrôle de la procédure
+                      {t("catalog.details.checkpoints")}
                     </h3>
                     <ul className="space-y-2 text-sm text-muted-foreground">
                       {selected.coherence_rules.map((rule) => (
@@ -342,7 +354,9 @@ export default function CatalogPage() {
                     </ul>
                   </div>
                   <div>
-                    <h3 className="mb-2 font-semibold">Cas typiques</h3>
+                    <h3 className="mb-2 font-semibold">
+                      {t("catalog.details.scenarios")}
+                    </h3>
                     <ul className="list-inside list-disc text-sm text-muted-foreground">
                       {selected.demo.map((scenario) => (
                         <li key={scenario}>{scenario}</li>
@@ -353,19 +367,18 @@ export default function CatalogPage() {
                     <CopyPlus className="size-4" />
                     <AlertTitle>{selected.template?.name}</AlertTitle>
                     <AlertDescription>
-                      Ce modèle de document et la procédure type sont installés
-                      en brouillon avec le type de dossier.
+                      {t("catalog.details.templateNote")}
                     </AlertDescription>
                   </Alert>
                 </section>
               </div>
               <div className="flex justify-end gap-2">
                 <Button
-                  aria-label="Fermer l’aperçu"
+                  aria-label={t("catalog.details.closeLabel")}
                   variant="outline"
                   onClick={() => setSelected(undefined)}
                 >
-                  Fermer
+                  {t("common.close")}
                 </Button>
                 {manage && !selected.installed && (
                   <Button
@@ -373,7 +386,7 @@ export default function CatalogPage() {
                     onClick={() => install.mutate(selected.key)}
                   >
                     <Download className="size-4" />
-                    Installer en brouillon
+                    {t("catalog.details.installDraft")}
                   </Button>
                 )}
               </div>
@@ -390,23 +403,24 @@ export default function CatalogPage() {
           {installed && (
             <>
               <DialogHeader>
-                <DialogTitle>Le brouillon est prêt</DialogTitle>
+                <DialogTitle>{t("catalog.ready.title")}</DialogTitle>
                 <DialogDescription>
-                  {installed.name} v{installed.version} a été créé sans modifier
-                  vos configurations existantes.
+                  {t("catalog.ready.body", {
+                    name: installed.name,
+                    version: String(installed.version),
+                  })}
                 </DialogDescription>
               </DialogHeader>
               <Alert className="border-success/30 bg-success/10">
                 <CheckCircle2 className="size-4 text-success" />
-                <AlertTitle>Installation réussie</AlertTitle>
+                <AlertTitle>{t("catalog.ready.successTitle")}</AlertTitle>
                 <AlertDescription>
-                  Vérifiez les champs, les règles et les réponses avant
-                  publication.
+                  {t("catalog.ready.successBody")}
                 </AlertDescription>
               </Alert>
               <Button asChild>
                 <Link href={`/case-types/${installed.id}`}>
-                  Ouvrir le brouillon
+                  {t("catalog.ready.open")}
                   <ArrowRight className="size-4" />
                 </Link>
               </Button>

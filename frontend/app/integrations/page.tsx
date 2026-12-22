@@ -16,6 +16,7 @@ import {
   Webhook,
 } from "lucide-react";
 import { FormEvent, useState } from "react";
+import { useLocale, useTranslations } from "use-intl";
 
 import { apiJson } from "../api";
 import { PageHeader } from "@/components/page-header";
@@ -76,6 +77,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { intlLocale, type T } from "@/lib/i18n";
 
 type PayloadKind = "case" | "document";
 type Connector = {
@@ -147,78 +149,72 @@ type FormState = {
   remove_secret: boolean;
 };
 
-const events: Record<string, { label: string; when: string; detail: string }> =
-  {
-    "case.completed": {
-      label: "Dossier complet sans relecture",
-      when: "Quand un dossier est complet sans relecture",
-      detail:
-        "Toutes les informations sont réunies et personne n’a eu à relire le dossier. Un dossier approuvé par un relecteur n’est pas concerné.",
-    },
-    "case.approved": {
-      label: "Dossier approuvé",
-      when: "Quand un dossier est approuvé par un relecteur",
-      detail:
-        "Un relecteur a validé le dossier. Un dossier complet sans relecture n’est pas concerné.",
-    },
-    "case.rejected": {
-      label: "Dossier rejeté",
-      when: "Quand un dossier est rejeté",
-      detail: "Un relecteur a refusé le dossier.",
-    },
-    "case.exception": {
-      label: "Intervention nécessaire",
-      when: "Quand un dossier demande une intervention",
-      detail: "Une revue humaine est nécessaire ou le traitement est bloqué.",
-    },
-    "case.incomplete": {
-      label: "Dossier incomplet",
-      when: "Quand il manque des informations",
-      detail: "Le dossier attend des pièces ou des réponses.",
-    },
-  };
+// The events a connector can listen to; each has its texts in `messages/*/integrations.json`.
+const eventKeys = [
+  "case.completed",
+  "case.approved",
+  "case.rejected",
+  "case.exception",
+  "case.incomplete",
+] as const;
+type EventKey = (typeof eventKeys)[number];
+type EventId =
+  | "finished"
+  | "case_completed"
+  | "case_approved"
+  | "case_rejected"
+  | "case_exception"
+  | "case_incomplete";
+const isEvent = (key: string): key is EventKey =>
+  (eventKeys as readonly string[]).includes(key);
+const eventId = (key: EventKey) => key.replace(".", "_") as EventId;
+/** The name of an event; one the screens do not know is shown as the server names it. */
+const eventLabel = (t: T, key: string) =>
+  isEvent(key) ? t(`integrations.events.${eventId(key)}.label`) : key;
 // A case ends either on its own or after a review: two events, one choice in the form.
-const finished = ["case.completed", "case.approved"];
-type Choice = { id: string; events: string[]; when: string; detail: string };
+const finished: string[] = ["case.completed", "case.approved"];
+type Choice = { id: string; events: string[]; text: EventId };
 const finishedChoice: Choice = {
   id: "finished",
   events: finished,
-  when: "Quand un dossier est terminé (complet ou approuvé)",
-  detail:
-    "Le dossier est complet sans relecture, ou un relecteur l’a approuvé.",
+  text: "finished",
 };
-const single = (key: string): Choice => ({
+const single = (key: EventKey): Choice => ({
   id: key,
   events: [key],
-  when: events[key].when,
-  detail: events[key].detail,
+  text: eventId(key),
 });
 const coversOneOf = (keys: string[]) =>
   finished.filter((key) => keys.includes(key)).length === 1;
 // A connector listening to only one of the two keeps its two separate choices.
 const choicesFor = (keys: string[]): Choice[] => [
-  ...(coversOneOf(keys) ? finished.map(single) : [finishedChoice]),
-  ...Object.keys(events)
-    .filter((key) => !finished.includes(key))
-    .map(single),
+  ...(coversOneOf(keys)
+    ? eventKeys.filter((key) => finished.includes(key)).map(single)
+    : [finishedChoice]),
+  ...eventKeys.filter((key) => !finished.includes(key)).map(single),
 ];
-const eventLabels = (keys: string[]) =>
+const eventLabels = (t: T, keys: string[]) =>
   finished.every((key) => keys.includes(key))
     ? [
-        "Dossier terminé",
+        t("integrations.events.finished.label"),
         ...keys
           .filter((key) => !finished.includes(key))
-          .map((key) => events[key]?.label ?? key),
+          .map((key) => eventLabel(t, key)),
       ]
-    : keys.map((key) => events[key]?.label ?? key);
+    : keys.map((key) => eventLabel(t, key));
 const sameSet = (left: string[], right: string[]) =>
   left.length === right.length && left.every((item) => right.includes(item));
-const deliveryLabels: Record<string, string> = {
-  delivered: "Livré",
-  failed: "Échec",
-  queued: "En attente",
-  sending: "Envoi en cours",
-  cancelled: "Annulé",
+const deliveryStatuses = [
+  "delivered",
+  "failed",
+  "queued",
+  "sending",
+  "cancelled",
+] as const;
+/** The state of a delivery; one the screens do not know is shown as the server names it. */
+const deliveryLabel = (t: T, status: string) => {
+  const known = deliveryStatuses.find((item) => item === status);
+  return known ? t(`integrations.delivery.${known}`) : status;
 };
 const blank: FormState = {
   name: "",
@@ -249,9 +245,9 @@ fichier = base64.b64decode(document["content"])
 assert hashlib.sha256(fichier).hexdigest() == document["sha256"]`;
 
 const megabytes = (bytes: number) => Math.round(bytes / 1048576);
-const moment = (value: string | null) =>
+const moment = (locale: string, value: string | null) =>
   value
-    ? new Date(`${value}Z`).toLocaleString("fr-FR", {
+    ? new Date(`${value}Z`).toLocaleString(locale, {
         dateStyle: "short",
         timeStyle: "short",
       })
@@ -269,6 +265,7 @@ function randomSecret() {
 }
 
 function CodeBlock({ label, code }: { label: string; code: string }) {
+  const t = useTranslations();
   const [copied, setCopied] = useState(false);
   return (
     <div className="flex min-w-0 flex-col gap-2">
@@ -284,7 +281,7 @@ function CodeBlock({ label, code }: { label: string; code: string }) {
           }}
         >
           <Copy data-icon="inline-start" />
-          {copied ? "Copié" : "Copier"}
+          {copied ? t("common.copied") : t("common.copy")}
         </Button>
       </div>
       <pre className="max-h-64 overflow-auto rounded-lg bg-muted p-3 font-mono text-xs">
@@ -295,6 +292,8 @@ function CodeBlock({ label, code }: { label: string; code: string }) {
 }
 
 export default function IntegrationsPage() {
+  const t = useTranslations();
+  const locale = intlLocale(useLocale());
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState<Connector | "new">();
   const [form, setForm] = useState<FormState>(blank);
@@ -409,8 +408,8 @@ export default function IntegrationsPage() {
       setNotice({
         ok: true,
         text: created
-          ? `Connecteur « ${item.name} » créé et activé. Envoyez un test pour vérifier la réception.`
-          : `Connecteur « ${item.name} » enregistré.`,
+          ? t("integrations.notices.created", { name: item.name })
+          : t("integrations.notices.saved", { name: item.name }),
       });
       await refresh();
       if (created) setGuide(item);
@@ -454,7 +453,10 @@ export default function IntegrationsPage() {
       ),
     onSuccess: async (_, item) => {
       setRemoving(undefined);
-      setNotice({ ok: true, text: `Connecteur « ${item.name} » supprimé.` });
+      setNotice({
+        ok: true,
+        text: t("integrations.notices.deleted", { name: item.name }),
+      });
       await refresh();
     },
     onError: (error: Error) => {
@@ -486,12 +488,12 @@ export default function IntegrationsPage() {
   return (
     <>
       <PageHeader
-        title="Connecteurs sortants"
-        description="Prévenez automatiquement un autre outil (ERP, CRM, GED…) quand un dossier avance : MailPilot lui envoie les informations du dossier ou un document rempli. Chaque envoi est signé et historisé."
+        title={t("integrations.title")}
+        description={t("integrations.description")}
         actions={
           <Button onClick={() => openForm()}>
             <Plus data-icon="inline-start" />
-            Nouveau connecteur
+            {t("integrations.new")}
           </Button>
         }
       />
@@ -502,11 +504,7 @@ export default function IntegrationsPage() {
       )}
       {options.isError && (
         <Alert className="mb-4" variant="destructive">
-          <AlertDescription>
-            La liste des modèles et des types de dossier n’a pas pu être chargée
-            : la modification des connecteurs est indisponible. Rechargez la
-            page.
-          </AlertDescription>
+          <AlertDescription>{t("integrations.optionsError")}</AlertDescription>
         </Alert>
       )}
       <Card>
@@ -519,11 +517,9 @@ export default function IntegrationsPage() {
                 <EmptyMedia variant="icon">
                   <Webhook />
                 </EmptyMedia>
-                <EmptyTitle>Aucun connecteur</EmptyTitle>
+                <EmptyTitle>{t("integrations.empty.title")}</EmptyTitle>
                 <EmptyDescription>
-                  Un connecteur (ou webhook) envoie les informations d’un
-                  dossier, ou un document rempli à partir de ce dossier, vers
-                  l’adresse de votre choix dès qu’il change d’état.
+                  {t("integrations.empty.description")}
                 </EmptyDescription>
               </EmptyHeader>
             </Empty>
@@ -531,11 +527,11 @@ export default function IntegrationsPage() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Connecteur</TableHead>
-                  <TableHead>Quand</TableHead>
-                  <TableHead>Ce qui est envoyé</TableHead>
-                  <TableHead>Dernier envoi</TableHead>
-                  <TableHead>Actif</TableHead>
+                  <TableHead>{t("integrations.list.connector")}</TableHead>
+                  <TableHead>{t("integrations.list.when")}</TableHead>
+                  <TableHead>{t("integrations.list.payload")}</TableHead>
+                  <TableHead>{t("integrations.list.lastDelivery")}</TableHead>
+                  <TableHead>{t("common.active")}</TableHead>
                   <TableHead />
                 </TableRow>
               </TableHeader>
@@ -549,13 +545,13 @@ export default function IntegrationsPage() {
                       </div>
                       {!item.has_secret && (
                         <div className="text-xs text-muted-foreground">
-                          Envois non signés
+                          {t("integrations.list.unsigned")}
                         </div>
                       )}
                     </TableCell>
                     <TableCell>
                       <div className="flex flex-wrap gap-1">
-                        {eventLabels(item.event_types).map((label) => (
+                        {eventLabels(t, item.event_types).map((label) => (
                           <Badge key={label} variant="secondary">
                             {label}
                           </Badge>
@@ -563,7 +559,11 @@ export default function IntegrationsPage() {
                       </div>
                       {item.case_type && (
                         <div className="mt-1 text-xs text-muted-foreground">
-                          Uniquement : {item.case_type.name ?? "type supprimé"}
+                          {item.case_type.name
+                            ? t("integrations.list.onlyType", {
+                                name: item.case_type.name,
+                              })
+                            : t("integrations.list.onlyDeletedType")}
                         </div>
                       )}
                     </TableCell>
@@ -572,28 +572,36 @@ export default function IntegrationsPage() {
                         <>
                           <div className="flex items-center gap-1">
                             <FileText className="size-4 text-muted-foreground" />
-                            Document « {item.template?.name ?? "modèle"} »
+                            {item.template?.name
+                              ? t("integrations.list.document", {
+                                  name: item.template.name,
+                                })
+                              : t("integrations.list.documentUnnamed")}
                           </div>
                           {item.template && !item.template.available && (
                             <Badge variant="destructive" className="mt-1">
-                              Modèle indisponible
+                              {t("integrations.list.templateUnavailable")}
                             </Badge>
                           )}
                         </>
                       ) : (
-                        "Informations du dossier"
+                        t("integrations.list.caseData")
                       )}
                     </TableCell>
                     <TableCell>
                       {item.last_delivery_error ? (
-                        <Badge variant="destructive">Échec</Badge>
+                        <Badge variant="destructive">
+                          {t("integrations.delivery.failed")}
+                        </Badge>
                       ) : (
-                        moment(item.last_delivery_at)
+                        moment(locale, item.last_delivery_at)
                       )}
                     </TableCell>
                     <TableCell>
                       <Switch
-                        aria-label={`Activer ${item.name}`}
+                        aria-label={t("integrations.list.enable", {
+                          name: item.name,
+                        })}
                         checked={item.status === "enabled"}
                         disabled={toggle.isPending}
                         onCheckedChange={() => toggle.mutate(item)}
@@ -612,7 +620,7 @@ export default function IntegrationsPage() {
                           ) : (
                             <Send data-icon="inline-start" />
                           )}
-                          Envoyer un test
+                          {t("integrations.list.sendTest")}
                         </Button>
                         <Button
                           size="sm"
@@ -623,14 +631,16 @@ export default function IntegrationsPage() {
                           }}
                         >
                           <History data-icon="inline-start" />
-                          Historique
+                          {t("integrations.list.history")}
                         </Button>
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
                             <Button
                               size="icon-sm"
                               variant="ghost"
-                              aria-label={`Autres actions pour ${item.name}`}
+                              aria-label={t("integrations.list.moreActions", {
+                                name: item.name,
+                              })}
                             >
                               <Ellipsis />
                             </Button>
@@ -642,11 +652,11 @@ export default function IntegrationsPage() {
                                 onSelect={() => openForm(item)}
                               >
                                 <Pencil />
-                                Modifier
+                                {t("common.edit")}
                               </DropdownMenuItem>
                               <DropdownMenuItem onSelect={() => setGuide(item)}>
                                 <ScrollText />
-                                Ce que reçoit le destinataire
+                                {t("integrations.list.guide")}
                               </DropdownMenuItem>
                             </DropdownMenuGroup>
                             <DropdownMenuSeparator />
@@ -656,7 +666,7 @@ export default function IntegrationsPage() {
                                 onSelect={() => setRemoving(item)}
                               >
                                 <Trash2 />
-                                Supprimer
+                                {t("common.delete")}
                               </DropdownMenuItem>
                             </DropdownMenuGroup>
                           </DropdownMenuContent>
@@ -680,23 +690,24 @@ export default function IntegrationsPage() {
             <DialogHeader>
               <DialogTitle>
                 {current
-                  ? `Modifier « ${current.name} »`
-                  : "Nouveau connecteur"}
+                  ? t("integrations.form.editTitle", { name: current.name })
+                  : t("integrations.new")}
               </DialogTitle>
               <DialogDescription>
-                Indiquez où envoyer, à quel moment, et quoi. MailPilot fait le
-                reste à chaque dossier concerné.
+                {t("integrations.form.description")}
               </DialogDescription>
             </DialogHeader>
             <FieldGroup>
               <Field>
-                <FieldLabel htmlFor="connector-name">Nom</FieldLabel>
+                <FieldLabel htmlFor="connector-name">
+                  {t("common.name")}
+                </FieldLabel>
                 <Input
                   id="connector-name"
                   required
                   minLength={2}
                   maxLength={200}
-                  placeholder="GED – fiches fournisseurs"
+                  placeholder={t("integrations.form.namePlaceholder")}
                   value={form.name}
                   onChange={(event) =>
                     setForm({ ...form, name: event.target.value })
@@ -705,25 +716,26 @@ export default function IntegrationsPage() {
               </Field>
               <Field>
                 <FieldLabel htmlFor="connector-url">
-                  Adresse de réception
+                  {t("integrations.form.url")}
                 </FieldLabel>
                 <Input
                   id="connector-url"
                   type="url"
                   required
-                  placeholder="https://erp.exemple.fr/webhooks/mailpilot"
+                  placeholder={t("integrations.form.urlPlaceholder")}
                   value={form.endpoint_url}
                   onChange={(event) =>
                     setForm({ ...form, endpoint_url: event.target.value })
                   }
                 />
                 <FieldDescription>
-                  L’adresse (URL de webhook) fournie par l’outil qui doit
-                  recevoir les envois.
+                  {t("integrations.form.urlHint")}
                 </FieldDescription>
               </Field>
               <FieldSet>
-                <FieldLegend variant="label">Quand envoyer ?</FieldLegend>
+                <FieldLegend variant="label">
+                  {t("integrations.form.when")}
+                </FieldLegend>
                 <FieldGroup className="gap-3">
                   {choices.map((choice) => (
                     <Field key={choice.id} orientation="horizontal">
@@ -734,24 +746,24 @@ export default function IntegrationsPage() {
                       />
                       <FieldContent>
                         <FieldLabel htmlFor={`event-${choice.id}`}>
-                          {choice.when}
+                          {t(`integrations.events.${choice.text}.when`)}
                         </FieldLabel>
-                        <FieldDescription>{choice.detail}</FieldDescription>
+                        <FieldDescription>
+                          {t(`integrations.events.${choice.text}.detail`)}
+                        </FieldDescription>
                       </FieldContent>
                     </Field>
                   ))}
                 </FieldGroup>
                 {coversOneOf(form.event_types) && (
                   <FieldDescription>
-                    Ce connecteur ne reçoit qu’une partie des dossiers terminés.
-                    Pour les recevoir tous, cochez à la fois « complet sans
-                    relecture » et « approuvé par un relecteur ».
+                    {t("integrations.form.partial")}
                   </FieldDescription>
                 )}
               </FieldSet>
               <Field>
                 <FieldLabel htmlFor="connector-case-type">
-                  Pour quels dossiers ?
+                  {t("integrations.form.caseType")}
                 </FieldLabel>
                 <NativeSelect
                   id="connector-case-type"
@@ -762,18 +774,24 @@ export default function IntegrationsPage() {
                 >
                   <option value="">
                     {current?.case_type && !initial.case_type_id
-                      ? `Type actuel conservé (${current.case_type.name ?? "supprimé"})`
-                      : "Tous les types de dossier"}
+                      ? current.case_type.name
+                        ? t("integrations.form.currentTypeKept", {
+                            name: current.case_type.name,
+                          })
+                        : t("integrations.form.currentTypeKeptDeleted")
+                      : t("integrations.form.allTypes")}
                   </option>
                   {options.data?.case_types.map((item) => (
                     <option key={item.id} value={item.id}>
-                      Uniquement : {item.name}
+                      {t("integrations.list.onlyType", { name: item.name })}
                     </option>
                   ))}
                 </NativeSelect>
               </Field>
               <FieldSet>
-                <FieldLegend variant="label">Quoi envoyer ?</FieldLegend>
+                <FieldLegend variant="label">
+                  {t("integrations.form.what")}
+                </FieldLegend>
                 <Tabs
                   value={form.payload_kind}
                   onValueChange={(value) =>
@@ -782,23 +800,21 @@ export default function IntegrationsPage() {
                 >
                   <TabsList>
                     <TabsTrigger value="case">
-                      Les informations du dossier
+                      {t("integrations.form.caseTab")}
                     </TabsTrigger>
                     <TabsTrigger value="document">
-                      Un document rempli
+                      {t("integrations.form.documentTab")}
                     </TabsTrigger>
                   </TabsList>
                   <TabsContent value="case">
                     <p className="text-sm text-muted-foreground">
-                      La référence, le statut et toutes les valeurs extraites du
-                      dossier, dans un format lisible par un autre logiciel
-                      (JSON).
+                      {t("integrations.form.caseHint")}
                     </p>
                   </TabsContent>
                   <TabsContent value="document">
                     <Field>
                       <FieldLabel htmlFor="connector-template">
-                        Modèle de document
+                        {t("integrations.form.template")}
                       </FieldLabel>
                       <NativeSelect
                         id="connector-template"
@@ -808,18 +824,25 @@ export default function IntegrationsPage() {
                           setForm({ ...form, template_id: event.target.value })
                         }
                       >
-                        <option value="">Choisir un modèle publié…</option>
+                        <option value="">
+                          {t("integrations.form.chooseTemplate")}
+                        </option>
                         {options.data?.templates.map((item) => (
                           <option key={item.id} value={item.id}>
-                            {item.name} (.{item.file_type}, version{" "}
-                            {item.version})
+                            {t("integrations.form.templateOption", {
+                              name: item.name,
+                              fileType: item.file_type,
+                              version: String(item.version),
+                            })}
                           </option>
                         ))}
                       </NativeSelect>
                       <FieldDescription>
                         {options.data && !options.data.templates.length
-                          ? "Aucun modèle publié : importez et publiez un modèle dans « Templates » avant de créer ce connecteur."
-                          : `MailPilot remplit ce modèle avec le dossier, puis envoie le fichier accompagné des informations du dossier. La dernière version publiée est toujours utilisée. Taille maximale : ${limit} Mo.`}
+                          ? t("integrations.form.noTemplate")
+                          : t("integrations.form.templateHint", {
+                              limit: String(limit),
+                            })}
                       </FieldDescription>
                     </Field>
                   </TabsContent>
@@ -827,7 +850,7 @@ export default function IntegrationsPage() {
               </FieldSet>
               <Field>
                 <FieldLabel htmlFor="connector-secret">
-                  Secret de signature
+                  {t("integrations.form.secret")}
                 </FieldLabel>
                 <InputGroup>
                   <InputGroupInput
@@ -837,8 +860,8 @@ export default function IntegrationsPage() {
                     minLength={16}
                     placeholder={
                       current?.has_secret
-                        ? "Laisser vide pour conserver le secret actuel"
-                        : "16 caractères au minimum"
+                        ? t("integrations.form.secretKeep")
+                        : t("integrations.form.secretMin")
                     }
                     value={form.secret}
                     onChange={(event) =>
@@ -857,16 +880,14 @@ export default function IntegrationsPage() {
                       }
                     >
                       <KeyRound data-icon="inline-start" />
-                      Générer
+                      {t("integrations.form.generate")}
                     </InputGroupButton>
                   </InputGroupAddon>
                 </InputGroup>
                 <FieldDescription>
-                  Recommandé. Il permet au destinataire de vérifier que l’envoi
-                  vient bien de MailPilot.{" "}
                   {form.secret_visible && form.secret
-                    ? "Copiez-le maintenant et donnez-le à l’outil destinataire : il ne sera plus affiché."
-                    : "MailPilot ne le réaffiche jamais."}
+                    ? t("integrations.form.secretHintShown")
+                    : t("integrations.form.secretHint")}
                 </FieldDescription>
               </Field>
               {current?.has_secret && !form.secret && (
@@ -879,7 +900,7 @@ export default function IntegrationsPage() {
                     }
                   />
                   <FieldLabel htmlFor="connector-remove-secret">
-                    Ne plus signer les envois (déconseillé)
+                    {t("integrations.form.removeSecret")}
                   </FieldLabel>
                 </Field>
               )}
@@ -892,7 +913,9 @@ export default function IntegrationsPage() {
             <DialogFooter>
               <Button disabled={save.isPending || incomplete}>
                 {save.isPending && <Spinner data-icon="inline-start" />}
-                {current ? "Enregistrer" : "Créer et activer"}
+                {current
+                  ? t("common.save")
+                  : t("integrations.form.createSubmit")}
               </Button>
             </DialogFooter>
           </form>
@@ -905,10 +928,11 @@ export default function IntegrationsPage() {
       >
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>Test · {tested?.name}</DialogTitle>
+            <DialogTitle>
+              {t("integrations.test.title", { name: tested?.name ?? "" })}
+            </DialogTitle>
             <DialogDescription>
-              Un dossier d’exemple, marqué comme test, vient d’être envoyé.
-              Aucun dossier réel n’a été transmis.
+              {t("integrations.test.description")}
             </DialogDescription>
           </DialogHeader>
           {tested && (
@@ -921,12 +945,18 @@ export default function IntegrationsPage() {
                 }
               >
                 <AlertTitle>
-                  {tested.result.status === "delivered"
-                    ? "Le destinataire a bien reçu l’envoi"
-                    : "L’envoi n’a pas abouti"}
                   {tested.result.response_status
-                    ? ` · code ${tested.result.response_status}`
-                    : ""}
+                    ? t(
+                        tested.result.status === "delivered"
+                          ? "integrations.test.deliveredCode"
+                          : "integrations.test.failedCode",
+                        { code: String(tested.result.response_status) },
+                      )
+                    : t(
+                        tested.result.status === "delivered"
+                          ? "integrations.test.delivered"
+                          : "integrations.test.failed",
+                      )}
                 </AlertTitle>
                 {tested.result.error && (
                   <AlertDescription>{tested.result.error}</AlertDescription>
@@ -935,7 +965,7 @@ export default function IntegrationsPage() {
               {tested.result.response_excerpt && (
                 <div className="flex flex-col gap-2">
                   <span className="text-sm font-medium">
-                    Réponse du destinataire
+                    {t("integrations.test.response")}
                   </span>
                   <pre className="max-h-40 overflow-auto rounded-lg bg-muted p-3 font-mono text-xs whitespace-pre-wrap">
                     {tested.result.response_excerpt}
@@ -953,11 +983,9 @@ export default function IntegrationsPage() {
       >
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
-            <DialogTitle>Ce que reçoit le destinataire</DialogTitle>
+            <DialogTitle>{t("integrations.list.guide")}</DialogTitle>
             <DialogDescription>
-              À transmettre à la personne qui configure l’outil destinataire de
-              « {guide?.name} ». MailPilot envoie une requête POST en JSON et
-              attend une réponse 2xx en moins de 10 secondes.
+              {t("integrations.guide.description", { name: guide?.name ?? "" })}
             </DialogDescription>
           </DialogHeader>
           {example.isLoading || !example.data ? (
@@ -965,41 +993,39 @@ export default function IntegrationsPage() {
           ) : (
             <div className="flex min-w-0 flex-col gap-4">
               <CodeBlock
-                label="En-têtes"
+                label={t("integrations.guide.headers")}
                 code={Object.entries(example.data.headers)
                   .map(([key, value]) => `${key}: ${value}`)
                   .join("\n")}
               />
               <CodeBlock
-                label="Corps (exemple)"
+                label={t("integrations.guide.body")}
                 code={JSON.stringify(example.data.body, null, 2)}
               />
               {guide?.payload_kind === "document" && (
                 <CodeBlock
-                  label={`Récupérer le fichier (${megabytes(example.data.max_document_bytes)} Mo au maximum)`}
+                  label={t("integrations.guide.extract", {
+                    limit: String(megabytes(example.data.max_document_bytes)),
+                  })}
                   code={extraction}
                 />
               )}
               {example.data.signed ? (
                 <CodeBlock
-                  label="Vérifier la signature (Python)"
+                  label={t("integrations.guide.verify")}
                   code={verification}
                 />
               ) : (
                 <Alert>
                   <AlertDescription>
-                    Ce connecteur n’a pas de secret : le destinataire ne peut
-                    pas vérifier l’origine des envois. Ajoutez-en un avec «
-                    Modifier ».
+                    {t("integrations.guide.noSecret")}
                   </AlertDescription>
                 </Alert>
               )}
               <p className="text-sm text-muted-foreground">
-                La signature couvre l’horodatage et le corps exact de la
-                requête, document compris. Un envoi de test porte{" "}
-                <code>&quot;test&quot;: true</code> et l’événement{" "}
-                <code>integration.test</code>. Les redirections ne sont pas
-                suivies.
+                {t.rich("integrations.guide.signature", {
+                  code: (chunks) => <code>{chunks}</code>,
+                })}
               </p>
             </div>
           )}
@@ -1012,16 +1038,16 @@ export default function IntegrationsPage() {
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Supprimer « {removing?.name} » ?</DialogTitle>
+            <DialogTitle>
+              {t("integrations.remove.title", { name: removing?.name ?? "" })}
+            </DialogTitle>
             <DialogDescription>
-              Plus aucun envoi ne partira vers cette adresse et l’historique de
-              ses envois sera effacé. Le journal d’audit conserve la trace de la
-              suppression. Pour une pause, désactivez plutôt le connecteur.
+              {t("integrations.remove.description")}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button variant="outline" onClick={() => setRemoving(undefined)}>
-              Annuler
+              {t("common.cancel")}
             </Button>
             <Button
               variant="destructive"
@@ -1029,7 +1055,7 @@ export default function IntegrationsPage() {
               onClick={() => removing && remove.mutate(removing)}
             >
               {remove.isPending && <Spinner data-icon="inline-start" />}
-              Supprimer
+              {t("common.delete")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1041,11 +1067,11 @@ export default function IntegrationsPage() {
       >
         <DialogContent className="sm:max-w-3xl">
           <DialogHeader>
-            <DialogTitle>Historique · {history?.name}</DialogTitle>
+            <DialogTitle>
+              {t("integrations.history.title", { name: history?.name ?? "" })}
+            </DialogTitle>
             <DialogDescription>
-              Les 100 derniers envois. Un envoi refusé par le destinataire est
-              retenté automatiquement, trois tentatives au total ; un envoi en
-              échec peut aussi être relancé ici.
+              {t("integrations.history.description")}
             </DialogDescription>
           </DialogHeader>
           {retry.isError && (
@@ -1056,29 +1082,30 @@ export default function IntegrationsPage() {
           {deliveries.isLoading ? (
             <Skeleton className="h-24 w-full" />
           ) : !deliveries.data?.length ? (
-            <p className="text-sm text-muted-foreground">Aucun envoi.</p>
+            <p className="text-sm text-muted-foreground">
+              {t("integrations.history.empty")}
+            </p>
           ) : (
             <div className="max-h-96 overflow-auto">
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Date</TableHead>
-                    <TableHead>Envoi</TableHead>
-                    <TableHead>Résultat</TableHead>
-                    <TableHead>Tentatives</TableHead>
+                    <TableHead>{t("common.date")}</TableHead>
+                    <TableHead>{t("integrations.history.delivery")}</TableHead>
+                    <TableHead>{t("integrations.history.result")}</TableHead>
+                    <TableHead>{t("integrations.history.attempts")}</TableHead>
                     <TableHead />
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {deliveries.data.map((item) => (
                     <TableRow key={item.id}>
-                      <TableCell>{moment(item.created_at)}</TableCell>
+                      <TableCell>{moment(locale, item.created_at)}</TableCell>
                       <TableCell>
                         <div>
                           {item.is_test
-                            ? "Test"
-                            : (events[item.event_type]?.label ??
-                              item.event_type)}
+                            ? t("integrations.history.test")
+                            : eventLabel(t, item.event_type)}
                         </div>
                         <div className="text-xs text-muted-foreground">
                           {item.document_filename ?? item.case_reference}
@@ -1094,10 +1121,12 @@ export default function IntegrationsPage() {
                                 : "secondary"
                           }
                         >
-                          {deliveryLabels[item.status] ?? item.status}
                           {item.response_status
-                            ? ` · ${item.response_status}`
-                            : ""}
+                            ? t("integrations.history.resultWithCode", {
+                                label: deliveryLabel(t, item.status),
+                                code: String(item.response_status),
+                              })
+                            : deliveryLabel(t, item.status)}
                         </Badge>
                         {item.error && (
                           <div className="mt-1 max-w-sm text-xs text-muted-foreground">
@@ -1120,7 +1149,7 @@ export default function IntegrationsPage() {
                             ) : (
                               <RotateCw data-icon="inline-start" />
                             )}
-                            Relancer
+                            {t("integrations.history.retry")}
                           </Button>
                         )}
                       </TableCell>

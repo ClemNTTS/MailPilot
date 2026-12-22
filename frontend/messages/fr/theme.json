@@ -1,0 +1,24 @@
+{
+  "label": "Thème",
+  "light": "Clair",
+  "dark": "Sombre",
+  "system": "Système",
+  "notSaved": "Le thème est appliqué ici, mais n’a pas pu être enregistré sur votre compte.",
+  "names": {
+    "light": "Bleu",
+    "dark": "Ardoise",
+    "theme-ocean": "Océan",
+    "theme-forest": "Forêt",
+    "theme-coral": "Corail",
+    "theme-lavender": "Lavande",
+    "theme-amber": "Ambre",
+    "theme-peony": "Pivoine",
+    "theme-midnight": "Minuit",
+    "theme-aurora": "Aurore",
+    "theme-emerald": "Émeraude",
+    "theme-ember": "Braise"
+  },
+  "mode": "Mode",
+  "lightColour": "Couleur en clair",
+  "darkColour": "Couleur en sombre"
+}

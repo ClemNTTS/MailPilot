@@ -1,0 +1,180 @@
+{
+  "page": {
+    "description": "Tout ce qui attend une action de votre part : les décisions à prendre sur un dossier, et les problèmes qui empêchent MailPilot d’avancer.",
+    "forbiddenTitle": "Cette page n’est pas ouverte à votre profil",
+    "forbiddenDescription": "Votre accès permet de consulter les dossiers, pas de les traiter. Demandez à un administrateur si vous devez intervenir."
+  },
+  "priority": {
+    "urgent": "Urgente",
+    "high": "Haute",
+    "normal": "Normale",
+    "low": "Basse"
+  },
+  "priorityIs": {
+    "urgent": "Priorité : urgente",
+    "high": "Priorité : haute",
+    "normal": "Priorité : normale",
+    "low": "Priorité : basse"
+  },
+  "priorityLabel": "Priorité",
+  "take": "Prendre en charge",
+  "release": "Rendre",
+  "unassigned": "Confié à personne",
+  "decisions": {
+    "intro": "MailPilot n’a pas voulu conclure seul sur ces dossiers. Vous lisez les points d’attention, puis vous approuvez ou rejetez le dossier entier.",
+    "notice": {
+      "assigned": "Dossier confié. Le changement est noté dans le journal d’activité.",
+      "claimed": "Vous avez pris ce dossier en charge.",
+      "released": "Dossier rendu : quelqu’un d’autre peut maintenant le prendre en charge.",
+      "priorityChanged": "Priorité changée.",
+      "resolved": "Décision enregistrée et dossier mis à jour."
+    },
+    "filters": {
+      "searchPlaceholder": "Référence ou nom du dossier…",
+      "progress": "Avancement",
+      "todo": "À faire",
+      "open": "Pas encore prises en charge",
+      "inProgress": "En cours",
+      "resolved": "Terminées",
+      "all": "Toutes"
+    },
+    "evidenceLine": "{result} · confiance {percent}%",
+    "dueBefore": "À faire avant le {date}",
+    "dueDateLabel": "Date limite {reference}",
+    "dueDateTitle": "Date limite (facultative), à choisir avant de confier le dossier",
+    "assignLabel": "Confier {reference}",
+    "assignTo": "Confier à…",
+    "priorityOf": "Priorité de {reference}",
+    "decide": "Décider",
+    "releaseTitle": "Rendre le dossier sans décider, pour que quelqu’un d’autre puisse le prendre",
+    "outcome": {
+      "approved": "Dossier approuvé",
+      "rejected": "Dossier rejeté",
+      "other": "Décision prise"
+    },
+    "viewCase": "Voir le dossier et ses preuves",
+    "empty": {
+      "filteredTitle": "Aucune décision ne correspond à ces filtres",
+      "title": "Aucune décision à prendre",
+      "filteredDescription": "Changez la recherche, l’avancement ou la priorité pour en voir d’autres.",
+      "description": "Tout est à jour. Les dossiers sur lesquels MailPilot hésite apparaîtront ici."
+    },
+    "dialog": {
+      "title": "Décision — {reference}",
+      "description": "La justification est obligatoire et reste visible dans le journal d’activité.",
+      "decision": "Décision",
+      "approve": "Approuver",
+      "reject": "Rejeter",
+      "justification": "Justification",
+      "justificationPlaceholder": "Expliquez les contrôles effectués et votre décision.",
+      "notifySender": "Prévenir le correspondant",
+      "notifyApprovalHint": "MailPilot lui envoie le message « Dossier complet ».",
+      "notifyRejectionHint": "Sans cela, aucun e-mail ne part : c’est à vous de le prévenir.",
+      "notifyRejectionLabel": "Prévenir le correspondant du rejet",
+      "senderMessage": "Message au correspondant",
+      "senderMessagePlaceholder": "Expliquez-lui pourquoi le dossier n’est pas accepté et ce qu’il peut faire.",
+      "senderMessageHint": "Seul ce message lui est envoyé. La justification ci-dessus reste interne.",
+      "submit": "Enregistrer la décision"
+    }
+  },
+  "problems": {
+    "intro": "Quelque chose empêche le traitement : pièce illisible, boîte e-mail en panne, réponse non envoyée, délai dépassé… Vous réglez la cause, puis vous indiquez que c’est réglé.",
+    "scan": "Rechercher de nouveaux problèmes",
+    "stats": {
+      "total": "Dans cette liste",
+      "urgent": "Urgents",
+      "unassigned": "Confiés à personne",
+      "late": "Délai dépassé"
+    },
+    "types": {
+      "low_confidence": "Lecture peu sûre",
+      "missing_document": "Document absent",
+      "unreadable_document": "Document illisible",
+      "source_inconsistency": "Informations contradictoires",
+      "iban_changed": "IBAN nouveau ou modifié",
+      "holder_mismatch": "Titulaire différent",
+      "potential_duplicate": "Doublon possible",
+      "prompt_injection": "Tentative de manipulation",
+      "pipeline_error": "Traitement interrompu",
+      "sync_error": "Boîte e-mail en panne",
+      "credential_expiring": "Accès à une boîte bientôt expiré",
+      "automatic_reply_blocked": "Réponse automatique non envoyée",
+      "sla_breach": "Délai dépassé"
+    },
+    "otherType": "Autre problème",
+    "filters": {
+      "searchLabel": "Rechercher un problème",
+      "searchPlaceholder": "Cause, dossier, référence…",
+      "progressLabel": "Avancement des problèmes",
+      "todo": "À régler",
+      "resolved": "Réglés",
+      "all": "Tous",
+      "typeLabel": "Type de problème",
+      "allTypes": "Tous les types",
+      "allPriorities": "Toutes priorités",
+      "riskLabel": "Risque",
+      "allRisks": "Tous risques",
+      "riskLow": "Faible",
+      "riskMedium": "Moyen",
+      "riskHigh": "Élevé",
+      "assigneeLabel": "Personne en charge",
+      "everyone": "Tout le monde",
+      "sortLabel": "Trier les problèmes",
+      "sortPriority": "Trier par priorité",
+      "sortDate": "Trier par date",
+      "sortDueDate": "Trier par date limite",
+      "viewNameLabel": "Nom de ce jeu de filtres",
+      "viewNamePlaceholder": "Garder ces filtres sous…",
+      "saveView": "Enregistrer ces filtres"
+    },
+    "selection": {
+      "count": "{count} problème(s) sélectionné(s)",
+      "assigneeLabel": "Personne à qui confier la sélection",
+      "choosePerson": "Choisir une personne…",
+      "assign": "Confier à cette personne",
+      "raisePriority": "Passer en priorité haute",
+      "clear": "Tout désélectionner"
+    },
+    "loadFailed": "Chargement impossible",
+    "actionFailed": "L’action n’a pas abouti",
+    "select": "Sélectionner : {cause}",
+    "beingHandled": "Quelqu’un s’en occupe",
+    "noCase": "Problème général, sans dossier",
+    "examine": "Examiner",
+    "empty": {
+      "filteredTitle": "Aucun problème ne correspond à ces filtres",
+      "title": "Aucun problème à régler",
+      "filteredDescription": "Changez les filtres pour en voir d’autres.",
+      "descriptionScan": "Tout fonctionne. « Rechercher de nouveaux problèmes » relance une vérification.",
+      "description": "Tout fonctionne."
+    },
+    "detail": {
+      "openCase": "Ouvrir le dossier",
+      "assignLabel": "Confier le problème à",
+      "changePriority": "Modifier la priorité",
+      "tabs": {
+        "analysis": "Analyse",
+        "evidence": "Preuves",
+        "comments": "Commentaires",
+        "history": "Historique",
+        "resolve": "Régler"
+      },
+      "whatHappens": "Ce qui se passe",
+      "whatToDo": "Ce que vous pouvez faire",
+      "noAdvice": "Aucune action conseillée pour ce problème.",
+      "noEvidence": "Aucun élément complémentaire n’a été relevé pour ce problème.",
+      "noComments": "Aucun commentaire pour le moment.",
+      "commentLabel": "Ajouter un commentaire",
+      "commentPlaceholder": "Ajouter un commentaire utile…",
+      "publishComment": "Publier le commentaire",
+      "noHistory": "Personne n’est encore intervenu sur ce problème.",
+      "resolvedTitle": "Problème réglé",
+      "noResolution": "Aucune explication saisie.",
+      "heldByOther": "Une autre personne s’occupe de ce problème : c’est à elle de dire qu’il est réglé.",
+      "resolutionLabel": "Ce que vous avez fait",
+      "resolutionPlaceholder": "Expliquez ce que vous avez vérifié ou corrigé.",
+      "resolutionHint": "Les contrôles du dossier sont refaits automatiquement avant la clôture du problème.",
+      "markResolved": "Marquer comme réglé"
+    }
+  }
+}

@@ -1,7 +1,10 @@
+"use client";
+
 import * as React from "react";
 import { cn } from "cn";
 import { Slot } from "radix-ui";
 import { ChevronRightIcon, MoreHorizontalIcon } from "lucide-react";
+import { useTranslations } from "use-intl";
 
 function Breadcrumb({ className, ...props }: React.ComponentProps<"nav">) {
   return (
@@ -90,6 +93,7 @@ function BreadcrumbEllipsis({
   className,
   ...props
 }: React.ComponentProps<"span">) {
+  const t = useTranslations();
   return (
     <span
       data-slot="breadcrumb-ellipsis"
@@ -102,7 +106,7 @@ function BreadcrumbEllipsis({
       {...props}
     >
       <MoreHorizontalIcon />
-      <span className="sr-only">Plus</span>
+      <span className="sr-only">{t("ui.more")}</span>
     </span>
   );
 }

@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Copy, KeyRound, Plus } from "lucide-react";
 import { FormEvent, useState } from "react";
+import { useLocale, useTranslations } from "use-intl";
 
 import { apiJson } from "@/app/api";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -18,6 +19,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/select-native";
+import { intlLocale } from "@/lib/i18n";
 import {
   Table,
   TableBody,
@@ -38,10 +40,11 @@ type ApiKey = {
   active: boolean;
 };
 
-const day = (value: string | null) =>
-  value ? new Date(`${value}Z`).toLocaleDateString("fr-FR") : "—";
-
 export function ApiKeysCard() {
+  const t = useTranslations();
+  const locale = intlLocale(useLocale());
+  const day = (value: string | null) =>
+    value ? new Date(`${value}Z`).toLocaleDateString(locale) : "—";
   const queryClient = useQueryClient();
   const [name, setName] = useState("");
   const [scope, setScope] = useState("read");
@@ -89,10 +92,11 @@ export function ApiKeysCard() {
           <KeyRound />
         </div>
         <div>
-          <CardTitle>Clés d’API</CardTitle>
+          <CardTitle>{t("settings.apiKeys.title")}</CardTitle>
           <CardDescription>
-            Pour qu’un autre logiciel lise ou pilote les dossiers. À envoyer
-            dans l’en-tête <code>Authorization: Bearer …</code>
+            {t.rich("settings.apiKeys.description", {
+              code: (chunks) => <code>{chunks}</code>,
+            })}
           </CardDescription>
         </div>
       </CardHeader>
@@ -105,52 +109,56 @@ export function ApiKeysCard() {
           }}
         >
           <div className="flex flex-col gap-2">
-            <Label htmlFor="api-key-name">Nom</Label>
+            <Label htmlFor="api-key-name">{t("common.name")}</Label>
             <Input
               id="api-key-name"
               required
               minLength={2}
               maxLength={120}
               value={name}
-              placeholder="ERP comptable"
+              placeholder={t("settings.apiKeys.namePlaceholder")}
               onChange={(event) => setName(event.target.value)}
             />
           </div>
           <div className="flex flex-col gap-2">
-            <Label htmlFor="api-key-scope">Droits</Label>
+            <Label htmlFor="api-key-scope">{t("settings.apiKeys.scope")}</Label>
             <NativeSelect
               id="api-key-scope"
               value={scope}
               onChange={(event) => setScope(event.target.value)}
             >
-              <option value="read">Lecture seule</option>
-              <option value="write">Lecture et écriture</option>
+              <option value="read">{t("settings.apiKeys.readOnly")}</option>
+              <option value="write">{t("settings.apiKeys.readWrite")}</option>
             </NativeSelect>
           </div>
           <div className="flex flex-col gap-2">
-            <Label htmlFor="api-key-expiry">Expiration</Label>
+            <Label htmlFor="api-key-expiry">
+              {t("settings.apiKeys.expiry")}
+            </Label>
             <NativeSelect
               id="api-key-expiry"
               value={expiry}
               onChange={(event) => setExpiry(event.target.value)}
             >
-              <option value="30">30 jours</option>
-              <option value="90">90 jours</option>
-              <option value="365">1 an</option>
-              <option value="">Jamais</option>
+              <option value="30">
+                {t("settings.apiKeys.days", { count: 30 })}
+              </option>
+              <option value="90">
+                {t("settings.apiKeys.days", { count: 90 })}
+              </option>
+              <option value="365">{t("settings.apiKeys.oneYear")}</option>
+              <option value="">{t("settings.apiKeys.never")}</option>
             </NativeSelect>
           </div>
           <Button disabled={create.isPending}>
             <Plus data-icon="inline-start" />
-            Créer
+            {t("common.create")}
           </Button>
         </form>
         {created && (
           <Alert>
             <AlertDescription className="flex flex-col gap-2">
-              <span>
-                Copiez cette clé maintenant : elle ne sera plus jamais affichée.
-              </span>
+              <span>{t("settings.apiKeys.copyNow")}</span>
               <span className="flex items-center gap-2">
                 <code className="break-all rounded bg-muted px-2 py-1 text-sm">
                   {created}
@@ -162,7 +170,7 @@ export function ApiKeysCard() {
                   onClick={() => navigator.clipboard.writeText(created)}
                 >
                   <Copy data-icon="inline-start" />
-                  Copier
+                  {t("common.copy")}
                 </Button>
                 <Button
                   type="button"
@@ -170,7 +178,7 @@ export function ApiKeysCard() {
                   variant="ghost"
                   onClick={() => setCreated(undefined)}
                 >
-                  C’est noté
+                  {t("settings.apiKeys.noted")}
                 </Button>
               </span>
             </AlertDescription>
@@ -185,11 +193,11 @@ export function ApiKeysCard() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Nom</TableHead>
-                <TableHead>Clé</TableHead>
-                <TableHead>Droits</TableHead>
-                <TableHead>Dernier usage</TableHead>
-                <TableHead>Expire le</TableHead>
+                <TableHead>{t("common.name")}</TableHead>
+                <TableHead>{t("settings.apiKeys.columns.key")}</TableHead>
+                <TableHead>{t("settings.apiKeys.scope")}</TableHead>
+                <TableHead>{t("settings.apiKeys.columns.lastUsed")}</TableHead>
+                <TableHead>{t("settings.apiKeys.columns.expiresOn")}</TableHead>
                 <TableHead />
               </TableRow>
             </TableHeader>
@@ -201,7 +209,9 @@ export function ApiKeysCard() {
                     <code>{item.prefix}…</code>
                   </TableCell>
                   <TableCell>
-                    {item.scope === "read" ? "Lecture" : "Lecture et écriture"}
+                    {item.scope === "read"
+                      ? t("settings.apiKeys.read")
+                      : t("settings.apiKeys.readWrite")}
                   </TableCell>
                   <TableCell>{day(item.last_used_at)}</TableCell>
                   <TableCell>{day(item.expires_at)}</TableCell>
@@ -214,10 +224,12 @@ export function ApiKeysCard() {
                         disabled={revoke.isPending}
                         onClick={() => revoke.mutate(item.id)}
                       >
-                        Révoquer
+                        {t("settings.apiKeys.revoke")}
                       </Button>
                     ) : (
-                      <Badge variant="secondary">Inactive</Badge>
+                      <Badge variant="secondary">
+                        {t("settings.apiKeys.inactive")}
+                      </Badge>
                     )}
                   </TableCell>
                 </TableRow>

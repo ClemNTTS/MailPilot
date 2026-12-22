@@ -1,0 +1,54 @@
+{
+  "turn": {
+    "you": "You",
+    "reviewer": "A reviewer",
+    "sender": "The sender",
+    "mailpilot": "MailPilot",
+    "nobody": "Nobody"
+  },
+  "elapsed": {
+    "today": "today",
+    "yesterday": "yesterday",
+    "daysAgo": "{days, plural, one {# day ago} other {# days ago}}"
+  },
+  "sendFailed": {
+    "title": "Our last message was not sent",
+    "detail": "The sender has received nothing since that attempt.",
+    "next": "Check the sending mailbox, then send the request again."
+  },
+  "closed": {
+    "title": "Exchange closed: case rejected",
+    "detail": "No reply is expected."
+  },
+  "awaitingDecision": {
+    "title": "Waiting for your decision",
+    "titleReviewer": "Waiting for a reviewer’s decision",
+    "detailSent": "Last message sent {when}. Nothing else will be sent before the decision.",
+    "detailNothingSent": "No message has been sent to the sender.",
+    "next": "Approve or reject the case in “To do”."
+  },
+  "nothingRequested": {
+    "title": "{count, plural, one {# piece of information is} other {# pieces of information are}} missing and nothing has been requested",
+    "detail": "The sender does not know that their case is incomplete.",
+    "next": "Click “Request more information”."
+  },
+  "awaitingReply": {
+    "title": "Waiting for the sender’s reply",
+    "detail": "Request for {count, plural, one {# piece} other {# pieces}} of information sent {when}, no reply since.",
+    "next": "More than three days without a reply: send a reminder."
+  },
+  "replyStillIncomplete": {
+    "title": "Reply received, but {count, plural, one {# piece of information is} other {# pieces of information are}} still missing",
+    "detail": "The sender replied {when}. No new request has been sent since.",
+    "next": "Check their reply, then ask again for what is missing."
+  },
+  "done": {
+    "title": "Exchange finished",
+    "detailSent": "All the information is there. Last message sent {when}.",
+    "detailNothingSent": "All the information is there. No message was sent."
+  },
+  "inProgress": {
+    "title": "Analysis in progress",
+    "detail": "MailPilot is reading the message and its attachments."
+  }
+}

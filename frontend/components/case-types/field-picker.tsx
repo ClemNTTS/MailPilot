@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { ListPlus } from "lucide-react";
 import { useState } from "react";
+import { useTranslations } from "use-intl";
 
 import { apiJson } from "@/app/api";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -30,7 +31,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 import {
   type FieldSuggestion,
-  fieldTypeLabels,
+  fieldTypeLabel,
   matchesSearch,
   originLabel,
   searchText,
@@ -52,6 +53,7 @@ export function FieldPicker({
   onPick: (suggestion: FieldSuggestion) => boolean;
   busy?: boolean;
 }) {
+  const t = useTranslations();
   const [open, setOpen] = useState(false);
   const suggestions = useQuery({
     queryKey: fieldSuggestionsKey(caseTypeId),
@@ -64,11 +66,11 @@ export function FieldPicker({
   const items = suggestions.data?.items ?? [];
   const groups: Array<[heading: string, items: FieldSuggestion[]]> = [
     [
-      "Champs de vos autres types de dossier",
+      t("caseTypeEditor.picker.groupCaseTypes"),
       items.filter((item) => !item.from_template_only),
     ],
     [
-      "Variables de vos templates de documents",
+      t("caseTypeEditor.picker.groupTemplates"),
       items.filter((item) => item.from_template_only),
     ],
   ];
@@ -78,7 +80,7 @@ export function FieldPicker({
       <PopoverTrigger asChild>
         <Button variant="outline">
           <ListPlus data-icon="inline-start" />
-          Reprendre un champ existant
+          {t("caseTypeEditor.picker.trigger")}
         </Button>
       </PopoverTrigger>
       <PopoverContent
@@ -98,10 +100,9 @@ export function FieldPicker({
         ) : items.length === 0 ? (
           <Empty>
             <EmptyHeader>
-              <EmptyTitle>Rien à reprendre pour l’instant</EmptyTitle>
+              <EmptyTitle>{t("caseTypeEditor.picker.emptyTitle")}</EmptyTitle>
               <EmptyDescription>
-                Les champs de vos autres types de dossier et les variables de
-                vos templates de documents apparaîtront ici.
+                {t("caseTypeEditor.picker.emptyDescription")}
               </EmptyDescription>
             </EmptyHeader>
           </Empty>
@@ -112,11 +113,11 @@ export function FieldPicker({
             }
           >
             <CommandInput
-              aria-label="Rechercher un champ existant"
-              placeholder="Rechercher par nom, type ou origine…"
+              aria-label={t("caseTypeEditor.picker.searchLabel")}
+              placeholder={t("caseTypeEditor.picker.searchPlaceholder")}
             />
             <CommandList>
-              <CommandEmpty>Aucun champ ne correspond.</CommandEmpty>
+              <CommandEmpty>{t("caseTypeEditor.picker.noMatch")}</CommandEmpty>
               {groups.map(
                 ([heading, group]) =>
                   group.length > 0 && (
@@ -126,7 +127,7 @@ export function FieldPicker({
                           key={`${item.key}-${index}`}
                           // cmdk needs a unique value; the search reads the keywords.
                           value={`${item.key}-${index}`}
-                          keywords={[searchText(item)]}
+                          keywords={[searchText(t, item)]}
                           disabled={item.already_added || busy}
                           data-checked={item.already_added}
                           onSelect={() => {
@@ -137,18 +138,21 @@ export function FieldPicker({
                             <span className="font-medium">{item.label}</span>
                             <span className="text-xs text-muted-foreground">
                               {[
-                                fieldTypeLabels[item.field_type] ??
-                                  item.field_type,
-                                item.required ? "indispensable" : undefined,
+                                fieldTypeLabel(t, item.field_type),
+                                item.required
+                                  ? t("caseTypeEditor.picker.required")
+                                  : undefined,
                                 item.already_added
-                                  ? "déjà dans ce type de dossier"
+                                  ? t("caseTypeEditor.picker.alreadyAdded")
                                   : undefined,
                               ]
                                 .filter(Boolean)
                                 .join(" · ")}
                             </span>
                             <span className="text-xs text-muted-foreground">
-                              {item.origins.map(originLabel).join(" · ")}
+                              {item.origins
+                                .map((origin) => originLabel(t, origin))
+                                .join(" · ")}
                             </span>
                           </div>
                         </CommandItem>

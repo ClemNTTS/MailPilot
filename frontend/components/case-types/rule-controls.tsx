@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "use-intl";
+
 import {
   Field,
   FieldDescription,
@@ -11,18 +13,19 @@ import { NativeSelect } from "@/components/ui/select-native";
 
 import type { Rules } from "./validation-rules";
 
-const countries: Array<[code: string, name: string]> = [
-  ["FR", "France"],
-  ["BE", "Belgique"],
-  ["CH", "Suisse"],
-  ["LU", "Luxembourg"],
-  ["DE", "Allemagne"],
-  ["ES", "Espagne"],
-  ["IT", "Italie"],
-  ["PT", "Portugal"],
-  ["NL", "Pays-Bas"],
-  ["GB", "Royaume-Uni"],
-];
+// The countries that have a name in `messages/*/caseTypeEditor.json`.
+const countries = [
+  "FR",
+  "BE",
+  "CH",
+  "LU",
+  "DE",
+  "ES",
+  "IT",
+  "PT",
+  "NL",
+  "GB",
+] as const;
 
 function whole(value: string): number | undefined {
   const number = Number.parseInt(value, 10);
@@ -41,6 +44,7 @@ export function RuleControls({
   /** Merges the given keys; `undefined` removes one. */
   setRules: (patch: Record<string, unknown>) => void;
 }) {
+  const t = useTranslations();
   const disabled = !rules;
   const number = (key: string) =>
     typeof rules?.[key] === "number" ? String(rules[key]) : "";
@@ -50,13 +54,13 @@ export function RuleControls({
       <FieldGroup className="gap-3 sm:flex-row">
         <Field>
           <FieldLabel htmlFor="rule-min-length">
-            Nombre minimal de caractères
+            {t("caseTypeEditor.controls.minLength")}
           </FieldLabel>
           <Input
             id="rule-min-length"
             type="number"
             min={0}
-            placeholder="Aucun"
+            placeholder={t("common.none")}
             disabled={disabled}
             value={number("min_length")}
             onChange={(event) =>
@@ -66,13 +70,13 @@ export function RuleControls({
         </Field>
         <Field>
           <FieldLabel htmlFor="rule-max-length">
-            Nombre maximal de caractères
+            {t("caseTypeEditor.controls.maxLength")}
           </FieldLabel>
           <Input
             id="rule-max-length"
             type="number"
             min={0}
-            placeholder="Aucun"
+            placeholder={t("common.none")}
             disabled={disabled}
             value={number("max_length")}
             onChange={(event) =>
@@ -92,7 +96,9 @@ export function RuleControls({
     return (
       <FieldGroup className="gap-3 sm:flex-row">
         <Field>
-          <FieldLabel htmlFor="rule-period">Quelle date accepter ?</FieldLabel>
+          <FieldLabel htmlFor="rule-period">
+            {t("caseTypeEditor.controls.period")}
+          </FieldLabel>
           <NativeSelect
             id="rule-period"
             disabled={disabled}
@@ -105,20 +111,26 @@ export function RuleControls({
               })
             }
           >
-            <option value="any">N’importe quelle date</option>
-            <option value="past">Uniquement une date passée</option>
-            <option value="future">Uniquement une date à venir</option>
+            <option value="any">
+              {t("caseTypeEditor.controls.periodAny")}
+            </option>
+            <option value="past">
+              {t("caseTypeEditor.controls.periodPast")}
+            </option>
+            <option value="future">
+              {t("caseTypeEditor.controls.periodFuture")}
+            </option>
           </NativeSelect>
         </Field>
         <Field>
           <FieldLabel htmlFor="rule-max-age">
-            Ancienneté maximale, en jours
+            {t("caseTypeEditor.controls.maxAge")}
           </FieldLabel>
           <Input
             id="rule-max-age"
             type="number"
             min={0}
-            placeholder="Aucune"
+            placeholder={t("caseTypeEditor.controls.maxAgeNone")}
             disabled={disabled}
             value={number("max_age_days")}
             onChange={(event) =>
@@ -126,7 +138,7 @@ export function RuleControls({
             }
           />
           <FieldDescription className="text-xs">
-            Par exemple 90 pour un document de moins de trois mois.
+            {t("caseTypeEditor.controls.maxAgeHelp")}
           </FieldDescription>
         </Field>
       </FieldGroup>
@@ -137,7 +149,7 @@ export function RuleControls({
     return (
       <Field>
         <FieldLabel htmlFor="rule-country">
-          Pays des numéros écrits sans indicatif
+          {t("caseTypeEditor.controls.phoneCountry")}
         </FieldLabel>
         <NativeSelect
           id="rule-country"
@@ -150,18 +162,17 @@ export function RuleControls({
             })
           }
         >
-          {!countries.some(([code]) => code === country) && (
+          {!countries.some((code) => code === country) && (
             <option value={country}>{country}</option>
           )}
-          {countries.map(([code, name]) => (
+          {countries.map((code) => (
             <option key={code} value={code}>
-              {name}
+              {t(`caseTypeEditor.controls.countries.${code}`)}
             </option>
           ))}
         </NativeSelect>
         <FieldDescription className="text-xs">
-          Un numéro commençant par « + » est toujours lu avec son propre
-          indicatif.
+          {t("caseTypeEditor.controls.phoneCountryHelp")}
         </FieldDescription>
       </Field>
     );

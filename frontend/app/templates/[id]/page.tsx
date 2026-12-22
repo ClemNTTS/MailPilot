@@ -5,6 +5,7 @@ import { use } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Beaker, Check, Copy, Save } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { useTranslations } from "use-intl";
 
 import { apiJson } from "../../api";
 import { PageHeader } from "@/components/page-header";
@@ -49,6 +50,7 @@ export default function TemplateDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = use(params);
+  const t = useTranslations();
   const queryClient = useQueryClient();
   const can = useCan();
   const manage = can("templates.manage");
@@ -86,7 +88,7 @@ export default function TemplateDetailPage({
         body: JSON.stringify({ variable_mapping: mapping }),
       }),
     onSuccess: async () => {
-      setMessage("Mapping enregistré et ajouté à l’audit.");
+      setMessage(t("templates.detail.mappingSaved"));
       await refresh();
     },
   });
@@ -94,7 +96,7 @@ export default function TemplateDetailPage({
     mutationFn: () =>
       apiJson(`/api/v1/templates/${id}/publish`, { method: "POST" }),
     onSuccess: async () => {
-      setMessage("Template publié. Il peut être utilisé dans les dossiers.");
+      setMessage(t("templates.detail.published"));
       await refresh();
     },
   });
@@ -112,7 +114,7 @@ export default function TemplateDetailPage({
       }),
     onSuccess: (result) =>
       setMessage(
-        `Test « ${result.filename} » mis en file. Le résultat apparaîtra dans le dossier.`,
+        t("templates.detail.testQueued", { filename: result.filename }),
       ),
   });
   const item = detail.data?.template;
@@ -132,7 +134,7 @@ export default function TemplateDetailPage({
     return (
       <Alert variant="destructive">
         <AlertDescription>
-          {detail.error?.message || "Template introuvable."}
+          {detail.error?.message || t("templates.detail.notFound")}
         </AlertDescription>
       </Alert>
     );
@@ -148,17 +150,19 @@ export default function TemplateDetailPage({
       <Button asChild variant="ghost" size="sm">
         <Link href="/templates">
           <ArrowLeft />
-          Retour aux templates
+          {t("templates.detail.back")}
         </Link>
       </Button>
       <PageHeader
-        eyebrow={`Template Office · version ${item.version}`}
+        eyebrow={t("templates.detail.eyebrow", { version: item.version })}
         title={item.name}
         description={`${item.original_filename} · ${item.file_type.toUpperCase()}`}
         actions={
           <>
             <Badge variant={draftVersion ? "secondary" : "success"}>
-              {draftVersion ? "Brouillon" : "Publié"}
+              {draftVersion
+                ? t("templates.status.draft")
+                : t("templates.status.published")}
             </Badge>
             {!manage ? null : editable ? (
               <Button
@@ -166,12 +170,12 @@ export default function TemplateDetailPage({
                 onClick={() => publish.mutate()}
               >
                 <Check />
-                Publier
+                {t("common.publish")}
               </Button>
             ) : (
               <Button disabled={busy} onClick={() => createVersion.mutate()}>
                 <Copy />
-                Nouvelle version
+                {t("templates.detail.newVersion")}
               </Button>
             )}
           </>
@@ -184,9 +188,9 @@ export default function TemplateDetailPage({
       )}
       <Card>
         <CardHeader>
-          <CardTitle>Historique des versions</CardTitle>
+          <CardTitle>{t("templates.detail.history.title")}</CardTitle>
           <CardDescription>
-            Les documents générés conservent la version exacte du modèle.
+            {t("templates.detail.history.description")}
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-wrap gap-2">
@@ -207,10 +211,9 @@ export default function TemplateDetailPage({
       <Card>
         <CardHeader className="flex-row items-center justify-between">
           <div>
-            <CardTitle>Mapping des variables</CardTitle>
+            <CardTitle>{t("templates.detail.mapping.title")}</CardTitle>
             <CardDescription>
-              Chaque variable doit pointer vers une donnée connue avant
-              publication.
+              {t("templates.detail.mapping.description")}
             </CardDescription>
           </div>
           {editable && (
@@ -219,7 +222,7 @@ export default function TemplateDetailPage({
               onClick={() => save.mutate()}
             >
               <Save />
-              Enregistrer
+              {t("common.save")}
             </Button>
           )}
         </CardHeader>
@@ -227,7 +230,9 @@ export default function TemplateDetailPage({
           {editable && unmapped.length > 0 && (
             <Alert variant="destructive">
               <AlertDescription>
-                Variables à mapper : {unmapped.join(", ")}
+                {t("templates.detail.mapping.unmapped", {
+                  variables: unmapped.join(", "),
+                })}
               </AlertDescription>
             </Alert>
           )}
@@ -238,14 +243,16 @@ export default function TemplateDetailPage({
             >
               <code className="rounded bg-muted px-2 py-1 text-sm">{`{{${variable}}}`}</code>
               <NativeSelect
-                aria-label={`Champ pour ${variable}`}
+                aria-label={t("templates.detail.mapping.fieldFor", {
+                  variable,
+                })}
                 disabled={!editable}
                 value={mapping[variable] || ""}
                 onChange={(event) =>
                   setMapping({ ...mapping, [variable]: event.target.value })
                 }
               >
-                <option value="">Sélectionner un champ…</option>
+                <option value="">{t("templates.detail.mapping.choose")}</option>
                 {detail.data.available_fields.map((field) => (
                   <option
                     key={`${field.case_type}:${field.key}`}
@@ -259,7 +266,7 @@ export default function TemplateDetailPage({
           ))}
           {!item.detected_variables.length && (
             <p className="py-8 text-center text-sm text-muted-foreground">
-              Aucune variable détectée : le template peut être publié tel quel.
+              {t("templates.detail.mapping.none")}
             </p>
           )}
         </CardContent>
@@ -267,19 +274,19 @@ export default function TemplateDetailPage({
       {mayTest && (
         <Card>
           <CardHeader>
-            <CardTitle>Tester avec un dossier</CardTitle>
+            <CardTitle>{t("templates.detail.test.title")}</CardTitle>
             <CardDescription>
-              Le rendu est produit en arrière-plan sans publier le brouillon.
+              {t("templates.detail.test.description")}
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-3 sm:flex-row sm:items-end">
             <div className="flex-1 space-y-2">
-              <Label>Dossier de test</Label>
+              <Label>{t("templates.detail.test.label")}</Label>
               <NativeSelect
                 value={testCaseId}
                 onChange={(event) => setTestCaseId(event.target.value)}
               >
-                <option value="">Choisir un dossier…</option>
+                <option value="">{t("templates.detail.test.choose")}</option>
                 {cases.data?.items.map((caseItem) => (
                   <option key={caseItem.id} value={caseItem.id}>
                     {caseItem.external_reference} · {caseItem.title}
@@ -292,23 +299,30 @@ export default function TemplateDetailPage({
               onClick={() => test.mutate()}
             >
               <Beaker />
-              Tester la génération
+              {t("templates.detail.test.submit")}
             </Button>
           </CardContent>
         </Card>
       )}
       <Card>
         <CardHeader>
-          <CardTitle>Syntaxe prise en charge</CardTitle>
+          <CardTitle>{t("templates.detail.syntax.title")}</CardTitle>
         </CardHeader>
         <CardContent className="text-sm">
           <p>
-            Variables simples : <code>{"{{company_name}}"}</code> et{" "}
-            <code>{"{{case.reference}}"}</code>.
+            {t.rich("templates.detail.syntax.simple", {
+              // The message names the variable; the braces are the template's syntax.
+              code: (chunks) => (
+                <code>
+                  {"{{"}
+                  {chunks}
+                  {"}}"}
+                </code>
+              ),
+            })}
           </p>
           <p className="mt-2 text-muted-foreground">
-            Les blocs conditionnels et les boucles sont détectés puis refusés
-            explicitement.
+            {t("templates.detail.syntax.blocks")}
           </p>
         </CardContent>
       </Card>

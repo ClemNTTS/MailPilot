@@ -15,6 +15,40 @@ const config = [
       "test-results/**",
     ],
   },
+  {
+    // Every text on screen comes from the message files: a text written in the markup is
+    // a text that will not be translated.
+    files: ["app/**/*.tsx", "components/**/*.tsx"],
+    ignores: ["**/*.test.tsx"],
+    rules: {
+      "react/jsx-no-literals": [
+        "error",
+        {
+          noStrings: false,
+          ignoreProps: true,
+          // Punctuation between two pieces of data, and names that are the same everywhere.
+          allowedStrings: [
+            "Ctrl K",
+            "MailPilot",
+            "IMAP",
+            "SMTP",
+            "· SMTP",
+            "ms",
+            "v",
+            "·",
+            "—",
+            "…",
+            "(",
+            ")",
+            "/",
+            ":",
+            ".",
+            "+",
+          ],
+        },
+      ],
+    },
+  },
 ];
 
 export default config;

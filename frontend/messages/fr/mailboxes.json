@@ -1,0 +1,166 @@
+{
+  "eyebrow": "Connexions",
+  "title": "Boîtes e-mail",
+  "description": "Connectez une boîte IMAP/SMTP, vérifiez chaque service puis lancez la première synchronisation.",
+  "connect": "Connecter une boîte",
+  "validation": {
+    "email": "L’adresse e-mail n’est pas valide.",
+    "imapHost": "Indiquez le serveur IMAP.",
+    "smtpHost": "Indiquez le serveur SMTP.",
+    "passwordRequired": "Le mot de passe est requis pour une nouvelle boîte."
+  },
+  "status": {
+    "connectedSimulated": "OAuth de démonstration",
+    "connected": "Connectée",
+    "failed": "À corriger",
+    "syncing": "Synchronisation",
+    "pending": "À tester"
+  },
+  "stats": {
+    "configured": "Boîtes configurées",
+    "collected": "Boîtes relevées",
+    "noneYet": "Aucune pour l’instant",
+    "connectFirst": "Connectez une boîte pour recevoir vos premiers dossiers.",
+    "frequency": "Fréquence automatique",
+    "everyFiveMinutes": "Toutes les 5 minutes"
+  },
+  "syncRequested": {
+    "title": "Synchronisation demandée",
+    "description": "Le worker va récupérer les nouveaux messages sans dupliquer ceux déjà traités."
+  },
+  "list": {
+    "title": "Connexions configurées",
+    "description": "Les mots de passe sont chiffrés et ne sont jamais réaffichés.",
+    "columns": {
+      "mailbox": "Boîte",
+      "servers": "Serveurs",
+      "caseType": "Type de dossier",
+      "state": "État"
+    },
+    "smtpSecurity": {
+      "plain": "local sans TLS",
+      "starttls": "STARTTLS",
+      "ssl": "SSL/TLS",
+      "auto": "automatique"
+    },
+    "noCaseType": "Non associé",
+    "sendOnlyDemo": "Envoi seul · démonstration",
+    "syncPaused": "Synchronisation en pause",
+    "noProviderCall": "Aucun appel fournisseur",
+    "secureOauth": "OAuth sécurisé",
+    "sendOnlyNote": "Aucun message relevé : cette boîte sert aux envois.",
+    "lastSync": "{date} · UID {uid}",
+    "neverSynced": "Jamais synchronisée · UID {uid}",
+    "reconnect": "Reconnecter",
+    "revokeOauth": "Révoquer OAuth {name}",
+    "editMailbox": "Modifier {name}",
+    "sync": "Synchroniser",
+    "emptyTitle": "Aucune boîte configurée",
+    "emptyDescription": "L’assistant vous guide sans jargon technique inutile.",
+    "connectFirst": "Connecter la première boîte"
+  },
+  "form": {
+    "editTitle": "Modifier la boîte",
+    "createTitle": "Connecter une boîte e-mail",
+    "description": "Indiquez l’adresse : MailPilot reconnaît le service et remplit les réglages techniques. La connexion est testée dès l’enregistrement.",
+    "email": "Adresse e-mail de la boîte",
+    "emailPlaceholder": "facturation@entreprise.fr",
+    "service": "Service : <provider></provider>",
+    "recognisedFromAddress": "Reconnu à partir de l’adresse.",
+    "recognisedFromDomain": "Reconnu d’après le domaine {domain}.",
+    "wrongService": "Ce n’est pas le bon service",
+    "notRecognised": "MailPilot n’a pas reconnu ce service : choisissez-le ci-dessous.",
+    "whichService": "Quel service héberge cette boîte ?",
+    "chooseProvider": "Choisir {provider}",
+    "otherService": "Autre service",
+    "connectionMethod": "Méthode de connexion",
+    "oauthOption": "Se connecter avec {provider} — sans mot de passe",
+    "simulatedOption": "Connexion simulée — développement uniquement",
+    "mailboxPassword": "Mot de passe de la boîte",
+    "mailboxPasswordKeep": "Mot de passe de la boîte (laisser vide pour conserver)",
+    "appPassword": "Mot de passe d’application",
+    "appPasswordKeep": "Mot de passe d’application (laisser vide pour conserver)",
+    "oauthNote": "Aucun mot de passe à saisir : après l’enregistrement, vous autoriserez MailPilot sur la page officielle du fournisseur.",
+    "mailpitNote": "Mailpit local ne demande ni identifiant ni mot de passe.",
+    "goodToKnow": "À savoir",
+    "prepareOauth": "Préparer la connexion {provider}",
+    "beforeContinuing": "Avant de continuer",
+    "whatYouNeed": "Ce qu’il vous faut",
+    "createAppPassword": "Créer le mot de passe d’application",
+    "openProviderPage": "Ouvrir la page du fournisseur",
+    "caseType": "Les e-mails de cette boîte créent des dossiers de type",
+    "noCaseType": "Aucun pour l’instant",
+    "advanced": "Réglages avancés",
+    "displayName": "Nom affiché dans MailPilot",
+    "displayNamePlaceholder": "Ex. Facturation",
+    "username": "Identifiant de connexion",
+    "usernamePlaceholder": "L’adresse e-mail, le plus souvent",
+    "imapHost": "Serveur IMAP",
+    "imapPort": "Port IMAP",
+    "smtpHost": "Serveur SMTP",
+    "smtpPort": "Port SMTP",
+    "smtpSecurity": "Sécurité SMTP",
+    "smtpSecurityOptions": {
+      "auto": "Détection automatique",
+      "ssl": "SSL/TLS direct — port 465",
+      "starttls": "STARTTLS — port 587",
+      "plain": "Sans TLS ni authentification — local uniquement"
+    },
+    "imapTls": "Connexion IMAP sécurisée",
+    "syncEnabled": "Relever la boîte automatiquement",
+    "autoReply": "Autoriser MailPilot à répondre depuis cette boîte",
+    "incomplete": "Un réglage est incomplet : ouvrez « Réglages avancés ».",
+    "saving": "Enregistrement…",
+    "saveAndAuthorise": "Enregistrer et autoriser",
+    "saveAndTest": "Enregistrer et tester la connexion",
+    "savedTesting": "Boîte enregistrée. Test de la connexion…"
+  },
+  "oauth": {
+    "title": "Autoriser la boîte avec OAuth",
+    "description": "{email} — lecture des nouveaux messages et envoi des réponses uniquement.",
+    "consentTitle": "Consentement contrôlé",
+    "consentDescription": "Vous pourrez révoquer cet accès à tout moment. Les jetons sont chiffrés et ne sont jamais affichés ni journalisés.",
+    "notReadyTitle": "Connexion non activée sur cette installation",
+    "notReadyDescription": "La connexion {provider} doit d’abord être préparée, une fois, dans <link>Paramètres</link>. En attendant, modifiez la boîte pour utiliser son mot de passe.",
+    "demo": "Connexion de démonstration",
+    "usePassword": "Utiliser un mot de passe",
+    "continue": "Continuer chez le fournisseur"
+  },
+  "diagnostic": {
+    "title": "Diagnostic de connexion",
+    "description": "{name} — chaque service est contrôlé séparément pour vous indiquer précisément quoi corriger.",
+    "suggestion": "<strong>À essayer :</strong> {suggestion}",
+    "editSettings": "Modifier les réglages",
+    "retest": "Relancer le test"
+  },
+  "ignored": {
+    "title": "E-mails écartés",
+    "description": "Messages reçus pour lesquels aucun dossier n’a été ouvert, parce qu’ils ne viennent pas d’une personne. Vérifiez ici qu’aucune vraie demande n’a été mise de côté. Les 50 derniers sont affichés.",
+    "empty": "Aucun e-mail écarté pour le moment.",
+    "columns": {
+      "receivedAt": "Reçu le",
+      "senderAndSubject": "Expéditeur et objet",
+      "reason": "Motif"
+    },
+    "noSubject": "(sans objet)",
+    "receivedOn": "{sender} · reçu sur {mailbox}",
+    "reasons": {
+      "bounce": {
+        "label": "Message non remis",
+        "help": "Avis de non-distribution : une de nos réponses n’est pas arrivée."
+      },
+      "automatic_reply": {
+        "label": "Réponse automatique",
+        "help": "Message d’absence ou accusé de réception automatique."
+      },
+      "notification": {
+        "label": "Notification",
+        "help": "Envoi automatique sans pièce jointe (lettre d’information, alerte)."
+      },
+      "own_message": {
+        "label": "Notre propre envoi",
+        "help": "Copie d’un message envoyé par MailPilot."
+      }
+    }
+  }
+}

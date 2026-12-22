@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Building2, KeyRound, Save } from "lucide-react";
 import { FormEvent, useEffect, useState } from "react";
+import { useTranslations } from "use-intl";
 
 import { apiJson } from "../api";
 import { PageHeader } from "@/components/page-header";
@@ -52,6 +53,7 @@ const defaults: OperationalSettings = {
 };
 
 export default function SettingsPage() {
+  const t = useTranslations();
   const queryClient = useQueryClient();
   const can = useCan();
   const [settings, setSettings] = useState(defaults);
@@ -84,7 +86,7 @@ export default function SettingsPage() {
       }),
     onSuccess: async (body) => {
       setSettings(body);
-      setMessage("Paramètres opérationnels enregistrés.");
+      setMessage(t("settings.saved"));
       await queryClient.invalidateQueries({ queryKey: ["settings"] });
     },
   });
@@ -96,7 +98,7 @@ export default function SettingsPage() {
         body: JSON.stringify({ name: organizationName }),
       }),
     onSuccess: async () => {
-      setMessage("Organisation mise à jour.");
+      setMessage(t("settings.organization.updated"));
       await queryClient.invalidateQueries({ queryKey: ["settings"] });
     },
   });
@@ -124,12 +126,12 @@ export default function SettingsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Administration"
-        title="Paramètres"
+        eyebrow={t("settings.eyebrow")}
+        title={t("settings.title")}
         description={
           manages
-            ? "Pilotez les seuils de décision, l’automatisation, l’OCR et la conservation des données."
-            : "Changez votre mot de passe."
+            ? t("settings.description")
+            : t("settings.descriptionPasswordOnly")
         }
       />
       {(message || error) && (
@@ -145,19 +147,23 @@ export default function SettingsPage() {
               <div className="mb-2 flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
                 <Building2 />
               </div>
-              <CardTitle>Organisation</CardTitle>
-              <CardDescription>Nom affiché à vos utilisateurs.</CardDescription>
+              <CardTitle>{t("settings.organization.title")}</CardTitle>
+              <CardDescription>
+                {t("settings.organization.description")}
+              </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="space-y-2">
-                <Label>Nom</Label>
+                <Label>{t("common.name")}</Label>
                 <Input
                   value={organizationName}
                   onChange={(event) => setOrganizationName(event.target.value)}
                 />
               </div>
               <p className="text-xs text-muted-foreground">
-                Identifiant : {remote.data?.organization.slug}
+                {t("settings.organization.slug", {
+                  slug: remote.data?.organization.slug ?? "",
+                })}
               </p>
               <Button
                 disabled={
@@ -167,7 +173,7 @@ export default function SettingsPage() {
                 onClick={() => saveOrganization.mutate()}
               >
                 <Save />
-                Enregistrer
+                {t("common.save")}
               </Button>
             </CardContent>
           </Card>
@@ -177,9 +183,9 @@ export default function SettingsPage() {
             <div className="mb-2 flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
               <KeyRound />
             </div>
-            <CardTitle>Mon mot de passe</CardTitle>
+            <CardTitle>{t("settings.password.title")}</CardTitle>
             <CardDescription>
-              La modification ferme toutes les sessions actives.
+              {t("settings.password.description")}
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -193,7 +199,7 @@ export default function SettingsPage() {
               }}
             >
               <div className="space-y-2">
-                <Label>Mot de passe actuel</Label>
+                <Label>{t("settings.password.current")}</Label>
                 <Input
                   name="current_password"
                   type="password"
@@ -202,7 +208,7 @@ export default function SettingsPage() {
                 />
               </div>
               <div className="space-y-2">
-                <Label>Nouveau mot de passe</Label>
+                <Label>{t("settings.password.new")}</Label>
                 <Input
                   name="new_password"
                   type="password"
@@ -211,7 +217,7 @@ export default function SettingsPage() {
                 />
               </div>
               <Button disabled={password.isPending}>
-                Changer le mot de passe
+                {t("settings.password.submit")}
               </Button>
             </form>
           </CardContent>
@@ -223,16 +229,13 @@ export default function SettingsPage() {
       {manages && (
         <Card>
           <CardHeader>
-            <CardTitle>Règles opérationnelles</CardTitle>
-            <CardDescription>
-              Ces valeurs influencent les décisions prises lors des prochaines
-              exécutions du pipeline.
-            </CardDescription>
+            <CardTitle>{t("settings.rules.title")}</CardTitle>
+            <CardDescription>{t("settings.rules.description")}</CardDescription>
           </CardHeader>
           <CardContent>
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
               <NumberField
-                label="Seuil de confiance élevé"
+                label={t("settings.rules.highConfidence")}
                 value={settings.high_confidence_threshold}
                 min={0}
                 max={1}
@@ -240,7 +243,7 @@ export default function SettingsPage() {
                 onChange={(value) => number("high_confidence_threshold", value)}
               />
               <NumberField
-                label="Seuil de revue humaine"
+                label={t("settings.rules.humanReview")}
                 value={settings.human_review_threshold}
                 min={0}
                 max={1}
@@ -248,28 +251,28 @@ export default function SettingsPage() {
                 onChange={(value) => number("human_review_threshold", value)}
               />
               <NumberField
-                label="Réponses maximum par dossier"
+                label={t("settings.rules.maxReplies")}
                 value={settings.max_auto_replies_per_case}
                 min={0}
                 max={10}
                 onChange={(value) => number("max_auto_replies_per_case", value)}
               />
               <NumberField
-                label="Dossiers analysés par minute (0 = sans limite)"
+                label={t("settings.rules.casesPerMinute")}
                 value={settings.ai_max_cases_per_minute}
                 min={0}
                 max={600}
                 onChange={(value) => number("ai_max_cases_per_minute", value)}
               />
               <NumberField
-                label="Taille maximale des pièces jointes (Mo)"
+                label={t("settings.rules.attachmentSize")}
                 value={settings.attachment_max_size_mb}
                 min={1}
                 max={100}
                 onChange={(value) => number("attachment_max_size_mb", value)}
               />
               <div className="space-y-2">
-                <Label>Langues OCR</Label>
+                <Label>{t("settings.rules.ocrLanguages")}</Label>
                 <Input
                   value={settings.ocr_languages}
                   onChange={(event) =>
@@ -280,11 +283,11 @@ export default function SettingsPage() {
                   }
                 />
                 <p className="text-xs text-muted-foreground">
-                  Codes Tesseract, par exemple fra+eng.
+                  {t("settings.rules.ocrLanguagesHelp")}
                 </p>
               </div>
               <NumberField
-                label="Rétention des données (jours)"
+                label={t("settings.rules.retention")}
                 value={settings.retention_days}
                 min={1}
                 max={3650}
@@ -292,7 +295,7 @@ export default function SettingsPage() {
               />
               <div className="space-y-2">
                 <NumberField
-                  label="Pertinence minimale d’une procédure"
+                  label={t("settings.rules.ragMinScore")}
                   value={settings.rag_min_score}
                   min={0}
                   max={1}
@@ -300,9 +303,7 @@ export default function SettingsPage() {
                   onChange={(value) => number("rag_min_score", value)}
                 />
                 <p className="text-xs text-muted-foreground">
-                  En dessous, un passage n’est pas proposé comme source. À
-                  relever si des passages hors sujet sont cités : essayez 0,30
-                  avec un modèle local.
+                  {t("settings.rules.ragMinScoreHelp")}
                 </p>
               </div>
             </div>
@@ -319,7 +320,7 @@ export default function SettingsPage() {
                     })
                   }
                 />
-                Activer l’OCR des documents scannés
+                {t("settings.rules.ocrEnabled")}
               </label>
               <label className="flex cursor-pointer items-center gap-3 text-sm">
                 <input
@@ -334,7 +335,7 @@ export default function SettingsPage() {
                     })
                   }
                 />
-                Autoriser les réponses automatiques
+                {t("settings.rules.autoResponses")}
               </label>
             </div>
             <Button
@@ -343,7 +344,7 @@ export default function SettingsPage() {
               onClick={() => saveSettings.mutate()}
             >
               <Save />
-              Enregistrer les paramètres
+              {t("settings.rules.save")}
             </Button>
           </CardContent>
         </Card>

@@ -12,6 +12,7 @@ import {
   Upload,
 } from "lucide-react";
 import { FormEvent, useState } from "react";
+import { useTranslations } from "use-intl";
 
 import { apiJson, apiList } from "../api";
 import { PageHeader } from "@/components/page-header";
@@ -70,50 +71,42 @@ type Chunk = {
 };
 
 /** Where a document stands, in plain words. An unknown status is shown as received. */
-const documentStatus: Record<
-  string,
-  { label: string; tone: "success" | "secondary" | "destructive" | "outline" }
-> = {
-  queued: { label: "En file d’attente", tone: "secondary" },
-  indexing: { label: "Lecture en cours", tone: "secondary" },
-  indexed: { label: "Prête à être citée", tone: "success" },
-  superseded: { label: "Remplacée par une version récente", tone: "outline" },
-  quarantined: { label: "Bloquée par l’antivirus", tone: "destructive" },
-  failed: { label: "Lecture impossible", tone: "destructive" },
-};
+const documentStatus = {
+  queued: "secondary",
+  indexing: "secondary",
+  indexed: "success",
+  superseded: "outline",
+  quarantined: "destructive",
+  failed: "destructive",
+} as const;
+const isDocumentStatus = (
+  status: string,
+): status is keyof typeof documentStatus =>
+  Object.hasOwn(documentStatus, status);
 
+/** How the antivirus check of a file went; anything unknown is still being scanned. */
+const securityStatus = {
+  clean: "clean",
+  not_enabled: "notEnabled",
+  infected: "infected",
+} as const;
+const securityKey = (status?: string) =>
+  status !== undefined && Object.hasOwn(securityStatus, status)
+    ? securityStatus[status as keyof typeof securityStatus]
+    : "scanning";
+
+// The texts are in the message files, under `procedures.intro`.
 const usefulDocuments = [
-  "la procédure de contrôle des coordonnées bancaires (RIB)",
-  "les règles de validation des factures fournisseurs",
-  "la liste des pièces exigées pour ouvrir un compte fournisseur",
-  "les seuils d’approbation et les délégations de signature",
-  "la conduite à tenir en cas de doute sur une fraude",
-];
-
-const steps = [
-  {
-    title: "Vous importez un document",
-    text: "PDF, Word (.docx), Excel (.xlsx), texte (.txt) ou CSV, avec un nom parlant. MailPilot vérifie le type du fichier, puis le passe à l’antivirus s’il est activé.",
-  },
-  {
-    title: "MailPilot le lit et le découpe en passages",
-    text: "La lecture se fait en arrière-plan. Quand le document affiche « Prête à être citée », ses passages peuvent servir. Un document sans texte lisible affiche « Lecture impossible ».",
-  },
-  {
-    title: "À chaque dossier analysé, il cherche les passages utiles",
-    text: "Pour chaque point d’attention relevé par les contrôles (ou pour le dossier dans son ensemble s’il n’y en a aucun), MailPilot retient au plus deux passages. Vous les retrouvez dans l’onglet « Procédures » du dossier, avec le nom du document et sa version.",
-  },
-  {
-    title: "Vous décidez, la règle sous les yeux",
-    text: "Une procédure ne valide ni ne bloque un dossier : elle vous montre la règle à appliquer. Si aucun passage n’en parle, le dossier l’indique (« Aucune procédure ne le confirme ») plutôt que d’inventer une règle.",
-  },
-  {
-    title: "Pour mettre une procédure à jour",
-    text: "Importez le nouveau document avec exactement le même nom : il devient une nouvelle version, et l’ancienne n’est plus citée dès que la nouvelle est prête. « Relire » relance la lecture d’un document déjà importé.",
-  },
-];
+  "bankDetails",
+  "invoices",
+  "supplierAccount",
+  "thresholds",
+  "fraud",
+] as const;
+const steps = ["import", "read", "search", "decide", "update"] as const;
 
 export default function ProceduresPage() {
+  const t = useTranslations();
   const queryClient = useQueryClient();
   const can = useCan();
   const manage = can("procedures.manage");
@@ -136,9 +129,7 @@ export default function ProceduresPage() {
     mutationFn: (data: FormData) =>
       apiJson("/api/v1/procedures", { method: "POST", body: data }),
     onSuccess: async () => {
-      setMessage(
-        "Document reçu. MailPilot le lit en arrière-plan : il pourra être cité dès qu’il affichera « Prête à être citée ».",
-      );
+      setMessage(t("procedures.upload.received"));
       await queryClient.invalidateQueries({ queryKey: ["procedures"] });
     },
   });
@@ -157,7 +148,7 @@ export default function ProceduresPage() {
     mutationFn: (id: string) =>
       apiJson(`/api/v1/procedures/${id}/reindex`, { method: "POST" }),
     onSuccess: async () => {
-      setMessage("Relecture demandée : elle se fait en arrière-plan.");
+      setMessage(t("procedures.list.rereadRequested"));
       await queryClient.invalidateQueries({ queryKey: ["procedures"] });
     },
   });
@@ -185,8 +176,8 @@ export default function ProceduresPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title="Procédures internes"
-        description="Vos règles écrites, que MailPilot cite dans les dossiers pour vous aider à décider."
+        title={t("procedures.title")}
+        description={t("procedures.description")}
       />
       {(message || error) && (
         <Alert variant={error ? "destructive" : "default"}>
@@ -197,21 +188,16 @@ export default function ProceduresPage() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Lightbulb className="size-4 text-primary" />
-            <span>À quoi sert une procédure ?</span>
+            <span>{t("procedures.intro.title")}</span>
           </CardTitle>
-          <CardDescription>
-            Une procédure est un document de votre entreprise qui dit quoi faire
-            dans une situation donnée. Importez-la ici : quand un dossier pose
-            question, MailPilot affiche dans le dossier le passage qui en parle,
-            avec le nom du document. Vous n’avez plus à le chercher.
-          </CardDescription>
+          <CardDescription>{t("procedures.intro.description")}</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-3">
           <div className="text-sm">
-            <p className="font-medium">Exemples de documents utiles</p>
+            <p className="font-medium">{t("procedures.intro.examplesTitle")}</p>
             <ul className="mt-1 list-disc pl-5 text-muted-foreground">
               {usefulDocuments.map((item) => (
-                <li key={item}>{item}</li>
+                <li key={item}>{t(`procedures.intro.examples.${item}`)}</li>
               ))}
             </ul>
           </div>
@@ -223,7 +209,7 @@ export default function ProceduresPage() {
               aria-controls="how-it-works"
               onClick={() => setHowOpen((open) => !open)}
             >
-              Comment ça marche
+              {t("procedures.intro.how")}
               <ChevronDown
                 data-icon="inline-end"
                 className={howOpen ? "rotate-180" : undefined}
@@ -233,13 +219,17 @@ export default function ProceduresPage() {
           {howOpen && (
             <ol id="how-it-works" className="flex flex-col gap-3 text-sm">
               {steps.map((step, index) => (
-                <li key={step.title} className="flex gap-3">
+                <li key={step} className="flex gap-3">
                   <Badge variant="secondary" className="mt-0.5 h-fit">
                     {index + 1}
                   </Badge>
                   <div>
-                    <p className="font-medium">{step.title}</p>
-                    <p className="text-muted-foreground">{step.text}</p>
+                    <p className="font-medium">
+                      {t(`procedures.intro.steps.${step}.title`)}
+                    </p>
+                    <p className="text-muted-foreground">
+                      {t(`procedures.intro.steps.${step}.text`)}
+                    </p>
                   </div>
                 </li>
               ))}
@@ -251,36 +241,41 @@ export default function ProceduresPage() {
         {manage && (
           <Card>
             <CardHeader>
-              <CardTitle>Importer une procédure</CardTitle>
+              <CardTitle>{t("procedures.upload.title")}</CardTitle>
               <CardDescription>
-                PDF, Word (.docx), Excel (.xlsx), texte (.txt) ou CSV. Le
-                fichier est contrôlé avant d’être lu.
+                {t("procedures.upload.description")}
               </CardDescription>
             </CardHeader>
             <CardContent>
               <form onSubmit={submit}>
                 <FieldGroup>
                   <Field>
-                    <FieldLabel htmlFor="procedure-name">Nom</FieldLabel>
+                    <FieldLabel htmlFor="procedure-name">
+                      {t("common.name")}
+                    </FieldLabel>
                     <Input
                       id="procedure-name"
                       name="name"
                       required
-                      placeholder="Ex. Contrôle des coordonnées bancaires"
+                      placeholder={t("procedures.upload.namePlaceholder")}
                     />
                   </Field>
                   <Field>
                     <FieldLabel htmlFor="procedure-description">
-                      Description
+                      {t("common.description")}
                     </FieldLabel>
                     <Textarea
                       id="procedure-description"
                       name="description"
-                      placeholder="Dans quels cas cette procédure s’applique"
+                      placeholder={t(
+                        "procedures.upload.descriptionPlaceholder",
+                      )}
                     />
                   </Field>
                   <Field>
-                    <FieldLabel htmlFor="procedure-file">Document</FieldLabel>
+                    <FieldLabel htmlFor="procedure-file">
+                      {t("procedures.upload.file")}
+                    </FieldLabel>
                     <Input
                       id="procedure-file"
                       name="file"
@@ -292,7 +287,9 @@ export default function ProceduresPage() {
                   <Field orientation="horizontal">
                     <Button disabled={upload.isPending}>
                       <Upload data-icon="inline-start" />
-                      {upload.isPending ? "Import…" : "Importer la procédure"}
+                      {upload.isPending
+                        ? t("procedures.upload.pending")
+                        : t("procedures.upload.submit")}
                     </Button>
                   </Field>
                 </FieldGroup>
@@ -302,24 +299,22 @@ export default function ProceduresPage() {
         )}
         <Card>
           <CardHeader>
-            <CardTitle>Tester une question</CardTitle>
+            <CardTitle>{t("procedures.search.title")}</CardTitle>
             <CardDescription>
-              Vérifiez qu’une procédure répond bien : MailPilot montre les
-              passages qu’il retrouverait. S’il n’en trouve aucun, il répond «
-              Source insuffisante ».
+              {t("procedures.search.description")}
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
             <div className="flex gap-2">
               <Input
-                aria-label="Question à tester"
+                aria-label={t("procedures.search.label")}
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder="Quelle règle s’applique ?"
+                placeholder={t("procedures.search.placeholder")}
               />
               <Button
                 size="icon"
-                aria-label="Rechercher"
+                aria-label={t("common.search")}
                 disabled={!query.trim() || search.isPending}
                 onClick={() => search.mutate()}
               >
@@ -336,10 +331,18 @@ export default function ProceduresPage() {
                       key={citation.chunk_id}
                       className="mt-2 rounded-lg bg-muted/60 p-3 text-sm italic"
                     >
-                      « {citation.excerpt} »
+                      {t("procedures.search.excerpt", {
+                        excerpt: citation.excerpt,
+                      })}
                       <span className="mt-1 block text-xs not-italic">
-                        Pertinence {Math.round(citation.score * 100)} %
-                        {citation.page ? ` · page ${citation.page}` : ""}
+                        {citation.page
+                          ? t("procedures.search.relevancePage", {
+                              score: Math.round(citation.score * 100),
+                              page: citation.page,
+                            })
+                          : t("procedures.search.relevance", {
+                              score: Math.round(citation.score * 100),
+                            })}
                       </span>
                     </blockquote>
                   ))}
@@ -351,11 +354,8 @@ export default function ProceduresPage() {
       </div>
       <Card>
         <CardHeader>
-          <CardTitle>Vos procédures</CardTitle>
-          <CardDescription>
-            Consultez les passages retenus, relancez la lecture d’un document ou
-            retirez-le : il ne sera plus cité.
-          </CardDescription>
+          <CardTitle>{t("procedures.list.title")}</CardTitle>
+          <CardDescription>{t("procedures.list.description")}</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-3">
           {procedures.isPending ? (
@@ -376,16 +376,26 @@ export default function ProceduresPage() {
                     <div>
                       <p className="font-medium">{item.name}</p>
                       <p className="text-xs text-muted-foreground">
-                        {item.filename}
-                        {item.version ? ` · version ${item.version}` : ""}
+                        {item.version
+                          ? t("procedures.list.file", {
+                              filename: item.filename,
+                              version: item.version,
+                            })
+                          : item.filename}
                       </p>
                     </div>
                   </div>
                   <div className="flex flex-wrap gap-2">
                     <Badge
-                      variant={documentStatus[item.status]?.tone ?? "secondary"}
+                      variant={
+                        isDocumentStatus(item.status)
+                          ? documentStatus[item.status]
+                          : "secondary"
+                      }
                     >
-                      {documentStatus[item.status]?.label ?? "Reçue"}
+                      {t(
+                        `procedures.status.${isDocumentStatus(item.status) ? item.status : "received"}`,
+                      )}
                     </Badge>
                     <Badge
                       variant={
@@ -395,20 +405,16 @@ export default function ProceduresPage() {
                       }
                       title={item.security_detail}
                     >
-                      {item.security_status === "clean"
-                        ? "Fichier sûr"
-                        : item.security_status === "not_enabled"
-                          ? "Antivirus désactivé"
-                          : item.security_status === "infected"
-                            ? "Infecté"
-                            : "Analyse antivirus"}
+                      {t(
+                        `procedures.security.${securityKey(item.security_status)}`,
+                      )}
                     </Badge>
                     <Button
                       size="sm"
                       variant="outline"
                       onClick={() => setSelected(item)}
                     >
-                      Voir les passages
+                      {t("procedures.list.passages")}
                     </Button>
                     {manage && (
                       <Button
@@ -421,7 +427,7 @@ export default function ProceduresPage() {
                         onClick={() => reindex.mutate(item.id)}
                       >
                         <RefreshCw data-icon="inline-start" />
-                        Relire
+                        {t("procedures.list.reread")}
                       </Button>
                     )}
                     {can("procedures.delete") && (
@@ -429,11 +435,12 @@ export default function ProceduresPage() {
                         size="icon-sm"
                         variant="ghost"
                         className="text-destructive"
-                        aria-label={`Retirer la procédure ${item.name}`}
+                        aria-label={t("procedures.list.removeLabel", {
+                          name: item.name,
+                        })}
                         onClick={() =>
-                          confirm(
-                            "Retirer cette procédure ? Elle ne sera plus citée dans les dossiers.",
-                          ) && remove.mutate(item.id)
+                          confirm(t("procedures.list.removeConfirm")) &&
+                          remove.mutate(item.id)
                         }
                       >
                         <Trash2 />
@@ -448,11 +455,9 @@ export default function ProceduresPage() {
                 <EmptyMedia variant="icon">
                   <BookOpen />
                 </EmptyMedia>
-                <EmptyTitle>Aucune procédure importée</EmptyTitle>
+                <EmptyTitle>{t("procedures.list.emptyTitle")}</EmptyTitle>
                 <EmptyDescription>
-                  Sans procédure, les dossiers n’affichent aucune règle interne.
-                  Commencez par le document que votre équipe consulte le plus
-                  souvent.
+                  {t("procedures.list.emptyDescription")}
                 </EmptyDescription>
               </EmptyHeader>
             </Empty>
@@ -465,9 +470,11 @@ export default function ProceduresPage() {
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Passages de « {selected?.name} »</DialogTitle>
+            <DialogTitle>
+              {t("procedures.passages.title", { name: selected?.name ?? "" })}
+            </DialogTitle>
             <DialogDescription>
-              Ce sont les passages que MailPilot peut citer dans un dossier.
+              {t("procedures.passages.description")}
             </DialogDescription>
           </DialogHeader>
           {chunks.isPending ? (
@@ -477,8 +484,14 @@ export default function ProceduresPage() {
               {chunks.data?.chunks.map((chunk) => (
                 <article key={chunk.id} className="rounded-xl border p-4">
                   <p className="font-medium">
-                    Passage {chunk.chunk_index + 1}
-                    {chunk.page ? ` · page ${chunk.page}` : ""}
+                    {chunk.page
+                      ? t("procedures.passages.itemPage", {
+                          index: chunk.chunk_index + 1,
+                          page: chunk.page,
+                        })
+                      : t("procedures.passages.item", {
+                          index: chunk.chunk_index + 1,
+                        })}
                   </p>
                   <p className="mt-2 text-sm text-muted-foreground">
                     {chunk.content}
@@ -487,8 +500,7 @@ export default function ProceduresPage() {
               ))}
               {!chunks.data?.chunks.length && (
                 <p className="py-8 text-center text-sm text-muted-foreground">
-                  Aucun passage pour le moment : le document n’a pas encore été
-                  lu.
+                  {t("procedures.passages.empty")}
                 </p>
               )}
             </div>

@@ -1,0 +1,218 @@
+{
+  "percent": "{value} %",
+  "completeness": "Complétude",
+  "list": {
+    "saveView": "Enregistrer la vue",
+    "exportCsv": "Exporter les données CSV",
+    "search": "Recherche",
+    "searchPlaceholder": "Référence, expéditeur ou valeur extraite",
+    "allStatuses": "Tous les statuts",
+    "bySituation": "Par situation",
+    "byStatus": "Par statut",
+    "risk": "Risque",
+    "allRisks": "Tous les risques",
+    "riskLevel": {
+      "low": "Faible",
+      "medium": "Moyen",
+      "high": "Élevé"
+    },
+    "completenessMin": "Complétude minimale (%)",
+    "completenessMax": "Complétude maximale (%)",
+    "showFinished": "Afficher les dossiers terminés",
+    "clearAll": "Tout effacer",
+    "savedView": "Vue sauvegardée",
+    "savedViews": "Vues sauvegardées",
+    "sharedView": "{name} · partagée",
+    "removeView": "Supprimer la vue sélectionnée",
+    "showThem": "Les afficher",
+    "columns": {
+      "reference": "Référence",
+      "case": "Dossier",
+      "received": "Reçu"
+    },
+    "retryHint": "Le moteur d’IA était saturé : MailPilot réessaie tout seul.",
+    "empty": {
+      "noneOpen": "Aucun dossier en cours",
+      "noneFound": "Aucun dossier trouvé",
+      "changeFilters": "Essayez de modifier ou de réinitialiser les filtres.",
+      "resetFilters": "Réinitialiser les filtres"
+    },
+    "pagination": "Page {page} sur {pages} · {total, plural, one {# résultat} other {# résultats}}",
+    "saveDialog": {
+      "title": "Enregistrer cette vue",
+      "description": "Les filtres et le tri actuels seront disponibles depuis cette page.",
+      "name": "Nom de la vue",
+      "namePlaceholder": "Ex. Dossiers à risque élevé",
+      "share": "Partager avec l’équipe",
+      "shareDescription": "Tous les comptes qui voient les dossiers retrouveront cette vue."
+    }
+  },
+  "fields": {
+    "title": "Données extraites",
+    "description": "{filled} champ(s) renseigné(s) sur {total}. Chaque valeur conserve sa source et sa confiance.",
+    "showEvidence": "Voir la preuve de {label}",
+    "empty": "Non renseigné",
+    "invalidFormat": "Format invalide",
+    "readingHint": "Fidélité de la lecture dans le document. Elle ne dit pas si la valeur est juste : voir les contrôles.",
+    "reading": "Lecture {percent} %",
+    "page": "page {page}",
+    "corrected": "corrigé",
+    "correct": "Corriger",
+    "fill": "Renseigner",
+    "correctField": "Corriger {label}",
+    "fillField": "Renseigner {label}"
+  },
+  "source": {
+    "none": "Aucune source",
+    "noneDescription": "Ce dossier ne contient ni e-mail ni pièce jointe lisible.",
+    "title": "Source",
+    "evidenceOf": "Preuve du champ « {label} »",
+    "selectField": "Sélectionnez un champ pour localiser sa preuve.",
+    "openOriginal": "Ouvrir l’original",
+    "shown": "Source affichée",
+    "choose": "Choisir une source",
+    "emails": "E-mails",
+    "attachments": "Pièces jointes",
+    "received": "Reçu · {subject}",
+    "sent": "Envoyé · {subject}",
+    "excerptNotFound": "Extrait non localisé dans cette source",
+    "quoted": "« {text} »",
+    "content": "Contenu de la source",
+    "from": "De {sender} · {date}",
+    "noText": "Aucun texte n’a pu être lu dans ce document. Ouvrez l’original pour le consulter.",
+    "pageNumber": "Page {page}",
+    "chooseToShow": "Choisissez une source à afficher.",
+    "pipelineText": "Texte lu par le pipeline. Le fichier d’origine n’est jamais affiché dans l’application."
+  },
+  "detail": {
+    "notFound": "Dossier introuvable.",
+    "back": "Retour aux dossiers",
+    "actions": {
+      "reanalyse": "Relancer l’analyse",
+      "createLink": "Créer un lien sécurisé",
+      "requestInformation": "Demander un complément"
+    },
+    "toast": {
+      "valueSaved": "Valeur enregistrée. Les contrôles et la complétude ont été recalculés.",
+      "requestQueued": "Demande mise en file pour : {fields}.",
+      "stepRestarted": "Étape « {step} » relancée.",
+      "analysisRestarted": "Analyse complète relancée.",
+      "generationQueued": "Génération mise en file. Cette page actualise automatiquement son statut."
+    },
+    "decision": {
+      "title": "Ce dossier attend une décision",
+      "decide": "Décider dans « À traiter »",
+      "waiting": "En attente de la décision d’une personne autorisée."
+    },
+    "problems": {
+      "title": "{count, plural, one {Un problème empêche de traiter ce dossier} other {# problèmes empêchent de traiter ce dossier}}",
+      "settle": "Régler dans « À traiter »"
+    },
+    "summary": {
+      "state": "État",
+      "fields": "Champs",
+      "fieldCounts": "<n>{missing}</n> manquant(s) · <n>{uncertain}</n> à vérifier",
+      "checks": "Contrôles",
+      "checkCounts": "<n>{failed}</n> en alerte sur {total}"
+    },
+    "exchange": {
+      "title": "Échanges avec le correspondant",
+      "missing": "Il manque : {fields}.",
+      "turn": "À qui d’agir : {turn}",
+      "counts": "{received} reçu(s) · {sent} envoyé(s)"
+    },
+    "tabs": {
+      "data": "Données",
+      "validations": "Validations",
+      "procedures": "Procédures",
+      "emails": "E-mails",
+      "attachments": "Pièces jointes",
+      "documents": "Documents",
+      "pipeline": "Pipeline",
+      "audit": "Audit"
+    },
+    "validations": {
+      "title": "Contrôles explicables",
+      "description": "Les décisions sont déterministes lorsque cela est possible.",
+      "meta": "Confiance {confidence} % · sévérité {severity}",
+      "empty": "Aucun contrôle enregistré."
+    },
+    "procedures": {
+      "title": "Ce que disent vos procédures internes",
+      "description": "MailPilot a relu vos procédures pour ce dossier. Chaque consigne est suivie du passage qui la justifie, pour que vous puissiez la vérifier.",
+      "proven": "Appuyé par une procédure",
+      "unproven": "Aucune procédure ne le confirme",
+      "quoted": "« {text} »",
+      "origin": "Extrait de « {name} », version {version}{page, plural, =0 {} other {, page #}} · {match, select, close {passage très proche du dossier} near {passage proche du dossier} other {passage éloigné, à relire}}",
+      "checkYourself": "À vérifier par vous-même : MailPilot n’a trouvé aucun passage qui en parle.",
+      "empty": "Aucune procédure interne n’a encore été rapprochée de ce dossier. Ajoutez vos procédures dans Configuration > Procédures."
+    },
+    "emails": {
+      "title": "Fil de discussion",
+      "description": "{state}. Du plus ancien au plus récent.",
+      "route": "De {sender} vers {recipients} · {date}",
+      "inbound": "Reçu du correspondant",
+      "notSent": "Non parti",
+      "outbound": "Envoyé par MailPilot",
+      "empty": "Aucun e-mail rattaché."
+    },
+    "attachments": {
+      "title": "Pièces jointes",
+      "description": "Les fichiers dangereux restent isolés et ne sont jamais exécutés.",
+      "size": "{size} Ko",
+      "pages": "{count} page(s)",
+      "quarantined": "Fichier isolé : {reason}",
+      "empty": "Aucune pièce jointe."
+    },
+    "documents": {
+      "title": "Documents générés",
+      "descriptionGenerate": "Choisissez un template publié puis suivez la génération asynchrone.",
+      "description": "Les documents produits pour ce dossier.",
+      "generate": "Générer depuis un template",
+      "generatePlaceholder": "Générer depuis un template…",
+      "templateVersion": "template v{version}",
+      "variables": "{count} variable(s)",
+      "empty": "Aucun document généré."
+    },
+    "pipeline": {
+      "title": "Exécutions du pipeline",
+      "descriptionReprocess": "Chaque étape est persistée et relançable sans dupliquer les données ou les e-mails.",
+      "description": "Les étapes par lesquelles ce dossier est passé.",
+      "stepToRestart": "Étape à relancer",
+      "restartStep": "Relancer l’étape",
+      "restartNamedStep": "Relancer l’étape {step}",
+      "attempts": "{count} tentatives",
+      "empty": "Aucune exécution détaillée."
+    },
+    "audit": {
+      "title": "Historique immuable",
+      "description": "Les actions automatiques et humaines importantes sont horodatées.",
+      "empty": "Aucun événement enregistré."
+    },
+    "portal": {
+      "title": "Créer un accès externe sécurisé",
+      "description": "Le destinataire ne verra que les champs et documents sélectionnés. Le lien expirera après 72 heures ou après sa première utilisation.",
+      "ready": "Lien prêt à envoyer",
+      "copyLink": "Copier le lien",
+      "recipient": "Adresse du destinataire",
+      "allowedFields": "Champs autorisés",
+      "documents": "Documents demandés, séparés par des virgules",
+      "documentsDefault": "RIB",
+      "documentsPlaceholder": "RIB, extrait Kbis",
+      "previousLinks": "Liens précédents",
+      "uses": "{used}/{max} utilisation",
+      "revoke": "Révoquer ce lien",
+      "generate": "Générer le lien"
+    },
+    "correction": {
+      "noField": "Aucun champ sélectionné.",
+      "defaultComment": "Correction depuis le détail du dossier",
+      "titleCorrect": "Corriger — {label}",
+      "titleFill": "Renseigner — {label}",
+      "description": "La nouvelle valeur, votre identité et votre commentaire seront conservés dans l’audit.",
+      "value": "Valeur",
+      "justification": "Justification",
+      "save": "Enregistrer et recalculer"
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "label": {
+    "reference": "N° de dossier",
+    "missing_fields": "Informations manquantes",
+    "case_title": "Titre du dossier",
+    "sender_email": "E-mail du correspondant",
+    "comment": "Commentaire de l’opérateur"
+  },
+  "example": {
+    "missing_fields": "IBAN, extrait Kbis",
+    "case_title": "Onboarding fournisseur — ACME SARL",
+    "comment": "Merci de répondre avant vendredi."
+  }
+}

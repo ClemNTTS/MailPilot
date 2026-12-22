@@ -1,0 +1,34 @@
+{
+  "title": "Utilisateurs et rôles",
+  "description": "Donnez à chaque membre de l’organisation le rôle qui correspond à son travail, sans plus.",
+  "createRole": "Créer un rôle",
+  "createAccount": "Créer un compte",
+  "created": "Utilisateur créé.",
+  "updated": "Utilisateur mis à jour.",
+  "tabs": {
+    "accounts": "Comptes",
+    "roles": "Rôles"
+  },
+  "list": {
+    "title": "Comptes de l’organisation",
+    "description": "Les changements de rôle, statut et mot de passe sont audités.",
+    "user": "Utilisateur",
+    "role": "Rôle",
+    "roleOf": "Rôle de {name}",
+    "unknownRole": "Rôle inconnu",
+    "disabled": "Désactivé",
+    "disable": "Désactiver",
+    "enable": "Réactiver"
+  },
+  "form": {
+    "title": "Créer un utilisateur",
+    "description": "Le compte sera immédiatement rattaché à votre organisation.",
+    "fullName": "Nom complet",
+    "email": "Adresse e-mail",
+    "password": "Mot de passe initial",
+    "passwordTooShort": "Le mot de passe doit contenir au moins 12 caractères.",
+    "role": "Rôle",
+    "roleRequired": "Choisissez un rôle.",
+    "submit": "Créer le compte"
+  }
+}
