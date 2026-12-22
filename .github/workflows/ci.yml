@@ -164,6 +164,80 @@ jobs:
           docker compose up -d --wait
           # The account of the wiped installation signs in on the restored one.
           test "$(login)" = 200
+      - name: Break the restore at each step, find the installation as it was
+        working-directory: install
+        run: |
+          archive="$(ls backups | grep -E '^mailpilot-.*\.tar$' | tail -1)"
+          echo "$archive" > restored-archive
+          tools() { docker compose --profile tools run --rm -T --entrypoint bash restore -c "$1"; }
+          # The application's own view, then every file of the two volumes.
+          state() {
+            docker compose up -d --wait postgres redis minio backend
+            docker compose exec -T backend python -m app.fingerprint > "$1"
+            # The restore refuses to run beside the application or its storage.
+            docker compose stop backend minio
+            tools 'for root in /documents /run/mailpilot; do (cd "$root" && find . -path ./.minio.sys -prune -o -type f -exec sha256sum {} + | sort); done | sha256sum' >> "$1"
+          }
+          # The installation moves on after its backup: a line in the journal, a file in
+          # each volume, another database password. A restore that fails must undo all three.
+          docker compose exec -T backend python -m app.reset_password ci@mailpilot.example > /dev/null
+          docker compose stop
+          docker compose up -d --wait postgres
+          tools 'set -e; export PGPASSWORD="$(cat /run/mailpilot/postgres_password)"; echo "ALTER ROLE mailpilot PASSWORD :'"'"'new'"'"'" | psql -h postgres -U mailpilot -d postgres -v ON_ERROR_STOP=1 -q -v new=moved-on-ci-2026; echo moved-on-ci-2026 > /run/mailpilot/postgres_password; echo moved-on > /run/mailpilot/ci-marker; echo moved-on > /documents/.ci-marker'
+          state moved-on
+          if diff -q before.json moved-on > /dev/null; then echo "The installation did not move on."; exit 1; fi
+
+          broken() {
+            if env "$1=$2" docker compose --profile tools run --rm restore "$archive" > restore.log 2>&1; then
+              cat restore.log; echo "The restore went through although it was broken at « $2 »."; exit 1
+            fi
+            cat restore.log
+          }
+          for step in lecture documents secrets base; do
+            broken MAILPILOT_RESTORE_FAIL_AT "$step"
+            # Broken where it was asked to, not refused for another reason.
+            grep -q "Échec provoqué pour un essai (étape « $step »)" restore.log
+            state "after-$step"
+            diff moved-on "after-$step"
+          done
+          # Cut dead in the middle of the replacement: the next run puts everything back first.
+          for step in documents secrets base; do
+            broken MAILPILOT_RESTORE_CUT_AT "$step"
+            grep -q "Coupure provoquée pour un essai (étape « $step »)" restore.log
+            broken MAILPILOT_RESTORE_FAIL_AT lecture
+            grep -q "Une restauration précédente a été coupée en route" restore.log
+            state "after-cut-$step"
+            diff moved-on "after-cut-$step"
+          done
+          # Nothing is left behind, and the real restore still works afterwards.
+          test "$(docker compose exec -T postgres psql -U mailpilot -d postgres -Atc "select count(*) from pg_database where datname like 'mailpilot\_%'")" = 0
+          docker compose --profile tools run --rm restore "$archive"
+          docker compose up -d --wait postgres redis minio backend
+          docker compose exec -T backend python -m app.fingerprint > after.json
+          diff before.json after.json
+      - name: Update from the application, find a full backup written first
+        working-directory: install
+        # Last step: what follows the backup replaces the images under test by the
+        # published ones, so only the archive is judged here.
+        run: |
+          docker compose up -d --wait
+          docker compose --profile self-update up -d updater
+          sleep 8
+          docker compose exec -T updater touch /state/request
+          for attempt in $(seq 1 100); do
+            status="$(docker compose exec -T updater cat /state/status 2> /dev/null || true)"
+            case "$status" in done|failed) break ;; esac
+            sleep 3
+          done
+          docker compose exec -T updater cat /state/log
+          archive="$(ls backups | grep -E '^mailpilot-.*\.tar$' | tail -1)"
+          test "$archive" != "$(cat restored-archive)"
+          mkdir check && sudo tar -xf "backups/$archive" -C check
+          (cd check && sudo sha256sum -c MANIFEST.sha256)
+          sudo tar -tzf check/secrets.tar.gz | grep -q postgres_password
+          sudo tar -tzf check/documents.tar.gz | grep -q '/xl.meta$'
+          # The update no longer leaves a backup of the database alone.
+          if ls backups | grep -q '\.dump$'; then exit 1; fi
       - if: failure()
         run: docker compose --project-directory install logs
 
