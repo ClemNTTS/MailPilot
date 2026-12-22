@@ -101,6 +101,25 @@ npm run test:e2e
 
 Playwright attend l’application sur `http://localhost:3000`. La suite vérifie toutes les pages principales, les erreurs console, la création d’un type, l’ajout d’un champ, l’assistant mail, la recherche dossier et le RAG.
 
+## Types de l’API côté interface
+
+`frontend/openapi.json` est le contrat que déclare le serveur, `frontend/lib/api-schema.ts`
+les types TypeScript qui en sont générés (`openapi-typescript`). Les deux sont dans le
+dépôt et la CI refuse une modification qui les laisse en retard. Après un changement de
+route ou de modèle :
+
+```powershell
+uv run --directory backend python -m app.openapi_export > frontend/openapi.json
+npm --prefix frontend run api:types
+```
+
+Sous Windows PowerShell 5, la redirection `>` écrit en UTF-16 : lancez la première
+commande depuis Git Bash ou PowerShell 7.
+
+Un écran prend ses types là : `components["schemas"]["SessionUser"]`. Limite connue :
+38 schémas de réponse sont déclarés pour 158 opérations ; les autres réponses sont encore
+typées à la main dans les écrans, à remplacer au fil des modifications du serveur.
+
 ## Mise à jour d’une installation existante
 
 Le job `upgrade` de la CI installe la dernière version publiée, y charge les exemples,

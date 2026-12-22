@@ -12,7 +12,9 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
-    "test:first-run": "playwright test --config playwright.first-run.config.ts"
+    "test:first-run": "playwright test --config playwright.first-run.config.ts",
+    "api:types": "openapi-typescript openapi.json -o lib/api-schema.ts",
+    "api:check": "openapi-typescript openapi.json -o lib/api-schema.ts --check"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.4.0",
@@ -53,6 +55,7 @@
     "eslint": "^9.13.0",
     "eslint-config-next": "^15.0.0",
     "jsdom": "^29.1.1",
+    "openapi-typescript": "7.13.0",
     "prettier": "^3.9.6",
     "typescript": "^5.6.3",
     "vitest": "^4.1.10"
