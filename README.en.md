@@ -113,9 +113,6 @@ Commands and conventions: [docs/developpement.md](docs/developpement.md).
 - **Without an AI engine, only the examples are read**, by fixed rules that can read
   nothing else. What you see then shows the workflow, not how well a model reads your
   own mail.
-- **Part of the server tests only run on SQLite.** Migrations, vector search, the
-  lists and the dashboard are replayed on PostgreSQL on every change; the rest of the
-  suite is not.
 - **Measured for one user, not under load.** On 50,000 cases the dashboard answers in
   0.8 s and the lists in under 0.2 s ([docs/performance.md](docs/performance.md));
   concurrent calls are not measured.

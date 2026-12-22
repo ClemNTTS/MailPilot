@@ -75,8 +75,10 @@ def test_a_value_out_of_its_list_is_refused(world) -> None:  # noqa: F811
     assert preferences(client) == DEFAULTS
 
 
-def test_the_migrations_go_up_twice_and_come_back() -> None:
-    engine = sa.create_engine("sqlite://")
+def test_the_migrations_go_up_twice_and_come_back(tmp_path: Path) -> None:
+    # A file of its own: these steps are played on a bare SQLite table, whatever the
+    # database the rest of the suite runs on.
+    engine = sa.create_engine(f"sqlite:///{tmp_path / 'migrations.db'}")
     with engine.begin() as connection:
         connection.execute(sa.text("CREATE TABLE users (id VARCHAR(36) PRIMARY KEY)"))
         connection.execute(sa.text("INSERT INTO users (id) VALUES ('ocean'), ('ember'), ('sys')"))

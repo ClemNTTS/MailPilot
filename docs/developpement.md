@@ -72,18 +72,21 @@ uv run --extra dev ruff check app tests
 uv run --extra dev mypy app
 ```
 
-Ces tests tournent sur SQLite en mémoire. Ceux qui portent la marque `postgres`
-(migrations, recherche vectorielle, listes, tableau de bord) tournent aussi sur
-PostgreSQL quand `TEST_DATABASE_URL` désigne une base jetable ; la CI le fait à chaque
-modification :
+Ces tests tournent sur SQLite en mémoire. Toute la suite tourne aussi sur PostgreSQL
+quand `TEST_DATABASE_URL` désigne une base jetable : la base en mémoire que demande
+chaque test est alors servie par PostgreSQL (`tests/conftest.py`). La CI le fait à chaque
+modification. C’est là qu’échoue ce que SQLite laisse passer, une référence vers une
+ligne absente par exemple. Comptez vingt minutes sous Docker Desktop :
 
 ```powershell
 docker run -d --name mailpilot-pgtest -e POSTGRES_PASSWORD=test -p 127.0.0.1:15432:5432 pgvector/pgvector:pg16
 $env:TEST_DATABASE_URL = "postgresql+psycopg://postgres:test@127.0.0.1:15432/postgres"
-uv run --extra dev pytest -q -m postgres
+uv run --extra dev pytest -q
 ```
 
-Le schéma `public` de cette base est vidé avant chaque test : ne visez jamais une vraie base.
+Les tables de cette base sont vidées avant chaque test : ne visez jamais une vraie base.
+`-m postgres` limite la passe aux tests écrits pour PostgreSQL (migrations, recherche
+vectorielle).
 
 Frontend :
 

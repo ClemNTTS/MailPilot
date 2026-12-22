@@ -46,7 +46,9 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with: {enable-cache: true}
       - run: uv sync --directory backend --all-extras --dev
-      - run: uv run --directory backend pytest -q -m postgres
+      # The whole suite, not a chosen part of it: what SQLite lets through (a reference
+      # to a row that does not exist, a text compared to a number) fails here.
+      - run: uv run --directory backend pytest -q
 
   frontend:
     runs-on: ubuntu-latest

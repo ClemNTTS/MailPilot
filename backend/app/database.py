@@ -27,6 +27,11 @@ class Settings(BaseSettings):
     update_repository: str = "ClemNTTS/MailPilot"
     embedding_dimensions: int = 1024
     redis_url: str = "redis://localhost:6379/0"
+    # A background task is told to stop after this long, and killed a minute later.
+    task_time_limit_seconds: int = 1800
+    # A task lost with its worker is handed to another one after this long. It must
+    # exceed the limit above, or a task still running would be started a second time.
+    task_redelivery_seconds: int = 3600
     # True only when every request reaches the API through a reverse proxy that sets
     # X-Forwarded-For itself (the https profile): the header is then the caller's address.
     trust_forwarded_for: bool = False

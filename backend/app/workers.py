@@ -2,6 +2,20 @@ from celery import Celery
 from .database import settings
 
 celery_app = Celery("mailpilot", broker=settings.redis_url, backend=settings.redis_url)
+celery_app.conf.update(
+    # No task runs forever: it is told to stop, then killed a minute later.
+    task_soft_time_limit=settings.task_time_limit_seconds,
+    task_time_limit=settings.task_time_limit_seconds + 60,
+    # A worker takes one task at a time: none waits in the memory of a worker that dies.
+    worker_prefetch_multiplier=1,
+    # A task acknowledged only once done (REPLAYED below) and lost with its worker is
+    # handed out again after this long.
+    broker_transport_options={"visibility_timeout": settings.task_redelivery_seconds},
+)
+# For the tasks that find what they already did and go on: acknowledged once done, so a
+# worker that dies gives them back. The others can send an e-mail or call somebody
+# else's system; they are acknowledged on receipt and run once at most.
+REPLAYED = {"acks_late": True, "reject_on_worker_lost": True}
 celery_app.conf.beat_schedule = {
     "sync-mailboxes": {"task": "app.workers.sync_mailboxes", "schedule": 300.0},
     "refresh-exceptions": {
@@ -40,7 +54,7 @@ def announce_new_version():
         db.close()
 
 
-@celery_app.task
+@celery_app.task(**REPLAYED)
 def load_demonstration(user_id: str):
     """The « Charger les exemples » button: the scenarios go through the public API,
     signed in as the administrator who asked, exactly as the command line does."""
@@ -97,7 +111,8 @@ def load_demonstration(user_id: str):
         db.close()
 
 
-@celery_app.task
+# Several gigabytes on a slow line: longer than anything else.
+@celery_app.task(soft_time_limit=4 * 3600, time_limit=4 * 3600 + 60)
 def pull_local_model(organization_id: str, base_url: str, model: str):
     from .config import ai_service
     from .config.ai_router import set_pull_status
@@ -230,7 +245,9 @@ def sync_mailboxes():
         db.close()
 
 
-@celery_app.task(autoretry_for=(Exception,), retry_backoff=True, retry_jitter=True, max_retries=3)
+@celery_app.task(
+    autoretry_for=(Exception,), retry_backoff=True, retry_jitter=True, max_retries=3, **REPLAYED
+)
 def sync_one_mailbox(mailbox_id: str):
     from .mail import sync_mailbox
     from redis import Redis
@@ -481,7 +498,7 @@ def process_case(case_id: str):
     return {"case_id": case_id, "status": "queued"}
 
 
-@celery_app.task
+@celery_app.task(**REPLAYED)
 def index_procedure(document_id: str):
     from .database import SessionLocal
     from .models import ProcedureDocument
