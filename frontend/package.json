@@ -11,7 +11,8 @@
     "format:check": "prettier . --check",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:first-run": "playwright test --config playwright.first-run.config.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.4.0",

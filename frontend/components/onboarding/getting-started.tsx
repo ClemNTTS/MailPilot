@@ -290,14 +290,16 @@ export function GettingStarted() {
               ) : (
                 <Button
                   variant={next === "demo" ? "default" : "outline"}
-                  disabled={!data.ai_engine || load.isPending}
+                  disabled={load.isPending}
                   onClick={() => load.mutate()}
                 >
                   {load.isPending && <Spinner data-icon="inline-start" />}
                   {t(
                     data.demo.state === "failed"
                       ? "gettingStarted.demo.retry"
-                      : "gettingStarted.demo.action",
+                      : data.ai_engine
+                        ? "gettingStarted.demo.action"
+                        : "gettingStarted.demo.actionWithoutEngine",
                   )}
                 </Button>
               )
@@ -306,7 +308,9 @@ export function GettingStarted() {
             <p className="text-sm text-muted-foreground">
               {t(
                 running
-                  ? "gettingStarted.demo.runningDescription"
+                  ? data.ai_engine
+                    ? "gettingStarted.demo.runningDescription"
+                    : "gettingStarted.demo.runningWithoutEngine"
                   : demoDone
                     ? "gettingStarted.demo.doneDescription"
                     : "gettingStarted.demo.description",
@@ -317,21 +321,27 @@ export function GettingStarted() {
                 {t("gettingStarted.demo.progress", { count: data.cases })}
               </p>
             )}
-            {!data.ai_engine && !demoDone && (
-              <p className="text-sm font-medium">
-                {t("gettingStarted.demo.needsEngine")}
+            {!data.ai_engine && !demoDone && !running && (
+              <p className="text-sm text-muted-foreground">
+                {t("gettingStarted.demo.withoutEngine")}
               </p>
             )}
             {data.demo.state === "failed" && (
               <div role="alert" className="flex flex-col gap-1 text-sm">
                 <p className="text-destructive">
-                  {t("gettingStarted.demo.failed")}{" "}
-                  <Link
-                    className="font-medium underline"
-                    href="/settings#ai-engine"
-                  >
-                    {t("gettingStarted.demo.checkEngine")}
-                  </Link>
+                  {data.ai_engine ? (
+                    <>
+                      {t("gettingStarted.demo.failed")}{" "}
+                      <Link
+                        className="font-medium underline"
+                        href="/settings#ai-engine"
+                      >
+                        {t("gettingStarted.demo.checkEngine")}
+                      </Link>
+                    </>
+                  ) : (
+                    t("gettingStarted.demo.failedWithoutEngine")
+                  )}
                 </p>
                 {data.demo.detail && (
                   <details className="text-muted-foreground">

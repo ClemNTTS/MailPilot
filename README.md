@@ -50,9 +50,9 @@ Ouvrez ensuite <http://localhost:3000>. Tout le reste se fait à l’écran : cr
 compte, choisir le moteur d’IA, charger cinq dossiers d’exemple d’un bouton, connecter
 votre boîte e-mail.
 
-Sans moteur d’IA, MailPilot ne traite aucun e-mail et le dit dans un bandeau. Pour voir
-les exemples sans modèle, créez à côté de `docker-compose.yml` un fichier `.env`
-contenant `EXTRACTION_PROVIDER=deterministic` avant de démarrer.
+Sans moteur d’IA, MailPilot ne traite aucun de vos e-mails et le dit dans un bandeau.
+Les exemples, eux, se voient sans moteur ni clé : le bouton « Voir les exemples sans IA »
+les fait lire par des règles fixes, écrites pour ces six e-mails.
 
 HTTPS, moteur local, sauvegarde, mise à jour et limites :
 [docs/installation.md](docs/installation.md).
@@ -108,8 +108,9 @@ Commandes et conventions : [docs/developpement.md](docs/developpement.md).
 
 - **Une organisation par installation.** Les données sont cloisonnées par organisation
   dans le code et dans les tests, mais aucun écran ne crée une seconde organisation.
-- **Les exemples demandent un moteur d’IA**, ou un réglage dans un fichier pour les voir
-  sans modèle.
+- **Sans moteur d’IA, seuls les exemples sont lus**, par des règles fixes qui ne savent
+  lire qu’eux. Ce que vous voyez alors montre le parcours, pas la qualité de lecture
+  d’un modèle sur votre courrier.
 - **Une partie des tests du serveur ne tourne que sur SQLite.** Les migrations, la
   recherche vectorielle, les listes et le tableau de bord sont rejoués sur PostgreSQL à
   chaque modification ; le reste de la suite, non.

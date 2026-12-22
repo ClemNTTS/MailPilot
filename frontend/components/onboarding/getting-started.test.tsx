@@ -71,8 +71,8 @@ afterEach(() => {
 });
 
 describe("getting started", () => {
-  it("starts with the AI engine and holds the examples until it is chosen", async () => {
-    server(NEW);
+  it("starts with the AI engine and shows the examples without it", async () => {
+    const posts = server(NEW);
     open();
     expect(await screen.findByText("Mise en route")).toBeTruthy();
     expect(screen.getByText("0 sur 2")).toBeTruthy();
@@ -81,13 +81,11 @@ describe("getting started", () => {
         .getByRole("link", { name: /Choisir le moteur d’IA/ })
         .getAttribute("href"),
     ).toBe("/settings#ai-engine");
-    const examples = screen.getByRole("button", {
-      name: "Charger les exemples",
-    }) as HTMLButtonElement;
-    expect(examples.disabled).toBe(true);
-    expect(
-      screen.getByText("Disponible dès qu’un moteur d’IA est choisi."),
-    ).toBeTruthy();
+    expect(screen.getByText(/lus par des règles fixes/)).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Voir les exemples sans IA" }),
+    );
+    await waitFor(() => expect(posts).toHaveLength(1));
   });
 
   it("loads the examples in one click, then follows the loading", async () => {
@@ -130,6 +128,21 @@ describe("getting started", () => {
         .getByRole("link", { name: "Vérifier le moteur d’IA" })
         .getAttribute("href"),
     ).toBe("/settings#ai-engine");
+  });
+
+  it("does not send to an engine that was never chosen when the examples fail", async () => {
+    server({
+      ...NEW,
+      demo: { state: "failed", detail: "Import : erreur 500" },
+    });
+    open();
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "transmettez le détail ci-dessous",
+    );
+    expect(screen.getByRole("button", { name: "Réessayer" })).toBeTruthy();
+    expect(
+      screen.queryByRole("link", { name: "Vérifier le moteur d’IA" }),
+    ).toBeNull();
   });
 
   it("opens the mailbox dialog directly, as the only filled button once the examples are seen", async () => {

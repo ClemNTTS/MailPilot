@@ -25,7 +25,6 @@
   "delivery_not_retryable|Cet envoi est déjà en cours ou a déjà été relancé": "This delivery is already in progress or has already been retried",
   "delivery_not_retryable|Seul un envoi en échec peut être relancé": "Only a failed delivery can be retried",
   "demo_load_running": "The examples are already being loaded.",
-  "demo_needs_ai_engine": "Choose an AI engine first: without one, the examples cannot be read.",
   "description_required": "First describe the information in your own words.",
   "document_not_ready": "The document isn’t available yet",
   "document_retention_deleted": "This document was deleted under the retention policy",

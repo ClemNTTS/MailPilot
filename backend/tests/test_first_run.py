@@ -9,8 +9,9 @@ from sqlalchemy import create_engine, select
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from app import first_boot, main, models, workers
+from app import ai_config, first_boot, main, models, workers
 from app.database import Base, get_db, settings, utcnow
+from app.demo import DEMO_MAILBOX
 from app.rate_limit import FixedWindowRateLimiter
 from app.security import hash_password
 from app.setup import router as setup
@@ -187,9 +188,52 @@ def test_the_checklist_follows_the_installation(fresh, factory, monkeypatch) -> 
         "cases": 0,
         "demo": {"state": "idle", "detail": None},
     }
-    refused = fresh.post("/api/v1/demo/load", headers=csrf(fresh))
-    assert refused.status_code == 409
-    assert refused.json()["code"] == "demo_needs_ai_engine"
+
+
+def test_the_examples_load_without_an_ai_engine(fresh, monkeypatch) -> None:
+    fresh.post("/api/v1/setup", json=ACCOUNT)
+    monkeypatch.setattr(setup, "engine_ready", lambda db, organization_id: False)
+    queued: list[str] = []
+    monkeypatch.setattr(workers.load_demonstration, "delay", queued.append)
+
+    assert fresh.post("/api/v1/demo/load", headers=csrf(fresh)).status_code == 202
+    assert len(queued) == 1
+
+
+def a_case_from(db, mailbox_name: str | None) -> models.Case:
+    organization = db.scalar(select(models.Organization))
+    mailbox = None
+    if mailbox_name:
+        mailbox = models.Mailbox(
+            organization_id=organization.id,
+            name=mailbox_name,
+            email_address="boite@example.org",
+            host="mail.example.org",
+            username="boite",
+            encrypted_password="",
+        )
+        db.add(mailbox)
+        db.flush()
+    return models.Case(organization_id=organization.id, mailbox_id=mailbox and mailbox.id)
+
+
+def test_fixed_rules_read_the_examples_and_nothing_else(fresh, factory, monkeypatch) -> None:
+    """Without an engine, only what arrives in the examples' own inbox is read by rules."""
+    fresh.post("/api/v1/setup", json=ACCOUNT)
+    nothing = ai_config.AIConfig("none", "none")
+    monkeypatch.setattr(ai_config, "for_organization", lambda db, organization_id: nothing)
+    with factory() as db:
+        assert ai_config.for_case(db, a_case_from(db, DEMO_MAILBOX)).kind == "deterministic"
+        assert ai_config.for_case(db, a_case_from(db, "Comptabilité")) is nothing
+        assert ai_config.for_case(db, a_case_from(db, None)) is nothing
+
+
+def test_a_chosen_engine_reads_the_examples_too(fresh, factory, monkeypatch) -> None:
+    fresh.post("/api/v1/setup", json=ACCOUNT)
+    chosen = ai_config.AIConfig("ollama", ai_config.OLLAMA_KIND, "http://ollama:11434", "a-model")
+    monkeypatch.setattr(ai_config, "for_organization", lambda db, organization_id: chosen)
+    with factory() as db:
+        assert ai_config.for_case(db, a_case_from(db, DEMO_MAILBOX)) is chosen
 
 
 def test_loading_the_examples_is_queued_once(fresh, monkeypatch) -> None:

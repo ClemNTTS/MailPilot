@@ -1,6 +1,8 @@
 import json
 from pathlib import Path
 
+import pytest
+
 from app.demo.__main__ import packaged_defaults, run
 from app.demo.loader import DATA, parse_args, variant_bytes
 from app.first_boot import generate
@@ -57,7 +59,7 @@ def test_run_id_makes_a_replayable_copy_of_a_scenario() -> None:
     assert b"+recette@" in variant_bytes(path, "recette")
 
 
-def test_without_an_ai_engine_nothing_is_imported(monkeypatch, capsys) -> None:
+def test_without_an_ai_engine_the_examples_are_still_loaded(monkeypatch, capsys) -> None:
     import httpx
 
     from app.demo import loader
@@ -78,12 +80,18 @@ def test_without_an_ai_engine_nothing_is_imported(monkeypatch, capsys) -> None:
         "Client",
         lambda **kwargs: real_client(transport=httpx.MockTransport(answer), **kwargs),
     )
-    assert loader.main([]) == 3
-    # It stops before creating a mailbox or importing a single e-mail…
-    assert asked == ["POST /api/v1/auth/login", "GET /api/v1/settings/ai"]
-    # …and says how to get a working demonstration, with or without a model.
-    message = capsys.readouterr().err
-    assert "Paramètres > Moteur d’IA" in message and "EXTRACTION_PROVIDER=deterministic" in message
+    # The stand-in server answers nothing after the engine: the load fails there, which
+    # shows it went on instead of stopping at the missing engine.
+    with pytest.raises(RuntimeError, match="Lecture des boîtes"):
+        loader.load(loader.parse_args([]))
+    assert asked[:3] == [
+        "POST /api/v1/auth/login",
+        "GET /api/v1/settings/ai",
+        "GET /api/v1/mailboxes",
+    ]
+    # It says what reads the examples, and what real mail will need.
+    message = capsys.readouterr().out
+    assert "règles fixes" in message and "Paramètres > Moteur d’IA" in message
 
 
 def test_demo_accounts_take_the_loader_password_and_tolerate_a_second_run() -> None:

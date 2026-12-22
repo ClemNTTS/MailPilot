@@ -17,7 +17,6 @@
   "Copie de {0}": "data",
   "Document : « Facture n° 2026-014, net à payer 1 200 euros. »": "prompt",
   "Dossier d’exemple (test MailPilot)": "sender",
-  "Démonstration Mailpit": "data",
   "Exécution de pipeline introuvable": "internal",
   "Exécution de pipeline introuvable après l’échec": "internal",
   "Fichier refusé : {0}": "sender",
