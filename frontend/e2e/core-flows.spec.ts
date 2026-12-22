@@ -74,10 +74,14 @@ test("all application routes render without client errors", async ({
 });
 
 test("the first-run screen is closed once MailPilot has an account", async ({
-  page,
+  browser,
+  baseURL,
 }) => {
-  // A visitor without a session: the account of this installation already exists.
-  await page.context().clearCookies();
+  // A visitor without a session: the account of this installation already exists. A browser
+  // of their own, because signing out the page that just opened the dashboard lets its last
+  // requests come back refused and its return to the sign-in cut the navigation below.
+  const context = await browser.newContext({ baseURL });
+  const page = await context.newPage();
   const assertNoErrors = rejectConsoleErrors(page);
   await page.goto("/setup");
   await expect(page).toHaveURL(/\/login$/);
@@ -93,6 +97,7 @@ test("the first-run screen is closed once MailPilot has an account", async ({
   });
   expect(refused.status()).toBe(409);
   assertNoErrors();
+  await context.close();
 });
 
 test("all pages remain responsive without horizontal overflow", async ({
