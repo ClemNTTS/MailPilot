@@ -331,7 +331,7 @@ docker compose --profile self-update up -d
 ```
 
 Ce profil ajoute un conteneur `updater`. Quand un administrateur clique sur « Mettre à
-jour », il sauvegarde la base dans `./backups`, télécharge les images et redémarre
+jour », il écrit une sauvegarde complète dans `./backups`, télécharge les images et redémarre
 l’application (environ une minute d’interruption). Une clé d’API ne peut pas déclencher
 la mise à jour, et la demande est tracée dans l’audit.
 
@@ -387,15 +387,26 @@ docker compose up -d
 
 La restauration remplace la base, les documents et les secrets par ceux de l’archive.
 Elle refuse de démarrer si l’application tourne, et contrôle l’archive avant de toucher
-à quoi que ce soit : une archive abîmée laisse l’installation intacte. La base est
-relue à côté de l’actuelle, qui n’est remplacée qu’une fois la lecture réussie.
+à quoi que ce soit : une archive abîmée laisse l’installation intacte.
+
+Rien n’est remplacé avant que tout soit lisible : la base est relue sous un autre nom,
+les documents et les secrets dans un dossier d’attente. Le remplacement ne commence
+qu’ensuite. S’il échoue en route, chaque partie est remise à sa place : vous retrouvez
+l’installation d’avant, pas un mélange des deux. S’il est coupé net (arrêt du serveur,
+conteneur tué), relancez la commande : elle commence par cette remise en place. La CI
+vérifie les deux cas, en interrompant la restauration à chaque étape.
+
+Limite : pendant le remplacement, l’état d’avant n’existe qu’en un exemplaire, dans le
+dossier `.mailpilot-restore` de chaque volume. Après une restauration coupée, ne
+relancez pas MailPilot avant d’avoir relancé la restauration.
 
 Sur un serveur neuf, reprenez aussi votre `.env` : il est dans l’archive
 (`tar -xf backups/mailpilot-….tar env`).
 
-Un fichier `.dump` (la sauvegarde de la base seule que fait la mise à jour depuis
-l’application) se restaure par la même commande ; documents et secrets ne sont alors
-pas touchés.
+Un fichier `.dump` (la sauvegarde de la base seule que faisait la mise à jour depuis
+l’application jusqu’à la version 0.8) se restaure par la même commande ; documents et
+secrets ne sont alors pas touchés. Depuis, cette mise à jour écrit la même archive
+complète que la commande de sauvegarde.
 
 ### Vérifier
 
@@ -439,7 +450,6 @@ docker compose down -v     # supprime aussi les données et les secrets
   9000 sur la machine seulement, 9443 en HTTPS. `STORAGE_BIND=0.0.0.0` ouvre le premier
   au réseau, `MAIL_CATCHER_BIND=0.0.0.0` la boîte des exemples, qui n’a pas de mot de passe ;
 - la sauvegarde se lance à la main : ni planification, ni rotation, ni copie hors du serveur ;
-- la sauvegarde faite par la mise à jour depuis l’application ne couvre que la base ;
 - la mise à jour depuis l’application demande le profil `self-update` et son accès à Docker ;
 - le seuil de pertinence des procédures est à régler par organisation : aucune valeur n’a été mesurée ;
 - OpenRouter : seule la liste des modèles a été vérifiée, pas un traitement complet ;

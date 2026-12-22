@@ -112,11 +112,11 @@ NOTIFIED_EVENT = "system_update_notified"
 def notice(release: dict[str, Any], current: str, self_update: bool) -> tuple[str, str]:
     how = (
         "Un administrateur peut la lancer depuis MailPilot : Paramètres, carte « Version », "
-        "bouton « Mettre à jour ». La base est sauvegardée avant le redémarrage."
+        "bouton « Mettre à jour ». Une sauvegarde complète est écrite avant le redémarrage."
         if self_update
         else "Sur le serveur, dans le dossier d'installation :\n\n"
         + "\n".join(f"    {command}" for command in UPDATE_COMMANDS)
-        + "\n\nLa première commande sauvegarde la base. Si MAILPILOT_VERSION est fixé "
+        + "\n\nLa première commande écrit une sauvegarde complète. Si MAILPILOT_VERSION est fixé "
         "dans .env, changez d'abord sa valeur."
     )
     return (
