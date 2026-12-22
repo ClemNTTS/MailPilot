@@ -5,27 +5,24 @@ from datetime import timedelta
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, select
+from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session, sessionmaker
-from sqlalchemy.pool import StaticPool
 
 from app import main, models
 from app.api.dependencies import current_user
-from app.database import Base, get_db, utcnow
+from app.database import get_db, utcnow
 
 app = main.app
+# Run a second time on PostgreSQL in CI: see tests/conftest.py.
+pytestmark = pytest.mark.postgres
 
 CSRF = {"x-csrf-token": "token"}
 Login = Callable[[str], TestClient]
 
 
 @pytest.fixture
-def factory() -> sessionmaker[Session]:
-    engine = create_engine(
-        "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
-    )
-    Base.metadata.create_all(engine)
-    return sessionmaker(engine, expire_on_commit=False)
+def factory(database_engine: Engine) -> sessionmaker[Session]:
+    return sessionmaker(database_engine, expire_on_commit=False)
 
 
 @pytest.fixture

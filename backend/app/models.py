@@ -10,8 +10,10 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    event,
 )
 from sqlalchemy.orm import Mapped, mapped_column
+from uuid import uuid4
 from sqlalchemy.types import JSON
 from pgvector.sqlalchemy import Vector
 from .database import Base, Timestamped, utcnow
@@ -142,7 +144,8 @@ class CaseType(Timestamped, Base):
     __tablename__ = "case_types"
     __table_args__ = (UniqueConstraint("family_id", "version"),)
     organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), index=True)
-    family_id: Mapped[str | None] = mapped_column(String, index=True)
+    # Never empty in the database: see found_family below.
+    family_id: Mapped[str] = mapped_column(String, index=True)
     previous_version_id: Mapped[str | None] = mapped_column(ForeignKey("case_types.id"))
     name: Mapped[str] = mapped_column(String(200))
     description: Mapped[str] = mapped_column(Text, default="")
@@ -154,6 +157,15 @@ class CaseType(Timestamped, Base):
     is_active: Mapped[bool] = mapped_column(Boolean, default=False)
     catalog_key: Mapped[str | None] = mapped_column(String(80), index=True)
     catalog_version: Mapped[int | None] = mapped_column(Integer)
+
+
+@event.listens_for(CaseType, "before_insert")
+def found_family(_mapper: object, _connection: object, target: CaseType) -> None:
+    """A type created without a family founds its own: the first version of a lineage."""
+    if target.id is None:
+        target.id = str(uuid4())
+    if not target.family_id:
+        target.family_id = target.id
 
 
 class FieldDefinition(Timestamped, Base):
@@ -299,6 +311,15 @@ class ProcedureDocument(Timestamped, Base):
 
 class ProcedureChunk(Timestamped, Base):
     __tablename__ = "procedure_chunks"
+    __table_args__ = (
+        # Nearest passages by cosine distance without reading every vector.
+        Index(
+            "ix_procedure_chunks_embedding_hnsw",
+            "embedding",
+            postgresql_using="hnsw",
+            postgresql_ops={"embedding": "vector_cosine_ops"},
+        ),
+    )
     procedure_document_id: Mapped[str] = mapped_column(ForeignKey("procedure_documents.id"))
     content: Mapped[str] = mapped_column(Text)
     page: Mapped[int | None] = mapped_column(Integer)

@@ -9,6 +9,7 @@ Revises: 0046
 """
 
 from alembic import op
+from sqlalchemy import inspect
 
 revision = "0047"
 down_revision = "0046"
@@ -25,11 +26,18 @@ INDEXES = (
 )
 
 
+def existing(table: str) -> set[str]:
+    return {index["name"] for index in inspect(op.get_bind()).get_indexes(table)}
+
+
 def upgrade() -> None:
+    # A new installation gets its tables from the models in 0001, indexes included.
     for name, table, columns in INDEXES:
-        op.create_index(name, table, columns)
+        if name not in existing(table):
+            op.create_index(name, table, columns)
 
 
 def downgrade() -> None:
     for name, table, _columns in reversed(INDEXES):
-        op.drop_index(name, table_name=table)
+        if name in existing(table):
+            op.drop_index(name, table_name=table)

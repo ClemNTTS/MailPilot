@@ -50,9 +50,11 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    op.drop_constraint("uq_attachments_case_hash", "attachments", type_="unique")
-    op.drop_index("ix_email_messages_content_hash", table_name="email_messages")
-    op.drop_constraint("uq_email_messages_mailbox_hash", "email_messages", type_="unique")
-    op.drop_constraint("uq_email_messages_mailbox_uid", "email_messages", type_="unique")
+    # A database built from the models (0001) names its constraints itself: only the
+    # ones this migration created are removed, and only if they are there.
+    op.execute("ALTER TABLE attachments DROP CONSTRAINT IF EXISTS uq_attachments_case_hash")
+    op.execute("DROP INDEX IF EXISTS ix_email_messages_content_hash")
+    op.execute("ALTER TABLE email_messages DROP CONSTRAINT IF EXISTS uq_email_messages_mailbox_hash")
+    op.execute("ALTER TABLE email_messages DROP CONSTRAINT IF EXISTS uq_email_messages_mailbox_uid")
     op.drop_column("email_messages", "content_hash")
     op.drop_column("email_messages", "provider_uid")

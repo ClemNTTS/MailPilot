@@ -33,7 +33,9 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    op.drop_constraint("fk_human_reviews_locked_by_users", "human_reviews", type_="foreignkey")
+    # A database built from the models (0001) names its constraints itself: only the
+    # ones this migration created are removed, and only if they are there.
+    op.execute("ALTER TABLE human_reviews DROP CONSTRAINT IF EXISTS fk_human_reviews_locked_by_users")
     op.drop_column("human_reviews", "due_at")
     op.drop_column("human_reviews", "locked_at")
     op.drop_column("human_reviews", "locked_by")

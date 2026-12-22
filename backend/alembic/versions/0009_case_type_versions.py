@@ -58,9 +58,11 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    op.drop_constraint("uq_case_types_family_version", "case_types", type_="unique")
-    op.drop_index("ix_case_types_family_id", table_name="case_types")
-    op.drop_constraint("fk_case_types_previous_version", "case_types", type_="foreignkey")
+    # A database built from the models (0001) names its constraints itself: only the
+    # ones this migration created are removed, and only if they are there.
+    op.execute("ALTER TABLE case_types DROP CONSTRAINT IF EXISTS uq_case_types_family_version")
+    op.execute("DROP INDEX IF EXISTS ix_case_types_family_id")
+    op.execute("ALTER TABLE case_types DROP CONSTRAINT IF EXISTS fk_case_types_previous_version")
     op.drop_column("case_types", "published_at")
     op.drop_column("case_types", "status")
     op.drop_column("case_types", "previous_version_id")

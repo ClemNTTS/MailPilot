@@ -5,25 +5,22 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
+from sqlalchemy import Engine
 from sqlalchemy.orm import Session, sessionmaker
-from sqlalchemy.pool import StaticPool
 
 from app import main, models
 from app.api.dependencies import current_user
-from app.database import Base, get_db
+from app.database import get_db
 from app.metrics.router import daily_activity, step_figures
 
 app = main.app
+# Run a second time on PostgreSQL in CI: see tests/conftest.py.
+pytestmark = pytest.mark.postgres
 
 
 @pytest.fixture
-def factory() -> sessionmaker[Session]:
-    engine = create_engine(
-        "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
-    )
-    Base.metadata.create_all(engine)
-    return sessionmaker(engine, expire_on_commit=False)
+def factory(database_engine: Engine) -> sessionmaker[Session]:
+    return sessionmaker(database_engine, expire_on_commit=False)
 
 
 def organization(db: Session, slug: str = "acme") -> models.Organization:
