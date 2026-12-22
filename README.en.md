@@ -1,0 +1,123 @@
+# MailPilot
+
+**Every e-mail becomes a checked case, with nothing typed twice.** MailPilot reads
+incoming e-mails and their attachments, extracts the expected fields with their source,
+checks them, asks the sender for whatever is missing, and hands the decision to a person
+as soon as there is a doubt.
+
+[Lire en français](README.md)
+
+![MailPilot reads an e-mail, extracts the fields with their source, then leaves the decision to a person](docs/media/mailpilot-film.gif)
+
+The full film runs 45 seconds, with French captions:
+[docs/media/mailpilot-film.mp4](docs/media/mailpilot-film.mp4).
+
+## What it does
+
+The reference journey is supplier onboarding; fourteen journeys ship in a catalogue
+(invoices, expense claims, insurance claims, job applications…).
+
+1. **Receive.** An IMAP, Gmail or Microsoft 365 mailbox is polled every five minutes.
+   A reply joins the case that is already open, never a new one.
+2. **Read.** The AI engine you choose extracts the fields of the case type. Each value
+   keeps where it came from: e-mail or attachment, page, excerpt, confidence.
+3. **Check.** Deterministic rules (IBAN, company number, consistency between fields)
+   run before the model. A failing check stops the case in the work queue.
+4. **Exchange.** When something is missing, MailPilot asks the sender and completes
+   the case when the answer arrives.
+5. **Deliver.** The case fills your Word, Excel and PowerPoint templates, and reaches
+   your other tools through signed connectors.
+
+Everything is recorded in an activity log, and an administrator decides who sees, who
+corrects and who decides (34 permissions, custom roles).
+
+| Case page | Roles and permissions |
+|---|---|
+| ![Case page](docs/media/case-english.png) | ![Permissions of a role](docs/media/roles.png) |
+
+The interface is available in French and in English, chosen by each user. The
+documentation under `docs/` is in French.
+
+## Try it
+
+You need Docker with Compose 2.24 or later. Download `docker-compose.yml` from the
+[latest release](https://github.com/ClemNTTS/MailPilot/releases/latest), then, in its
+folder:
+
+```bash
+docker compose --profile demo up -d
+docker compose exec backend python -m app.first_boot credentials
+docker compose exec backend python -m app.demo
+```
+
+The second command prints the generated login and password; the third loads five
+sample cases. Then open <http://localhost:3000>.
+
+Without an AI engine MailPilot processes no e-mail, and says so in a banner. To see the
+demo without any model, create a `.env` file next to `docker-compose.yml` containing
+`EXTRACTION_PROVIDER=deterministic` before running these commands.
+
+HTTPS, local model, backup, upgrade and limits:
+[docs/installation.md](docs/installation.md) (French).
+
+## Architecture
+
+```text
+Browser ── Next.js ─────┐
+                        ├── FastAPI ── PostgreSQL + pgvector
+IMAP / SMTP / OAuth ────┘      │
+                               ├── Redis ── Celery worker and scheduler
+                               ├── MinIO or S3 storage
+                               ├── AI engine: hosted service or local Ollama
+                               └── ClamAV (optional)
+```
+
+| Part | Technologies |
+|---|---|
+| Server | Python 3.12, FastAPI, SQLAlchemy, Alembic, Celery |
+| Interface | Next.js 15, React 19, Tailwind 4, TanStack Query, shadcn/ui |
+| Data | PostgreSQL 16 with pgvector, Redis, S3 storage |
+| Delivery | two published images, a single Compose file, secrets generated on first start |
+
+## Technical choices
+
+- **A modular monolith.** The API and the workers share models and services; long
+  work leaves the HTTP requests. One deployment to understand.
+- **Rules before the model.** An IBAN is checked by arithmetic. The model proposes,
+  validators decide, and its JSON output is validated before it is stored.
+- **A persistent pipeline.** Each step has its idempotency key and is retried on its
+  own, without replaying the ones before it.
+- **Received content is never an instruction.** The text of an e-mail reaches the
+  model as delimited data; an injection attempt is flagged.
+- **Measured quality.** Extraction is evaluated on annotated cases, and CI enforces a
+  floor. On the supplier journey, local `qwen2.5:7b` reaches an F1 of 98.3%;
+  `qwen2.5:3b` drops to 65.4% and wrongly accepts 26.8% of values. Method and
+  figures: [docs/evaluation.md](docs/evaluation.md).
+- **French as the source language.** Screens are translated through message files;
+  the server's sentences are translated in the interface, without changing the API.
+  Details and limits: [docs/traduction.md](docs/traduction.md).
+
+## Quality
+
+- 567 server tests, 98 interface unit tests, 13 Playwright scenarios.
+- CI also runs static analysis, a dependency audit, and a full install from the
+  published Compose file alone.
+
+Commands and conventions: [docs/developpement.md](docs/developpement.md).
+
+## Limits
+
+- **One organisation per install.** Data is partitioned by organisation in the code
+  and in the tests, but no screen creates a second organisation.
+- **First start goes through a terminal**: the initial password and the demo are
+  handled on the command line.
+- **Server tests run on SQLite**, production on PostgreSQL. Migrations are only
+  exercised by the full install in CI.
+- **No load test.** Lists are paginated in memory.
+- **Only Gmail and Mailpit are verified end to end.** Microsoft 365 is implemented,
+  not proven on a real tenant.
+- **The Azure deployment** (`infrastructure/azure`) is an unmaintained starting point.
+
+## Licence
+
+MailPilot is released under the [MIT licence](LICENSE).
