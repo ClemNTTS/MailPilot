@@ -97,3 +97,14 @@ npm run test:e2e
 ```
 
 Playwright attend l’application sur `http://localhost:3000`. La suite vérifie toutes les pages principales, les erreurs console, la création d’un type, l’ajout d’un champ, l’assistant mail, la recherche dossier et le RAG.
+
+## Publier une version
+
+Une étiquette `vX.Y.Z` poussée sur le dépôt publie les images et le fichier d’installation
+(`.github/workflows/release.yml`). Rien n’est construit tant que la CI n’est pas verte sur le
+commit étiqueté : une CI en cours est attendue, une CI en échec arrête la publication.
+Pour le vérifier avant de poser l’étiquette :
+
+```powershell
+bash .github/scripts/require-green-ci.sh ClemNTTS/MailPilot (git rev-parse HEAD) 0
+```
