@@ -2,11 +2,11 @@
 
 MailPilot transforme les e-mails entrants en dossiers métier structurés, contrôlés et auditables. Le scénario de référence est l’onboarding fournisseur : réception IMAP, extraction par le moteur d’IA de votre choix (service hébergé ou modèle local), contrôle d’IBAN, demande automatique de RIB, enrichissement du même dossier, revue humaine, analyse de procédures citée et génération Office.
 
-L’interface et les messages utilisateur sont en français. Le code, les modèles et les contrats API utilisent l’anglais.
+L’interface existe en français et en anglais, au choix de chaque utilisateur. Le code, les modèles et les contrats API utilisent l’anglais.
 
-![Parcours d’un dossier dans MailPilot](docs/media/walkthrough.gif)
+![MailPilot lit un e-mail, en extrait les champs avec leur source, puis laisse la décision à une personne](docs/media/mailpilot-film.gif)
 
-La même séquence en vidéo : [docs/media/walkthrough.mp4](docs/media/walkthrough.mp4).
+Le film complet, 45 secondes : [docs/media/mailpilot-film.mp4](docs/media/mailpilot-film.mp4). Il est écrit en code et se rend de nouveau à la demande : voir [docs/media/film](docs/media/film/README.md).
 
 | Fiche dossier | Conclusions citées |
 |---|---|
@@ -17,13 +17,20 @@ La même séquence en vidéo : [docs/media/walkthrough.mp4](docs/media/walkthrou
 | ![Dossiers à valider](docs/media/reviews.png) | ![Incidents](docs/media/incidents.png) |
 | **Ajouter un champ, sans notion technique** | **Connecteurs sortants** |
 | ![Ajouter un champ](docs/media/case-type-field.png) | ![Connecteurs](docs/media/connectors.png) |
+| **Rôles et permissions** | **Interface en anglais** |
+| ![Droits d’un rôle](docs/media/roles.png) | ![Fiche dossier en anglais](docs/media/case-english.png) |
+| **Thème : un mode, une couleur en clair, une en sombre** | **Les douze couleurs** |
+| ![Menu Thème](docs/media/theme-menu.png) | ![Les thèmes sur le tableau de bord](docs/media/themes-dashboard.png) |
 
-Ces images sont produites par `frontend/scripts/capture-readme.mjs` sur une installation
-neuve de la version 0.3 chargée avec la démonstration, moteur local `qwen2.5:7b`.
+Les huit premières images sont produites par `frontend/scripts/capture-readme.mjs` sur une
+installation neuve de la version 0.3 chargée avec la démonstration, moteur local
+`qwen2.5:7b`. Les quatre dernières datent de la version 0.7.
 
 ## Fonctionnalités
 
-- comptes locaux multi-tenant et rôles `admin`, `operator`, `reviewer`, `viewer` ;
+- comptes locaux multi-tenant, quatre rôles fournis et rôles personnalisés : 34 permissions, vérifiées sur chaque route ;
+- interface en français et en anglais, choisie par chaque utilisateur et gardée avec son compte ;
+- dix thèmes de couleur en plus du clair et du sombre, avec une couleur pour chaque mode ;
 - cookies HTTP-only, rotation des refresh tokens, Argon2 et protection CSRF ;
 - boîtes IMAP/SMTP réelles avec diagnostic séparé et synchronisation Celery Beat toutes les cinq minutes ;
 - déduplication UID, `Message-ID`, hash du message et clé d’envoi automatique ;
@@ -37,7 +44,7 @@ neuve de la version 0.3 chargée avec la démonstration, moteur local `qwen2.5:7
 - procédures versionnées, embeddings pgvector (locaux avec Ollama), recherche hybride et citations obligatoires ;
 - clés d’API en lecture seule ou en écriture, connecteurs sortants signés ;
 - installation par un seul fichier Docker Compose, HTTPS automatique, sauvegarde et alerte de nouvelle version ;
-- revue humaine avec affectation, verrouillage, décision et audit ;
+- décisions humaines et problèmes réunis dans « À traiter », avec affectation, priorité et journal d’activité ;
 - templates DOCX, PPTX et XLSX versionnés avec variables simples ;
 - métriques techniques et IA, logs JSON, OpenTelemetry et Sentry configurables.
 
@@ -108,7 +115,7 @@ Python doit toujours être lancé avec `uv run`. Aucun environnement `pip` manue
    uv run python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
    ```
 
-3. Renseigner `SECRET_KEY`, `FERNET_KEY` et, pour les appels IA réels, `MISTRAL_API_KEY`.
+3. Renseigner `SECRET_KEY` et `FERNET_KEY`. Le moteur d’IA se choisit ensuite dans l’application.
 4. Lancer :
 
    ```powershell
@@ -130,6 +137,42 @@ ClamAV est optionnel :
 docker compose --profile security up --build
 ```
 
+## Rôles et permissions
+
+Un administrateur gère les accès dans **Utilisateurs > Rôles**, sans développeur.
+
+- Quatre rôles sont fournis et ne se modifient pas : Administrateur, Relecteur, Opérateur
+  et Lecteur. Ils servent de modèles : dupliquez-en un pour l’adapter.
+- Un rôle personnalisé coche, groupe par groupe, ce qu’il permet de voir et de faire
+  (34 permissions : dossiers, décisions, configuration, administration).
+- Personne ne peut accorder un droit qu’il n’a pas lui-même, ni modifier un compte qui en
+  a davantage. Une clé d’API ne dépasse jamais les droits de la personne qui la crée.
+- Il reste toujours au moins un administrateur, et un rôle encore porté par un compte ne
+  se supprime pas.
+- Chaque changement de droits est écrit dans le journal d’activité, avec l’avant et
+  l’après.
+
+Chaque route de l’API déclare la permission qu’elle exige ; un test échoue si une route
+n’en déclare aucune.
+
+## Langue et thème
+
+Les deux réglages se trouvent dans le menu du profil, en bas de la barre latérale, et
+suivent le compte d’un navigateur à l’autre.
+
+**Langue.** Français ou anglais. Sans choix enregistré, et sur les pages sans compte
+(connexion, portail externe), c’est la langue du navigateur. Les dates, les nombres et
+les tailles suivent la langue. Trois choses restent volontairement dans la langue de
+l’organisation : les e-mails envoyés aux correspondants, le contenu saisi (types de
+dossier, modèles, procédures) et les préconfigurations du catalogue. L’organisation des
+textes et la marche à suivre pour en ajouter sont dans
+[docs/traduction.md](docs/traduction.md).
+
+**Thème.** Le mode (clair, sombre ou celui du système) se choisit séparément de la
+couleur, et chaque mode garde la sienne : sept couleurs en clair, cinq en sombre. Avec
+le mode « Système », l’application passe de l’une à l’autre en même temps que
+l’ordinateur. Chaque couleur respecte un contraste AA sur les textes.
+
 ## Configuration d’une boîte IMAP/SMTP
 
 Dans **Boîtes e-mail**, cliquez sur **Connecter une boîte** et saisissez l’adresse.
@@ -141,6 +184,15 @@ avec le lien direct), puis teste la réception et l’envoi dès l’enregistrem
 Les serveurs, ports et options restent modifiables sous **Réglages avancés** ;
 **Autre service** couvre tout hébergeur IMAP/SMTP. Le détail par service est dans
 [docs/installation.md](docs/installation.md#connecter-une-boîte-e-mail).
+
+Enregistrez, puis lancez le diagnostic. Il contrôle IMAP et SMTP séparément et
+propose une action précise pour chaque échec (hôte, port, SSL 465, STARTTLS 587,
+mot de passe d’application ou politique du fournisseur). Les secrets ne sont jamais
+réaffichés ni inclus dans le diagnostic. Le mode `plain` sans authentification est
+réservé à Mailpit local (`mailpit:1025`) et ne doit pas être utilisé avec une boîte
+externe.
+
+Le scheduler lance `sync_mailboxes` toutes les cinq minutes pour les boîtes dont la synchronisation automatique est activée. Le bouton **Synchroniser** déclenche une exécution immédiate. La durée, le nombre de messages, le dernier UID et l’erreur éventuelle sont visibles dans l’interface.
 
 ## OAuth Gmail et Microsoft 365
 
@@ -194,39 +246,36 @@ hash, antivirus optionnel et pipeline commun. L’utilisation, la révocation et
 les données effectivement reçues sont auditées sans journaliser le jeton,
 l’adresse IP brute ou l’agent utilisateur brut.
 
-Enregistrez, puis lancez le diagnostic. Il contrôle IMAP et SMTP séparément et
-propose une action précise pour chaque échec (hôte, port, SSL 465, STARTTLS 587,
-mot de passe d’application ou politique du fournisseur). Les secrets ne sont jamais
-réaffichés ni inclus dans le diagnostic. Le mode `plain` sans authentification est
-réservé à Mailpit local (`mailpit:1025`) et ne doit pas être utilisé avec une boîte
-externe.
-
-Le scheduler lance `sync_all_mailboxes` toutes les cinq minutes pour les boîtes dont la synchronisation automatique est activée. Le bouton **Synchroniser** déclenche une exécution immédiate. La durée, le nombre de messages, le dernier UID et l’erreur éventuelle sont visibles dans l’interface.
-
 ## Tester sans effet réel avec le sandbox
 
-La page **Sandbox** permet aux administrateurs, opérateurs et relecteurs de choisir
-une version précise de type de dossier, saisir un e-mail ou importer un fichier
-`.eml`, puis observer l’extraction, les preuves, les validations, la complétude, la
-décision, le RAG et l’aperçu de réponse étape par étape.
+La page **Sandbox** permet aux comptes qui en ont le droit de choisir une version précise
+de type de dossier, saisir un e-mail ou importer un fichier `.eml`, puis observer étape
+par étape l’extraction, les contrôles, la décision, la recherche dans les procédures et
+l’aperçu de réponse.
 
-Le mode **Simulé** utilise le double déterministe des tests. Le mode **Mistral réel**
-utilise la clé configurée lorsqu’elle est disponible et revient explicitement au
-mode simulé sinon. Dans les deux cas :
+Deux façons de lancer un essai :
+
+- **Simulés — recommandé** : aucun appel à une IA, le résultat est reproductible ;
+- **Moteur d’IA configuré** : le moteur réglé dans **Paramètres > Moteur d’IA**, quel
+  qu’il soit. S’il n’est pas disponible, l’essai le dit au lieu de basculer en silence.
+
+Dans les deux cas :
 
 - aucun dossier, e-mail ou fichier de production n’est créé ou modifié ;
 - aucune réponse n’est envoyée ;
 - le contenu importé reste une donnée non fiable et les tentatives d’instruction
   sont signalées puis ignorées ;
 - seul le scénario textuel et son diagnostic sont conservés dans un historique
-  tenant-isolé, comparable et supprimable.
+  propre à l’organisation, comparable et supprimable.
 
 ## Installer un parcours depuis le catalogue
 
-La page **Catalogue** fournit sept parcours prêts à adapter : onboarding fournisseur,
-factures, candidature RH, ouverture de compte client, sinistre, demande d’achat et
-réclamation client. L’aperçu présente avant installation les champs, documents,
-cohérences, seuils et scénarios inclus.
+La page **Catalogue** fournit quatorze parcours prêts à adapter, dont l’onboarding
+fournisseur, le traitement de factures, la note de frais, la demande d’achat, la
+candidature RH, la réclamation client, la déclaration de sinistre, le changement de
+coordonnées bancaires et l’entrée en relation avec une personne morale. L’aperçu
+présente avant installation les champs, documents, cohérences, seuils et scénarios
+inclus.
 
 Le bouton **Installer** crée une nouvelle famille de type de dossier en brouillon,
 ainsi qu’une procédure fictive indexée et un template DOCX. Il ne publie rien et
@@ -241,26 +290,34 @@ L’action **Créer une mise à jour** produit une version brouillon supplément
 à la précédente. La version publiée et les dossiers qui l’utilisent restent
 inchangés jusqu’à une publication volontaire.
 
-## Traiter les exceptions opérationnelles
+## Décisions à prendre et problèmes à régler
 
-Le **Centre des exceptions** rassemble automatiquement les faibles confiances,
-documents absents ou illisibles, incohérences, changements d’IBAN, doublons,
-instructions malveillantes, erreurs techniques, réponses bloquées et SLA dépassés.
-Le scheduler actualise cette détection toutes les 60 secondes ; le bouton
-**Actualiser les détections** permet de la relancer immédiatement.
+La page **À traiter** réunit, en deux onglets, tout ce qui attend une personne.
 
-Pour traiter une exception :
+**Décisions à prendre.** Les dossiers que MailPilot n’a pas voulu trancher seul. Le
+relecteur lit les points d’attention, prend la décision en charge, puis approuve ou
+rejette le dossier entier. Une décision peut être affectée à quelqu’un et recevoir une
+priorité.
 
-1. filtrer ou appliquer une vue enregistrée ;
-2. ouvrir **Examiner** pour lire la cause, le risque, les preuves et les actions
-   recommandées ;
-3. prendre en charge l’exception afin de la verrouiller ;
-4. l’assigner, ajuster sa priorité et ajouter les commentaires utiles ;
-5. documenter la résolution puis cliquer sur **Résoudre et recalculer**.
+**Problèmes à régler.** Ce qui empêche MailPilot d’avancer : lecture peu sûre, document
+absent ou illisible, informations contradictoires, IBAN nouveau ou modifié, titulaire
+différent, doublon possible, tentative de manipulation, traitement interrompu, boîte
+e-mail en panne, accès bientôt expiré, réponse automatique non envoyée, délai dépassé.
+La détection tourne toutes les 60 secondes ; **Rechercher de nouveaux problèmes** la
+relance tout de suite.
 
-La résolution recalcule les validations et la complétude du dossier lorsque
-nécessaire, libère le verrou et écrit un événement d’audit. Les cases à cocher
-permettent également l’assignation et la priorisation groupées.
+Pour régler un problème :
+
+1. filtrer, ou reprendre un jeu de filtres enregistré ;
+2. ouvrir **Examiner** pour lire ce qui se passe, les preuves et ce que vous pouvez
+   faire ;
+3. le confier à quelqu’un, ajuster sa priorité, ajouter les commentaires utiles ;
+4. expliquer ce que vous avez fait, puis **Marquer comme réglé**.
+
+Régler un problème recalcule les contrôles et la complétude du dossier lorsque c’est
+nécessaire, et s’écrit dans le journal d’activité. La sélection multiple permet de
+confier plusieurs problèmes ou de les passer en priorité haute d’un coup. Les problèmes
+techniques sans dossier ne sont montrés qu’aux comptes qui en ont la permission.
 
 ## Démonstration fournisseur
 
@@ -410,8 +467,6 @@ Les fichiers `.docx`, `.pptx` et `.xlsx` acceptent :
 
 Chaque variable doit être mappée avant publication. Les syntaxes `if`, `each` et les variables inconnues sont refusées. Le rendu est généré par Celery, stocké dans MinIO et téléchargé via une URL signée.
 
-## Sécurité
-
 ## Exploitation et intégration des données
 
 Un autre logiciel s’authentifie avec une clé d’API créée dans **Paramètres > Clés d’API** (`Authorization: Bearer mp_…`), en lecture seule ou en lecture et écriture, sans jamais obtenir les droits d’administration.
@@ -420,11 +475,13 @@ La liste des dossiers propose un export CSV enrichi avec les champs métier conf
 
 Pour exporter un dossier dans un modèle cible, utilisez `GET /api/v1/integrations/cases/{case_id}?mapping_id={mapping_id}`. Les mappings sont versionnés et publiés avant utilisation. Les administrateurs configurent ensuite, dans **Administration > Connecteurs**, des connecteurs HTTP génériques, ERP, CRM ou GED ; les événements `case.completed`, `case.incomplete`, `case.approved`, `case.rejected` et `case.exception` sont livrés de façon asynchrone et historisés. Un secret optionnel est chiffré au repos et signe l’horodatage et le corps de chaque envoi en HMAC SHA-256 (`x-mailpilot-timestamp`, `x-mailpilot-signature`), ce qui permet au destinataire de refuser un rejeu. Les adresses internes à l’installation et la plage des métadonnées cloud sont refusées.
 
+## Sécurité
+
 - secrets de messagerie chiffrés avec Fernet ;
 - cookies d’accès et refresh HTTP-only ;
 - jeton CSRF double-submit ;
 - isolation par `organization_id` ;
-- permissions vérifiées sur chaque ressource ;
+- permissions vérifiées sur chaque route, par rôle (voir Rôles et permissions) ;
 - URLs de téléchargement temporaires ;
 - contrôle MIME réel et quarantaine ;
 - rejet des exécutables, archives suspectes, macros et PDF chiffrés ;
@@ -452,7 +509,7 @@ Le dossier [infrastructure/azure](infrastructure/azure) contient une base Bicep 
 - **SMTP 465 échoue** : essayez la configuration STARTTLS 587 proposée par votre fournisseur.
 - **Mailpit ne reçoit rien** : utilisez `mailpit`, le port `1025` et le mode SMTP local sans TLS ni authentification.
 - **Un e-mail n’apparaît pas** : contrôlez l’état du scheduler, `last_sync_at`, `last_sync_error` et les logs du worker.
-- **Un PDF ne contient aucune donnée** : activez l’OCR, les langues nécessaires et vérifiez la revue `document_text_unreadable`.
+- **Un PDF ne contient aucune donnée** : activez l’OCR, les langues nécessaires et vérifiez le problème « Document illisible » dans **À traiter**.
 - **MinIO indisponible** : contrôlez `/api/v1/health/ready` et les identifiants S3.
 - **Aucun moteur d’IA** : les opérations déterministes fonctionnent, mais l’extraction réelle demande un moteur choisi dans Paramètres > Moteur d’IA ou `MISTRAL_API_KEY`.
 

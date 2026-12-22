@@ -17,7 +17,11 @@ jobs:
       - name: Classification and conclusion baselines (no model)
         run: uv run --directory backend python scripts/run_task_evals.py --min-accuracy 0.3
       - run: uv export --directory backend --all-extras --no-emit-project --no-hashes --format requirements-txt --output-file requirements-audit.txt
-      - run: uv run --directory backend --with pip-audit pip-audit --strict -r requirements-audit.txt
+      # GHSA-rr9w-vmjp-9cg9 (CVE-2026-137940): Pillow's ImageMath crashes on INT32_MIN / -1.
+      # No fixed release exists yet (13.0.0 is the latest). Neither MailPilot nor the packages
+      # that bring Pillow in (pytesseract, python-pptx) call ImageMath. Remove this exception
+      # as soon as a fixed Pillow is published, and bump the lock in the same change.
+      - run: uv run --directory backend --with pip-audit pip-audit --strict -r requirements-audit.txt --ignore-vuln GHSA-rr9w-vmjp-9cg9
 
   frontend:
     runs-on: ubuntu-latest
