@@ -1,3 +1,5 @@
+import { type ServerTexts, translated } from "@/lib/server-text";
+
 // The server words its errors in French. For another language, the screens' own wording:
 // by code and exact sentence when a code covers several, else by code alone. An error
 // without one falls back to the server's message.
@@ -5,6 +7,15 @@ let errorMessages: Record<string, string> = {};
 
 export function setErrorMessages(messages: Record<string, string>) {
   errorMessages = messages;
+}
+
+// The server also writes sentences of its own in its answers, in French: the reason of a
+// decision, a line of the activity log. For another language, a translator that looks
+// them up; none leaves the answers as they come.
+let serverTexts: ServerTexts | null = null;
+
+export function setServerTexts(say: ServerTexts | null) {
+  serverTexts = say;
 }
 
 export async function apiJson<T>(url: string, init?: RequestInit): Promise<T> {
@@ -40,8 +51,13 @@ export async function apiJson<T>(url: string, init?: RequestInit): Promise<T> {
       );
     }
     const body = await response.json().catch(() => ({}));
+    // A sentence the server composed (a name, a count) is looked up before the wording
+    // of its code, which can only be general.
+    const said =
+      serverTexts && body.message ? serverTexts(body.message) : body.message;
     throw new Error(
       errorMessages[`${body.code}|${body.message}`] ||
+        (said !== body.message ? said : "") ||
         errorMessages[body.code] ||
         body.message ||
         errorMessages.generic ||
@@ -49,7 +65,8 @@ export async function apiJson<T>(url: string, init?: RequestInit): Promise<T> {
     );
   }
   if (response.status === 204) return undefined as T;
-  return response.json() as Promise<T>;
+  const body = (await response.json()) as T;
+  return serverTexts ? translated(body, serverTexts) : body;
 }
 
 export async function apiList<T>(url: string): Promise<T[]> {
