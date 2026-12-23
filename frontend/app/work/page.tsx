@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { CircleAlert } from "lucide-react";
 import { Suspense, useEffect } from "react";
 
@@ -34,7 +34,6 @@ export default function WorkPage() {
 
 function WorkWorkspace() {
   const t = useTranslations();
-  const router = useRouter();
   const searchParams = useSearchParams();
   const session = useSession();
   const summary = useWorkSummary();
@@ -55,7 +54,7 @@ function WorkWorkspace() {
   function open(next: string) {
     const target = parseWorkTab(next);
     if (target)
-      router.replace(workHref(target, searchParams), { scroll: false });
+      window.history.replaceState(null, "", workHref(target, searchParams));
   }
 
   const counts: Record<WorkTab, number | undefined> = {

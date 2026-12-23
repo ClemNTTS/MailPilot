@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, Check, CircleCheck, Plus, X } from "lucide-react";
+import { ArrowRight, Check, CircleCheck, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -22,6 +22,7 @@ import { Progress } from "@/components/ui/progress";
 import { RemoveExamples } from "./remove-examples";
 import { Spinner } from "@/components/ui/spinner";
 import type { components } from "@/lib/api-schema";
+import { cn } from "@/lib/utils";
 
 export type Checklist = components["schemas"]["ChecklistOut"];
 
@@ -57,17 +58,17 @@ function Step({
     <li className="flex gap-3 rounded-lg border bg-background/60 p-4">
       <span
         aria-hidden
-        className={
-          done
-            ? "flex size-7 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground"
-            : "flex size-7 shrink-0 items-center justify-center rounded-full border text-sm font-medium text-muted-foreground"
-        }
-      >
-        {done ? (
-          <Check className="size-4" />
-        ) : (
-          (index ?? <Plus className="size-4" />)
+        className={cn(
+          "flex size-7 shrink-0 items-center justify-center rounded-full text-sm font-medium",
+          // A detour is drawn apart, done or not: it is not one of the steps counted.
+          index === undefined
+            ? "border border-dashed text-muted-foreground"
+            : done
+              ? "bg-primary text-primary-foreground"
+              : "border text-muted-foreground",
         )}
+      >
+        {done ? <Check className="size-4" /> : index}
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-3 md:flex-row md:items-center md:justify-between md:gap-6">
         <div className="flex min-w-0 flex-col gap-1">
@@ -279,11 +280,7 @@ export function GettingStarted() {
             hidden={withoutExamples}
             title={t("gettingStarted.demo.title")}
             badge={
-              !demoDone && (
-                <Badge variant="secondary">
-                  {t("gettingStarted.optional")}
-                </Badge>
-              )
+              <Badge variant="secondary">{t("gettingStarted.optional")}</Badge>
             }
             action={
               running ? (
