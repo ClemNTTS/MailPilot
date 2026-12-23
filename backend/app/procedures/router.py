@@ -13,11 +13,18 @@ from ..rag import hybrid_search
 from ..services import audit
 from ..storage import put
 from ..workers import index_procedure
+from .responses import (
+    ProcedureDetailOut,
+    ProcedurePage,
+    ProcedureQueuedOut,
+    ProcedureReindexOut,
+    ProcedureSearchOut,
+)
 
 router = APIRouter(prefix="/api/v1/procedures", tags=["procedures"])
 
 
-@router.get("")
+@router.get("", response_model=ProcedurePage)
 def list_procedures(
     page: int = 1,
     page_size: int = 25,
@@ -32,7 +39,7 @@ def list_procedures(
     return paginate(db, statement, page, page_size)
 
 
-@router.post("")
+@router.post("", response_model=ProcedureQueuedOut)
 async def upload_procedure(
     name: str = Form(...),
     description: str = Form(""),
@@ -103,7 +110,7 @@ async def upload_procedure(
     }
 
 
-@router.get("/{procedure_id}")
+@router.get("/{procedure_id}", response_model=ProcedureDetailOut)
 def procedure_detail(
     procedure_id: str,
     user: models.User = Depends(require("procedures.view")),
@@ -140,7 +147,7 @@ def procedure_detail(
     }
 
 
-@router.post("/{procedure_id}/reindex")
+@router.post("/{procedure_id}/reindex", response_model=ProcedureReindexOut)
 def reindex_procedure(
     procedure_id: str,
     user: models.User = Depends(require("procedures.manage")),
@@ -183,7 +190,7 @@ def delete_procedure(
     return Response(status_code=204)
 
 
-@router.post("/search")
+@router.post("/search", response_model=ProcedureSearchOut)
 def search_procedures(
     body: dict,
     user: models.User = Depends(require("procedures.view")),

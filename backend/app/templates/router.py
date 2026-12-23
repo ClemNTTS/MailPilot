@@ -14,6 +14,7 @@ from ..office import detect
 from ..services import audit
 from ..storage import put, signed_url
 from ..workers import generate_document, scan_template_security
+from .responses import GeneratedDocumentQueuedOut, TemplateDetailOut, TemplatePage
 
 router = APIRouter(tags=["templates"])
 
@@ -79,7 +80,7 @@ def queue_generated_document(
     return item
 
 
-@router.get("/api/v1/templates")
+@router.get("/api/v1/templates", response_model=TemplatePage)
 def list_templates(
     page: int = 1,
     page_size: int = 25,
@@ -178,7 +179,7 @@ async def upload_template(
     return item
 
 
-@router.get("/api/v1/templates/{template_id}")
+@router.get("/api/v1/templates/{template_id}", response_model=TemplateDetailOut)
 def template_detail(
     template_id: str,
     user: models.User = Depends(require("templates.view")),
@@ -390,7 +391,7 @@ def create_template_version(
     return item
 
 
-@router.post("/api/v1/templates/{template_id}/test")
+@router.post("/api/v1/templates/{template_id}/test", response_model=GeneratedDocumentQueuedOut)
 def test_template(
     template_id: str,
     body: schemas.TemplateTest,
@@ -410,7 +411,9 @@ def test_template(
     }
 
 
-@router.post("/api/v1/cases/{case_id}/generate/{template_id}")
+@router.post(
+    "/api/v1/cases/{case_id}/generate/{template_id}", response_model=GeneratedDocumentQueuedOut
+)
 def generate(
     case_id: str,
     template_id: str,
@@ -436,7 +439,7 @@ def generate(
     }
 
 
-@router.get("/api/v1/generated-documents/{document_id}/download")
+@router.get("/api/v1/generated-documents/{document_id}/download", response_class=RedirectResponse)
 def download_generated_document(
     document_id: str,
     user: models.User = Depends(require("cases.download")),
