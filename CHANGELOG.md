@@ -42,6 +42,10 @@ Les versions antérieures à la 0.9.0 sont décrites sur la page
   réponse. **Changement** : les listes et fiches de procédures et de modèles ne renvoient
   plus `storage_key` (l'emplacement interne du fichier) ni `organization_id` ; aucun écran
   ne les lisait.
+- **Dossiers, revues, e-mails** : les 27 dernières routes déclarent leur réponse ; les
+  téléchargements disent qu'ils redirigent, l'export qu'il répond du CSV. Le contrôle est
+  désormais strict : plus aucune route JSON sans schéma, et aucune liste d'exceptions.
+- **Corrigé** : `POST /api/v1/emails/ingest` répondait 500 à tout message.
 
 ## 0.9.0
 

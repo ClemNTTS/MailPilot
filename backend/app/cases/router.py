@@ -15,6 +15,7 @@ from ..permissions import can
 from ..services import audit, validate_case
 from ..storage import signed_url
 from ..workers import request_missing_information, run_pipeline
+from . import responses
 
 router = APIRouter(tags=["cases"])
 
@@ -43,7 +44,7 @@ def case_filters(
     )
 
 
-@router.get("/api/v1/cases")
+@router.get("/api/v1/cases", response_model=responses.CaseListOut)
 def list_cases(
     page: int = 1,
     page_size: int = 25,
@@ -112,7 +113,7 @@ def list_cases(
     }
 
 
-@router.get("/api/v1/cases/export")
+@router.get("/api/v1/cases/export", response_class=responses.CsvResponse)
 def export_cases(
     q: str | None = None,
     status: str | None = None,
@@ -174,14 +175,13 @@ def export_cases(
         after={"count": len(items), "filters": filters.__dict__},
     )
     db.commit()
-    return Response(
+    return responses.CsvResponse(
         content="\ufeff" + output.getvalue(),
-        media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": 'attachment; filename="dossiers-mailpilot.csv"'},
     )
 
 
-@router.get("/api/v1/cases/views")
+@router.get("/api/v1/cases/views", response_model=responses.SavedViewListOut)
 def saved_views(
     user: models.User = Depends(require("cases.view")),
     db: Session = Depends(get_db),
@@ -202,7 +202,7 @@ def saved_views(
     }
 
 
-@router.post("/api/v1/cases/views")
+@router.post("/api/v1/cases/views", response_model=responses.SavedViewOut)
 def create_saved_view(
     body: schemas.SavedViewIn,
     user: models.User = Depends(require("cases.view")),
@@ -419,7 +419,7 @@ def case_detail(
     }
 
 
-@router.patch("/api/v1/extracted-values/{value_id}")
+@router.patch("/api/v1/extracted-values/{value_id}", response_model=responses.ExtractedValueOut)
 def correct_value(
     value_id: str,
     body: schemas.ValueCorrection,
@@ -457,7 +457,7 @@ def correct_value(
     return item
 
 
-@router.put("/api/v1/cases/{case_id}/values/{field_id}")
+@router.put("/api/v1/cases/{case_id}/values/{field_id}", response_model=responses.ExtractedValueOut)
 def upsert_case_value(
     case_id: str,
     field_id: str,
@@ -521,7 +521,7 @@ def upsert_case_value(
     return item
 
 
-@router.get("/api/v1/cases/{case_id}/attachments")
+@router.get("/api/v1/cases/{case_id}/attachments", response_model=list[responses.CaseAttachmentOut])
 def case_attachments(
     case_id: str,
     user: models.User = Depends(require("cases.view")),
@@ -550,7 +550,7 @@ def attachment_pages(item: models.Attachment) -> list[str]:
     return [item.extracted_text] if item.extracted_text else []
 
 
-@router.get("/api/v1/attachments/{attachment_id}/text")
+@router.get("/api/v1/attachments/{attachment_id}/text", response_model=responses.AttachmentTextOut)
 def attachment_text(
     attachment_id: str,
     user: models.User = Depends(require("cases.view")),
@@ -570,7 +570,7 @@ def attachment_text(
     return {"id": item.id, "filename": item.filename, "pages": attachment_pages(item)}
 
 
-@router.get("/api/v1/attachments/{attachment_id}/download")
+@router.get("/api/v1/attachments/{attachment_id}/download", response_class=RedirectResponse)
 def download_attachment(
     attachment_id: str,
     user: models.User = Depends(require("cases.download")),
@@ -609,8 +609,8 @@ def download_attachment(
     )
 
 
-@router.post("/api/v1/cases/{case_id}/pipeline")
-@router.post("/api/v1/cases/{case_id}/reprocess")
+@router.post("/api/v1/cases/{case_id}/pipeline", response_model=responses.PipelineQueuedOut)
+@router.post("/api/v1/cases/{case_id}/reprocess", response_model=responses.PipelineQueuedOut)
 def retry_pipeline(
     case_id: str,
     request: Request,
@@ -652,7 +652,10 @@ def retry_pipeline(
     }
 
 
-@router.post("/api/v1/cases/{case_id}/request-information")
+@router.post(
+    "/api/v1/cases/{case_id}/request-information",
+    response_model=responses.InformationRequestQueuedOut,
+)
 def request_information(
     case_id: str,
     body: schemas.InformationRequest,
@@ -705,7 +708,10 @@ def request_information(
     return {"task_id": task.id, "status": "queued", "fields": fields}
 
 
-@router.post("/api/v1/cases/{case_id}/send-warning")
+@router.post(
+    "/api/v1/cases/{case_id}/send-warning",
+    response_model=responses.InformationRequestQueuedOut,
+)
 def send_warning(
     case_id: str,
     body: schemas.InformationRequest,
@@ -841,7 +847,7 @@ def decide_case(
     }
 
 
-@router.post("/api/v1/cases/{case_id}/approve")
+@router.post("/api/v1/cases/{case_id}/approve", response_model=responses.CaseDecisionOut)
 def approve_case(
     case_id: str,
     body: schemas.DecisionComment,
@@ -852,7 +858,7 @@ def approve_case(
     return decide_case(db, case, user, "approved", body.comment, body.notify_sender)
 
 
-@router.post("/api/v1/cases/{case_id}/reject")
+@router.post("/api/v1/cases/{case_id}/reject", response_model=responses.CaseDecisionOut)
 def reject_case(
     case_id: str,
     body: schemas.DecisionComment,

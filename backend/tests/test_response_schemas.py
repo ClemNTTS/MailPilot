@@ -2,19 +2,10 @@
 
 The screens take their types from the contract (``frontend/lib/api-schema.ts``): a route
 without a response schema is typed ``unknown`` there, and a hand-written type takes its
-place, free to drift. Run alone to list what is left::
-
-    uv run --extra dev pytest -q tests/test_response_schemas.py
+place, free to drift.
 """
 
-import json
-from pathlib import Path
-
 from app.main import app
-
-# Routes still to be given a schema. Only shrinks: an entry that got its schema, or whose
-# route is gone, fails the test until it is removed from the file.
-PENDING = Path(__file__).with_name("routes_without_response_schema.json")
 
 
 def _vague(schema: dict) -> bool:
@@ -43,13 +34,16 @@ def routes_without_schema() -> list[str]:
 
 
 def test_every_json_route_declares_what_it_answers() -> None:
-    pending = json.loads(PENDING.read_text(encoding="utf-8")) if PENDING.exists() else []
-    found = routes_without_schema()
-
-    new = sorted(set(found) - set(pending))
-    assert not new, (
-        "Give these routes a response_model (or a response_class if they do not answer "
-        f"JSON): {new}"
+    assert not routes_without_schema(), (
+        "Give these routes a response_model, or a response_class if they do not answer JSON."
     )
-    done = sorted(set(pending) - set(found))
-    assert not done, f"Remove from {PENDING.name}, they have their schema now: {done}"
+
+
+def test_a_route_without_a_schema_is_seen() -> None:
+    """The check itself: what it must refuse, and what it must let through."""
+    assert _vague({})
+    assert _vague({"type": "object", "additionalProperties": True})
+    assert _vague({"type": "array", "items": {}})
+    assert not _vague({"$ref": "#/components/schemas/CaseOut"})
+    assert not _vague({"type": "array", "items": {"$ref": "#/components/schemas/CaseOut"}})
+    assert not _vague({"type": "object", "properties": {"ok": {"type": "boolean"}}})
