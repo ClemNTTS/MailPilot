@@ -1,4 +1,7 @@
+import type { components } from "@/lib/api-schema";
+
 export type PayloadKind = "case" | "document";
+// CONTRACT: ConnectorOut — payload_kind is a string, the form needs "case" | "document"
 export type Connector = {
   id: string;
   name: string;
@@ -20,42 +23,10 @@ export type Connector = {
   last_delivery_at: string | null;
   last_delivery_error: string | null;
 };
-export type Delivery = {
-  id: string;
-  event_type: string;
-  case_reference: string | null;
-  status: string;
-  attempt_count: number;
-  response_status: number | null;
-  response_excerpt: string | null;
-  error: string | null;
-  document_filename: string | null;
-  is_test: boolean;
-  can_retry: boolean;
-  created_at: string;
-};
-export type SendResult = {
-  status: string;
-  response_status: number | null;
-  response_excerpt: string | null;
-  error: string | null;
-};
-export type Options = {
-  templates: {
-    id: string;
-    name: string;
-    version: number;
-    file_type: string;
-  }[];
-  case_types: { id: string; family: string; name: string }[];
-  max_document_bytes: number;
-};
-export type Example = {
-  headers: Record<string, string>;
-  body: unknown;
-  signed: boolean;
-  max_document_bytes: number;
-};
+export type Delivery = components["schemas"]["DeliveryOut"];
+export type SendResult = components["schemas"]["DeliveryResultOut"];
+export type Options = components["schemas"]["ConnectorOptionsOut"];
+export type Example = components["schemas"]["ConnectorExampleOut"];
 export type FormState = {
   name: string;
   endpoint_url: string;

@@ -13,7 +13,7 @@ import {
 import { FormEvent } from "react";
 import { useTranslations } from "use-intl";
 
-import { apiJson, apiList } from "../api";
+import { api } from "../api";
 import { PageHeader } from "@/components/page-header";
 import { useCan } from "@/components/session";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -31,15 +31,6 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 
-type Template = {
-  id: string;
-  name: string;
-  file_type: string;
-  detected_variables: string[];
-  version: number;
-  status: string;
-  security_status: string;
-};
 const icons = { docx: FileText, pptx: Presentation, xlsx: FileSpreadsheet };
 
 /** How the antivirus check of a file went; anything unknown is still being scanned. */
@@ -59,11 +50,11 @@ export default function TemplatesPage() {
   const manage = useCan()("templates.manage");
   const templates = useQuery({
     queryKey: ["templates"],
-    queryFn: () => apiList<Template>("/api/v1/templates"),
+    queryFn: () => api.get("/api/v1/templates").then((page) => page.items),
   });
   const upload = useMutation({
     mutationFn: (data: FormData) =>
-      apiJson<Template>("/api/v1/templates", { method: "POST", body: data }),
+      api.post("/api/v1/templates", { body: data }),
     onSuccess: (item) => router.push(`/templates/${item.id}`),
   });
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -137,8 +128,8 @@ export default function TemplatesPage() {
           ))
         ) : templates.data?.length ? (
           templates.data.map((item) => {
-            const Icon =
-              icons[item.file_type as keyof typeof icons] || FileText;
+            const Icon = icons[item.file_type] || FileText;
+            const variables = item.detected_variables ?? [];
             return (
               <Card
                 key={item.id}
@@ -184,22 +175,20 @@ export default function TemplatesPage() {
                   <CardDescription>
                     {t("templates.card.summary", {
                       type: item.file_type.toUpperCase(),
-                      count: item.detected_variables.length,
+                      count: variables.length,
                     })}
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
                   <div className="mb-4 flex min-h-8 flex-wrap gap-1">
-                    {item.detected_variables.slice(0, 4).map((variable) => (
+                    {variables.slice(0, 4).map((variable) => (
                       <Badge
                         key={variable}
                         variant="outline"
                       >{`{{${variable}}}`}</Badge>
                     ))}
-                    {item.detected_variables.length > 4 && (
-                      <Badge variant="secondary">
-                        +{item.detected_variables.length - 4}
-                      </Badge>
+                    {variables.length > 4 && (
+                      <Badge variant="secondary">+{variables.length - 4}</Badge>
                     )}
                   </div>
                   <Button

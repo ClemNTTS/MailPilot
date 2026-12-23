@@ -194,7 +194,8 @@ export function MailboxListCard({
                             {t("counts.mailboxes.messages", {
                               count: mailbox.last_sync_message_count ?? 0,
                             })}{" "}
-                            · {Math.round(mailbox.last_sync_duration_ms)} ms
+                            · {Math.round(mailbox.last_sync_duration_ms ?? 0)}{" "}
+                            ms
                           </p>
                         )}
                         {mailbox.last_sync_error && (

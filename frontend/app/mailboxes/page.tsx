@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 
 import { useTranslations } from "use-intl";
-import { apiJson, apiList } from "../api";
+import { api, apiList } from "../api";
 import { PageHeader } from "@/components/page-header";
 import { useCan } from "@/components/session";
 import { IgnoredEmailsCard } from "@/components/mailboxes/ignored-emails-card";
@@ -18,7 +18,6 @@ import {
   buildSchema,
   defaults,
   type CaseType,
-  type Detection,
   type Diagnostic,
   type FormValues,
   type Mailbox,
@@ -60,17 +59,19 @@ export default function MailboxesPage() {
 
   const mailboxes = useQuery({
     queryKey: ["mailboxes"],
+    // CONTRACT: GET /api/v1/mailboxes — `smtp_security` is a plain string; the form
+    // it fills needs "auto" | "ssl" | "starttls" | "plain".
     queryFn: () => apiList<Mailbox>("/api/v1/mailboxes"),
     refetchInterval: 30_000,
   });
   const caseTypes = useQuery({
     queryKey: ["case-types"],
-    queryFn: () => apiList<CaseType>("/api/v1/case-types"),
+    queryFn: () => api.get("/api/v1/case-types").then((page) => page.items),
     enabled: can("case_types.view"),
   });
   const providers = useQuery({
     queryKey: ["mail-providers"],
-    queryFn: () => apiJson<ProviderPreset[]>("/api/v1/mailboxes/providers"),
+    queryFn: () => api.get("/api/v1/mailboxes/providers"),
   });
   const emailAddress = form.watch("email_address");
   const selectedProviderId = form.watch("provider");
@@ -94,9 +95,9 @@ export default function MailboxesPage() {
     setDetecting(true);
     const timer = setTimeout(async () => {
       try {
-        const found = await apiJson<Detection>(
-          `/api/v1/mailboxes/providers/detect?domain=${encodeURIComponent(domain)}`,
-        );
+        const found = await api.get("/api/v1/mailboxes/providers/detect", {
+          query: { domain },
+        });
         if (cancelled) return;
         if (found.confidence > 0)
           fillFrom(

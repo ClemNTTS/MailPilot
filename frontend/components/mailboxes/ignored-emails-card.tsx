@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { MailX } from "lucide-react";
 import { useLocale, useTranslations } from "use-intl";
 
-import { apiJson } from "@/app/api";
+import { api } from "@/app/api";
 import { Badge } from "@/components/ui/badge";
 import {
   Card,
@@ -23,15 +23,6 @@ import {
 } from "@/components/ui/table";
 import { intlLocale } from "@/lib/i18n";
 
-type IgnoredEmail = {
-  id: string;
-  mailbox_name: string;
-  reason: string;
-  subject: string;
-  sender: string | null;
-  received_at: string;
-};
-
 const reasons = [
   "bounce",
   "automatic_reply",
@@ -49,7 +40,7 @@ export function IgnoredEmailsCard() {
   const locale = intlLocale(useLocale());
   const ignored = useQuery({
     queryKey: ["mailboxes", "ignored"],
-    queryFn: () => apiJson<IgnoredEmail[]>("/api/v1/mailboxes/ignored"),
+    queryFn: () => api.get("/api/v1/mailboxes/ignored"),
   });
   const items = ignored.data ?? [];
   return (
