@@ -11,9 +11,13 @@ RUN uv sync --frozen --no-dev
 COPY alembic ./alembic
 COPY alembic.ini ./
 # /run/mailpilot reçoit le volume des secrets : un volume vide hérite de ce propriétaire.
+# Sauvegarde, restauration, mise à jour : les scripts que lancent les services « backup »,
+# « restore » et « updater » de l'installation. « init » les dépose dans le volume
+# « tools » (/tools), qui hérite lui aussi de ce propriétaire.
+COPY tools /opt/mailpilot/tools
 RUN useradd --create-home --uid 10001 mailpilot \
-    && mkdir -p /run/mailpilot \
-    && chown -R mailpilot:mailpilot /app /run/mailpilot
+    && mkdir -p /run/mailpilot /tools \
+    && chown -R mailpilot:mailpilot /app /run/mailpilot /tools
 USER mailpilot
 ARG MAILPILOT_VERSION=dev
 ENV MAILPILOT_VERSION=$MAILPILOT_VERSION

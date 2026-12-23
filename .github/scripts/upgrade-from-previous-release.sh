@@ -4,6 +4,9 @@
 #
 #   upgrade-from-previous-release.sh PREVIOUS_TAG API_IMAGE:TAG WEB_IMAGE:TAG
 #
+# With COMPOSE_FILE_OF=previous-release the installation keeps the distribution file it
+# has and only the images change: what an update started from the application does.
+#
 # The images of this commit must already be built under the two names given. Run from the
 # repository root; works in ./upgrade. Fails unless the installation's fingerprint (rows,
 # documents read back and checked, secrets opened) is the same before and after.
@@ -76,8 +79,12 @@ grep -q '"missing": 0' before.json
 docker compose exec -T backend alembic current 2>&1 | tail -1 | tee migration-before
 echo "::endgroup::"
 
-echo "::group::Replace the distribution file and the images by this commit's"
-cp ../deploy/docker-compose.yml docker-compose.yml
+if [ "${COMPOSE_FILE_OF:-this-commit}" = previous-release ]; then
+  echo "::group::Replace the images by this commit's, keep the distribution file of ${previous}"
+else
+  echo "::group::Replace the distribution file and the images by this commit's"
+  cp ../deploy/docker-compose.yml docker-compose.yml
+fi
 export MAILPILOT_API_IMAGE="${api%:*}" MAILPILOT_WEB_IMAGE="${web%:*}" MAILPILOT_VERSION="${api##*:}"
 # The services that write on their own stay down until the installation is described.
 docker compose up -d --wait postgres redis minio backend
@@ -91,4 +98,10 @@ docker compose up -d --wait
 login='{"email":"ci@mailpilot.example","password":"ci-only-passphrase-2026"}'
 test "$(status -d "$login" "$address/auth/login")" = 200
 curl --fail -s "$address/health/ready" | grep -q '"storage":{"ok":true}'
+# The backup of the file in place — its own script, or the image's — still writes a
+# complete archive of the updated installation.
+docker compose --profile tools run --rm backup
+archive="$(ls backups | grep -E '^mailpilot-.*\.tar$' | tail -1)"
+mkdir check && sudo tar -xf "backups/$archive" -C check
+(cd check && sudo sha256sum -c MANIFEST.sha256)
 echo "Upgraded from ${previous}: same fingerprint, migration $(cat migration-before) -> $(cat migration-after)."

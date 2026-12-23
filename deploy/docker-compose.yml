@@ -53,7 +53,9 @@ services:
     <<: *app
     restart: "no"
     command: ["python", "-m", "app.first_boot", "init"]  # passe par l'entrypoint « run », sans effet ici
-    volumes: ["secrets:/run/mailpilot", "updates:/run/mailpilot-update"]
+    # « tools » reçoit les scripts de sauvegarde, de restauration et de mise à jour de
+    # l'image : seul ce service y écrit, ceux qui les exécutent le lisent.
+    volumes: ["secrets:/run/mailpilot", "updates:/run/mailpilot-update", "tools:/tools"]
 
   postgres:
     image: pgvector/pgvector:pg16
@@ -180,14 +182,15 @@ services:
     restart: "no"
     profiles: [tools]
     depends_on:
+      init: {condition: service_completed_successfully}
       postgres: {condition: service_healthy}
     volumes:
       - secrets:/run/mailpilot:ro
       - minio-data:/documents:ro
       - ${BACKUP_DIR:-./backups}:/backups
       - .:/project:ro
-    configs: [{source: backup-script, target: /mailpilot-backup.sh}]
-    entrypoint: ["bash", "/mailpilot-backup.sh"]
+      - tools:/tools:ro
+    entrypoint: ["bash", "/tools/backup.sh"]
 
   # Restauration d'une archive, sur ce serveur ou sur un serveur neuf, application arrêtée :
   #   docker compose stop
@@ -199,16 +202,14 @@ services:
     restart: "no"
     profiles: [tools]
     depends_on:
+      init: {condition: service_completed_successfully}
       postgres: {condition: service_healthy}
     volumes:
       - secrets:/run/mailpilot
       - minio-data:/documents
       - ${BACKUP_DIR:-./backups}:/backups:ro
-    environment:
-      MAILPILOT_RESTORE_FAIL_AT: ${MAILPILOT_RESTORE_FAIL_AT:-}
-      MAILPILOT_RESTORE_CUT_AT: ${MAILPILOT_RESTORE_CUT_AT:-}
-    configs: [{source: restore-script, target: /mailpilot-restore.sh}]
-    entrypoint: ["bash", "/mailpilot-restore.sh"]
+      - tools:/tools:ro
+    entrypoint: ["bash", "/tools/restore.sh"]
 
   # Mise à jour lancée par un administrateur depuis l'application :
   #   docker compose --profile self-update up -d
@@ -226,59 +227,10 @@ services:
       - .:/project:ro
       - updates:/state
       - ${BACKUP_DIR:-./backups}:/backups
-    entrypoint: ["sh", "-c"]
-    command:
-      - |
-        chown 10001 /state
-        # Tout ce que fait ce conteneur vise l'installation dont il fait partie, y compris
-        # quand elle a été lancée sous un autre nom (docker compose -p) : sans cela, les
-        # commandes viseraient le nom écrit en tête de ce fichier.
-        project="$$(docker inspect "$$(hostname)" --format '{{ index .Config.Labels "com.docker.compose.project" }}')"
-        if [ -z "$$project" ]; then echo "Installation introuvable : mise à jour depuis l'application indisponible."; exit 1; fi
-        export COMPOSE_PROJECT_NAME="$$project"
-        # La même archive que « docker compose --profile tools run --rm backup ». Elle est
-        # prise d'ici parce que ce conteneur ne peut pas monter lui-même les dossiers de
-        # l'hôte : les volumes sont lus par un conteneur de passage.
-        backup() {
-          stamp="$$(date +%Y%m%d-%H%M%S)"
-          work="$$(mktemp -d)"
-          umask 077
-          read_volume() {
-            docker volume inspect "$${project}_$$1" > /dev/null || return 2
-            docker run --rm -v "$${project}_$$1:/volume:ro" pgvector/pgvector:pg16 \
-              tar -C /volume --numeric-owner --exclude=./.mailpilot-restore -czf - .
-          }
-          parts="database.dump documents.tar.gz secrets.tar.gz VERSION"
-          docker compose exec -T postgres pg_dump -U mailpilot -Fc mailpilot > "$$work/database.dump" &&
-            { read_volume minio-data > "$$work/documents.tar.gz" || [ "$$?" -eq 1 ]; } &&
-            read_volume secrets > "$$work/secrets.tar.gz" &&
-            echo "format=1 created=$$stamp" > "$$work/VERSION" &&
-            { if [ -f /project/.env ]; then cp /project/.env "$$work/env" && parts="$$parts env"; fi; } &&
-            ( cd "$$work" && sha256sum $$parts > MANIFEST.sha256 &&
-              tar -cf "/backups/mailpilot-$$stamp.tar.partial" $$parts MANIFEST.sha256 ) &&
-            mv "/backups/mailpilot-$$stamp.tar.partial" "/backups/mailpilot-$$stamp.tar" &&
-            echo "Archive : ./backups/mailpilot-$$stamp.tar"
-          status=$$?
-          rm -r "$$work"
-          return $$status
-        }
-        while true; do
-          date +%s > /state/heartbeat
-          if [ -f /state/request ]; then
-            mv /state/request /state/handled
-            echo running > /state/status
-            if {
-              echo "Sauvegarde complète" &&
-              backup &&
-              echo "Téléchargement des images" &&
-              docker compose pull -q backend frontend &&
-              echo "Redémarrage de l'application" &&
-              docker compose up -d --no-deps --wait backend worker scheduler frontend &&
-              echo "Mise à jour terminée"
-            } > /state/log 2>&1; then echo done > /state/status; else echo failed > /state/status; fi
-          fi
-          sleep 5
-        done
+      - tools:/tools:ro
+    depends_on:
+      init: {condition: service_completed_successfully}
+    entrypoint: ["sh", "/tools/update.sh"]
 
   # Moteur d'IA local : docker compose --profile local-ai up -d
   ollama:
@@ -303,7 +255,7 @@ services:
       timeout: 5s
       retries: 20
 
-volumes: {secrets: {}, postgres-data: {}, minio-data: {}, ollama-data: {}, caddy-data: {}, caddy-config: {}, updates: {}}
+volumes: {secrets: {}, postgres-data: {}, minio-data: {}, ollama-data: {}, caddy-data: {}, caddy-config: {}, updates: {}, tools: {}}
 
 configs:
   caddyfile:
@@ -318,228 +270,3 @@ configs:
       ${MAILPILOT_DOMAIN:-localhost}:9443 {
         reverse_proxy minio:9000
       }
-
-  # Les deux scripts vivent ici pour que ce fichier reste le seul à télécharger.
-  # « $$ » est un « $ » : Compose garde le signe simple pour ses propres variables.
-  backup-script:
-    content: |
-      set -euo pipefail
-      umask 077
-      stamp="$$(date +%Y%m%d-%H%M%S)"
-      file="/backups/mailpilot-$$stamp.tar"
-      work="$$(mktemp -d)"
-      cd "$$work"
-
-      echo "1/3 Base de données"
-      PGPASSWORD="$$(cat /run/mailpilot/postgres_password)" \
-        pg_dump -h postgres -U mailpilot -Fc -f database.dump mailpilot
-
-      echo "2/3 Documents"
-      # Un fichier écrit pendant la copie fait sortir tar avec le code 1 : la base a été
-      # prise avant, elle ne le référence pas.
-      tar -C /documents --numeric-owner --exclude=./.mailpilot-restore -czf documents.tar.gz . || [ "$$?" -eq 1 ]
-
-      echo "3/3 Secrets et réglages"
-      tar -C /run/mailpilot --numeric-owner --exclude=./.mailpilot-restore -czf secrets.tar.gz .
-      parts="database.dump documents.tar.gz secrets.tar.gz VERSION"
-      if [ -f /project/.env ]; then cp /project/.env env; parts="$$parts env"; fi
-      echo "format=1 created=$$stamp" > VERSION
-      sha256sum $$parts > MANIFEST.sha256
-
-      # Écrite sous un autre nom puis renommée : une archive incomplète ne porte jamais
-      # le nom d'une sauvegarde.
-      tar -cf "$$file.partial" $$parts MANIFEST.sha256
-      mv "$$file.partial" "$$file"
-      echo "Sauvegarde complète écrite : ./backups/$$(basename "$$file") ($$(du -h "$$file" | cut -f1))"
-      echo "Elle contient les secrets de l'installation : gardez-la comme le serveur."
-
-  restore-script:
-    content: |
-      set -euo pipefail
-      name="$${1:-}"
-      if [ -z "$$name" ]; then
-        echo "Indiquez l'archive à restaurer, par exemple :"
-        echo "  docker compose --profile tools run --rm restore mailpilot-AAAAMMJJ-HHMMSS.tar"
-        echo "Archives présentes dans ./backups :"
-        ls -1 /backups | grep -E '\.(tar|dump)$$' || echo "  (aucune)"
-        exit 2
-      fi
-      file="/backups/$$(basename "$$name")"
-      if [ ! -f "$$file" ]; then echo "Archive introuvable : ./backups/$$(basename "$$name")"; exit 2; fi
-
-      # Restaurer sous une application qui écrit donnerait un mélange des deux états.
-      for target in backend:8000 minio:9000; do
-        if timeout 3 bash -c "exec 3<>/dev/tcp/$${target%:*}/$${target#*:}" 2>/dev/null; then
-          echo "MailPilot tourne encore ($${target%:*}). Arrêtez-le d'abord :"
-          echo "  docker compose stop"
-          exit 1
-        fi
-      done
-
-      work="$$(mktemp -d)"
-      full=true
-      case "$$file" in
-        *.dump) full=false; cp "$$file" "$$work/database.dump" ;;
-        *)
-          if ! tar -xf "$$file" -C "$$work" || [ ! -f "$$work/MANIFEST.sha256" ]; then
-            echo "Ce fichier n'est pas une sauvegarde MailPilot : rien n'a été modifié."
-            exit 1
-          fi ;;
-      esac
-      if $$full; then
-        echo "Contrôle de l'archive"
-        if ! (cd "$$work" && sha256sum -c --quiet MANIFEST.sha256); then
-          echo "Archive abîmée ou incomplète : rien n'a été modifié."
-          exit 1
-        fi
-      fi
-
-      aside=.mailpilot-restore
-      # Ce témoin existe du début du remplacement jusqu'à sa réussite : tant qu'il est là,
-      # l'installation est défaite et remise dans l'état d'avant, y compris au lancement
-      # suivant si celui-ci a été coupé.
-      pending="/run/mailpilot/$$aside/pending"
-      export PGPASSWORD="$$(cat /run/mailpilot/postgres_password)"
-      sql() { psql -h postgres -U mailpilot -d postgres -v ON_ERROR_STOP=1 -q "$$@"; }
-      exists() { [ "$$(sql -Atc "SELECT 1 FROM pg_database WHERE datname = '$$1'")" = 1 ]; }
-      # Réservé aux essais : interrompre la restauration à une étape donnée.
-      fail_at() {
-        if [ "$${MAILPILOT_RESTORE_FAIL_AT:-}" = "$$1" ]; then
-          echo "Échec provoqué pour un essai (étape « $$1 »)."
-          return 1
-        fi
-        if [ "$${MAILPILOT_RESTORE_CUT_AT:-}" = "$$1" ]; then
-          echo "Coupure provoquée pour un essai (étape « $$1 »)."
-          trap - EXIT
-          exit 137
-        fi
-      }
-      same_owner() { chown --reference="$$1" "$$2" && chmod --reference="$$1" "$$2"; }
-
-      # Le contenu d'un volume part dans « old », celui de l'archive prend sa place.
-      put_in_place() {
-        mkdir "$$1/$$aside/old"
-        same_owner "$$1" "$$1/$$aside/old"
-        find "$$1" -mindepth 1 -maxdepth 1 ! -name "$$aside" -exec mv -t "$$1/$$aside/old" {} +
-        touch "$$1/$$aside/emptied"
-        find "$$1/$$aside/new" -mindepth 1 -maxdepth 1 -exec mv -t "$$1" {} +
-        same_owner "$$1/$$aside/new" "$$1"
-      }
-      # L'inverse, à n'importe quel point d'arrêt de put_in_place, et rejouable.
-      put_back() {
-        [ -d "$$1/$$aside/old" ] || return 0
-        if [ -e "$$1/$$aside/emptied" ]; then
-          find "$$1" -mindepth 1 -maxdepth 1 ! -name "$$aside" -exec rm -rf {} + || return 1
-          rm "$$1/$$aside/emptied" || return 1
-        fi
-        find "$$1/$$aside/old" -mindepth 1 -maxdepth 1 -exec mv -t "$$1" {} + || return 1
-        same_owner "$$1/$$aside/old" "$$1" || return 1
-        rmdir "$$1/$$aside/old"
-      }
-      undo() {
-        # Le mot de passe en vigueur est celui qui ouvre la base, parmi ceux connus.
-        for candidate in "$$PGPASSWORD" \
-          "$$(cat /run/mailpilot/postgres_password 2> /dev/null)" \
-          "$$(cat "/run/mailpilot/$$aside/old/postgres_password" 2> /dev/null)"; do
-          if PGPASSWORD="$$candidate" sql -c "SELECT 1" > /dev/null 2>&1; then
-            export PGPASSWORD="$$candidate"
-            break
-          fi
-        done
-        if exists mailpilot_previous; then
-          if exists mailpilot; then
-            sql -c "DROP DATABASE IF EXISTS mailpilot_restore" \
-                -c "ALTER DATABASE mailpilot RENAME TO mailpilot_restore" || return 1
-          fi
-          sql -c "ALTER DATABASE mailpilot_previous RENAME TO mailpilot" || return 1
-        fi
-        put_back /documents || return 1
-        put_back /run/mailpilot || return 1
-        original="$$(cat /run/mailpilot/postgres_password)" || return 1
-        echo "ALTER ROLE mailpilot PASSWORD :'password'" | sql -v password="$$original" || return 1
-        export PGPASSWORD="$$original"
-        rm "$$pending"
-      }
-      clear_aside() { rm -rf "/documents/$$aside" "/run/mailpilot/$$aside"; }
-      finish() {
-        status=$$?
-        trap - EXIT
-        set +e
-        if [ -e "$$pending" ]; then
-          if undo; then
-            echo "La restauration a échoué : l'installation est restée telle qu'elle était."
-          else
-            echo "La restauration a échoué, et la remise en l'état d'avant aussi."
-            echo "Ne relancez pas MailPilot : relancez cette commande, elle reprendra la remise en état."
-            rm -rf "$$work"
-            exit 1
-          fi
-        fi
-        sql -c "DROP DATABASE IF EXISTS mailpilot_restore" > /dev/null 2>&1
-        clear_aside
-        rm -rf "$$work"
-        exit "$$status"
-      }
-      trap finish EXIT
-      trap 'exit 143' TERM INT
-
-      if [ -e "$$pending" ]; then
-        echo "Une restauration précédente a été coupée en route : remise en l'état d'avant."
-        if ! undo; then
-          echo "Remise en état impossible. Rien d'autre n'a été modifié ; les fichiers d'avant"
-          echo "sont dans le dossier $$aside/old de chaque volume."
-          trap - EXIT
-          exit 1
-        fi
-      fi
-      # Restes d'une restauration réussie dont le ménage a été coupé.
-      if exists mailpilot_previous && exists mailpilot; then sql -c "DROP DATABASE mailpilot_previous"; fi
-      clear_aside
-
-      # Tout est d'abord relu à côté de l'existant : la base sous un autre nom, les
-      # documents et les secrets dans un dossier d'attente de leur propre volume.
-      echo "1/4 Base de données"
-      sql -c "DROP DATABASE IF EXISTS mailpilot_restore" -c "CREATE DATABASE mailpilot_restore OWNER mailpilot"
-      pg_restore -h postgres -U mailpilot -d mailpilot_restore --no-owner --exit-on-error "$$work/database.dump"
-
-      restored="$$PGPASSWORD"
-      if $$full; then
-        echo "2/4 Documents"
-        mkdir -p "/documents/$$aside/new"
-        tar -C "/documents/$$aside/new" --numeric-owner --exclude="./$$aside" -xzf "$$work/documents.tar.gz"
-
-        echo "3/4 Secrets"
-        mkdir -p "/run/mailpilot/$$aside/new"
-        tar -C "/run/mailpilot/$$aside/new" --numeric-owner --exclude="./$$aside" -xzf "$$work/secrets.tar.gz"
-        restored="$$(cat "/run/mailpilot/$$aside/new/postgres_password")"
-      else
-        echo "2/4 Documents : inchangés (sauvegarde de la base seule)"
-        echo "3/4 Secrets : inchangés"
-      fi
-      fail_at lecture
-
-      echo "4/4 Mise en service"
-      mkdir -p "/run/mailpilot/$$aside"
-      touch "$$pending"
-      if $$full; then
-        put_in_place /documents
-        fail_at documents
-        put_in_place /run/mailpilot
-        # Sur un serveur neuf, PostgreSQL a été créé avec un autre mot de passe : il
-        # prend celui de l'archive.
-        echo "ALTER ROLE mailpilot PASSWORD :'password'" | sql -v password="$$restored"
-        export PGPASSWORD="$$restored"
-        fail_at secrets
-      fi
-      sql -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = 'mailpilot' AND pid <> pg_backend_pid()" > /dev/null
-      sql -c "ALTER DATABASE mailpilot RENAME TO mailpilot_previous" \
-          -c "ALTER DATABASE mailpilot_restore RENAME TO mailpilot"
-      fail_at base
-      # À partir d'ici la restauration est acquise ; le reste est du ménage.
-      rm "$$pending"
-      sql -c "DROP DATABASE mailpilot_previous"
-      echo "Restauration terminée. Relancez MailPilot : docker compose up -d"
-      if [ -f "$$work/env" ]; then
-        echo "L'archive contient aussi le fichier .env d'origine (entrée « env ») :"
-        echo "  tar -xf backups/$$(basename "$$file") env   puis comparez-le à votre .env."
-      fi
