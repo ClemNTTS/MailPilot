@@ -51,6 +51,12 @@ Les versions antérieures à la 0.9.0 sont décrites sur la page
   dossier au lieu d'être renvoyé. Trois interruptions à la même étape mettent le dossier
   en échec. Avant, un dossier interrompu restait « en cours » jusqu'à une relance à la main.
 
+- **Un traitement en cours n'est jamais relancé** : un `TASK_REDELIVERY_SECONDS` réglé
+  plus court que la durée maximale d'une tâche aurait rendu à un second worker un
+  traitement encore vivant, compté alors comme interrompu. Le délai appliqué est
+  relevé juste au-dessus de cette durée, et le worker le dit à son démarrage. Rien ne
+  change avec les valeurs par défaut.
+
 ### Tests sur PostgreSQL
 
 - **Corrigé avant publication** : l'étape de CI qui lance la suite sur PostgreSQL passait

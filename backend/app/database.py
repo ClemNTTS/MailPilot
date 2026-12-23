@@ -30,7 +30,8 @@ class Settings(BaseSettings):
     # A background task is told to stop after this long, and killed a minute later.
     task_time_limit_seconds: int = 1800
     # A task lost with its worker is handed to another one after this long. It must
-    # exceed the limit above, or a task still running would be started a second time.
+    # exceed the limit above, or a task still running would be started a second time:
+    # what is used is task_redelivery_after_seconds, which sees to it.
     task_redelivery_seconds: int = 3600
     # True only when every request reaches the API through a reverse proxy that sets
     # X-Forwarded-For itself (the https profile): the header is then the caller's address.
@@ -69,6 +70,16 @@ class Settings(BaseSettings):
     microsoft_oauth_tenant: str = "common"
     microsoft_oauth_redirect_uri: str = "http://localhost:8000/api/v1/oauth/microsoft/callback"
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    @property
+    def task_redelivery_after_seconds(self) -> int:
+        """The redelivery asked for, never sooner than a minute after a task is killed.
+
+        Set shorter than a task may last, it would hand out a treatment still running:
+        the second copy would count the step as interrupted and its e-mail as lost.
+        """
+        killed_after = self.task_time_limit_seconds + 60
+        return max(self.task_redelivery_seconds, killed_after + 60)
 
 
 settings = Settings()

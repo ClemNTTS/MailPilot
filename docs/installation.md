@@ -484,7 +484,9 @@ docker compose down -v     # supprime aussi les données et les secrets
   trois fois de suite met le dossier en échec au lieu de tourner sans fin. Les autres
   envois (demande manuelle, avertissement, confirmation du portail) ne sont pas rejoués.
   Aucune tâche ne dure plus de trente minutes (`TASK_TIME_LIMIT_SECONDS`), sauf le
-  téléchargement d’un modèle local.
+  téléchargement d’un modèle local. Un `TASK_REDELIVERY_SECONDS` réglé plus court que
+  cette durée est relevé juste au-dessus, et le worker le dit à son démarrage : sinon
+  un traitement encore en cours serait lancé une seconde fois.
 
 - une seule machine : pas de haute disponibilité ni de répartition de charge ;
 - HTTPS intégré pour un domaine public seulement, pas pour un certificat d’entreprise ;
