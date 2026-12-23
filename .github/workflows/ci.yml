@@ -227,14 +227,18 @@ jobs:
           state moved-on
           if diff -q before.json moved-on > /dev/null; then echo "The installation did not move on."; exit 1; fi
 
+          # The image's restore, read as a library by a script of this repository that
+          # breaks it at a named point: nothing shipped can be told to fail.
           broken() {
-            if env "$1=$2" docker compose --profile tools run --rm restore "$archive" > restore.log 2>&1; then
+            if docker compose --profile tools run --rm -e BREAK="$1" -e AT="$2" \
+              -v "$GITHUB_WORKSPACE/.github/scripts/broken-restore.sh:/broken-restore.sh:ro" \
+              --entrypoint bash restore /broken-restore.sh "$archive" > restore.log 2>&1; then
               cat restore.log; echo "The restore went through although it was broken at « $2 »."; exit 1
             fi
             cat restore.log
           }
           for step in lecture documents secrets base; do
-            broken MAILPILOT_RESTORE_FAIL_AT "$step"
+            broken fail "$step"
             # Broken where it was asked to, not refused for another reason.
             grep -q "Échec provoqué pour un essai (étape « $step »)" restore.log
             state "after-$step"
@@ -242,9 +246,9 @@ jobs:
           done
           # Cut dead in the middle of the replacement: the next run puts everything back first.
           for step in documents secrets base; do
-            broken MAILPILOT_RESTORE_CUT_AT "$step"
+            broken cut "$step"
             grep -q "Coupure provoquée pour un essai (étape « $step »)" restore.log
-            broken MAILPILOT_RESTORE_FAIL_AT lecture
+            broken fail lecture
             grep -q "Une restauration précédente a été coupée en route" restore.log
             state "after-cut-$step"
             diff moved-on "after-cut-$step"
@@ -305,8 +309,13 @@ jobs:
 
   upgrade:
     # Mise à jour d'une installation existante : la version publiée précédente, avec des
-    # données, reçoit le fichier Compose et les images de ce commit.
+    # données, reçoit les images de ce commit — avec le fichier Compose de ce commit, ou
+    # en gardant le sien, comme le fait une mise à jour lancée depuis l'application.
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        compose-file: [this-commit, previous-release]
     steps:
       - uses: actions/checkout@v4
         with: {fetch-depth: 0}
@@ -317,7 +326,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           previous="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)"
-          bash .github/scripts/upgrade-from-previous-release.sh "$previous" mailpilot-api:ci mailpilot-web:ci
+          COMPOSE_FILE_OF=${{ matrix.compose-file }} \
+            bash .github/scripts/upgrade-from-previous-release.sh "$previous" mailpilot-api:ci mailpilot-web:ci
       - if: failure()
         run: docker compose --project-directory upgrade logs
 

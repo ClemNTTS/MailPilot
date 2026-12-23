@@ -32,6 +32,20 @@ Les versions antérieures à la 0.9.0 sont décrites sur la page
   (`demo_mail_catcher_absent`) au lieu d'échouer en cours de chargement. Par défaut rien
   ne change : Mailpit reste lancé. `/setup/checklist` gagne `examples_available`.
 
+### Installation
+
+- **Le fichier d'installation redevient une configuration** : les scripts de sauvegarde,
+  de restauration et de mise à jour quittent `docker-compose.yml` (545 lignes → 272) pour
+  l'image (`backend/tools/`). Le service `init` les dépose à chaque démarrage dans un
+  volume `tools`, que les services `backup`, `restore` et `updater` lisent sans pouvoir
+  y écrire. Mêmes commandes qu'avant.
+- **Plus de crochet d'essai dans ce qui est livré** : `MAILPILOT_RESTORE_FAIL_AT` et
+  `MAILPILOT_RESTORE_CUT_AT` n'existent plus. La CI casse toujours la restauration à
+  chaque étape, par un script du dépôt qui lit celui de l'image comme une bibliothèque.
+- **Rien à faire pour une installation 0.9** : son fichier Compose, qui porte ses propres
+  scripts, continue de fonctionner avec les nouvelles images ; la CI joue la mise à jour
+  dans les deux cas (fichier gardé, fichier remplacé).
+
 ### Contrat d'API
 
 - **Schémas de réponse** : les routes de configuration, de comptes, de mise en route, de

@@ -1,2 +1,5 @@
 frontend/openapi.json linguist-generated=true text eol=lf
 frontend/lib/api-schema.ts linguist-generated=true text eol=lf
+# Run inside Linux containers: a carriage return would break them.
+backend/tools/*.sh text eol=lf
+.github/scripts/*.sh text eol=lf
