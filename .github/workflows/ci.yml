@@ -70,6 +70,15 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+      # Through the server the image starts, in front of a stand-in API: an ordinary
+      # request, an upgrade sent before anything else and a request waiting for
+      # 100-continue, each claiming an address of its own. The check to look at when a
+      # pull request changes the version of Next.js or of Node.js.
+      - name: The API is told the visitor's address, never the one claimed
+        env:
+          API_INTERNAL_URL: http://127.0.0.1:39001/api/v1
+          NEXT_OUTPUT: standalone
+        run: npm run build && node scripts/peer-address-through-next.mjs
       - run: npm audit --audit-level=high
 
   package:
