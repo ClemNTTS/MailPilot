@@ -72,6 +72,15 @@ indexing
 
 Chaque étape possède une clé d’idempotence, un nombre de tentatives, des dates, une erreur, des métriques et un coût IA. Une relance ciblée ne rejoue pas les étapes non demandées.
 
+Si le worker meurt pendant un traitement, Celery rend la tâche (`acks_late`,
+`reject_on_worker_lost`) avec la même exécution : les étapes terminées sont lues, l’étape
+interrompue recommence, trois fois au plus. La réponse automatique est le seul effet
+extérieur du traitement : sa ligne est validée en base avant l’envoi SMTP, sous une clé
+propre au dossier et à son contenu, donc un rejeu la retrouve et n’écrit pas une seconde
+fois. Le prix est assumé : tué entre l’écriture et l’envoi, le worker laisse un message
+marqué « envoi interrompu » qui n’est peut-être jamais parti — au plus une fois, pas
+exactement une fois. `tests/test_worker_death.py` tue un vrai processus aux deux endroits.
+
 ## Fichiers
 
 Le flux de sécurité vérifie la taille, le nom, la signature MIME, les macros, le chiffrement et les formats dangereux avant stockage. ClamAV est abstrait et activable par profil Docker.

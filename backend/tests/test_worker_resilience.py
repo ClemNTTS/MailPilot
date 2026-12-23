@@ -7,10 +7,12 @@ from app.database import settings
 from app.setup import router as setup
 
 # Replaying them costs nothing: each one finds what it already did and goes on.
-REPLAYED = {"load_demonstration", "sync_one_mailbox", "index_procedure"}
-# Each of them can send an e-mail or call somebody else's system: once at most.
+# The treatment of a case too: its steps are recorded and its answer is written down
+# before it leaves (tests/test_worker_death.py kills a worker to see it).
+REPLAYED = {"load_demonstration", "sync_one_mailbox", "index_procedure", "run_pipeline"}
+# Each of them can send an e-mail or call somebody else's system, with nothing to tell
+# them it was done: once at most.
 ONCE_AT_MOST = {
-    "run_pipeline",
     "request_missing_information",
     "send_portal_invitation",
     "send_portal_confirmation",

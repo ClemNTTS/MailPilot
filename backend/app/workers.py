@@ -13,8 +13,10 @@ celery_app.conf.update(
     broker_transport_options={"visibility_timeout": settings.task_redelivery_seconds},
 )
 # For the tasks that find what they already did and go on: acknowledged once done, so a
-# worker that dies gives them back. The others can send an e-mail or call somebody
-# else's system; they are acknowledged on receipt and run once at most.
+# worker that dies gives them back. The treatment of a case is one of them: its steps are
+# recorded, and the answer it sends is written down before it leaves, so it leaves once
+# at most. The others can send an e-mail or call somebody else's system with nothing to
+# tell them it was done; they are acknowledged on receipt and run once at most.
 REPLAYED = {"acks_late": True, "reject_on_worker_lost": True}
 celery_app.conf.beat_schedule = {
     "sync-mailboxes": {"task": "app.workers.sync_mailboxes", "schedule": 300.0},
@@ -276,7 +278,7 @@ def apply_retention_policy():
         db.close()
 
 
-@celery_app.task(name="app.workers.run_pipeline")
+@celery_app.task(name="app.workers.run_pipeline", **REPLAYED)
 def run_pipeline(case_id: str, execution_id: str | None = None, paced: bool = False):
     from .database import SessionLocal
     from .models import Case, PipelineExecution
@@ -294,6 +296,10 @@ def run_pipeline(case_id: str, execution_id: str | None = None, paced: bool = Fa
         if not execution:
             return {"status": "missing_execution"}
         if execution.status == "waiting" and superseded(db, execution):
+            return {"status": execution.status, "execution_id": execution.id}
+        if execution.status in {"completed", "failed", "skipped"}:
+            # Given back by a worker that died after its last write: nothing is left to
+            # do, and doing it again would announce the case a second time.
             return {"status": execution.status, "execution_id": execution.id}
         if not paced:
             # One start every few seconds per organization: a burst of e-mails must not

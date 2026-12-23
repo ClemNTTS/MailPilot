@@ -633,6 +633,9 @@ def _automatic_response(db: Session, case: models.Case, context: dict) -> dict:
         case,
         missing,
         notification_type="incomplete" if missing else "complete",
+        # Taken up after a dead worker, a message found written down and unconfirmed
+        # is this step's own.
+        resumed=bool(context.get("_resumed")),
     )
 
 
@@ -828,6 +831,12 @@ def _raise_incidents(db: Session, organization_id: str) -> None:
         logger.exception("Incident detection failed after the analysis")
 
 
+# A worker killed in the middle of a step gives its task back, and the step starts again.
+# One that kills its worker every time (out of memory on a huge document) must not be
+# handed round for ever: past this many starts it fails, and a person looks at it.
+MAX_INTERRUPTIONS = 3
+
+
 def run(
     db: Session, case: models.Case, execution: models.PipelineExecution
 ) -> models.PipelineExecution:
@@ -854,15 +863,38 @@ def _run(
         if step.status in {"completed", "skipped"}:
             context.update(step.metrics or {})
             continue
+        # Still marked as running when it starts: its worker died on it. Counted apart
+        # from the attempts, which also count the waits for a busy AI engine.
+        interruptions = 0
+        if step.status == "running":
+            interruptions = int((step.metrics or {}).get("interruptions", 0)) + 1
+        context["_resumed"] = interruptions > 0
+        if interruptions >= MAX_INTERRUPTIONS:
+            step.status = "failed"
+            step.error = (
+                f"Traitement interrompu {interruptions} fois à cette étape : l’exécution "
+                "s’arrête. Relancez-la depuis la fiche du dossier."
+            )
+            step.finished_at = utcnow()
+            execution.status = "failed"
+            execution.error = f"{name}: {step.error}"
+            execution.finished_at = utcnow()
+            from .integrations.service import queue_event
+
+            queue_event(db, case, "case.exception")
+            db.commit()
+            return execution
         step.status = "running"
         step.attempts += 1
         step.started_at = utcnow()
         step.error = None
+        step.metrics = {"interruptions": interruptions} if interruptions else {}
         case.current_step = name
         db.commit()
         started = time.perf_counter()
         try:
             metrics = STAGE_HANDLERS[name](db, case, context)
+            context.pop("_resumed", None)
             requested_status = metrics.pop("_status", None)
             step.status = requested_status or "completed"
             step.ai_cost = float(metrics.get("estimated_cost", 0) or 0)

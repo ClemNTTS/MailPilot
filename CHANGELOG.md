@@ -32,6 +32,14 @@ Les versions antérieures à la 0.9.0 sont décrites sur la page
   (`demo_mail_catcher_absent`) au lieu d'échouer en cours de chargement. Par défaut rien
   ne change : Mailpit reste lancé. `/setup/checklist` gagne `examples_available`.
 
+### Traitement d'un dossier
+
+- **Repris après la mort d'un worker** : le traitement d'un dossier est rendu à un autre
+  worker et reprend à l'étape interrompue. Sa réponse au correspondant est enregistrée
+  avant de partir : elle part une fois au plus, et un envoi interrompu est signalé sur le
+  dossier au lieu d'être renvoyé. Trois interruptions à la même étape mettent le dossier
+  en échec. Avant, un dossier interrompu restait « en cours » jusqu'à une relance à la main.
+
 ### Tests sur PostgreSQL
 
 - **Plus de remplacement caché** : la suite ne remplace plus `create_engine` quand elle
