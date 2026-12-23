@@ -52,6 +52,15 @@ Les versions antérieures à la 0.9.0 sont décrites sur la page
   termine sur le compte — « 725 tests opened a PostgreSQL connection, of 725 that touch
   the application's database » — qui la fait échouer s'il n'est pas égal.
 
+### Adresse du visiteur
+
+- **Plus de patch interne** : l'adresse du visiteur transmise à l'API n'est plus écrite
+  en remplaçant `http.Server.prototype.emit`, mais par deux canaux de diagnostic publics
+  de Node.js (`http.server.request.start`, `net.server.listen`). Rien de Next.js n'est
+  touché. Un contrôle de CI lance le vrai serveur Next devant une fausse API et échoue si
+  celle-ci lit l'adresse prétendue par le visiteur — demande ordinaire, upgrade WebSocket
+  envoyé en tout premier, attente de `100-continue`.
+
 ### Contrat d'API
 
 - **Schémas de réponse** : les routes de configuration, de comptes, de mise en route, de
