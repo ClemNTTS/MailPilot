@@ -18,6 +18,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
+import { api } from "../api";
 import { AuthScreen } from "@/components/auth-screen";
 import type { T } from "@/lib/i18n";
 
@@ -45,10 +46,10 @@ export default function Login() {
   const [ready, setReady] = useState(false);
   useEffect(() => {
     let current = true;
-    fetch("/api/v1/setup")
-      .then((response) => (response.ok ? response.json() : null))
+    api
+      .get("/api/v1/setup")
       .then((state) => {
-        if (state?.needs_setup) window.location.replace("/setup");
+        if (state.needs_setup) window.location.replace("/setup");
         else if (current) setReady(true);
       })
       .catch(() => current && setReady(true));

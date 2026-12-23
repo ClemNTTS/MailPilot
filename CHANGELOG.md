@@ -53,6 +53,10 @@ Les versions antérieures à la 0.9.0 sont décrites sur la page
 
 ### Tests sur PostgreSQL
 
+- **Corrigé avant publication** : l'étape de CI qui lance la suite sur PostgreSQL passait
+  sa sortie à `tee` sans `pipefail` ; un test rouge ou un compte faux la laissait verte.
+  Elle échoue maintenant avec la suite.
+
 - **Plus de remplacement caché** : la suite ne remplace plus `create_engine` quand elle
   tourne sur PostgreSQL. Un test obtient sa base par la fixture `database_engine`, et
   seulement par elle ; 58 ouvertures de base écrites dans 39 fichiers de tests y passent.

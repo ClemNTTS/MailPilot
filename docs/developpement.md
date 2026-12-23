@@ -73,8 +73,10 @@ uv run --extra dev mypy app
 ```
 
 Ces tests tournent sur SQLite en mémoire. Toute la suite tourne aussi sur PostgreSQL
-quand `TEST_DATABASE_URL` désigne une base jetable : la base en mémoire que demande
-chaque test est alors servie par PostgreSQL (`tests/conftest.py`). La CI le fait à chaque
+quand `TEST_DATABASE_URL` désigne une base jetable : la fixture `database_engine`, seule
+façon pour un test d’obtenir une base, donne alors PostgreSQL, au schéma construit par
+les migrations (`tests/conftest.py`). La suite se termine sur le nombre de tests qui ont
+ouvert une connexion PostgreSQL et échoue s’il en manque un. La CI le fait à chaque
 modification. C’est là qu’échoue ce que SQLite laisse passer, une référence vers une
 ligne absente par exemple. Comptez vingt minutes sous Docker Desktop :
 

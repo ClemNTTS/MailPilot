@@ -7,7 +7,7 @@ dès qu’un doute subsiste.
 
 [Read this in English](README.en.md)
 
-![Au premier lancement, MailPilot propose trois étapes : choisir le moteur d’IA, voir des exemples, connecter une boîte e-mail](docs/media/getting-started.png)
+![Au premier lancement, MailPilot propose deux étapes et un essai facultatif : choisir le moteur d’IA, voir des exemples, connecter une boîte e-mail](docs/media/getting-started.png)
 
 ## Ce que fait le produit
 
@@ -94,8 +94,8 @@ IMAP / SMTP / OAuth ────┘      │
 
 ## Qualité
 
-- 1 113 tests du serveur, lancés sur SQLite puis en entier sur PostgreSQL ; 198 tests
-  unitaires de l’interface ; 15 scénarios Playwright, dont le premier lancement sur une
+- 1 170 tests du serveur, lancés sur SQLite puis en entier sur PostgreSQL ; 212 tests
+  unitaires de l’interface ; 17 scénarios Playwright, dont le premier lancement sur une
   installation neuve. Ces chiffres se retrouvent ainsi :
 
   ```bash

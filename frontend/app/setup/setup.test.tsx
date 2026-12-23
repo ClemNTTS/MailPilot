@@ -38,7 +38,7 @@ function server(
         url,
         body: init?.body ? JSON.parse(String(init.body)) : undefined,
       });
-      if (!init?.method)
+      if (!init?.method || init.method === "GET")
         return state === "down" ? answer(502) : answer(200, state);
       return created();
     }),
