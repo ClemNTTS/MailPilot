@@ -4,9 +4,7 @@ import type { Dispatch, SetStateAction } from "react";
 import { useMutation } from "@tanstack/react-query";
 
 import { useTranslations } from "use-intl";
-import { apiJson } from "@/app/api";
-
-import type { CaseType } from "./types";
+import { api } from "@/app/api";
 
 export function useCaseTypeActions({
   id,
@@ -20,7 +18,9 @@ export function useCaseTypeActions({
   const t = useTranslations();
   const publish = useMutation({
     mutationFn: () =>
-      apiJson<CaseType>(`/api/v1/case-types/${id}/publish`, { method: "POST" }),
+      api.post("/api/v1/case-types/{case_type_id}/publish", {
+        path: { case_type_id: id },
+      }),
     onSuccess: async () => {
       setMessage(t("caseTypes.detail.published"));
       await refresh();
@@ -28,24 +28,24 @@ export function useCaseTypeActions({
   });
   const createVersion = useMutation({
     mutationFn: () =>
-      apiJson<CaseType>(`/api/v1/case-types/${id}/versions`, {
-        method: "POST",
+      api.post("/api/v1/case-types/{case_type_id}/versions", {
+        path: { case_type_id: id },
       }),
     onSuccess: (item) => window.location.assign(`/case-types/${item.id}`),
   });
   const removeType = useMutation({
     mutationFn: (family: boolean) =>
-      apiJson(`/api/v1/case-types/${id}?family=${family}`, {
-        method: "DELETE",
+      api.delete("/api/v1/case-types/{case_type_id}", {
+        path: { case_type_id: id },
+        query: { family },
       }),
     onSuccess: () => window.location.assign("/case-types"),
   });
   const duplicate = useMutation({
     mutationFn: () =>
-      apiJson<CaseType>(`/api/v1/case-types/${id}/duplicate`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({}),
+      api.post("/api/v1/case-types/{case_type_id}/duplicate", {
+        path: { case_type_id: id },
+        body: {},
       }),
     onSuccess: (item) => window.location.assign(`/case-types/${item.id}`),
   });

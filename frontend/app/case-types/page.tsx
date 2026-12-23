@@ -10,7 +10,7 @@ import { useForm } from "react-hook-form";
 import { useTranslations } from "use-intl";
 import { z } from "zod";
 
-import { apiJson, apiList } from "../api";
+import { api } from "../api";
 import { PageHeader } from "@/components/page-header";
 import { useCan } from "@/components/session";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -37,15 +37,6 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 
-type CaseType = {
-  id: string;
-  name: string;
-  description: string;
-  version: number;
-  status: "draft" | "published";
-  is_active: boolean;
-};
-
 type FormValues = { name: string; description: string };
 
 export default function CaseTypesPage() {
@@ -70,15 +61,11 @@ export default function CaseTypesPage() {
   });
   const caseTypes = useQuery({
     queryKey: ["case-types"],
-    queryFn: () => apiList<CaseType>("/api/v1/case-types"),
+    queryFn: async () => (await api.get("/api/v1/case-types")).items,
   });
   const create = useMutation({
     mutationFn: (values: FormValues) =>
-      apiJson<CaseType>("/api/v1/case-types", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(values),
-      }),
+      api.post("/api/v1/case-types", { body: values }),
     onSuccess: async (item) => {
       await queryClient.invalidateQueries({ queryKey: ["case-types"] });
       router.push(`/case-types/${item.id}`);

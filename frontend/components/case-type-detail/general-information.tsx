@@ -5,7 +5,7 @@ import { useMutation } from "@tanstack/react-query";
 import { Save } from "lucide-react";
 
 import { useTranslations } from "use-intl";
-import { apiJson } from "@/app/api";
+import { api } from "@/app/api";
 import { TemplateEditor } from "@/components/template-editor";
 import {
   DecisionRules,
@@ -25,7 +25,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 
 import { defaultResponseTemplates, replyLabel } from "./labels";
-import type { CaseType, ResponseTemplate } from "./types";
+import type { CaseTypeDetail, ResponseTemplate } from "./types";
 
 export function GeneralInformation({
   current,
@@ -33,7 +33,7 @@ export function GeneralInformation({
   fields,
   onSaved,
 }: {
-  current: CaseType;
+  current: CaseTypeDetail;
   editable: boolean;
   fields: Array<{ key: string; label: string }>;
   onSaved: () => Promise<void>;
@@ -52,15 +52,14 @@ export function GeneralInformation({
   );
   const save = useMutation({
     mutationFn: () =>
-      apiJson(`/api/v1/case-types/${current.id}`, {
-        method: "PATCH",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
+      api.patch("/api/v1/case-types/{case_type_id}", {
+        path: { case_type_id: current.id },
+        body: {
           name,
           description,
           response_templates: responseTemplates,
           decision_rules: decisionRules,
-        }),
+        },
       }),
     onSuccess: onSaved,
   });

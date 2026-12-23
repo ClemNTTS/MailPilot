@@ -6,14 +6,14 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft } from "lucide-react";
 
 import { useTranslations } from "use-intl";
-import { apiJson, apiList } from "../../api";
+import { api, apiJson } from "../../api";
 import { CaseTypeHeader } from "@/components/case-type-detail/case-type-header";
 import { DeleteDialog } from "@/components/case-type-detail/delete-dialog";
 import { FieldDialog } from "@/components/case-type-detail/field-dialog";
 import { FieldsCard } from "@/components/case-type-detail/fields-card";
 import { GeneralInformation } from "@/components/case-type-detail/general-information";
 import { TestDialog } from "@/components/case-type-detail/test-dialog";
-import type { CaseType, Field } from "@/components/case-type-detail/types";
+import type { CaseTypeDetail } from "@/components/case-type-detail/types";
 import { useCaseTypeActions } from "@/components/case-type-detail/use-case-type-actions";
 import { useCaseTypeTests } from "@/components/case-type-detail/use-case-type-tests";
 import { useFieldEditor } from "@/components/case-type-detail/use-field-editor";
@@ -40,15 +40,27 @@ export default function CaseTypeDetailPage({
 
   const caseType = useQuery({
     queryKey: ["case-type", id],
-    queryFn: () => apiJson<CaseType>(`/api/v1/case-types/${id}`),
+    queryFn: () =>
+      // CONTRACT: GET /api/v1/case-types/{case_type_id} — response_templates is a free dict; the screen edits {subject, body} per kind of reply
+      apiJson<CaseTypeDetail>(`/api/v1/case-types/${id}`),
   });
   const fields = useQuery({
     queryKey: ["case-type-fields", id],
-    queryFn: () => apiList<Field>(`/api/v1/case-types/${id}/fields`),
+    queryFn: async () =>
+      (
+        await api.get("/api/v1/case-types/{case_type_id}/fields", {
+          path: { case_type_id: id },
+        })
+      ).items,
   });
   const versions = useQuery({
     queryKey: ["case-type-versions", id],
-    queryFn: () => apiList<CaseType>(`/api/v1/case-types/${id}/versions`),
+    queryFn: async () =>
+      (
+        await api.get("/api/v1/case-types/{case_type_id}/versions", {
+          path: { case_type_id: id },
+        })
+      ).items,
   });
   const refresh = async () => {
     await Promise.all([

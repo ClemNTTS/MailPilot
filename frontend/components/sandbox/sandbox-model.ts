@@ -1,13 +1,9 @@
 import { z } from "zod";
 
+import type { components } from "@/lib/api-schema";
 import { type T } from "@/lib/i18n";
 
-export type CaseType = {
-  id: string;
-  name: string;
-  version: number;
-  status: string;
-};
+export type CaseType = components["schemas"]["CaseTypeOut"];
 export type SandboxValue = {
   key: string;
   label: string;
@@ -19,13 +15,11 @@ export type SandboxValue = {
   explanation?: string;
   source?: { type: string; filename?: string; excerpt?: string };
 };
-export type SandboxRun = {
-  id: string;
-  case_type_id: string;
-  name: string;
-  service_mode: string;
-  status: string;
-  input_snapshot: Record<string, unknown>;
+/** A trial whose result is spelled out (see the CONTRACT notes where it is read). */
+export type SandboxRun = Omit<
+  components["schemas"]["SandboxRunOut"],
+  "result_snapshot"
+> & {
   result_snapshot: {
     values: SandboxValue[];
     validations: Array<{
@@ -64,7 +58,6 @@ export type SandboxRun = {
       estimated_cost: number;
     };
   };
-  created_at: string;
 };
 export type SandboxComparison = {
   changes: Array<{

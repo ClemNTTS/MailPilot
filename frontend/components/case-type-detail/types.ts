@@ -1,18 +1,14 @@
-export type CaseType = {
-  id: string;
-  family_id: string;
-  name: string;
-  description: string;
-  version: number;
-  status: "draft" | "published";
-  is_active: boolean;
-  published_at?: string;
-  response_templates: Record<string, ResponseTemplate>;
-  decision_rules: Record<string, unknown>;
+import type { components } from "@/lib/api-schema";
+
+export type CaseType = components["schemas"]["CaseTypeOut"];
+export type ResponseTemplate = components["schemas"]["ResponseTemplate"];
+/** A case type whose replies are known to be a subject and a body (see the CONTRACT note where it is read). */
+export type CaseTypeDetail = Omit<CaseType, "response_templates"> & {
+  response_templates?: Record<string, ResponseTemplate>;
 };
-export type ResponseTemplate = { subject: string; body: string };
-export type Field = {
-  id: string;
+export type Field = components["schemas"]["FieldOut"];
+/** The form of a field: what the person is typing, not an answer of the server. */
+export type FieldDraft = {
   key: string;
   label: string;
   description: string;
@@ -25,13 +21,7 @@ export type Field = {
   is_active: boolean;
   order_index: number;
 };
-export type FieldDraft = Omit<Field, "id">;
-export type ConfigurationResult = {
-  valid_configuration: boolean;
-  configuration_errors: string[];
-  outcomes: Array<{ key: string; result: string; message?: string }>;
-  would_publish: boolean;
-};
+export type ConfigurationResult = components["schemas"]["ConfigurationTestOut"];
 export type EmailPreview = {
   email: { subject: string; sender: string; body_excerpt: string };
   attachments: Array<{

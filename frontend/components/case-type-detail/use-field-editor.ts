@@ -4,7 +4,7 @@ import { type Dispatch, type SetStateAction, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 
 import { useTranslations } from "use-intl";
-import { apiJson } from "@/app/api";
+import { api, apiJson } from "@/app/api";
 import {
   type FieldSuggestion,
   fieldFromSuggestion,
@@ -65,6 +65,7 @@ export function useFieldEditor({
             : t("caseTypes.fieldDialog.labelMissing"),
         );
       }
+      // CONTRACT: POST /api/v1/case-types/{case_type_id}/fields, PATCH /api/v1/fields/{field_id} — FieldIn.field_type is a closed list; the form (components/case-type/field-form.tsx) holds it as a string
       return apiJson(
         editingId
           ? `/api/v1/fields/${editingId}`
@@ -92,6 +93,7 @@ export function useFieldEditor({
         suggestion,
         (fields.data ?? []).map((item) => item.key),
       );
+      // CONTRACT: GET /api/v1/case-types/{case_type_id}/field-suggestions — field_type is a string, where FieldIn (this body) wants one of its closed list
       await apiJson(`/api/v1/case-types/${id}/fields`, {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -100,7 +102,7 @@ export function useFieldEditor({
       return { suggestion, droppedChecks };
     },
     onSuccess: async ({ suggestion, droppedChecks }) => {
-      const origin = suggestion.origins[0]?.name;
+      const origin = suggestion.origins?.[0]?.name;
       const dropped = droppedChecks ? "yes" : "no";
       setMessage(
         origin === undefined
@@ -119,18 +121,13 @@ export function useFieldEditor({
   });
   const optimize = useMutation({
     mutationFn: () =>
-      apiJson<{ proposal?: string; engine?: string }>(
-        "/api/v1/fields/optimize-description",
-        {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({
-            description: draft.description,
-            label: draft.label,
-            field_type: draft.field_type,
-          }),
+      api.post("/api/v1/fields/optimize-description", {
+        body: {
+          description: draft.description,
+          label: draft.label,
+          field_type: draft.field_type,
         },
-      ),
+      }),
     onSuccess: (result) =>
       setDraft((current) => ({
         ...current,
@@ -152,7 +149,9 @@ export function useFieldEditor({
     setDraft(field);
     setRulesText("{}");
     setReusedFrom(
-      suggestion.origins.map((origin) => originLabel(t, origin)).join(" · "),
+      (suggestion.origins ?? [])
+        .map((origin) => originLabel(t, origin))
+        .join(" · "),
     );
     setFormSeed((seed) => seed + 1);
     saveField.reset();
@@ -191,7 +190,9 @@ export function useFieldEditor({
   async function remove(field: Field) {
     if (!confirm(t("caseTypes.fields.confirmDelete", { label: field.label })))
       return;
-    await apiJson(`/api/v1/fields/${field.id}`, { method: "DELETE" });
+    await api.delete("/api/v1/fields/{field_id}", {
+      path: { field_id: field.id },
+    });
     setMessage(t("caseTypes.fields.deleted"));
     await refresh();
   }
@@ -200,26 +201,17 @@ export function useFieldEditor({
     const all = fields.data || [];
     const target = index + direction;
     if (target < 0 || target >= all.length) return;
-    const first = all[index];
-    const second = all[target];
+    // The field goes back as it came, its place aside; its id is in the address.
+    const { id: firstId, ...first } = all[index];
+    const { id: secondId, ...second } = all[target];
     await Promise.all([
-      apiJson(`/api/v1/fields/${first.id}`, {
-        method: "PATCH",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          ...first,
-          id: undefined,
-          order_index: second.order_index,
-        }),
+      api.patch("/api/v1/fields/{field_id}", {
+        path: { field_id: firstId },
+        body: { ...first, order_index: second.order_index },
       }),
-      apiJson(`/api/v1/fields/${second.id}`, {
-        method: "PATCH",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          ...second,
-          id: undefined,
-          order_index: first.order_index,
-        }),
+      api.patch("/api/v1/fields/{field_id}", {
+        path: { field_id: secondId },
+        body: { ...second, order_index: first.order_index },
       }),
     ]);
     await refresh();
