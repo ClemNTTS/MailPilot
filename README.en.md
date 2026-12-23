@@ -7,7 +7,7 @@ as soon as there is a doubt.
 
 [Lire en français](README.md)
 
-![On first launch, MailPilot offers three steps: choose the AI engine, see examples, connect a mailbox](docs/media/getting-started.png)
+![On first launch, MailPilot offers two steps and an optional trial: choose the AI engine, see examples, connect a mailbox](docs/media/getting-started.png)
 
 ## What it does
 
@@ -98,8 +98,8 @@ Three design decisions, with what was set aside and what each costs:
 
 ## Quality
 
-- 1,113 server tests, run on SQLite then all of them on PostgreSQL; 198 interface unit
-  tests; 15 Playwright scenarios, one of them the first launch of a fresh install. These
+- 1,170 server tests, run on SQLite then all of them on PostgreSQL; 212 interface unit
+  tests; 17 Playwright scenarios, one of them the first launch of a fresh install. These
   figures come from:
 
   ```bash

@@ -7,6 +7,8 @@ import { useForm } from "react-hook-form";
 import { useTranslations } from "use-intl";
 import { z } from "zod";
 
+import { api } from "../api";
+import type { components } from "@/lib/api-schema";
 import { AuthScreen } from "@/components/auth-screen";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -54,11 +56,7 @@ const setupSchema = (t: T, tokenRequired: boolean) =>
   });
 type SetupValues = z.infer<ReturnType<typeof setupSchema>>;
 
-type SetupState = {
-  needs_setup: boolean;
-  token_required: boolean;
-  locked?: boolean;
-};
+type SetupState = components["schemas"]["SetupStatusOut"];
 
 /**
  * First run: the visitor who opens a brand-new installation creates its administrator
@@ -87,11 +85,8 @@ export default function Setup() {
 
   useEffect(() => {
     let current = true;
-    fetch("/api/v1/setup")
-      .then((response) => {
-        if (!response.ok) throw new Error();
-        return response.json() as Promise<SetupState>;
-      })
+    api
+      .get("/api/v1/setup")
       .then((answer) => {
         if (!answer.needs_setup) window.location.replace("/login");
         else if (current) setState(answer);

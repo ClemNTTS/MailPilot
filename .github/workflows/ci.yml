@@ -53,7 +53,12 @@ jobs:
       # is the one the migrations build. The run ends on the number of tests that opened
       # a PostgreSQL connection and fails if one of those touching a database did not.
       - name: The whole suite on PostgreSQL, with the count of tests that opened it
-        run: uv run --directory backend pytest -q | tee suite.log
+        # « pipefail »: without it the step would end on what « tee » says, and a failing
+        # test, or a count that does not add up, would leave this job green.
+        shell: bash
+        run: |
+          set -o pipefail
+          uv run --directory backend pytest -q | tee suite.log
       - name: The count is in the summary of the run
         run: grep "tests opened a PostgreSQL connection" suite.log >> "$GITHUB_STEP_SUMMARY"
 

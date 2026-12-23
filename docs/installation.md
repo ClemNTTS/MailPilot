@@ -372,6 +372,13 @@ exécuter son code. Le bouton n’apparaît pas si `MAILPILOT_VERSION` est fixé
 docker compose --profile tools run --rm backup
 ```
 
+Le script lancé vient de l’image de l’application : au démarrage, le service `init` le
+dépose dans le volume `tools`, que `backup`, `restore` et `updater` lisent sans pouvoir y
+écrire. Ce fichier Compose demande donc des images 0.10 ou plus : avec une
+`MAILPILOT_VERSION` antérieure épinglée, le volume reste vide et la commande s’arrête
+sur « No such file ». Le fichier Compose d’une 0.9, qui porte ses propres scripts,
+continue de fonctionner tel quel.
+
 Une commande, une archive : `./backups/mailpilot-AAAAMMJJ-HHMMSS.tar`. Elle contient
 tout ce qu’il faut pour retrouver l’installation, ici ou sur un autre serveur :
 
