@@ -77,7 +77,7 @@ def authorize(
     return {"authorization_url": url, "provider": provider_id, "expires_in": 600}
 
 
-@router.get("/{provider_id}/callback")
+@router.get("/{provider_id}/callback", response_class=RedirectResponse)
 def callback(
     provider_id: str,
     state: str,

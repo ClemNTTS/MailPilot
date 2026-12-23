@@ -1,6 +1,43 @@
 {
   "components": {
     "schemas": {
+      "AICheckOut": {
+        "properties": {
+          "answer": {
+            "title": "Answer"
+          },
+          "duration_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Ms"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "understood": {
+            "title": "Understood",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok",
+          "answer",
+          "understood",
+          "duration_ms"
+        ],
+        "title": "AICheckOut",
+        "type": "object"
+      },
       "AIChoice": {
         "properties": {
           "api_key": {
@@ -54,6 +91,147 @@
         "title": "AIChoice",
         "type": "object"
       },
+      "AICostOut": {
+        "properties": {
+          "cost_by_type": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "title": "Cost By Type",
+            "type": "object"
+          },
+          "cost_known": {
+            "title": "Cost Known",
+            "type": "boolean"
+          },
+          "estimated_cost": {
+            "title": "Estimated Cost",
+            "type": "number"
+          },
+          "tokens": {
+            "title": "Tokens",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "tokens",
+          "estimated_cost",
+          "cost_known",
+          "cost_by_type"
+        ],
+        "title": "AICostOut",
+        "type": "object"
+      },
+      "AICurrentOut": {
+        "properties": {
+          "base_url": {
+            "title": "Base Url",
+            "type": "string"
+          },
+          "embedding_model": {
+            "title": "Embedding Model",
+            "type": "string"
+          },
+          "has_api_key": {
+            "title": "Has Api Key",
+            "type": "boolean"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "locked_by_environment": {
+            "title": "Locked By Environment",
+            "type": "boolean"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "ready": {
+            "title": "Ready",
+            "type": "boolean"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "stored_provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stored Provider"
+          },
+          "usable": {
+            "title": "Usable",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "provider",
+          "base_url",
+          "model",
+          "label",
+          "usable",
+          "ready",
+          "source",
+          "has_api_key",
+          "embedding_model",
+          "locked_by_environment",
+          "stored_provider"
+        ],
+        "title": "AICurrentOut",
+        "type": "object"
+      },
+      "AIModelOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "size_gb": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size Gb"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "title": "AIModelOut",
+        "type": "object"
+      },
+      "AIModelsOut": {
+        "properties": {
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/AIModelOut"
+            },
+            "title": "Models",
+            "type": "array"
+          }
+        },
+        "required": [
+          "models"
+        ],
+        "title": "AIModelsOut",
+        "type": "object"
+      },
       "AIProbe": {
         "description": "An engine to try before saving it. An omitted key means the stored one.",
         "properties": {
@@ -104,6 +282,184 @@
         "title": "AIProbe",
         "type": "object"
       },
+      "AIProviderOut": {
+        "properties": {
+          "base_url": {
+            "title": "Base Url",
+            "type": "string"
+          },
+          "custom_url": {
+            "title": "Custom Url",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "local": {
+            "title": "Local",
+            "type": "boolean"
+          },
+          "needs_key": {
+            "title": "Needs Key",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "local",
+          "needs_key",
+          "custom_url",
+          "base_url"
+        ],
+        "title": "AIProviderOut",
+        "type": "object"
+      },
+      "AISettingsOut": {
+        "properties": {
+          "current": {
+            "$ref": "#/components/schemas/AICurrentOut"
+          },
+          "local_suggestions": {
+            "items": {
+              "$ref": "#/components/schemas/LocalSuggestionOut"
+            },
+            "title": "Local Suggestions",
+            "type": "array"
+          },
+          "providers": {
+            "items": {
+              "$ref": "#/components/schemas/AIProviderOut"
+            },
+            "title": "Providers",
+            "type": "array"
+          },
+          "pull": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ModelPullOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "current",
+          "providers",
+          "local_suggestions",
+          "pull"
+        ],
+        "title": "AISettingsOut",
+        "type": "object"
+      },
+      "AISettingsSavedOut": {
+        "properties": {
+          "current": {
+            "$ref": "#/components/schemas/AICurrentOut"
+          },
+          "procedures_reindexed": {
+            "title": "Procedures Reindexed",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "current",
+          "procedures_reindexed"
+        ],
+        "title": "AISettingsSavedOut",
+        "type": "object"
+      },
+      "ApiKeyCreatedOut": {
+        "description": "The only answer that carries the secret: it is shown once.",
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "boolean"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used At"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "prefix": {
+            "title": "Prefix",
+            "type": "string"
+          },
+          "revoked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revoked At"
+          },
+          "scope": {
+            "title": "Scope",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "prefix",
+          "scope",
+          "created_at",
+          "expires_at",
+          "last_used_at",
+          "revoked_at",
+          "active",
+          "key"
+        ],
+        "title": "ApiKeyCreatedOut",
+        "type": "object"
+      },
       "ApiKeyIn": {
         "properties": {
           "expires_in_days": {
@@ -136,6 +492,100 @@
           "scope"
         ],
         "title": "ApiKeyIn",
+        "type": "object"
+      },
+      "ApiKeyListOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ApiKeyOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "ApiKeyListOut",
+        "type": "object"
+      },
+      "ApiKeyOut": {
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "boolean"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used At"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "prefix": {
+            "title": "Prefix",
+            "type": "string"
+          },
+          "revoked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revoked At"
+          },
+          "scope": {
+            "title": "Scope",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "prefix",
+          "scope",
+          "created_at",
+          "expires_at",
+          "last_used_at",
+          "revoked_at",
+          "active"
+        ],
+        "title": "ApiKeyOut",
         "type": "object"
       },
       "AssignReview": {
@@ -339,6 +789,144 @@
           "created_at"
         ],
         "title": "AuditEventOut",
+        "type": "object"
+      },
+      "AuditLogEventOut": {
+        "description": "A journal row as it has always been answered: every column, under its attribute\nname (hence ``metadata_``).",
+        "properties": {
+          "case_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Case Id"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "entity_id": {
+            "title": "Entity Id",
+            "type": "string"
+          },
+          "entity_type": {
+            "title": "Entity Type",
+            "type": "string"
+          },
+          "event_type": {
+            "title": "Event Type",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "metadata_": {
+            "additionalProperties": true,
+            "title": "Metadata",
+            "type": "object"
+          },
+          "new_value": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "New Value"
+          },
+          "organization_id": {
+            "title": "Organization Id",
+            "type": "string"
+          },
+          "previous_value": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Value"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "user_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Id"
+          }
+        },
+        "required": [
+          "id",
+          "created_at",
+          "updated_at",
+          "organization_id",
+          "case_id",
+          "user_id",
+          "event_type",
+          "entity_type",
+          "entity_id",
+          "message",
+          "previous_value",
+          "new_value",
+          "metadata_"
+        ],
+        "title": "AuditLogEventOut",
+        "type": "object"
+      },
+      "AuditLogPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AuditLogEventOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "page_size": {
+            "title": "Page Size",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "page",
+          "page_size",
+          "total"
+        ],
+        "title": "AuditLogPage",
         "type": "object"
       },
       "Body_import_email_file_api_v1_emails_import_post": {
@@ -1127,6 +1715,72 @@
         "title": "CatalogPresetOut",
         "type": "object"
       },
+      "ChecklistOut": {
+        "properties": {
+          "ai_engine": {
+            "title": "Ai Engine",
+            "type": "boolean"
+          },
+          "cases": {
+            "title": "Cases",
+            "type": "integer"
+          },
+          "demo": {
+            "$ref": "#/components/schemas/DemoStateOut"
+          },
+          "examples_available": {
+            "title": "Examples Available",
+            "type": "boolean"
+          },
+          "mailbox": {
+            "title": "Mailbox",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ai_engine",
+          "mailbox",
+          "cases",
+          "demo",
+          "examples_available"
+        ],
+        "title": "ChecklistOut",
+        "type": "object"
+      },
+      "ConnectionCheckOut": {
+        "properties": {
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "service": {
+            "title": "Service",
+            "type": "string"
+          },
+          "suggestion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggestion"
+          }
+        },
+        "required": [
+          "service",
+          "ok",
+          "message"
+        ],
+        "title": "ConnectionCheckOut",
+        "type": "object"
+      },
       "ConnectorIn": {
         "properties": {
           "case_type_id": {
@@ -1329,6 +1983,29 @@
         "title": "ConnectorUpdate",
         "type": "object"
       },
+      "DailyActivityOut": {
+        "properties": {
+          "date": {
+            "title": "Date",
+            "type": "string"
+          },
+          "received": {
+            "title": "Received",
+            "type": "integer"
+          },
+          "settled": {
+            "title": "Settled",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "date",
+          "received",
+          "settled"
+        ],
+        "title": "DailyActivityOut",
+        "type": "object"
+      },
       "DecisionComment": {
         "properties": {
           "comment": {
@@ -1347,6 +2024,38 @@
           "comment"
         ],
         "title": "DecisionComment",
+        "type": "object"
+      },
+      "DemoStateOut": {
+        "properties": {
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "state": {
+            "enum": [
+              "idle",
+              "running",
+              "done",
+              "failed",
+              "removed"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "detail"
+        ],
+        "title": "DemoStateOut",
         "type": "object"
       },
       "EmailIn": {
@@ -2568,6 +3277,29 @@
         "title": "FieldSuggestionOrigin",
         "type": "object"
       },
+      "FileFiguresOut": {
+        "properties": {
+          "bytes": {
+            "title": "Bytes",
+            "type": "integer"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "quarantined": {
+            "title": "Quarantined",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "count",
+          "bytes",
+          "quarantined"
+        ],
+        "title": "FileFiguresOut",
+        "type": "object"
+      },
       "GeneratedDocument": {
         "properties": {
           "case_id": {
@@ -2645,6 +3377,39 @@
         "title": "GeneratedDocument",
         "type": "object"
       },
+      "GuideStepOut": {
+        "properties": {
+          "copy": {
+            "anyOf": [
+              {
+                "enum": [
+                  "redirect_uri",
+                  "permissions"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Copy"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "text"
+        ],
+        "title": "GuideStepOut",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -2656,6 +3421,52 @@
           }
         },
         "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "HealthCheckOut": {
+        "properties": {
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider"
+          },
+          "required": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Required"
+          }
+        },
+        "required": [
+          "ok"
+        ],
+        "title": "HealthCheckOut",
         "type": "object"
       },
       "HumanReviewOut": {
@@ -2825,6 +3636,24 @@
         "title": "InformationRequest",
         "type": "object"
       },
+      "LivenessOut": {
+        "properties": {
+          "service": {
+            "title": "Service",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "service"
+        ],
+        "title": "LivenessOut",
+        "type": "object"
+      },
       "LocalModel": {
         "properties": {
           "base_url": {
@@ -2849,6 +3678,29 @@
           "model"
         ],
         "title": "LocalModel",
+        "type": "object"
+      },
+      "LocalSuggestionOut": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "size_gb": {
+            "title": "Size Gb",
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "size_gb",
+          "note"
+        ],
+        "title": "LocalSuggestionOut",
         "type": "object"
       },
       "LoginIn": {
@@ -3389,6 +4241,120 @@
         "title": "MailboxPage",
         "type": "object"
       },
+      "MailboxSyncFiguresOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "last_sync_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Sync At"
+          },
+          "last_sync_duration_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Sync Duration Ms"
+          },
+          "last_sync_message_count": {
+            "title": "Last Sync Message Count",
+            "type": "integer"
+          },
+          "last_uid_processed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Uid Processed"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "send_only": {
+            "title": "Send Only",
+            "type": "boolean"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "status",
+          "send_only",
+          "last_sync_at",
+          "last_uid_processed",
+          "last_sync_duration_ms",
+          "last_sync_message_count"
+        ],
+        "title": "MailboxSyncFiguresOut",
+        "type": "object"
+      },
+      "MailboxSyncOut": {
+        "properties": {
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "task_id": {
+            "title": "Task Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "task_id",
+          "status"
+        ],
+        "title": "MailboxSyncOut",
+        "type": "object"
+      },
+      "MailboxTestOut": {
+        "properties": {
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/ConnectionCheckOut"
+            },
+            "title": "Checks",
+            "type": "array"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok",
+          "message",
+          "checks"
+        ],
+        "title": "MailboxTestOut",
+        "type": "object"
+      },
       "MailboxUpdate": {
         "properties": {
           "auth_mode": {
@@ -3644,6 +4610,118 @@
         "title": "MappingIn",
         "type": "object"
       },
+      "MetricsOut": {
+        "properties": {
+          "activity": {
+            "items": {
+              "$ref": "#/components/schemas/DailyActivityOut"
+            },
+            "title": "Activity",
+            "type": "array"
+          },
+          "ai": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AICostOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "by_status": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "By Status",
+            "type": "object"
+          },
+          "files": {
+            "$ref": "#/components/schemas/FileFiguresOut"
+          },
+          "human_review_rate": {
+            "title": "Human Review Rate",
+            "type": "number"
+          },
+          "mailboxes": {
+            "items": {
+              "$ref": "#/components/schemas/MailboxSyncFiguresOut"
+            },
+            "title": "Mailboxes",
+            "type": "array"
+          },
+          "pipeline": {
+            "$ref": "#/components/schemas/PipelineFiguresOut"
+          },
+          "reviews": {
+            "$ref": "#/components/schemas/ReviewFiguresOut"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "activity",
+          "by_status",
+          "total",
+          "human_review_rate",
+          "pipeline",
+          "ai",
+          "files",
+          "reviews",
+          "mailboxes"
+        ],
+        "title": "MetricsOut",
+        "type": "object"
+      },
+      "ModelPullOut": {
+        "properties": {
+          "at": {
+            "title": "At",
+            "type": "string"
+          },
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "model",
+          "status",
+          "detail",
+          "at"
+        ],
+        "title": "ModelPullOut",
+        "type": "object"
+      },
+      "ModelPullRequestedOut": {
+        "properties": {
+          "pull": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ModelPullOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "pull"
+        ],
+        "title": "ModelPullRequestedOut",
+        "type": "object"
+      },
       "OAuthAppIn": {
         "description": "An omitted secret means: keep the one already saved.",
         "properties": {
@@ -3695,6 +4773,155 @@
           "client_id"
         ],
         "title": "OAuthAppIn",
+        "type": "object"
+      },
+      "OAuthAppOut": {
+        "properties": {
+          "client_id": {
+            "title": "Client Id",
+            "type": "string"
+          },
+          "configured": {
+            "title": "Configured",
+            "type": "boolean"
+          },
+          "console_label": {
+            "title": "Console Label",
+            "type": "string"
+          },
+          "console_url": {
+            "title": "Console Url",
+            "type": "string"
+          },
+          "has_secret": {
+            "title": "Has Secret",
+            "type": "boolean"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "notice": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notice"
+          },
+          "permissions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Permissions",
+            "type": "array"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "redirect_uri": {
+            "title": "Redirect Uri",
+            "type": "string"
+          },
+          "scopes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Scopes",
+            "type": "array"
+          },
+          "secret_days_left": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Secret Days Left"
+          },
+          "secret_expires_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Secret Expires On"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/GuideStepOut"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "tenant": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tenant"
+          },
+          "who": {
+            "title": "Who",
+            "type": "string"
+          }
+        },
+        "required": [
+          "secret_expires_on",
+          "secret_days_left",
+          "provider",
+          "label",
+          "configured",
+          "source",
+          "client_id",
+          "has_secret",
+          "tenant",
+          "redirect_uri",
+          "scopes",
+          "console_label",
+          "console_url",
+          "who",
+          "permissions",
+          "steps",
+          "notice"
+        ],
+        "title": "OAuthAppOut",
+        "type": "object"
+      },
+      "OAuthAppTestOut": {
+        "properties": {
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok",
+          "message"
+        ],
+        "title": "OAuthAppTestOut",
         "type": "object"
       },
       "OAuthAuthorizeOut": {
@@ -3854,6 +5081,19 @@
           "last_diagnostic_at"
         ],
         "title": "OAuthStatus",
+        "type": "object"
+      },
+      "OkOut": {
+        "properties": {
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok"
+        ],
+        "title": "OkOut",
         "type": "object"
       },
       "OperationalExceptionOut": {
@@ -4243,6 +5483,90 @@
         "title": "PasswordChange",
         "type": "object"
       },
+      "PasswordChangedOut": {
+        "properties": {
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "reauthentication_required": {
+            "title": "Reauthentication Required",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok",
+          "reauthentication_required"
+        ],
+        "title": "PasswordChangedOut",
+        "type": "object"
+      },
+      "PermissionOut": {
+        "properties": {
+          "group": {
+            "title": "Group",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "group",
+          "label"
+        ],
+        "title": "PermissionOut",
+        "type": "object"
+      },
+      "PipelineFiguresOut": {
+        "properties": {
+          "average_latency_ms": {
+            "title": "Average Latency Ms",
+            "type": "number"
+          },
+          "error_rate": {
+            "title": "Error Rate",
+            "type": "number"
+          },
+          "executions": {
+            "title": "Executions",
+            "type": "integer"
+          },
+          "extraction_success_rate": {
+            "title": "Extraction Success Rate",
+            "type": "number"
+          },
+          "failed_executions": {
+            "title": "Failed Executions",
+            "type": "integer"
+          },
+          "failed_steps": {
+            "title": "Failed Steps",
+            "type": "integer"
+          },
+          "steps": {
+            "title": "Steps",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "executions",
+          "failed_executions",
+          "steps",
+          "failed_steps",
+          "error_rate",
+          "average_latency_ms",
+          "extraction_success_rate"
+        ],
+        "title": "PipelineFiguresOut",
+        "type": "object"
+      },
       "PipelineRun": {
         "properties": {
           "error": {
@@ -4493,6 +5817,41 @@
           }
         },
         "title": "PreferencesIn",
+        "type": "object"
+      },
+      "PreferencesOut": {
+        "properties": {
+          "language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
+          },
+          "theme": {
+            "title": "Theme",
+            "type": "string"
+          },
+          "theme_dark": {
+            "title": "Theme Dark",
+            "type": "string"
+          },
+          "theme_light": {
+            "title": "Theme Light",
+            "type": "string"
+          }
+        },
+        "required": [
+          "theme",
+          "theme_light",
+          "theme_dark",
+          "language"
+        ],
+        "title": "PreferencesOut",
         "type": "object"
       },
       "ProcedureCitation": {
@@ -4998,6 +6357,27 @@
         "title": "PublicPortalSubmissionIn",
         "type": "object"
       },
+      "ReadinessOut": {
+        "properties": {
+          "checks": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/HealthCheckOut"
+            },
+            "title": "Checks",
+            "type": "object"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "checks"
+        ],
+        "title": "ReadinessOut",
+        "type": "object"
+      },
       "ResolveReview": {
         "properties": {
           "comment": {
@@ -5098,6 +6478,29 @@
         "title": "ReviewAssignment",
         "type": "object"
       },
+      "ReviewFiguresOut": {
+        "properties": {
+          "open": {
+            "title": "Open",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "waiting": {
+            "title": "Waiting",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "open",
+          "waiting"
+        ],
+        "title": "ReviewFiguresOut",
+        "type": "object"
+      },
       "ReviewPriorityIn": {
         "properties": {
           "priority": {
@@ -5145,6 +6548,84 @@
           "permissions"
         ],
         "title": "RoleIn",
+        "type": "object"
+      },
+      "RoleListOut": {
+        "properties": {
+          "grantable": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Grantable",
+            "type": "array"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RoleOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "permissions": {
+            "items": {
+              "$ref": "#/components/schemas/PermissionOut"
+            },
+            "title": "Permissions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items",
+          "permissions",
+          "grantable"
+        ],
+        "title": "RoleListOut",
+        "type": "object"
+      },
+      "RoleOut": {
+        "properties": {
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "permissions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Permissions",
+            "type": "array"
+          },
+          "system": {
+            "title": "System",
+            "type": "boolean"
+          },
+          "users": {
+            "title": "Users",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "key",
+          "name",
+          "description",
+          "permissions",
+          "system",
+          "users"
+        ],
+        "title": "RoleOut",
         "type": "object"
       },
       "SandboxAttachmentIn": {
@@ -5387,6 +6868,47 @@
         "title": "SavedViewIn",
         "type": "object"
       },
+      "SelfUpdateOut": {
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "installed": {
+            "title": "Installed",
+            "type": "boolean"
+          },
+          "log": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Log",
+            "type": "array"
+          },
+          "pinned": {
+            "title": "Pinned",
+            "type": "boolean"
+          },
+          "requested": {
+            "title": "Requested",
+            "type": "boolean"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "installed",
+          "pinned",
+          "available",
+          "state",
+          "requested",
+          "log"
+        ],
+        "title": "SelfUpdateOut",
+        "type": "object"
+      },
       "SessionUser": {
         "description": "The signed-in account, with what it may do: the screens show or hide from this.",
         "properties": {
@@ -5461,6 +6983,23 @@
         "title": "SessionUser",
         "type": "object"
       },
+      "SettingsOut": {
+        "properties": {
+          "mistral_configured": {
+            "title": "Mistral Configured",
+            "type": "boolean"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/OrganizationSettingsIn"
+          }
+        },
+        "required": [
+          "settings",
+          "mistral_configured"
+        ],
+        "title": "SettingsOut",
+        "type": "object"
+      },
       "SetupIn": {
         "properties": {
           "email": {
@@ -5498,6 +7037,29 @@
           "password"
         ],
         "title": "SetupIn",
+        "type": "object"
+      },
+      "SetupStatusOut": {
+        "properties": {
+          "locked": {
+            "title": "Locked",
+            "type": "boolean"
+          },
+          "needs_setup": {
+            "title": "Needs Setup",
+            "type": "boolean"
+          },
+          "token_required": {
+            "title": "Token Required",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "needs_setup",
+          "token_required",
+          "locked"
+        ],
+        "title": "SetupStatusOut",
         "type": "object"
       },
       "TemplateTest": {
@@ -5639,6 +7201,18 @@
           "updated_at"
         ],
         "title": "TemplateVersion",
+        "type": "object"
+      },
+      "UpdateRequestedOut": {
+        "properties": {
+          "self_update": {
+            "$ref": "#/components/schemas/SelfUpdateOut"
+          }
+        },
+        "required": [
+          "self_update"
+        ],
+        "title": "UpdateRequestedOut",
         "type": "object"
       },
       "UserIn": {
@@ -5941,6 +7515,82 @@
         "title": "ValueCorrection",
         "type": "object"
       },
+      "VersionOut": {
+        "properties": {
+          "check_enabled": {
+            "title": "Check Enabled",
+            "type": "boolean"
+          },
+          "checked_at": {
+            "title": "Checked At",
+            "type": "string"
+          },
+          "commands": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Commands",
+            "type": "array"
+          },
+          "current": {
+            "title": "Current",
+            "type": "string"
+          },
+          "latest": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "release_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release Url"
+          },
+          "self_update": {
+            "$ref": "#/components/schemas/SelfUpdateOut"
+          },
+          "update_available": {
+            "title": "Update Available",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "current",
+          "check_enabled",
+          "latest",
+          "update_available",
+          "release_url",
+          "published_at",
+          "commands",
+          "checked_at",
+          "self_update"
+        ],
+        "title": "VersionOut",
+        "type": "object"
+      },
       "WorkQueueCount": {
         "properties": {
           "open": {
@@ -6020,9 +7670,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response List Keys Api V1 Api Keys Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/ApiKeyListOut"
                 }
               }
             },
@@ -6095,9 +7743,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Create Key Api V1 Api Keys Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/ApiKeyCreatedOut"
                 }
               }
             },
@@ -6171,9 +7817,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Revoke Key Api V1 Api Keys  Key Id  Delete",
-                  "type": "object"
+                  "$ref": "#/components/schemas/ApiKeyOut"
                 }
               }
             },
@@ -6402,7 +8046,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/AuditLogPage"
+                }
               }
             },
             "description": "Successful Response"
@@ -6491,11 +8137,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": {
-                    "type": "boolean"
-                  },
-                  "title": "Response Logout Api V1 Auth Logout Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/OkOut"
                 }
               }
             },
@@ -6635,11 +8277,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": {
-                    "type": "boolean"
-                  },
-                  "title": "Response Change Password Api V1 Auth Password Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/PasswordChangedOut"
                 }
               }
             },
@@ -6715,18 +8353,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "title": "Response Set Preferences Api V1 Auth Preferences Patch",
-                  "type": "object"
+                  "$ref": "#/components/schemas/PreferencesOut"
                 }
               }
             },
@@ -6775,11 +8402,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": {
-                    "type": "boolean"
-                  },
-                  "title": "Response Refresh Api V1 Auth Refresh Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/OkOut"
                 }
               }
             },
@@ -9997,9 +11620,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Load Demo Api V1 Demo Load Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/DemoStateOut"
                 }
               }
             },
@@ -11789,7 +13410,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/LivenessOut"
+                }
               }
             },
             "description": "Successful Response"
@@ -11805,10 +13428,22 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/ReadinessOut"
+                }
               }
             },
             "description": "Successful Response"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadinessOut"
+                }
+              }
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Health Ready"
@@ -13565,11 +15200,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": {
-                    "type": "string"
-                  },
-                  "title": "Response Sync Mailbox Now Api V1 Mailboxes  Mailbox Id  Sync Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/MailboxSyncOut"
                 }
               }
             },
@@ -13643,9 +15274,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Test Mailbox Api V1 Mailboxes  Mailbox Id  Test Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/MailboxTestOut"
                 }
               }
             },
@@ -13709,7 +15338,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/MetricsOut"
+                }
               }
             },
             "description": "Successful Response"
@@ -14159,12 +15790,7 @@
           }
         ],
         "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
+          "307": {
             "description": "Successful Response"
           },
           "422": {
@@ -15668,9 +17294,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response List Roles Api V1 Roles Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/RoleListOut"
                 }
               }
             },
@@ -15743,9 +17367,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Create Role Api V1 Roles Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/RoleOut"
                 }
               }
             },
@@ -15894,9 +17516,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Update Role Api V1 Roles  Role Id  Patch",
-                  "type": "object"
+                  "$ref": "#/components/schemas/RoleOut"
                 }
               }
             },
@@ -16341,9 +17961,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Get Settings Api V1 Settings Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/SettingsOut"
                 }
               }
             },
@@ -16481,9 +18099,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Read Ai Settings Api V1 Settings Ai Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/AISettingsOut"
                 }
               }
             },
@@ -16556,9 +18172,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Save Ai Settings Api V1 Settings Ai Put",
-                  "type": "object"
+                  "$ref": "#/components/schemas/AISettingsSavedOut"
                 }
               }
             },
@@ -16633,9 +18247,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Download Local Model Api V1 Settings Ai Local Models Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/ModelPullRequestedOut"
                 }
               }
             },
@@ -16710,9 +18322,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response List Ai Models Api V1 Settings Ai Models Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/AIModelsOut"
                 }
               }
             },
@@ -16787,9 +18397,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Test Ai Engine Api V1 Settings Ai Test Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/AICheckOut"
                 }
               }
             },
@@ -16855,8 +18463,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "additionalProperties": true,
-                    "type": "object"
+                    "$ref": "#/components/schemas/OAuthAppOut"
                   },
                   "title": "Response List Apps Api V1 Settings Oauth Get",
                   "type": "array"
@@ -16933,9 +18540,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Remove App Api V1 Settings Oauth  Provider  Delete",
-                  "type": "object"
+                  "$ref": "#/components/schemas/OAuthAppOut"
                 }
               }
             },
@@ -17017,9 +18622,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Save App Api V1 Settings Oauth  Provider  Put",
-                  "type": "object"
+                  "$ref": "#/components/schemas/OAuthAppOut"
                 }
               }
             },
@@ -17103,9 +18706,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Test App Api V1 Settings Oauth  Provider  Test Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/OAuthAppTestOut"
                 }
               }
             },
@@ -17136,9 +18737,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Setup Status Api V1 Setup Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/SetupStatusOut"
                 }
               }
             },
@@ -17233,9 +18832,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Checklist Api V1 Setup Checklist Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/ChecklistOut"
                 }
               }
             },
@@ -17300,9 +18897,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Request Update Api V1 System Update Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/UpdateRequestedOut"
                 }
               }
             },
@@ -17367,9 +18962,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Version Api V1 System Version Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/VersionOut"
                 }
               }
             },

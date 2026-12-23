@@ -3,6 +3,7 @@ import secrets
 from datetime import timedelta
 
 from fastapi import APIRouter, Cookie, Depends, Response
+from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -13,6 +14,21 @@ from ..security import claims, hash_password, token, verify_password
 from ..services import audit
 
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
+
+
+class OkOut(BaseModel):
+    ok: bool
+
+
+class PasswordChangedOut(OkOut):
+    reauthentication_required: bool
+
+
+class PreferencesOut(BaseModel):
+    theme: str
+    theme_light: str
+    theme_dark: str
+    language: str | None
 
 
 def issue_tokens(
@@ -89,7 +105,7 @@ def login(
     return user
 
 
-@router.post("/refresh")
+@router.post("/refresh", response_model=OkOut)
 def refresh(
     response: Response,
     refresh_token: str | None = Cookie(None),
@@ -120,7 +136,7 @@ def refresh(
     return {"ok": True}
 
 
-@router.post("/logout")
+@router.post("/logout", response_model=OkOut)
 def logout(
     response: Response,
     refresh_token: str | None = Cookie(None),
@@ -172,7 +188,7 @@ def _preferences(user: models.User) -> dict[str, str | None]:
     }
 
 
-@router.patch("/preferences")
+@router.patch("/preferences", response_model=PreferencesOut)
 def set_preferences(
     body: schemas.PreferencesIn,
     user: models.User = Depends(current_user),
@@ -185,7 +201,7 @@ def set_preferences(
     return _preferences(user)
 
 
-@router.post("/password")
+@router.post("/password", response_model=PasswordChangedOut)
 def change_password(
     body: schemas.PasswordChange,
     user: models.User = Depends(current_user),

@@ -16,6 +16,7 @@ from typing import Any
 
 import httpx
 from fastapi import APIRouter, Depends
+from pydantic import BaseModel
 from redis import Redis
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -34,6 +35,31 @@ UPDATE_COMMANDS = [
     "docker compose pull",
     "docker compose up -d",
 ]
+
+
+class SelfUpdateOut(BaseModel):
+    installed: bool
+    pinned: bool
+    available: bool
+    state: str  # what the updater wrote: idle, running, done or failed
+    requested: bool
+    log: list[str]
+
+
+class VersionOut(BaseModel):
+    current: str
+    check_enabled: bool
+    latest: str | None
+    update_available: bool
+    release_url: str | None
+    published_at: str | None
+    commands: list[str]
+    checked_at: str
+    self_update: SelfUpdateOut
+
+
+class UpdateRequestedOut(BaseModel):
+    self_update: SelfUpdateOut
 
 
 def current_version() -> str:
@@ -227,7 +253,7 @@ def _self_update() -> dict[str, Any]:
     )
 
 
-@router.get("/version")
+@router.get("/version", response_model=VersionOut)
 def version(user: models.User = Depends(require("system.update"))) -> dict[str, Any]:
     if not settings.update_check_enabled or settings.extraction_provider == "deterministic":
         result = status(None, current_version(), enabled=False)
@@ -236,7 +262,7 @@ def version(user: models.User = Depends(require("system.update"))) -> dict[str, 
     return {**result, "self_update": _self_update()}
 
 
-@router.post("/update", status_code=202)
+@router.post("/update", status_code=202, response_model=UpdateRequestedOut)
 def request_update(
     user: models.User = Depends(require("system.update")), db: Session = Depends(get_db)
 ) -> dict[str, Any]:

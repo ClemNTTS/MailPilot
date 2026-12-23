@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends
+from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -186,7 +187,26 @@ def update_mailbox(
     return item
 
 
-@router.post("/{mailbox_id}/test")
+class ConnectionCheckOut(BaseModel):
+    service: str
+    ok: bool
+    message: str
+    suggestion: str | None = None  # only on a failed check
+
+
+class MailboxTestOut(BaseModel):
+    ok: bool
+    message: str
+    checks: list[ConnectionCheckOut]
+
+
+class MailboxSyncOut(BaseModel):
+    task_id: str
+    status: str
+
+
+# exclude_unset: a check that passed has no « suggestion » key, and keeps none.
+@router.post("/{mailbox_id}/test", response_model=MailboxTestOut, response_model_exclude_unset=True)
 def test_mailbox(
     mailbox_id: str,
     user: models.User = Depends(require("mailboxes.manage")),
@@ -250,7 +270,7 @@ def test_mailbox(
     return result
 
 
-@router.post("/{mailbox_id}/sync")
+@router.post("/{mailbox_id}/sync", response_model=MailboxSyncOut)
 def sync_mailbox_now(
     mailbox_id: str,
     user: models.User = Depends(require("mailboxes.manage")),

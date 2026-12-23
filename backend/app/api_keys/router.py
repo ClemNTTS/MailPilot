@@ -32,6 +32,28 @@ class ApiKeyIn(BaseModel):
     expires_in_days: int | None = Field(default=None, ge=1, le=3650)
 
 
+class ApiKeyOut(BaseModel):
+    id: str
+    name: str
+    prefix: str
+    scope: str
+    created_at: datetime
+    expires_at: datetime | None
+    last_used_at: datetime | None
+    revoked_at: datetime | None
+    active: bool
+
+
+class ApiKeyListOut(BaseModel):
+    items: list[ApiKeyOut]
+
+
+class ApiKeyCreatedOut(ApiKeyOut):
+    """The only answer that carries the secret: it is shown once."""
+
+    key: str
+
+
 def hash_key(value: str) -> str:
     return hashlib.sha256(value.encode()).hexdigest()
 
@@ -61,7 +83,7 @@ def human_admin(user: models.User = Depends(require("api_keys.manage"))) -> mode
     return user
 
 
-@router.get("")
+@router.get("", response_model=ApiKeyListOut)
 def list_keys(user: models.User = Depends(human_admin), db: Session = Depends(get_db)) -> dict:
     items = db.scalars(
         select(models.ApiKey)
@@ -71,7 +93,7 @@ def list_keys(user: models.User = Depends(human_admin), db: Session = Depends(ge
     return {"items": [serialize(item) for item in items]}
 
 
-@router.post("", status_code=201)
+@router.post("", status_code=201, response_model=ApiKeyCreatedOut)
 def create_key(
     body: ApiKeyIn, user: models.User = Depends(human_admin), db: Session = Depends(get_db)
 ) -> dict:
@@ -123,7 +145,7 @@ def create_key(
     return {**serialize(item), "key": secret}
 
 
-@router.delete("/{key_id}")
+@router.delete("/{key_id}", response_model=ApiKeyOut)
 def revoke_key(
     key_id: str, user: models.User = Depends(human_admin), db: Session = Depends(get_db)
 ) -> dict:
