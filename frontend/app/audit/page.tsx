@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { History } from "lucide-react";
 
 import { useLocale, useTranslations } from "use-intl";
-import { apiList } from "../api";
+import { api } from "../api";
 import { PageHeader } from "@/components/page-header";
 import { useCan } from "@/components/session";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -18,16 +18,6 @@ import {
 } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { intlLocale, type T } from "@/lib/i18n";
-
-type AuditEvent = {
-  id: string;
-  created_at: string;
-  event_type: string;
-  entity_type?: string;
-  user_id?: string | null;
-  message: string;
-};
-type Member = { id: string; full_name: string };
 
 type Key = Parameters<T>[0];
 
@@ -44,13 +34,16 @@ export default function AuditPage() {
   const can = useCan();
   const events = useQuery({
     queryKey: ["audit"],
-    queryFn: () => apiList<AuditEvent>("/api/v1/audit"),
+    queryFn: () => api.get("/api/v1/audit").then((page) => page.items),
     refetchInterval: 30_000,
   });
   // Names for the "who": an event without a user was done by MailPilot itself.
   const members = useQuery({
     queryKey: ["users", "names"],
-    queryFn: () => apiList<Member>("/api/v1/users?page_size=100"),
+    queryFn: () =>
+      api
+        .get("/api/v1/users", { query: { page_size: 100 } })
+        .then((page) => page.items),
     // The directory belongs to who manages the accounts; others read « Un utilisateur ».
     enabled: can("users.manage"),
   });

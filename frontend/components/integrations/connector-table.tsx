@@ -52,7 +52,7 @@ type Props = {
   options: UseQueryResult<Options>;
   toggle: UseMutationResult<Connector, Error, Connector>;
   test: UseMutationResult<SendResult, Error, Connector>;
-  retry: UseMutationResult<SendResult, Error, Delivery>;
+  retry: UseMutationResult<Delivery, Error, Delivery>;
   openForm: (item?: Connector) => void;
   setHistory: (item: Connector) => void;
   setGuide: (item: Connector) => void;

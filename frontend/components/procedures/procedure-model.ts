@@ -1,26 +1,8 @@
-export type Procedure = {
-  id: string;
-  name: string;
-  filename: string;
-  status: string;
-  version?: number;
-  security_status?: string;
-  security_detail?: string;
-};
-export type Citation = {
-  chunk_id: string;
-  procedure_id: string;
-  excerpt: string;
-  page?: number;
-  score: number;
-};
-export type Chunk = {
-  id: string;
-  content: string;
-  page?: number;
-  section?: string;
-  chunk_index: number;
-};
+import type { components } from "@/lib/api-schema";
+
+export type Procedure = components["schemas"]["ProcedureOut"];
+export type Citation = components["schemas"]["ProcedureSearchHitOut"];
+export type Chunk = components["schemas"]["ProcedureChunkOut"];
 
 /** Where a document stands, in plain words. An unknown status is shown as received. */
 export const documentStatus = {
