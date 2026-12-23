@@ -6,7 +6,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { useTranslations } from "use-intl";
 
-import { apiJson } from "@/app/api";
+import { api } from "@/app/api";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -20,10 +20,6 @@ import {
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
-
-type Removed = {
-  removed: { cases: number; emails: number; documents: number };
-};
 
 /**
  * Takes the examples away, after saying what goes with them: their cases, their inbox,
@@ -39,12 +35,11 @@ export function RemoveExamples({
   const queryClient = useQueryClient();
   const [asking, setAsking] = useState(false);
   const remove = useMutation({
-    mutationFn: () =>
-      apiJson<Removed>("/api/v1/demo/remove", { method: "POST" }),
+    mutationFn: () => api.post("/api/v1/demo/remove"),
     onSuccess: async ({ removed }) => {
       setAsking(false);
       toast.success(
-        t("gettingStarted.remove.removed", { count: removed.cases }),
+        t("gettingStarted.remove.removed", { count: removed.cases ?? 0 }),
       );
       // The examples were on most screens: cases, inboxes, procedures, the dashboard.
       await queryClient.invalidateQueries();

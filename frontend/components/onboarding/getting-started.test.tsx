@@ -22,6 +22,7 @@ const NEW: Checklist = {
   mailbox: false,
   cases: 0,
   demo: { state: "idle", detail: null },
+  examples_available: true,
 };
 
 function json(body: unknown, status = 200) {

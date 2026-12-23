@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useTranslations } from "use-intl";
 
-import { apiJson } from "@/app/api";
+import { api } from "@/app/api";
 import { useCan, useSession } from "@/components/session";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -21,18 +21,9 @@ import {
 import { Progress } from "@/components/ui/progress";
 import { RemoveExamples } from "./remove-examples";
 import { Spinner } from "@/components/ui/spinner";
+import type { components } from "@/lib/api-schema";
 
-export type Checklist = {
-  ai_engine: boolean;
-  mailbox: boolean;
-  cases: number;
-  /** False when the installation runs without the examples' mail catcher. */
-  examples_available?: boolean;
-  demo: {
-    state: "idle" | "running" | "done" | "failed" | "removed";
-    detail: string | null;
-  };
-};
+export type Checklist = components["schemas"]["ChecklistOut"];
 
 const CHECKLIST_KEY = ["setup", "checklist"];
 /** Kept per account in the browser: "hidden" folds the guide, "started" remembers that
@@ -113,7 +104,7 @@ export function GettingStarted() {
 
   const checklist = useQuery({
     queryKey: CHECKLIST_KEY,
-    queryFn: () => apiJson<Checklist>("/api/v1/setup/checklist"),
+    queryFn: () => api.get("/api/v1/setup/checklist"),
     enabled: allowed && restored,
     retry: false,
     // While the examples load, follow them; cases appear on the dashboard as they come.
@@ -135,8 +126,7 @@ export function GettingStarted() {
   }, [userId, data, complete, started]);
 
   const load = useMutation({
-    mutationFn: () =>
-      apiJson<Checklist["demo"]>("/api/v1/demo/load", { method: "POST" }),
+    mutationFn: () => api.post("/api/v1/demo/load"),
     onSuccess: (demo) => {
       queryClient.setQueryData<Checklist>(CHECKLIST_KEY, (current) =>
         current ? { ...current, demo } : current,
@@ -214,7 +204,7 @@ export function GettingStarted() {
   // Nowhere for their replies to go: not offered, rather than left to fail. Examples
   // already loaded stay shown, so that they can still be removed.
   const withoutExamples =
-    removed || (data.examples_available === false && !demoDone && !running);
+    removed || (!data.examples_available && !demoDone && !running);
   // One filled button at a time: the next thing to do.
   const next = !data.ai_engine
     ? "engine"
