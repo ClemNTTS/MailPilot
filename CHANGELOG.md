@@ -32,6 +32,12 @@ Les versions antérieures à la 0.9.0 sont décrites sur la page
   (`demo_mail_catcher_absent`) au lieu d'échouer en cours de chargement. Par défaut rien
   ne change : Mailpit reste lancé. `/setup/checklist` gagne `examples_available`.
 
+### Tests sur PostgreSQL
+
+- **Plus de remplacement caché** : la suite ne remplace plus `create_engine` quand elle
+  tourne sur PostgreSQL. Un test obtient sa base par la fixture `database_engine`, et
+  seulement par elle ; 58 ouvertures de base écrites dans 39 fichiers de tests y passent.
+
 ### Contrat d'API
 
 - **Schémas de réponse** : les routes de configuration, de comptes, de mise en route, de

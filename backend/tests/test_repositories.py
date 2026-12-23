@@ -1,15 +1,12 @@
-from sqlalchemy import create_engine
+from sqlalchemy import Engine
 from sqlalchemy.orm import sessionmaker
 
 from app import models
-from app.database import Base
 from app.repositories import ResourceRepository
 
 
-def test_repository_resolves_direct_and_case_owned_tenant_scope() -> None:
-    engine = create_engine("sqlite:///:memory:")
-    Base.metadata.create_all(engine)
-    db = sessionmaker(engine, expire_on_commit=False)()
+def test_repository_resolves_direct_and_case_owned_tenant_scope(database_engine: Engine) -> None:
+    db = sessionmaker(database_engine, expire_on_commit=False)()
     organization = models.Organization(name="Organisation", slug="repository")
     db.add(organization)
     db.flush()

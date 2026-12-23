@@ -1,19 +1,16 @@
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
+from sqlalchemy import Engine
 from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
 
 from app import models
 from app.api.dependencies import current_user
-from app.database import Base, get_db
+from app.database import get_db
 from app.main import app
 from app.integrations.service import deliver, queue_event
 
 
-def test_enriched_exports_and_versioned_mapping_are_tenant_scoped() -> None:
-    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
-    Base.metadata.create_all(engine)
-    session_factory = sessionmaker(engine, expire_on_commit=False)
+def test_enriched_exports_and_versioned_mapping_are_tenant_scoped(database_engine: Engine) -> None:
+    session_factory = sessionmaker(database_engine, expire_on_commit=False)
     with session_factory() as db:
         org = models.Organization(name="Org", slug="integration-org")
         other = models.Organization(name="Other", slug="integration-other")
@@ -62,10 +59,8 @@ def test_enriched_exports_and_versioned_mapping_are_tenant_scoped() -> None:
         app.dependency_overrides.clear()
 
 
-def test_completed_case_queues_and_delivers_matching_webhook(monkeypatch) -> None:
-    engine = create_engine("sqlite:///:memory:")
-    Base.metadata.create_all(engine)
-    with sessionmaker(engine, expire_on_commit=False)() as db:
+def test_completed_case_queues_and_delivers_matching_webhook(monkeypatch, database_engine) -> None:
+    with sessionmaker(database_engine, expire_on_commit=False)() as db:
         org = models.Organization(name="Webhook", slug="webhook-org")
         db.add(org); db.flush()
         kind = models.CaseType(organization_id=org.id, family_id="webhook", name="Type")

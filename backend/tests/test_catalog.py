@@ -2,7 +2,7 @@ import re
 from collections.abc import Iterator
 
 import pytest
-from sqlalchemy import create_engine, select
+from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session
 
 from app import models, schemas
@@ -10,7 +10,6 @@ from app.case_type_config import configuration_errors
 from app.catalog.installer import _document_bytes, install_preset, response_templates
 from app.catalog.presets import CATALOG, catalog_item
 from app.classification import DOCUMENT_TYPES
-from app.database import Base
 from app.office import detect
 from app.validators import validate_value
 
@@ -56,11 +55,9 @@ PRESETS = [pytest.param(preset, id=preset["key"]) for preset in CATALOG]
 
 
 @pytest.fixture
-def db(monkeypatch: pytest.MonkeyPatch) -> Iterator[Session]:
-    engine = create_engine("sqlite://")
-    Base.metadata.create_all(engine)
+def db(monkeypatch: pytest.MonkeyPatch, database_engine: Engine) -> Iterator[Session]:
     monkeypatch.setattr("app.catalog.installer.put", lambda *_args, **_kwargs: None)
-    with Session(engine) as session:
+    with Session(database_engine) as session:
         yield session
 
 

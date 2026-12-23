@@ -6,12 +6,11 @@ from pathlib import Path
 import pytest
 from cryptography.fernet import Fernet
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, select
+from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
 
 from app import ai_config, first_boot, main, models, workers
-from app.database import Base, get_db, settings, utcnow
+from app.database import get_db, settings, utcnow
 from app.demo import DEMO_MAILBOX
 from app.rate_limit import FixedWindowRateLimiter
 from app.security import hash_password
@@ -36,12 +35,8 @@ class MemoryCounter:
 
 
 @pytest.fixture
-def factory(monkeypatch):
-    engine = create_engine(
-        "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
-    )
-    Base.metadata.create_all(engine)
-    made = sessionmaker(engine, expire_on_commit=False)
+def factory(monkeypatch, database_engine):
+    made = sessionmaker(database_engine, expire_on_commit=False)
     monkeypatch.setattr(main, "get_db", lambda: iter([made()]))
     monkeypatch.setattr(
         main, "rate_limiter", FixedWindowRateLimiter(MemoryCounter(), clock=lambda: 1_000)
