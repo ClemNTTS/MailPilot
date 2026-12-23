@@ -1572,6 +1572,19 @@
         "title": "EvidenceLine",
         "type": "object"
       },
+      "ExampleMailboxIn": {
+        "properties": {
+          "case_type_id": {
+            "title": "Case Type Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "case_type_id"
+        ],
+        "title": "ExampleMailboxIn",
+        "type": "object"
+      },
       "ExceptionAssignIn": {
         "properties": {
           "user_id": {
@@ -3170,6 +3183,11 @@
           "imap_folder": {
             "title": "Imap Folder",
             "type": "string"
+          },
+          "is_example": {
+            "default": false,
+            "title": "Is Example",
+            "type": "boolean"
           },
           "last_sync_at": {
             "anyOf": [
@@ -9966,6 +9984,82 @@
           }
         },
         "summary": "Load Demo",
+        "tags": [
+          "setup"
+        ]
+      }
+    },
+    "/api/v1/demo/mailbox": {
+      "post": {
+        "description": "The examples' inbox, made or put back as it must be. The only way to get one:\nits settings are fixed here, so that it never fetches nor writes to a real server.",
+        "operationId": "example_mailbox_api_v1_demo_mailbox_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "access_token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExampleMailboxIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailboxOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Example Mailbox",
         "tags": [
           "setup"
         ]

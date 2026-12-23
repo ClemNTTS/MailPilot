@@ -228,17 +228,19 @@ export function MailboxListCard({
                               <Link2Off className="size-4" />
                             </Button>
                           )}
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          aria-label={t("mailboxes.list.editMailbox", {
-                            name: mailbox.name,
-                          })}
-                          onClick={() => openEdit(mailbox)}
-                          title={t("common.edit")}
-                        >
-                          <Pencil className="size-4" />
-                        </Button>
+                        {!mailbox.is_example && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            aria-label={t("mailboxes.list.editMailbox", {
+                              name: mailbox.name,
+                            })}
+                            onClick={() => openEdit(mailbox)}
+                            title={t("common.edit")}
+                          >
+                            <Pencil className="size-4" />
+                          </Button>
+                        )}
                         <Button
                           size="sm"
                           variant="outline"

@@ -3,6 +3,21 @@
 Les versions antérieures à la 0.9.0 sont décrites sur la page
 [Releases](https://github.com/ClemNTTS/MailPilot/releases).
 
+## À venir
+
+### Exemples
+
+- **Boîte des exemples marquée** : les règles fixes qui lisent les exemples sans moteur
+  d'IA suivent une marque posée par l'application, plus un nom. Une vraie boîte nommée
+  « Démonstration Mailpit » n'était lue par ces règles que par son nom ; ce nom est
+  désormais réservé, et la boîte des exemples ne se modifie plus.
+- **Migration** : une colonne `mailboxes.is_example`, appliquée au démarrage. Les boîtes
+  qui portent aujourd'hui le nom réservé reçoivent la marque.
+- **API** : `is_example` apparaît sur les boîtes ; `POST /api/v1/demo/mailbox` prépare la
+  boîte des exemples ; créer ou renommer une boîte avec le nom réservé renvoie 422
+  (`mailbox_name_reserved`), modifier la boîte des exemples 409
+  (`mailbox_example_read_only`).
+
 ## 0.9.0
 
 Une installation sûre par défaut, une restauration qui ne laisse rien à moitié fait, et

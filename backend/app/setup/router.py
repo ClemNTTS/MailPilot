@@ -15,11 +15,11 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from .. import ai_config, models, schemas
-from ..api.dependencies import error, require
+from ..api.dependencies import error, require, tenant_item
 from ..auth.router import issue_tokens
 from ..database import get_db, settings, utcnow
-from ..demo import DEMO_MAILBOX
-from ..security import hash_password
+from ..demo import EXAMPLE_MAILBOX
+from ..security import cipher, hash_password
 from ..services import audit
 from ..visitor import from_the_owners_network
 
@@ -124,7 +124,7 @@ def demo_state(db: Session, organization_id: str) -> dict:
             select(models.Mailbox.id)
             .where(
                 models.Mailbox.organization_id == organization_id,
-                models.Mailbox.name == DEMO_MAILBOX,
+                models.Mailbox.is_example.is_(True),
             )
             .limit(1)
         )
@@ -153,7 +153,7 @@ def checklist(
     mailboxes = db.scalar(
         select(func.count(models.Mailbox.id)).where(
             models.Mailbox.organization_id == organization_id,
-            models.Mailbox.name != DEMO_MAILBOX,
+            models.Mailbox.is_example.is_(False),
         )
     )
     cases = db.scalar(
@@ -165,6 +165,54 @@ def checklist(
         "cases": cases or 0,
         "demo": demo_state(db, organization_id),
     }
+
+
+class ExampleMailboxIn(BaseModel):
+    case_type_id: str
+
+
+@router.post("/demo/mailbox", response_model=schemas.MailboxOut)
+def example_mailbox(
+    body: ExampleMailboxIn,
+    user: models.User = Depends(require("settings.manage")),
+    db: Session = Depends(get_db),
+) -> models.Mailbox:
+    """The examples' inbox, made or put back as it must be. The only way to get one:
+    its settings are fixed here, so that it never fetches nor writes to a real server."""
+    case_type = tenant_item(db, models.CaseType, body.case_type_id, user)
+    item = db.scalar(
+        select(models.Mailbox)
+        .where(
+            models.Mailbox.organization_id == user.organization_id,
+            models.Mailbox.is_example.is_(True),
+        )
+        .order_by(models.Mailbox.created_at, models.Mailbox.id)
+        .limit(1)
+    )
+    if item is None:
+        try:
+            password = cipher().encrypt(b"demo-local-only").decode()
+        except RuntimeError:
+            error("configuration_error", "FERNET_KEY doit être configurée", 503)
+        item = models.Mailbox(
+            organization_id=user.organization_id, is_example=True, encrypted_password=password
+        )
+        db.add(item)
+    for key, value in EXAMPLE_MAILBOX.items():
+        setattr(item, key, value)
+    item.case_type_id = case_type.id
+    db.flush()
+    audit(
+        db,
+        user.organization_id,
+        "example_mailbox_prepared",
+        "mailbox",
+        item.id,
+        "Boîte des exemples préparée",
+        user_id=user.id,
+    )
+    db.commit()
+    return item
 
 
 @router.post("/demo/load", status_code=202)

@@ -11,6 +11,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     event,
+    false,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 from uuid import uuid4
@@ -138,6 +139,8 @@ class Mailbox(Timestamped, Base):
     auto_reply_enabled: Mapped[bool] = mapped_column(Boolean, default=True)
     case_type_id: Mapped[str | None] = mapped_column(ForeignKey("case_types.id"))
     auth_mode: Mapped[str] = mapped_column(String(20), default="password")
+    # The inbox of the examples: made by the application alone, never by a person.
+    is_example: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
 
 
 class CaseType(Timestamped, Base):

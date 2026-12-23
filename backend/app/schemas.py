@@ -446,6 +446,7 @@ class MailboxOut(BaseModel):
     auto_reply_enabled: bool
     case_type_id: str | None
     auth_mode: str
+    is_example: bool = False
     created_at: datetime
     updated_at: datetime
     model_config = {"from_attributes": True}
