@@ -5,6 +5,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { IntlProvider } from "use-intl";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -43,6 +44,13 @@ function server(
       if (url.endsWith("/auth/me")) return json(session);
       if (init?.method === "POST") {
         posts.push(url);
+        if (url.endsWith("/demo/remove")) {
+          checklist = {
+            ...checklist,
+            demo: { state: "removed", detail: null },
+          };
+          return json({ state: "removed", removed: { cases: 5 } });
+        }
         return json({ state: "running", detail: null }, 202);
       }
       return json(checklist);
@@ -110,6 +118,37 @@ describe("getting started", () => {
       ).getAttribute("href"),
     ).toBe("/cases");
     expect(screen.getByText("1 sur 2")).toBeTruthy();
+  });
+
+  it("removes the examples after saying what goes with them", async () => {
+    const posts = server({
+      ...NEW,
+      ai_engine: true,
+      demo: { state: "done", detail: null },
+    });
+    open();
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Retirer les exemples" }),
+    );
+    // Nothing is removed before the question is answered.
+    expect(posts).toEqual([]);
+    const dialog = await screen.findByRole("alertdialog");
+    expect(dialog.textContent).toContain("Le retrait est définitif");
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "Retirer les exemples" }),
+    );
+    await waitFor(() => expect(posts).toEqual(["/api/v1/demo/remove"]));
+    // The step goes with them; what is left is numbered without a gap.
+    await waitFor(() =>
+      expect(screen.queryByText("Voir MailPilot sur des exemples")).toBeNull(),
+    );
+    expect(
+      screen.queryByRole("button", { name: "Charger les exemples" }),
+    ).toBeNull();
+    expect(screen.queryByText(/essai facultatif/)).toBeNull();
+    const steps = screen.getAllByRole("listitem");
+    expect(steps).toHaveLength(2);
+    expect(steps[1].textContent).toMatch(/^2Connecter votre boîte e-mail/);
   });
 
   it("says why the loading failed and offers to try again", async () => {

@@ -19,6 +19,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
+import { RemoveExamples } from "./remove-examples";
 import { Spinner } from "@/components/ui/spinner";
 
 export type Checklist = {
@@ -26,7 +27,7 @@ export type Checklist = {
   mailbox: boolean;
   cases: number;
   demo: {
-    state: "idle" | "running" | "done" | "failed";
+    state: "idle" | "running" | "done" | "failed" | "removed";
     detail: string | null;
   };
 };
@@ -40,6 +41,7 @@ const key = (name: string, userId: string) =>
 function Step({
   index,
   done,
+  hidden,
   title,
   badge,
   action,
@@ -47,6 +49,8 @@ function Step({
 }: {
   index: number;
   done: boolean;
+  /** A step that no longer applies: it leaves the list. */
+  hidden?: boolean;
   title: string;
   badge?: React.ReactNode;
   /** What to do next for this step; nothing once it is done. */
@@ -54,6 +58,7 @@ function Step({
   children: React.ReactNode;
 }) {
   const t = useTranslations();
+  if (hidden) return null;
   return (
     <li className="flex gap-3 rounded-lg border bg-background/60 p-4">
       <span
@@ -202,10 +207,12 @@ export function GettingStarted() {
 
   const demoDone = data.demo.state === "done";
   const running = data.demo.state === "running";
+  // Taken away on purpose: the examples are not offered again.
+  const removed = data.demo.state === "removed";
   // One filled button at a time: the next thing to do.
   const next = !data.ai_engine
     ? "engine"
-    : !demoDone && !running
+    : !demoDone && !running && !removed
       ? "demo"
       : "mailbox";
 
@@ -216,7 +223,13 @@ export function GettingStarted() {
           <CardTitle role="heading" aria-level={2}>
             {t("gettingStarted.title")}
           </CardTitle>
-          <CardDescription>{t("gettingStarted.description")}</CardDescription>
+          <CardDescription>
+            {t(
+              removed
+                ? "gettingStarted.descriptionWithoutDemo"
+                : "gettingStarted.description",
+            )}
+          </CardDescription>
         </div>
         <div className="flex shrink-0 items-center gap-3">
           <span className="text-sm text-muted-foreground">{progress}</span>
@@ -263,6 +276,7 @@ export function GettingStarted() {
           <Step
             index={2}
             done={demoDone}
+            hidden={removed}
             title={t("gettingStarted.demo.title")}
             badge={
               !demoDone && (
@@ -281,12 +295,15 @@ export function GettingStarted() {
                   {t("gettingStarted.demo.running")}
                 </p>
               ) : demoDone ? (
-                <Button asChild variant="outline">
-                  <Link href="/cases">
-                    {t("gettingStarted.demo.open")}
-                    <ArrowRight data-icon="inline-end" />
-                  </Link>
-                </Button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <RemoveExamples />
+                  <Button asChild variant="outline">
+                    <Link href="/cases">
+                      {t("gettingStarted.demo.open")}
+                      <ArrowRight data-icon="inline-end" />
+                    </Link>
+                  </Button>
+                </div>
               ) : (
                 <Button
                   variant={next === "demo" ? "default" : "outline"}
@@ -355,7 +372,7 @@ export function GettingStarted() {
             )}
           </Step>
           <Step
-            index={3}
+            index={removed ? 2 : 3}
             done={data.mailbox}
             title={t("gettingStarted.mailbox.title")}
             action={

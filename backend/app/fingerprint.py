@@ -22,7 +22,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from . import models, storage
-from .database import SessionLocal
+from .database import SessionLocal, settings
 from .security import cipher
 
 COUNTED = (
@@ -89,7 +89,17 @@ def fingerprint(db: Session) -> dict[str, object]:
     }
 
 
+def stored_objects() -> int:
+    """How many files the storage holds, whether a row still points to them or not."""
+    pages = storage.client().get_paginator("list_objects_v2").paginate(Bucket=settings.s3_bucket)
+    return sum(page.get("KeyCount", 0) for page in pages)
+
+
 def main() -> int:
+    if "--stored-objects" in sys.argv:
+        # ``python -m app.fingerprint --stored-objects``: what a removal left behind.
+        print(stored_objects())
+        return 0
     with SessionLocal() as db:
         result = fingerprint(db)
     print(json.dumps(result, indent=2, sort_keys=True))

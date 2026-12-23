@@ -12,7 +12,9 @@ import {
 } from "lucide-react";
 import { useLocale, useTranslations } from "use-intl";
 
+import { RemoveExamples } from "@/components/onboarding/remove-examples";
 import { ProviderLogo } from "@/components/provider-logo";
+import { useCan } from "@/components/session";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -61,6 +63,7 @@ export function MailboxListCard({
 }) {
   const t = useTranslations();
   const locale = intlLocale(useLocale());
+  const canRemoveExamples = useCan()("settings.manage");
 
   return (
     <Card>
@@ -228,6 +231,9 @@ export function MailboxListCard({
                               <Link2Off className="size-4" />
                             </Button>
                           )}
+                        {mailbox.is_example && canRemoveExamples && (
+                          <RemoveExamples compact />
+                        )}
                         {!mailbox.is_example && (
                           <Button
                             size="sm"
@@ -250,7 +256,7 @@ export function MailboxListCard({
                           <ShieldCheck className="size-4" />
                           {t("common.test")}
                         </Button>
-                        {!isSendOnly(mailbox) && (
+                        {!isSendOnly(mailbox) && !mailbox.is_example && (
                           <Button
                             size="sm"
                             disabled={sync.isPending}

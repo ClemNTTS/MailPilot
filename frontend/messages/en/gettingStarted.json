@@ -1,6 +1,7 @@
 {
   "title": "Getting started",
   "description": "Two steps to process your first email, and an optional trial. Everything is done from the application.",
+  "descriptionWithoutDemo": "Two steps to process your first email. Everything is done from the application.",
   "progress": "{done} of {total}",
   "done": "Done",
   "optional": "Optional",
@@ -43,5 +44,12 @@
     "title": "MailPilot is ready",
     "description": "It checks your mailbox every five minutes and opens a case for each message received.",
     "close": "Close"
+  },
+  "remove": {
+    "action": "Remove the examples",
+    "title": "Remove the examples?",
+    "description": "This cannot be undone. The example cases, their emails and their attachments are deleted, along with the demonstration inbox and the example procedure and document templates. Your own cases, mailboxes and documents stay intact. The activity log keeps the record of the examples.",
+    "confirm": "Remove the examples",
+    "removed": "{count, plural, =0 {Examples removed.} one {Examples removed: # case deleted.} other {Examples removed: # cases deleted.}}"
   }
 }
