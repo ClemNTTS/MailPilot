@@ -1,5 +1,7 @@
 """The examples: six fictitious supplier e-mails, their inbox and their fixed rules."""
 
+import socket
+import time
 import unicodedata
 from typing import Any
 
@@ -37,6 +39,44 @@ def keep_the_examples_inbox_as_it_is(mailbox: Any) -> None:
         error(
             "mailbox_example_read_only",
             "La boîte des exemples ne se modifie pas.",
+            409,
+        )
+
+
+_seen: tuple[float, bool] | None = None
+
+
+def answers(host: str, port: int) -> bool:
+    try:
+        with socket.create_connection((host, port), timeout=1):
+            return True
+    except OSError:
+        return False
+
+
+def mail_catcher_reachable() -> bool:
+    """Whether the replies of the examples have somewhere to go.
+
+    The mail catcher can be left out of an installation (``MAIL_CATCHER=0``): its name
+    then no longer resolves, and the examples are not offered rather than left to fail.
+    Asked at most every ten seconds: the dashboard reads it at each visit, and a name
+    server that does not answer must not slow each of them.
+    """
+    global _seen
+    now = time.monotonic()
+    if _seen is None or now - _seen[0] > 10:
+        host, port = str(EXAMPLE_MAILBOX["smtp_host"]), int(str(EXAMPLE_MAILBOX["smtp_port"]))
+        _seen = (now, answers(host, port))
+    return _seen[1]
+
+
+def refuse_without_mail_catcher() -> None:
+    from ..api.dependencies import error
+
+    if not mail_catcher_reachable():
+        error(
+            "demo_mail_catcher_absent",
+            "Les exemples ne sont pas disponibles : leur boîte de réception n’est pas lancée.",
             409,
         )
 

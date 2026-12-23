@@ -26,6 +26,11 @@ Les versions antérieures à la 0.9.0 sont décrites sur la page
   recharger les exemples reste possible en ligne de commande.
 - **API** : `POST /api/v1/demo/remove` (permission `settings.manage`) ; l'état des
   exemples peut valoir `removed`.
+- **Mailpit facultatif** : `MAIL_CATCHER=0` dans `.env` ne lance plus la boîte de réception
+  des exemples (sept services au lieu de huit). L'application le constate : la mise en
+  route ne propose plus les exemples, et `POST /api/v1/demo/load` répond 409
+  (`demo_mail_catcher_absent`) au lieu d'échouer en cours de chargement. Par défaut rien
+  ne change : Mailpit reste lancé. `/setup/checklist` gagne `examples_available`.
 
 ## 0.9.0
 

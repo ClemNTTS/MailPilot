@@ -19,6 +19,7 @@ from .. import ai_config, models, schemas
 from ..api.dependencies import error, require, tenant_item
 from ..auth.router import issue_tokens
 from ..database import get_db, settings, utcnow
+from .. import demo
 from ..demo import EXAMPLE_MAILBOX, removal
 from ..security import cipher, hash_password
 from ..services import audit
@@ -167,6 +168,7 @@ def checklist(
         "mailbox": bool(mailboxes),
         "cases": cases or 0,
         "demo": demo_state(db, organization_id),
+        "examples_available": demo.mail_catcher_reachable(),
     }
 
 
@@ -182,6 +184,7 @@ def example_mailbox(
 ) -> models.Mailbox:
     """The examples' inbox, made or put back as it must be. The only way to get one:
     its settings are fixed here, so that it never fetches nor writes to a real server."""
+    demo.refuse_without_mail_catcher()
     case_type = tenant_item(db, models.CaseType, body.case_type_id, user)
     item = db.scalar(
         select(models.Mailbox)
@@ -223,6 +226,7 @@ def load_demo(
     user: models.User = Depends(require("settings.manage")), db: Session = Depends(get_db)
 ) -> dict:
     # Without an AI engine the examples are read by fixed rules: see ai_config.for_case.
+    demo.refuse_without_mail_catcher()
     if demo_state(db, user.organization_id)["state"] == "running":
         error("demo_load_running", "Les exemples sont déjà en cours de chargement.", 409)
     audit(

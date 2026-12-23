@@ -117,6 +117,15 @@ Les réponses que MailPilot envoie arrivent dans une boîte locale, visible sur
   message qu’un administrateur y aurait importé à la main. Si un exemple est encore en
   cours de traitement, le retrait est refusé sans rien supprimer : réessayez une minute
   plus tard.
+- **Ne plus lancer la boîte de réception des exemples** : une fois les exemples retirés,
+  ajoutez `MAIL_CATCHER=0` (seule valeur admise) au fichier `.env` placé à côté de
+  `docker-compose.yml`, puis
+  relancez `docker compose up -d`. Le service `mailpit` est arrêté et supprimé, le port
+  8025 n’est plus ouvert, et l’installation tourne avec sept services. MailPilot le
+  constate seul : la mise en route ne propose plus de charger les exemples, et la ligne de
+  commande répond que les exemples ne sont pas disponibles. Retirer la ligne et relancer
+  la même commande remet tout en place. Ne le faites pas tant que des exemples sont
+  chargés : les réponses qu’ils envoient n’auraient plus de destinataire.
 
 ## Ce qui se passe au premier démarrage
 

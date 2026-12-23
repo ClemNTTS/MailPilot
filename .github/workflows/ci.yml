@@ -255,6 +255,24 @@ jobs:
           docker compose up -d --wait postgres redis minio backend
           docker compose exec -T backend python -m app.fingerprint > after.json
           diff before.json after.json
+      - name: Without the examples' mail catcher, seven healthy services and no examples offered
+        working-directory: install
+        run: |
+          MAIL_CATCHER=0 docker compose up -d --wait
+          docker compose ps --format '{{.Service}} {{.Health}}' | sort | tee services
+          test "$(wc -l < services)" = 7
+          if grep -qE 'mailpit|unhealthy|starting' services; then exit 1; fi
+          api=http://localhost:3000/api/v1
+          curl --fail -s -o /dev/null -c jar -H 'Content-Type: application/json' \
+            -d '{"email":"ci@mailpilot.example","password":"ci-only-passphrase-2026"}' $api/auth/login
+          curl --fail -s -b jar $api/setup/checklist | tee checklist.json
+          grep -q '"examples_available":false' checklist.json
+          # Asked anyway, the load is refused with its reason instead of failing halfway.
+          token="$(awk '$6 == "csrf_token" {print $7}' jar)"
+          code="$(curl -s -o refused.json -w '%{http_code}' -b jar -H "x-csrf-token: $token" -X POST $api/demo/load)"
+          cat refused.json; test "$code" = 409
+          grep -q demo_mail_catcher_absent refused.json
+      # Its first command starts the mail catcher again.
       - name: Update from the application, find a full backup written first
         working-directory: install
         # Last step: what follows the backup replaces the images under test by the

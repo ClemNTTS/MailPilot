@@ -144,9 +144,12 @@ services:
 
   # Exemples : reçoit les réponses que MailPilot envoie aux expéditeurs fictifs, sans
   # rien émettre vers l'extérieur. Boîte de réception sur http://localhost:8025.
-  # Toujours lancé, pour que « Charger les exemples » marche sans relancer l'installation.
+  # Lancé par défaut, pour que « Charger les exemples » marche sans relancer l'installation.
+  # MAIL_CATCHER=0 dans .env ne le lance plus : l'application ne propose alors plus les
+  # exemples.
   mailpit:
     image: axllent/mailpit@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
+    scale: ${MAIL_CATCHER:-1}
     restart: unless-stopped
     ports: ["${MAIL_CATCHER_BIND:-127.0.0.1}:${MAIL_CATCHER_PORT:-8025}:8025"]
 

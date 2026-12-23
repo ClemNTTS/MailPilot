@@ -188,6 +188,7 @@ def test_the_checklist_follows_the_installation(fresh, factory, monkeypatch) -> 
         "mailbox": False,
         "cases": 0,
         "demo": {"state": "idle", "detail": None},
+        "examples_available": True,
     }
 
 
@@ -521,3 +522,43 @@ def test_a_lost_password_is_replaced_from_the_server(fresh, factory, monkeypatch
     assert (
         fresh.post("/api/v1/auth/login", json={**login, "password": replacement}).status_code == 200
     )
+
+
+def test_without_the_mail_catcher_the_examples_are_not_offered(installed, factory, monkeypatch):
+    """Started with MAIL_CATCHER=0: the replies of the examples would have nowhere to go."""
+    from app import demo
+
+    monkeypatch.setattr(demo, "mail_catcher_reachable", lambda: False)
+    monkeypatch.setattr(workers.load_demonstration, "delay", lambda user_id: pytest.fail("queued"))
+
+    assert installed.get("/api/v1/setup/checklist").json()["examples_available"] is False
+    for path, body in (
+        ("/api/v1/demo/load", None),
+        ("/api/v1/demo/mailbox", {"case_type_id": a_case_type(factory)}),
+    ):
+        refused = installed.post(path, headers=csrf(installed), json=body)
+        assert refused.status_code == 409, path
+        assert refused.json()["code"] == "demo_mail_catcher_absent"
+    # Nothing was started: the examples are not shown as loading or failed.
+    assert installed.get("/api/v1/setup/checklist").json()["demo"]["state"] == "idle"
+    with factory() as db:
+        assert db.scalar(select(models.Mailbox)) is None
+
+
+def test_the_mail_catcher_is_looked_for_where_the_examples_send() -> None:
+    import socket
+
+    from app import demo
+
+    assert (demo.EXAMPLE_MAILBOX["smtp_host"], demo.EXAMPLE_MAILBOX["smtp_port"]) == (
+        "mailpit",
+        1025,
+    )
+    with socket.socket() as listening:
+        listening.bind(("127.0.0.1", 0))
+        listening.listen(1)
+        port = listening.getsockname()[1]
+        assert demo.answers("127.0.0.1", port) is True
+    # The same port, now closed; and a name that does not exist, as without the service.
+    assert demo.answers("127.0.0.1", port) is False
+    assert demo.answers("mailpit.invalid", 1025) is False
