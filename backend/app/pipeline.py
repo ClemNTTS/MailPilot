@@ -633,6 +633,9 @@ def _automatic_response(db: Session, case: models.Case, context: dict) -> dict:
         case,
         missing,
         notification_type="incomplete" if missing else "complete",
+        # Taken up after a dead worker, a message found written down and unconfirmed
+        # is this step's own.
+        resumed=bool(context.get("_resumed")),
     )
 
 
@@ -860,11 +863,16 @@ def _run(
         if step.status in {"completed", "skipped"}:
             context.update(step.metrics or {})
             continue
-        if step.status == "running" and step.attempts >= MAX_INTERRUPTIONS:
-            # Still marked as running when it starts: its worker died on it, each time.
+        # Still marked as running when it starts: its worker died on it. Counted apart
+        # from the attempts, which also count the waits for a busy AI engine.
+        interruptions = 0
+        if step.status == "running":
+            interruptions = int((step.metrics or {}).get("interruptions", 0)) + 1
+        context["_resumed"] = interruptions > 0
+        if interruptions >= MAX_INTERRUPTIONS:
             step.status = "failed"
             step.error = (
-                f"Traitement interrompu {step.attempts} fois à cette étape : l’exécution "
+                f"Traitement interrompu {interruptions} fois à cette étape : l’exécution "
                 "s’arrête. Relancez-la depuis la fiche du dossier."
             )
             step.finished_at = utcnow()
@@ -880,11 +888,13 @@ def _run(
         step.attempts += 1
         step.started_at = utcnow()
         step.error = None
+        step.metrics = {"interruptions": interruptions} if interruptions else {}
         case.current_step = name
         db.commit()
         started = time.perf_counter()
         try:
             metrics = STAGE_HANDLERS[name](db, case, context)
+            context.pop("_resumed", None)
             requested_status = metrics.pop("_status", None)
             step.status = requested_status or "completed"
             step.ai_cost = float(metrics.get("estimated_cost", 0) or 0)

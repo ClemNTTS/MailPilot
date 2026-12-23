@@ -476,7 +476,10 @@ def test_a_case_awaiting_a_human_decision_is_not_announced_as_complete(monkeypat
     monkeypatch.setattr(
         mail,
         "send_missing_information",
-        lambda db, mailbox, case, fields, notification_type: sent.append(notification_type) or {},
+        lambda db, mailbox, case, fields, notification_type, resumed: sent.append(
+            notification_type
+        )
+        or {},
     )
     assert pipeline._automatic_response(session, case, {})["_status"] == "skipped"
     assert sent == []

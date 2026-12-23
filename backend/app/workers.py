@@ -297,7 +297,7 @@ def run_pipeline(case_id: str, execution_id: str | None = None, paced: bool = Fa
             return {"status": "missing_execution"}
         if execution.status == "waiting" and superseded(db, execution):
             return {"status": execution.status, "execution_id": execution.id}
-        if execution.status in {"completed", "failed"}:
+        if execution.status in {"completed", "failed", "skipped"}:
             # Given back by a worker that died after its last write: nothing is left to
             # do, and doing it again would announce the case a second time.
             return {"status": execution.status, "execution_id": execution.id}

@@ -18,7 +18,13 @@ from sqlalchemy.orm import Session
 
 from app import models, workers
 from app.database import Base
-from app.pipeline import MAX_INTERRUPTIONS, PIPELINE_STEPS, create_execution, run
+from app.pipeline import (
+    MAX_INTERRUPTIONS,
+    PIPELINE_STEPS,
+    STAGE_HANDLERS,
+    create_execution,
+    run,
+)
 
 BACKEND = Path(__file__).resolve().parents[1]
 KEY = Fernet.generate_key().decode()
@@ -135,7 +141,14 @@ def test_the_task_is_given_back_when_its_worker_is_lost() -> None:
     assert workers.run_pipeline.reject_on_worker_lost is True
 
 
-def test_a_step_that_kills_its_worker_each_time_ends_in_failure(database_engine: Engine) -> None:
+def dies(db: object, case: object, context: dict) -> dict:
+    # Not an Exception: nothing in the treatment catches it, as nothing catches a kill.
+    raise SystemExit(137)
+
+
+def test_a_step_that_kills_its_worker_each_time_ends_in_failure(
+    database_engine: Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
     with Session(database_engine, expire_on_commit=False) as db:
         case, execution = a_case_to_answer(db)
         step = db.scalar(
@@ -144,14 +157,76 @@ def test_a_step_that_kills_its_worker_each_time_ends_in_failure(database_engine:
                 models.PipelineStep.name == PIPELINE_STEPS[0],
             )
         )
-        # Left running by a dead worker, as many times as allowed.
-        step.status, step.attempts = "running", MAX_INTERRUPTIONS
-        execution.status = "running"
-        db.commit()
+        # Left running by a dead worker each time it was taken up again.
+        for _ in range(MAX_INTERRUPTIONS - 1):
+            step.status = "running"
+            execution.status = "running"
+            db.commit()
+            monkeypatch.setitem(STAGE_HANDLERS, step.name, dies)
+            with pytest.raises(SystemExit):
+                run(db, case, execution)
+            db.rollback()
+            assert db.get(models.PipelineStep, step.id).status == "running"
         result = run(db, case, execution)
         assert result.status == "failed"
-        assert "interrompu" in (result.error or "")
-        assert step.attempts == MAX_INTERRUPTIONS
+        assert f"interrompu {MAX_INTERRUPTIONS} fois" in (result.error or "")
+
+
+def test_waiting_for_a_busy_engine_is_not_counted_as_an_interruption(
+    database_engine: Engine,
+) -> None:
+    with Session(database_engine, expire_on_commit=False) as db:
+        case, execution = a_case_to_answer(db)
+        step = db.scalar(
+            select(models.PipelineStep).where(
+                models.PipelineStep.execution_id == execution.id,
+                models.PipelineStep.name == PIPELINE_STEPS[0],
+            )
+        )
+        # Put off three times by a busy engine, then its worker dies once.
+        step.status, step.attempts = "running", 3
+        db.commit()
+        assert run(db, case, execution).status != "failed" or "interrompu" not in (
+            execution.error or ""
+        )
+        assert "interrompu" not in (db.get(models.PipelineStep, step.id).error or "")
+
+
+def test_a_message_being_sent_by_another_worker_is_not_called_interrupted(
+    database_engine: Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app import mail, security
+
+    monkeypatch.setattr(security.settings, "fernet_key", KEY)
+    sent: list[object] = []
+    monkeypatch.setattr(mail, "_smtp_login", lambda *_: pytest.fail("sent twice"))
+    with Session(database_engine, expire_on_commit=False) as db:
+        case, _ = a_case_to_answer(db)
+        mailbox = db.get(models.Mailbox, case.mailbox_id)
+        key = mail.auto_reply_key(case.id, [], "complete")
+        db.add(
+            models.EmailMessage(
+                case_id=case.id,
+                mailbox_id=mailbox.id,
+                provider_message_id="<in-flight@example.com>",
+                sender=mailbox.email_address,
+                recipients=[case.sender_email],
+                subject="s",
+                body_text="b",
+                direction="outbound",
+                send_status="queued",
+                idempotency_key=key,
+            )
+        )
+        db.commit()
+        # Somebody else asks for the same message while it leaves: a duplicate, no more.
+        answer = mail.send_missing_information(db, mailbox, case, [], notification_type="complete")
+        assert answer["reason"] == "duplicate"
+        row = db.scalar(
+            select(models.EmailMessage).where(models.EmailMessage.idempotency_key == key)
+        )
+        assert row.send_status == "queued" and row.send_error is None
+        assert sent == []
 
 
 def test_a_finished_execution_given_back_does_nothing(

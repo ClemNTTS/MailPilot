@@ -751,7 +751,14 @@ def send_missing_information(
     requested_by: str | None = None,
     comment: str | None = None,
     notification_type: str = "incomplete",
+    resumed: bool = False,
 ) -> dict:
+    """Write to the correspondent, once at most for a given content.
+
+    ``resumed`` is said by the treatment that takes a step up again after its worker
+    died: a message it finds written down and never confirmed is then its own, cut short.
+    From anyone else such a message is simply being sent by another worker.
+    """
     missing = sorted({value.strip() for value in missing if value.strip()})
     if not missing and notification_type in {"incomplete", "warning"}:
         return {"status": "skipped", "reason": "nothing_missing"}
@@ -762,7 +769,7 @@ def send_missing_information(
         select(models.EmailMessage).where(models.EmailMessage.idempotency_key == key)
     )
     if existing:
-        if existing.send_status == "queued":
+        if existing.send_status == "queued" and resumed:
             # Written down, never confirmed: the worker died while this message was
             # leaving. It may have left; it is not sent again.
             existing.send_status = "failed"
@@ -873,6 +880,7 @@ def send_missing_information(
                 client.send_message(msg)
         outbound.send_status = "sent"
         outbound.processing_status = "sent"
+        outbound.send_error = None
         outbound.sent_at = utcnow()
         if not closing:
             case.auto_reply_count += 1
