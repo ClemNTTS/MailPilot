@@ -5,6 +5,12 @@ Les versions antérieures à la 0.9.0 sont décrites sur la page
 
 ## À venir
 
+## 0.10.0
+
+Ce que la 0.9.0 annonçait est maintenant vrai dans le code : des exemples qu'on retire,
+un contrat d'API qui type toute l'interface, une suite réellement jouée sur PostgreSQL,
+un traitement qui survit à la mort de son worker. Aucune nouvelle fonction métier.
+
 ### Premier lancement
 
 - **Un dossier ouvert à l'instant où la liste s'affiche s'ouvre bien** : la liste des
@@ -131,6 +137,33 @@ Les versions antérieures à la 0.9.0 sont décrites sur la page
 - **Rien à faire pour une installation 0.9** : son fichier Compose, qui porte ses propres
   scripts, continue de fonctionner avec les nouvelles images ; la CI joue la mise à jour
   dans les deux cas (fichier gardé, fichier remplacé).
+
+### Mise à jour
+
+- Une migration de base (`0048`, la marque « exemple » des boîtes), appliquée au
+  démarrage et réversible.
+- **Rien d'obligatoire** : le `docker-compose.yml` d'une 0.9 continue de fonctionner avec
+  les images 0.10. Le nouveau fichier, sans script embarqué, demande des images 0.10 ou
+  plus et crée un volume `tools`.
+- Nouveau réglage : `MAIL_CATCHER=0` pour ne plus lancer la boîte des exemples. Aucun
+  réglage retiré.
+- **API** : les procédures et modèles ne renvoient plus `storage_key` ni
+  `organization_id` ; `constraints` du portail vaut `null` quand il n'y en a pas ; les
+  `metrics` d'un essai d'e-mail ne portent que leurs champs déclarés.
+- Un `TASK_REDELIVERY_SECONDS` plus court que la durée maximale d'une tâche est relevé
+  au démarrage du worker, qui le dit dans son journal.
+
+### À savoir
+
+- La reprise après la mort d'un worker est prouvée en tuant un vrai processus, mais sans
+  broker : la redistribution par Celery et Redis n'est vérifiée que sur les options des
+  tâches. Un message interrompu en plein envoi n'est pas renvoyé : le dossier le signale.
+- La mise à jour depuis l'application n'est jugée en CI que jusqu'à sa sauvegarde ; la
+  suite télécharge des images publiées.
+- 31 champs des réponses de l'API restent des dictionnaires libres.
+- Si les scripts de sauvegarde ne peuvent pas être déposés dans le volume `tools`,
+  l'application démarre quand même et l'écrit dans le journal du service `init`.
+- La sauvegarde reste manuelle, sans planification ni rotation.
 
 ## 0.9.0
 
