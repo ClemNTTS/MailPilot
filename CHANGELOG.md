@@ -48,6 +48,12 @@ Les versions antérieures à la 0.9.0 sont décrites sur la page
 - **Plus de remplacement caché** : la suite ne remplace plus `create_engine` quand elle
   tourne sur PostgreSQL. Un test obtient sa base par la fixture `database_engine`, et
   seulement par elle ; 58 ouvertures de base écrites dans 39 fichiers de tests y passent.
+- **Le schéma des migrations** : sur PostgreSQL, la base des tests est construite par
+  `alembic upgrade head`, comme une installation, et non par les modèles.
+- **Le compte fait foi** : chaque connexion ouverte par un test est relevée. Sur
+  PostgreSQL, un test qui ouvre SQLite échoue (sauf marqué `sqlite_only`), et la suite se
+  termine sur le compte — « 725 tests opened a PostgreSQL connection, of 725 that touch
+  the application's database » — qui la fait échouer s'il n'est pas égal.
 
 ### Contrat d'API
 
