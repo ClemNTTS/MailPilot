@@ -5,7 +5,7 @@ import { LibraryBig, ShieldCheck } from "lucide-react";
 import { useState } from "react";
 import { useTranslations } from "use-intl";
 
-import { apiJson, apiList } from "../api";
+import { api, apiList } from "../api";
 import { CatalogInstalledDialog } from "@/components/catalog/catalog-installed-dialog";
 import type { InstalledType, Preset } from "@/components/catalog/catalog-model";
 import { CatalogPresetCard } from "@/components/catalog/catalog-preset-card";
@@ -23,12 +23,13 @@ export default function CatalogPage() {
   const [installed, setInstalled] = useState<InstalledType>();
   const catalog = useQuery({
     queryKey: ["case-type-catalog"],
+    // CONTRACT: GET /api/v1/case-type-catalog — fields[] and template are free dicts; the screen reads fields[].key/label/field_type/required/allowed_document_types and template.name/title/lines
     queryFn: () => apiList<Preset>("/api/v1/case-type-catalog"),
   });
   const install = useMutation({
     mutationFn: (key: string) =>
-      apiJson<InstalledType>(`/api/v1/case-type-catalog/${key}/install`, {
-        method: "POST",
+      api.post("/api/v1/case-type-catalog/{preset_key}/install", {
+        path: { preset_key: key },
       }),
     onSuccess: async (item) => {
       setInstalled(item);
@@ -40,8 +41,8 @@ export default function CatalogPage() {
   });
   const update = useMutation({
     mutationFn: (key: string) =>
-      apiJson<InstalledType>(`/api/v1/case-type-catalog/${key}/update`, {
-        method: "POST",
+      api.post("/api/v1/case-type-catalog/{preset_key}/update", {
+        path: { preset_key: key },
       }),
     onSuccess: async (item) => {
       setInstalled(item);

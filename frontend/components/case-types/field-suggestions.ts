@@ -1,30 +1,13 @@
+import type { components } from "@/lib/api-schema";
 import type { T } from "@/lib/i18n";
 
-import { type Rules, withoutDanglingChecks } from "./validation-rules";
+import { withoutDanglingChecks } from "./validation-rules";
 
-export type FieldSuggestionOrigin = {
-  kind: "case_type" | "template";
-  id: string;
-  name: string;
-  version: number;
-  status: string;
-};
+export type FieldSuggestionOrigin =
+  components["schemas"]["FieldSuggestionOrigin"];
 
 /** One field this case type could reuse (GET /case-types/{id}/field-suggestions). */
-export type FieldSuggestion = {
-  key: string;
-  label: string;
-  description: string;
-  ai_optimized_description?: string | null;
-  field_type: string;
-  required: boolean;
-  validation_rules: Rules;
-  accepted_sources: string[];
-  allowed_document_types: string[];
-  origins: FieldSuggestionOrigin[];
-  from_template_only: boolean;
-  already_added: boolean;
-};
+export type FieldSuggestion = components["schemas"]["FieldSuggestion"];
 
 // The types that have a text in `messages/*/caseTypeEditor.json`.
 const fieldTypes = [
@@ -83,7 +66,7 @@ export function searchText(t: T, suggestion: FieldSuggestion): string {
     suggestion.label,
     suggestion.key,
     fieldTypeLabel(t, suggestion.field_type),
-    ...suggestion.origins.map((origin) => originLabel(t, origin)),
+    ...(suggestion.origins ?? []).map((origin) => originLabel(t, origin)),
   ].join(" ");
 }
 

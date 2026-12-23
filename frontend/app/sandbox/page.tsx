@@ -7,7 +7,7 @@ import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslations } from "use-intl";
 
-import { apiJson, apiList } from "../api";
+import { api, apiJson, apiList } from "../api";
 import { PageHeader } from "@/components/page-header";
 import { SandboxDebuggerCard } from "@/components/sandbox/sandbox-debugger-card";
 import { SandboxFormCard } from "@/components/sandbox/sandbox-form-card";
@@ -17,7 +17,6 @@ import {
   sampleBody,
   sampleSender,
   type AttachmentInput,
-  type CaseType,
   type FormValues,
   type SandboxComparison,
   type SandboxRun,
@@ -49,18 +48,22 @@ export default function SandboxPage() {
   });
   const caseTypes = useQuery({
     queryKey: ["case-types", "sandbox"],
-    queryFn: () =>
-      apiList<CaseType>(
-        "/api/v1/case-types?include_history=true&page_size=100",
-      ),
+    queryFn: async () =>
+      (
+        await api.get("/api/v1/case-types", {
+          query: { include_history: true, page_size: 100 },
+        })
+      ).items,
     enabled: run && can("case_types.view"),
   });
   const runs = useQuery({
     queryKey: ["sandbox-runs"],
+    // CONTRACT: GET /api/v1/sandbox/runs — result_snapshot is a free dict; the screens read its values, validations, timeline, completeness, decision, reply_preview, rag, safety, execution…
     queryFn: () => apiList<SandboxRun>("/api/v1/sandbox/runs?page_size=50"),
   });
   const create = useMutation({
     mutationFn: (values: FormValues) =>
+      // CONTRACT: POST /api/v1/sandbox/runs — result_snapshot is a free dict (as above)
       apiJson<SandboxRun>("/api/v1/sandbox/runs", {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -73,7 +76,7 @@ export default function SandboxPage() {
   });
   const remove = useMutation({
     mutationFn: (id: string) =>
-      apiJson<void>(`/api/v1/sandbox/runs/${id}`, { method: "DELETE" }),
+      api.delete("/api/v1/sandbox/runs/{run_id}", { path: { run_id: id } }),
     onSuccess: async (_, id) => {
       if (selected?.id === id) setSelected(undefined);
       setCompareIds((items) => items.filter((item) => item !== id));
@@ -83,6 +86,7 @@ export default function SandboxPage() {
   const comparison = useQuery({
     queryKey: ["sandbox-comparison", ...compareIds],
     queryFn: () =>
+      // CONTRACT: GET /api/v1/sandbox/compare/{left_id}/{right_id} — changes[] are free dicts; the screen reads key, before and after (two values of a trial)
       apiJson<SandboxComparison>(
         `/api/v1/sandbox/compare/${compareIds[0]}/${compareIds[1]}`,
       ),
