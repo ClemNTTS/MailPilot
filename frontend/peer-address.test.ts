@@ -144,19 +144,48 @@ describe("what the previous patch covered and a channel alone would not", () => 
     expect(seen).toEqual(["127.0.0.1"]);
   });
 
-  it("leaves nobody waiting when no one else takes upgrades or CONNECT", async () => {
+  const refuse = (
+    request: IncomingMessage,
+    socket: import("node:stream").Duplex,
+  ) => {
+    note(request);
+    socket.end("HTTP/1.1 403 Forbidden\r\n\r\n");
+  };
+  const upgrade = { Connection: "Upgrade", Upgrade: "websocket" };
+
+  it("stays first when the listeners are taken away and put back", async () => {
+    const fresh = await listening((one) => one.on("upgrade", refuse));
+    fresh.removeAllListeners("upgrade");
+    fresh.on("upgrade", refuse);
+    seen.length = 0;
+    await claim(upgrade, "GET", portOf(fresh));
+    fresh.close();
+    expect(seen).toEqual(["127.0.0.1"]);
+  });
+
+  it("stays first when somebody else asks to be first", async () => {
+    const fresh = await listening((one) => one.on("upgrade", () => undefined));
+    fresh.prependListener("upgrade", refuse);
+    seen.length = 0;
+    await claim(upgrade, "GET", portOf(fresh));
+    fresh.close();
+    expect(seen).toEqual(["127.0.0.1"]);
+  });
+
+  it("leaves Node.js answer as it always did when nobody takes upgrades", async () => {
     const fresh = await listening(() => undefined);
     seen.length = 0;
-    // Each of these resolves only once answered or closed: a socket left open would
-    // hang the test.
-    await claim(
-      { Connection: "Upgrade", Upgrade: "websocket" },
-      "GET",
-      portOf(fresh),
-    );
-    await claim({}, "CONNECT", portOf(fresh));
+    // Without a listener Node.js treats an upgrade as an ordinary request: answered,
+    // and its address reported like any other.
+    await claim(upgrade, "GET", portOf(fresh));
+    expect(seen).toEqual(["127.0.0.1"]);
+    // A listener that comes and goes leaves it so.
+    fresh.on("upgrade", refuse);
+    fresh.removeListener("upgrade", refuse);
+    await new Promise((later) => setImmediate(later));
+    expect(fresh.listenerCount("upgrade")).toBe(0);
+    expect(fresh.listenerCount("connect")).toBe(0);
     fresh.close();
-    expect(seen).toEqual([]);
   });
 
   it("patches nothing of Node.js", () => {
