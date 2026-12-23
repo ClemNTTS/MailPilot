@@ -1,15 +1,12 @@
-from sqlalchemy import create_engine
+from sqlalchemy import Engine
 from sqlalchemy.orm import Session
 
 from app import models
 from app.case_search import CaseFilters, case_query
-from app.database import Base
 
 
-def test_case_search_filters_extracted_values_and_tenant() -> None:
-    engine = create_engine("sqlite:///:memory:")
-    Base.metadata.create_all(engine)
-    with Session(engine) as db:
+def test_case_search_filters_extracted_values_and_tenant(database_engine: Engine) -> None:
+    with Session(database_engine) as db:
         first = models.Organization(name="A", slug="search-a")
         second = models.Organization(name="B", slug="search-b")
         db.add_all([first, second])

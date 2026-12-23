@@ -58,16 +58,9 @@ def empty_postgres() -> Engine:
     return engine
 
 
-def postgres_for_memory(url: object, **options: object) -> Engine:
-    """What the tests ask SQLite for in memory, served by PostgreSQL when one is given.
-
-    Most tests build their own engine with ``create_engine("sqlite://")``. Rather than
-    rewrite each of them, the name they import is this function: the in-memory address
-    becomes the emptied test database, any other address is opened as asked.
-    """
+def current_postgres() -> Engine:
+    """The test database with the current tables and no row in them."""
     global _current_tables
-    if str(url) not in {"sqlite://", "sqlite:///:memory:"}:
-        return create_engine(url, **options)  # type: ignore[arg-type]
     if not _current_tables:
         engine = empty_postgres()
         Base.metadata.create_all(engine)
@@ -81,25 +74,20 @@ def postgres_for_memory(url: object, **options: object) -> Engine:
     return engine
 
 
-if ON_POSTGRES:
-    import sqlalchemy
-
-    # Test modules are imported after this file: their ``from sqlalchemy import
-    # create_engine`` finds the function above. The application's own engine, imported
-    # above with app.database, is not touched.
-    sqlalchemy.create_engine = postgres_for_memory  # type: ignore[assignment]
-
-
 @pytest.fixture
 def database_engine() -> Iterator[Engine]:
-    """An empty database with the current tables: PostgreSQL when one is given."""
+    """An empty database with the current tables: PostgreSQL when one is given.
+
+    The only way a test gets a database. Nothing is swapped behind its back: a test that
+    builds an engine of its own gets exactly the engine it wrote.
+    """
     if ON_POSTGRES:
-        engine = empty_postgres()
+        engine = current_postgres()
     else:
         engine = create_engine(
             "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
         )
-    Base.metadata.create_all(engine)
+        Base.metadata.create_all(engine)
     try:
         yield engine
     finally:

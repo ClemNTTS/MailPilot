@@ -2,12 +2,12 @@ import base64
 from contextlib import contextmanager
 from datetime import timedelta
 
-from sqlalchemy import create_engine, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 from cryptography.fernet import Fernet
 
 from app import models
-from app.database import Base, settings, utcnow
+from app.database import settings, utcnow
 from app.mail import send_portal_notification
 from app.security import cipher
 from app.portal.service import (
@@ -60,11 +60,9 @@ def fixtures(
     return organization, user, case, field
 
 
-def test_public_link_is_hashed_scoped_expiring_and_single_use(monkeypatch) -> None:
-    engine = create_engine("sqlite://")
-    Base.metadata.create_all(engine)
+def test_public_link_is_hashed_scoped_expiring_and_single_use(monkeypatch, database_engine) -> None:
     monkeypatch.setattr("app.portal.service.put", lambda *args: None)
-    with Session(engine) as db:
+    with Session(database_engine) as db:
         organization, user, case, _ = fixtures(db)
         link, token = create_link(
             db,
@@ -120,10 +118,8 @@ def test_public_link_is_hashed_scoped_expiring_and_single_use(monkeypatch) -> No
             raise AssertionError("Consumed portal link remained usable")
 
 
-def test_expired_revoked_and_cross_tenant_links_are_rejected() -> None:
-    engine = create_engine("sqlite://")
-    Base.metadata.create_all(engine)
-    with Session(engine) as db:
+def test_expired_revoked_and_cross_tenant_links_are_rejected(database_engine) -> None:
+    with Session(database_engine) as db:
         _, user, case, _ = fixtures(db, "portal-a")
         _, other_user, _, _ = fixtures(db, "portal-b")
         try:
@@ -173,7 +169,7 @@ def test_expired_revoked_and_cross_tenant_links_are_rejected() -> None:
             raise AssertionError("Revoked link remained usable")
 
 
-def test_portal_confirmation_email_is_idempotent_and_redacted(monkeypatch) -> None:
+def test_portal_confirmation_email_is_idempotent_and_redacted(monkeypatch, database_engine) -> None:
     monkeypatch.setattr(settings, "fernet_key", Fernet.generate_key().decode())
 
     @contextmanager
@@ -187,9 +183,7 @@ def test_portal_confirmation_email_is_idempotent_and_redacted(monkeypatch) -> No
         yield Client()
 
     monkeypatch.setattr("app.mail._smtp_login", fake_smtp)
-    engine = create_engine("sqlite://")
-    Base.metadata.create_all(engine)
-    with Session(engine) as db:
+    with Session(database_engine) as db:
         organization, _, case, _ = fixtures(db, "portal-email")
         mailbox = models.Mailbox(
             organization_id=organization.id,
