@@ -49,8 +49,13 @@ jobs:
         with: {enable-cache: true}
       - run: uv sync --directory backend --all-extras --dev
       # The whole suite, not a chosen part of it: what SQLite lets through (a reference
-      # to a row that does not exist, a text compared to a number) fails here.
-      - run: uv run --directory backend pytest -q
+      # to a row that does not exist, a text compared to a number) fails here. The schema
+      # is the one the migrations build. The run ends on the number of tests that opened
+      # a PostgreSQL connection and fails if one of those touching a database did not.
+      - name: The whole suite on PostgreSQL, with the count of tests that opened it
+        run: uv run --directory backend pytest -q | tee suite.log
+      - name: The count is in the summary of the run
+        run: grep "tests opened a PostgreSQL connection" suite.log >> "$GITHUB_STEP_SUMMARY"
 
   frontend:
     runs-on: ubuntu-latest
