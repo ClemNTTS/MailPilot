@@ -5,7 +5,7 @@ import { Copy, KeyRound, Plus } from "lucide-react";
 import { FormEvent, useState } from "react";
 import { useLocale, useTranslations } from "use-intl";
 
-import { apiJson } from "@/app/api";
+import { api } from "@/app/api";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -29,17 +29,6 @@ import {
   TableRow,
 } from "@/components/ui/table";
 
-type ApiKey = {
-  id: string;
-  name: string;
-  prefix: string;
-  scope: "read" | "write";
-  created_at: string;
-  expires_at: string | null;
-  last_used_at: string | null;
-  active: boolean;
-};
-
 export function ApiKeysCard() {
   const t = useTranslations();
   const locale = intlLocale(useLocale());
@@ -53,21 +42,15 @@ export function ApiKeysCard() {
   const [error, setError] = useState<string>();
   const keys = useQuery({
     queryKey: ["api-keys"],
-    queryFn: () => apiJson<{ items: ApiKey[] }>("/api/v1/api-keys"),
+    queryFn: () => api.get("/api/v1/api-keys"),
     retry: false,
   });
   const refresh = () =>
     queryClient.invalidateQueries({ queryKey: ["api-keys"] });
   const create = useMutation({
     mutationFn: () =>
-      apiJson<ApiKey & { key: string }>("/api/v1/api-keys", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          name,
-          scope,
-          expires_in_days: expiry ? Number(expiry) : null,
-        }),
+      api.post("/api/v1/api-keys", {
+        body: { name, scope, expires_in_days: expiry ? Number(expiry) : null },
       }),
     onSuccess: async (body) => {
       setCreated(body.key);
@@ -79,7 +62,7 @@ export function ApiKeysCard() {
   });
   const revoke = useMutation({
     mutationFn: (id: string) =>
-      apiJson(`/api/v1/api-keys/${id}`, { method: "DELETE" }),
+      api.delete("/api/v1/api-keys/{key_id}", { path: { key_id: id } }),
     onSuccess: refresh,
     onError: (failure: Error) => setError(failure.message),
   });

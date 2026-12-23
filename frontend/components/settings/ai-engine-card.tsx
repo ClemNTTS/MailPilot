@@ -13,7 +13,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useFormatter, useTranslations } from "use-intl";
 
-import { apiJson } from "@/app/api";
+import { api } from "@/app/api";
 import { ProviderLogo } from "@/components/provider-logo";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -39,35 +39,6 @@ const KEY_PAGES: Record<string, string> = {
   openrouter: "https://openrouter.ai/keys",
 };
 
-type Provider = {
-  id: string;
-  label: string;
-  local: boolean;
-  needs_key: boolean;
-  custom_url: boolean;
-  base_url: string;
-};
-type Current = {
-  provider: string;
-  base_url: string;
-  model: string;
-  label: string;
-  usable: boolean;
-  source: "organization" | "environment";
-  has_api_key: boolean;
-  locked_by_environment: boolean;
-  stored_provider: string | null;
-};
-type Pull = { model: string; status: string; detail: string } | null;
-type AISettings = {
-  current: Current;
-  providers: Provider[];
-  local_suggestions: { name: string; size_gb: number; note: string }[];
-  pull: Pull;
-};
-type Model = { id: string; size_gb?: number };
-type Check = { understood: boolean; answer: string; duration_ms: number };
-
 export function AIEngineCard() {
   const t = useTranslations();
   const format = useFormatter();
@@ -80,7 +51,7 @@ export function AIEngineCard() {
 
   const remote = useQuery({
     queryKey: ["settings", "ai"],
-    queryFn: () => apiJson<AISettings>("/api/v1/settings/ai"),
+    queryFn: () => api.get("/api/v1/settings/ai"),
     retry: false,
     refetchInterval: (query) =>
       query.state.data?.pull?.status === "running" ? 5000 : false,
@@ -110,16 +81,10 @@ export function AIEngineCard() {
     api_key: apiKey || undefined,
     model: model || undefined,
   });
-  const post = <T,>(path: string, payload: unknown, method = "POST") =>
-    apiJson<T>(`/api/v1/settings/ai${path}`, {
-      method,
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(payload),
-    });
   const fail = (error: Error) => setNotice({ ok: false, text: error.message });
 
   const models = useMutation({
-    mutationFn: () => post<{ models: Model[] }>("/models", body()),
+    mutationFn: () => api.post("/api/v1/settings/ai/models", { body: body() }),
     onSuccess: (data) => {
       setNotice(undefined);
       if (!data.models.some((item) => item.id === model))
@@ -128,13 +93,13 @@ export function AIEngineCard() {
     onError: fail,
   });
   const test = useMutation({
-    mutationFn: () => post<Check>("/test", body()),
+    mutationFn: () => api.post("/api/v1/settings/ai/test", { body: body() }),
     onSuccess: (data) =>
       setNotice({
         ok: data.understood,
         text: data.understood
           ? t("settings.ai.testOk", {
-              seconds: format.number(data.duration_ms / 1000, {
+              seconds: format.number((data.duration_ms ?? 0) / 1000, {
                 minimumFractionDigits: 1,
                 maximumFractionDigits: 1,
               }),
@@ -145,11 +110,9 @@ export function AIEngineCard() {
   });
   const save = useMutation({
     mutationFn: (reset: boolean) =>
-      post<{ current: Current }>(
-        "",
-        reset ? { provider: null } : body(),
-        "PUT",
-      ),
+      api.put("/api/v1/settings/ai", {
+        body: reset ? { provider: null } : body(),
+      }),
     onSuccess: async () => {
       setApiKey("");
       setNotice({ ok: true, text: t("settings.ai.saved") });
@@ -159,9 +122,8 @@ export function AIEngineCard() {
   });
   const pull = useMutation({
     mutationFn: (name: string) =>
-      post<{ pull: Pull }>("/local-models", {
-        model: name,
-        base_url: baseUrl || undefined,
+      api.post("/api/v1/settings/ai/local-models", {
+        body: { model: name, base_url: baseUrl || undefined },
       }),
     onSuccess: () =>
       queryClient.invalidateQueries({ queryKey: ["settings", "ai"] }),

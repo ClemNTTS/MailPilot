@@ -3,7 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 
-import { apiJson } from "@/app/api";
+import { api } from "@/app/api";
 import type { components } from "@/lib/api-schema";
 import { canFrom, type Can } from "@/lib/permissions";
 
@@ -15,7 +15,7 @@ export type SessionUser = components["schemas"]["SessionUser"];
 export function useSession() {
   return useQuery({
     queryKey: ["session"],
-    queryFn: () => apiJson<SessionUser>("/api/v1/auth/me"),
+    queryFn: () => api.get("/api/v1/auth/me"),
   });
 }
 

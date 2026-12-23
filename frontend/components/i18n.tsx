@@ -13,7 +13,7 @@ import {
 import { toast } from "sonner";
 import { IntlProvider } from "use-intl";
 
-import { apiJson, setErrorMessages, setServerTexts } from "@/app/api";
+import { api, setErrorMessages, setServerTexts } from "@/app/api";
 import { type SessionUser, useSession } from "@/components/session";
 import { isLocale, type Locale, localeCookie } from "@/lib/i18n";
 import { serverTexts } from "@/lib/server-text";
@@ -93,13 +93,11 @@ export function useLanguageChoice() {
     client.setQueryData<SessionUser>(["session"], (current) =>
       current ? { ...current, language: value } : current,
     );
-    apiJson("/api/v1/auth/preferences", {
-      method: "PATCH",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ language: value }),
-    }).catch(() => {
-      toast.error(catalogues[value].language.notSaved);
-    });
+    api
+      .patch("/api/v1/auth/preferences", { body: { language: value } })
+      .catch(() => {
+        toast.error(catalogues[value].language.notSaved);
+      });
   }
 
   return { locale, choose };

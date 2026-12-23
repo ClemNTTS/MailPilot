@@ -13,7 +13,8 @@ import {
 import { useEffect, useState } from "react";
 import { useTranslations } from "use-intl";
 
-import { apiJson } from "@/app/api";
+import { api, apiJson } from "@/app/api";
+import type { components } from "@/lib/api-schema";
 import { ProviderLogo } from "@/components/provider-logo";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -29,28 +30,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
 
-type Step = {
-  title: string;
-  text: string;
-  copy?: "redirect_uri" | "permissions";
-};
-type OAuthApp = {
+type OAuthApp = Omit<components["schemas"]["OAuthAppOut"], "provider"> & {
   provider: "gmail" | "microsoft";
-  label: string;
-  configured: boolean;
-  source: "organization" | "environment" | "none";
-  client_id: string;
-  has_secret: boolean;
-  secret_expires_on: string | null;
-  secret_days_left: number | null;
-  tenant: string | null;
-  redirect_uri: string;
-  console_label: string;
-  console_url: string;
-  who: string;
-  permissions: string[];
-  steps: Step[];
-  notice: string | null;
 };
 type Notice = { ok: boolean; text: string };
 
@@ -101,20 +82,13 @@ function AppSetup({ app }: { app: OAuthApp }) {
     setExpiresOn(app.secret_expires_on ?? "");
   }, [app.client_id, app.tenant, app.secret_expires_on]);
 
-  const send = <T,>(path: string, method: string) =>
-    apiJson<T>(`/api/v1/settings/oauth/${app.provider}${path}`, {
-      method,
-      headers: { "content-type": "application/json" },
-      body:
-        method === "DELETE"
-          ? undefined
-          : JSON.stringify({
-              client_id: clientId.trim(),
-              client_secret: secret.trim() || undefined,
-              tenant: microsoft ? tenant.trim() || undefined : undefined,
-              secret_expires_on: microsoft ? expiresOn || null : null,
-            }),
-    });
+  const path = { provider: app.provider };
+  const body = () => ({
+    client_id: clientId.trim(),
+    client_secret: secret.trim() || undefined,
+    tenant: microsoft ? tenant.trim() || undefined : undefined,
+    secret_expires_on: microsoft ? expiresOn || null : null,
+  });
   const fail = (error: Error) => setNotice({ ok: false, text: error.message });
   const refresh = async () => {
     await queryClient.invalidateQueries({ queryKey: ["settings", "oauth"] });
@@ -122,12 +96,17 @@ function AppSetup({ app }: { app: OAuthApp }) {
   };
 
   const test = useMutation({
-    mutationFn: () => send<{ ok: boolean; message: string }>("/test", "POST"),
+    mutationFn: () =>
+      api.post("/api/v1/settings/oauth/{provider}/test", {
+        path,
+        body: body(),
+      }),
     onSuccess: (data) => setNotice({ ok: data.ok, text: data.message }),
     onError: fail,
   });
   const save = useMutation({
-    mutationFn: () => send<OAuthApp>("", "PUT"),
+    mutationFn: () =>
+      api.put("/api/v1/settings/oauth/{provider}", { path, body: body() }),
     onSuccess: async () => {
       setSecret("");
       setNotice({
@@ -139,7 +118,7 @@ function AppSetup({ app }: { app: OAuthApp }) {
     onError: fail,
   });
   const remove = useMutation({
-    mutationFn: () => send<OAuthApp>("", "DELETE"),
+    mutationFn: () => api.delete("/api/v1/settings/oauth/{provider}", { path }),
     onSuccess: async () => {
       setSecret("");
       setNotice({ ok: true, text: t("settings.oauth.removed") });
@@ -371,6 +350,8 @@ export function OAuthAppsCard() {
   const t = useTranslations();
   const remote = useQuery({
     queryKey: ["settings", "oauth"],
+    // CONTRACT: GET /api/v1/settings/oauth — `provider` is a plain string; the card
+    // picks its wording by it and needs "gmail" | "microsoft".
     queryFn: () => apiJson<OAuthApp[]>("/api/v1/settings/oauth"),
     retry: false,
   });
