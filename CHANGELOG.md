@@ -12,11 +12,17 @@ Les versions antérieures à la 0.9.0 sont décrites sur la page
   « Démonstration Mailpit » n'était lue par ces règles que par son nom ; ce nom est
   désormais réservé, et la boîte des exemples ne se modifie plus.
 - **Migration** : une colonne `mailboxes.is_example`, appliquée au démarrage. Les boîtes
-  qui portent aujourd'hui le nom réservé reçoivent la marque.
+  créées par le chargement des exemples reçoivent la marque ; une vraie boîte qui porte le
+  nom réservé le garde et reste une boîte ordinaire.
 - **API** : `is_example` apparaît sur les boîtes ; `POST /api/v1/demo/mailbox` prépare la
   boîte des exemples ; créer ou renommer une boîte avec le nom réservé renvoie 422
   (`mailbox_name_reserved`), modifier la boîte des exemples 409
   (`mailbox_example_read_only`).
+- **Retrait des exemples, côté serveur** : `POST /api/v1/demo/remove` (permission
+  `settings.manage`) supprime les dossiers d'exemple, leurs e-mails et pièces jointes, la
+  boîte de démonstration, ainsi que la procédure et les modèles de documents livrés avec
+  eux s'ils n'ont pas été modifiés et qu'aucun vrai dossier ne s'en sert. Le journal
+  d'activité est conservé et note le retrait ; l'état des exemples peut valoir `removed`.
 
 ## 0.9.0
 

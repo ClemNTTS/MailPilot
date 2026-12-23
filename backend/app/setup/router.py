@@ -18,7 +18,7 @@ from .. import ai_config, models, schemas
 from ..api.dependencies import error, require, tenant_item
 from ..auth.router import issue_tokens
 from ..database import get_db, settings, utcnow
-from ..demo import EXAMPLE_MAILBOX
+from ..demo import EXAMPLE_MAILBOX, removal
 from ..security import cipher, hash_password
 from ..services import audit
 from ..visitor import from_the_owners_network
@@ -32,6 +32,7 @@ DEMO_EVENTS = {
     "demo_load_requested": "running",
     "demo_loaded": "done",
     "demo_load_failed": "failed",
+    "demo_removed": "removed",
 }
 
 
@@ -236,3 +237,33 @@ def load_demo(
 
     load_demonstration.delay(user.id)
     return {"state": "running", "detail": None}
+
+
+class ExamplesRemoved(BaseModel):
+    state: str
+    detail: str | None
+    removed: dict[str, int]
+
+
+@router.post("/demo/remove", response_model=ExamplesRemoved)
+def remove_demo(
+    user: models.User = Depends(require("settings.manage")), db: Session = Depends(get_db)
+) -> dict:
+    """Take the examples away: their inbox, their cases, what the loader imported."""
+    if demo_state(db, user.organization_id)["state"] == "running":
+        error("demo_load_running", "Les exemples sont déjà en cours de chargement.", 409)
+    removed, documents = removal.remove_examples(db, user.organization_id)
+    audit(
+        db,
+        user.organization_id,
+        "demo_removed",
+        "organization",
+        user.organization_id,
+        f"Exemples retirés : {removed['cases']} dossiers, {removed['emails']} e-mails, "
+        f"{removed['documents']} pièces jointes",
+        user_id=user.id,
+        after=removed,
+    )
+    db.commit()
+    removal.forget_documents(documents)
+    return {"state": "removed", "detail": None, "removed": removed}
