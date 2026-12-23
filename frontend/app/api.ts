@@ -1,3 +1,4 @@
+import type { paths } from "@/lib/api-schema";
 import { type ServerTexts, translated } from "@/lib/server-text";
 
 // The server words its errors in French. For another language, the screens' own wording:
@@ -81,3 +82,107 @@ export async function apiList<T>(url: string): Promise<T[]> {
     return (body as { items: T[] }).items;
   return [];
 }
+
+// --- Calls typed by the contract -------------------------------------------------------
+// `api.get("/api/v1/cases/{case_id}", { path: { case_id } })` answers what the server
+// declares for that route (lib/api-schema.ts, generated from its OpenAPI contract): the
+// screens write no type of their own for an answer, so none can drift from the server.
+
+type Method = "get" | "post" | "put" | "patch" | "delete";
+type Operation<P extends keyof paths, M extends Method> =
+  paths[P] extends Record<M, infer O> ? O : never;
+/** The routes that accept this method. */
+type PathFor<M extends Method> = {
+  [P in keyof paths]: paths[P] extends Record<M, { responses: unknown }>
+    ? P
+    : never;
+}[keyof paths];
+type Success = 200 | 201 | 202 | 204;
+/** What a route answers when it succeeds; nothing for an answer without JSON. */
+export type Answer<O> = O extends { responses: infer R }
+  ? {
+      [S in keyof R & Success]: R[S] extends {
+        content: { "application/json": infer T };
+      }
+        ? T
+        : undefined;
+    }[keyof R & Success]
+  : never;
+type PathParams<O> = O extends { parameters: { path: infer X } } ? X : never;
+type Query<O> = O extends { parameters: { query?: infer Q } }
+  ? NonNullable<Q>
+  : never;
+type Body<O> = O extends { requestBody?: { content: infer C } }
+  ? C extends { "application/json": infer B }
+    ? B
+    : FormData
+  : never;
+type Options<O> = {
+  query?: Query<O> | URLSearchParams;
+  body?: Body<O>;
+  signal?: AbortSignal;
+} & ([PathParams<O>] extends [never]
+  ? { path?: never }
+  : { path: PathParams<O> });
+type Arguments<O> = [PathParams<O>] extends [never]
+  ? [options?: Options<O>]
+  : [options: Options<O>];
+
+/** The address of a route: its braces filled, its query appended. */
+export function apiUrl(
+  route: string,
+  path?: Record<string, unknown>,
+  query?: Record<string, unknown> | URLSearchParams,
+): string {
+  const filled = route.replace(/\{(\w+)\}/g, (_, name: string) => {
+    const value = path?.[name];
+    if (value === undefined || value === null || value === "")
+      throw new Error(`Missing ${name} for ${route}`);
+    return encodeURIComponent(String(value));
+  });
+  const search =
+    query instanceof URLSearchParams ? query : new URLSearchParams();
+  if (query && !(query instanceof URLSearchParams))
+    for (const [name, value] of Object.entries(query)) {
+      if (value === undefined || value === null) continue;
+      for (const one of Array.isArray(value) ? value : [value])
+        search.append(name, String(one));
+    }
+  const tail = search.toString();
+  return tail ? `${filled}?${tail}` : filled;
+}
+
+function caller<M extends Method>(method: M) {
+  return <P extends PathFor<M>>(
+    route: P,
+    ...[options]: Arguments<Operation<P, M>>
+  ): Promise<Answer<Operation<P, M>>> => {
+    const { path, query, body, signal } = (options ?? {}) as {
+      path?: Record<string, unknown>;
+      query?: Record<string, unknown> | URLSearchParams;
+      body?: unknown;
+      signal?: AbortSignal;
+    };
+    const form = typeof FormData !== "undefined" && body instanceof FormData;
+    return apiJson(apiUrl(route, path, query), {
+      method: method.toUpperCase(),
+      signal,
+      ...(body === undefined
+        ? {}
+        : form
+          ? { body: body as FormData }
+          : {
+              body: JSON.stringify(body),
+              headers: { "content-type": "application/json" },
+            }),
+    });
+  };
+}
+
+export const api = {
+  get: caller("get"),
+  post: caller("post"),
+  put: caller("put"),
+  patch: caller("patch"),
+  delete: caller("delete"),
+};

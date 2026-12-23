@@ -46,6 +46,11 @@ Les versions antérieures à la 0.9.0 sont décrites sur la page
   téléchargements disent qu'ils redirigent, l'export qu'il répond du CSV. Le contrôle est
   désormais strict : plus aucune route JSON sans schéma, et aucune liste d'exceptions.
 - **Corrigé** : `POST /api/v1/emails/ingest` répondait 500 à tout message.
+- **Écrans typés par le contrat** : `api.get/post/put/patch/delete` prend le chemin tel
+  qu'il est écrit dans le contrat et répond le type que le serveur déclare ; une route
+  inconnue, une méthode absente, un identifiant manquant ou un champ de corps erroné ne
+  compilent plus. Les écrans sont convertis dossier par dossier, et leurs types écrits à
+  la main supprimés.
 
 ## 0.9.0
 
