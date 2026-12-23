@@ -38,6 +38,10 @@ Les versions antérieures à la 0.9.0 sont décrites sur la page
   santé, de journal et de tableau de bord déclarent ce qu'elles répondent (32 routes). Un
   test échoue si une route JSON est ajoutée sans schéma ; la liste de celles qui restent
   à faire ne peut que diminuer. La forme des réponses ne change pas.
+- **Intégrations, procédures, modèles de documents** : 24 routes de plus déclarent leur
+  réponse. **Changement** : les listes et fiches de procédures et de modèles ne renvoient
+  plus `storage_key` (l'emplacement interne du fichier) ni `organization_id` ; aucun écran
+  ne les lisait.
 
 ## 0.9.0
 

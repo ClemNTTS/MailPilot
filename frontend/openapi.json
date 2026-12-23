@@ -1198,6 +1198,34 @@
         "title": "CaseDetailCase",
         "type": "object"
       },
+      "CaseExportOut": {
+        "description": "The JSON form of the export; CSV and XLSX are answered as files.",
+        "properties": {
+          "items": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "schema_version": {
+            "title": "Schema Version",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "schema_version",
+          "items",
+          "total"
+        ],
+        "title": "CaseExportOut",
+        "type": "object"
+      },
       "CaseFieldValue": {
         "properties": {
           "evidence": {
@@ -1249,6 +1277,59 @@
           "required"
         ],
         "title": "CaseFieldValue",
+        "type": "object"
+      },
+      "CasePayloadOut": {
+        "description": "``mapping`` and ``target`` are only there when a mapping was asked for.",
+        "properties": {
+          "case": {
+            "$ref": "#/components/schemas/PayloadCaseOut"
+          },
+          "exported_at": {
+            "title": "Exported At",
+            "type": "string"
+          },
+          "mapping": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PayloadMappingOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "schema_version": {
+            "title": "Schema Version",
+            "type": "string"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target"
+          },
+          "values": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/PayloadValueOut"
+            },
+            "title": "Values",
+            "type": "object"
+          }
+        },
+        "required": [
+          "schema_version",
+          "exported_at",
+          "case",
+          "values"
+        ],
+        "title": "CasePayloadOut",
         "type": "object"
       },
       "CaseTypeDuplicate": {
@@ -1781,6 +1862,63 @@
         "title": "ConnectionCheckOut",
         "type": "object"
       },
+      "ConnectorCaseTypeOut": {
+        "properties": {
+          "family": {
+            "title": "Family",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "required": [
+          "family",
+          "name"
+        ],
+        "title": "ConnectorCaseTypeOut",
+        "type": "object"
+      },
+      "ConnectorExampleOut": {
+        "properties": {
+          "body": {
+            "additionalProperties": true,
+            "title": "Body",
+            "type": "object"
+          },
+          "headers": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Headers",
+            "type": "object"
+          },
+          "max_document_bytes": {
+            "title": "Max Document Bytes",
+            "type": "integer"
+          },
+          "signed": {
+            "title": "Signed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "headers",
+          "body",
+          "signed",
+          "max_document_bytes"
+        ],
+        "title": "ConnectorExampleOut",
+        "type": "object"
+      },
       "ConnectorIn": {
         "properties": {
           "case_type_id": {
@@ -1871,6 +2009,232 @@
           "event_types"
         ],
         "title": "ConnectorIn",
+        "type": "object"
+      },
+      "ConnectorOptionsOut": {
+        "properties": {
+          "case_types": {
+            "items": {
+              "$ref": "#/components/schemas/OptionCaseTypeOut"
+            },
+            "title": "Case Types",
+            "type": "array"
+          },
+          "max_document_bytes": {
+            "title": "Max Document Bytes",
+            "type": "integer"
+          },
+          "templates": {
+            "items": {
+              "$ref": "#/components/schemas/OptionTemplateOut"
+            },
+            "title": "Templates",
+            "type": "array"
+          }
+        },
+        "required": [
+          "templates",
+          "case_types",
+          "max_document_bytes"
+        ],
+        "title": "ConnectorOptionsOut",
+        "type": "object"
+      },
+      "ConnectorOut": {
+        "description": "Never the secret, only whether one is set.",
+        "properties": {
+          "case_type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConnectorCaseTypeOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "connector_type": {
+            "title": "Connector Type",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "endpoint_url": {
+            "title": "Endpoint Url",
+            "type": "string"
+          },
+          "event_types": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Event Types",
+            "type": "array"
+          },
+          "has_secret": {
+            "title": "Has Secret",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "last_delivery_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Delivery At"
+          },
+          "last_delivery_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Delivery Error"
+          },
+          "mapping_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mapping Id"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "payload_kind": {
+            "title": "Payload Kind",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "template": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConnectorTemplateOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "connector_type",
+          "endpoint_url",
+          "event_types",
+          "mapping_id",
+          "status",
+          "payload_kind",
+          "template",
+          "case_type",
+          "has_secret",
+          "last_delivery_at",
+          "last_delivery_error",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "ConnectorOut",
+        "type": "object"
+      },
+      "ConnectorTemplateOut": {
+        "description": "The template a \"document\" connector sends; mostly empty when it is gone.",
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "file_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File Type"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "version",
+          "file_type",
+          "available",
+          "problem"
+        ],
+        "title": "ConnectorTemplateOut",
         "type": "object"
       },
       "ConnectorUpdate": {
@@ -2024,6 +2388,189 @@
           "comment"
         ],
         "title": "DecisionComment",
+        "type": "object"
+      },
+      "DeliveryOut": {
+        "properties": {
+          "attempt_count": {
+            "title": "Attempt Count",
+            "type": "integer"
+          },
+          "can_retry": {
+            "title": "Can Retry",
+            "type": "boolean"
+          },
+          "case_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Case Id"
+          },
+          "case_reference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Case Reference"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "delivered_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delivered At"
+          },
+          "document_filename": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Filename"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "event_type": {
+            "title": "Event Type",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "is_test": {
+            "title": "Is Test",
+            "type": "boolean"
+          },
+          "response_excerpt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Response Excerpt"
+          },
+          "response_status": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Response Status"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "response_status",
+          "response_excerpt",
+          "error",
+          "event_type",
+          "case_id",
+          "case_reference",
+          "attempt_count",
+          "document_filename",
+          "is_test",
+          "can_retry",
+          "created_at",
+          "delivered_at"
+        ],
+        "title": "DeliveryOut",
+        "type": "object"
+      },
+      "DeliveryResultOut": {
+        "properties": {
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "response_excerpt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Response Excerpt"
+          },
+          "response_status": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Response Status"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "response_status",
+          "response_excerpt",
+          "error"
+        ],
+        "title": "DeliveryResultOut",
         "type": "object"
       },
       "DemoStateOut": {
@@ -3377,6 +3924,34 @@
         "title": "GeneratedDocument",
         "type": "object"
       },
+      "GeneratedDocumentQueuedOut": {
+        "properties": {
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "task_id": {
+            "title": "Task Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "filename",
+          "status",
+          "task_id"
+        ],
+        "title": "GeneratedDocumentQueuedOut",
+        "type": "object"
+      },
       "GuideStepOut": {
         "properties": {
           "copy": {
@@ -4610,6 +5185,101 @@
         "title": "MappingIn",
         "type": "object"
       },
+      "MappingOut": {
+        "properties": {
+          "case_type_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Case Type Id"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "family_id": {
+            "title": "Family Id",
+            "type": "string"
+          },
+          "field_mapping": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Field Mapping",
+            "type": "object"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "previous_version_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Version Id"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "target_system": {
+            "title": "Target System",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "family_id",
+          "previous_version_id",
+          "name",
+          "target_system",
+          "case_type_id",
+          "field_mapping",
+          "version",
+          "status",
+          "published_at",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "MappingOut",
+        "type": "object"
+      },
       "MetricsOut": {
         "properties": {
           "activity": {
@@ -5342,6 +6012,57 @@
         "title": "OperationalExceptionPage",
         "type": "object"
       },
+      "OptionCaseTypeOut": {
+        "properties": {
+          "family": {
+            "title": "Family",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "family",
+          "name"
+        ],
+        "title": "OptionCaseTypeOut",
+        "type": "object"
+      },
+      "OptionTemplateOut": {
+        "properties": {
+          "file_type": {
+            "title": "File Type",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "version",
+          "file_type"
+        ],
+        "title": "OptionTemplateOut",
+        "type": "object"
+      },
       "OrganizationOut": {
         "properties": {
           "created_at": {
@@ -5499,6 +6220,176 @@
           "reauthentication_required"
         ],
         "title": "PasswordChangedOut",
+        "type": "object"
+      },
+      "PayloadCaseOut": {
+        "properties": {
+          "completeness_score": {
+            "title": "Completeness Score",
+            "type": "number"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "received_at": {
+            "title": "Received At",
+            "type": "string"
+          },
+          "reference": {
+            "title": "Reference",
+            "type": "string"
+          },
+          "risk_level": {
+            "title": "Risk Level",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "reference",
+          "title",
+          "status",
+          "risk_level",
+          "completeness_score",
+          "received_at"
+        ],
+        "title": "PayloadCaseOut",
+        "type": "object"
+      },
+      "PayloadMappingOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "target_system": {
+            "title": "Target System",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "version",
+          "target_system"
+        ],
+        "title": "PayloadMappingOut",
+        "type": "object"
+      },
+      "PayloadSourceOut": {
+        "properties": {
+          "attachment_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attachment Id"
+          },
+          "email_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email Id"
+          },
+          "excerpt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Excerpt"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "email_id",
+          "attachment_id",
+          "page",
+          "excerpt"
+        ],
+        "title": "PayloadSourceOut",
+        "type": "object"
+      },
+      "PayloadValueOut": {
+        "properties": {
+          "confidence": {
+            "title": "Confidence",
+            "type": "number"
+          },
+          "normalized_value": {
+            "title": "Normalized Value"
+          },
+          "source": {
+            "$ref": "#/components/schemas/PayloadSourceOut"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "value",
+          "normalized_value",
+          "status",
+          "confidence",
+          "source"
+        ],
+        "title": "PayloadValueOut",
         "type": "object"
       },
       "PermissionOut": {
@@ -5854,6 +6745,65 @@
         "title": "PreferencesOut",
         "type": "object"
       },
+      "ProcedureChunkOut": {
+        "properties": {
+          "chunk_index": {
+            "title": "Chunk Index",
+            "type": "integer"
+          },
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "embedding_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Embedding Model"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page"
+          },
+          "section": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Section"
+          }
+        },
+        "required": [
+          "id",
+          "content",
+          "page",
+          "section",
+          "chunk_index",
+          "embedding_model"
+        ],
+        "title": "ProcedureChunkOut",
+        "type": "object"
+      },
       "ProcedureCitation": {
         "properties": {
           "conclusion": {
@@ -5951,6 +6901,271 @@
           "status"
         ],
         "title": "ProcedureCitation",
+        "type": "object"
+      },
+      "ProcedureDetailOut": {
+        "properties": {
+          "chunks": {
+            "items": {
+              "$ref": "#/components/schemas/ProcedureChunkOut"
+            },
+            "title": "Chunks",
+            "type": "array"
+          },
+          "document": {
+            "$ref": "#/components/schemas/ProcedureOut"
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/ProcedureOut"
+            },
+            "title": "Versions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "document",
+          "versions",
+          "chunks"
+        ],
+        "title": "ProcedureDetailOut",
+        "type": "object"
+      },
+      "ProcedureOut": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "mime_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mime Type"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "security_detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Security Detail"
+          },
+          "security_status": {
+            "title": "Security Status",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "description",
+          "filename",
+          "mime_type",
+          "version",
+          "status",
+          "security_status",
+          "security_detail",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "ProcedureOut",
+        "type": "object"
+      },
+      "ProcedurePage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ProcedureOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "page_size": {
+            "title": "Page Size",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "page",
+          "page_size",
+          "total"
+        ],
+        "title": "ProcedurePage",
+        "type": "object"
+      },
+      "ProcedureQueuedOut": {
+        "properties": {
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "task_id": {
+            "title": "Task Id",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "filename",
+          "version",
+          "status",
+          "task_id"
+        ],
+        "title": "ProcedureQueuedOut",
+        "type": "object"
+      },
+      "ProcedureReindexOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "task_id": {
+            "title": "Task Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "task_id"
+        ],
+        "title": "ProcedureReindexOut",
+        "type": "object"
+      },
+      "ProcedureSearchHitOut": {
+        "properties": {
+          "chunk_id": {
+            "title": "Chunk Id",
+            "type": "string"
+          },
+          "excerpt": {
+            "title": "Excerpt",
+            "type": "string"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page"
+          },
+          "procedure_id": {
+            "title": "Procedure Id",
+            "type": "string"
+          },
+          "score": {
+            "title": "Score",
+            "type": "number"
+          }
+        },
+        "required": [
+          "chunk_id",
+          "procedure_id",
+          "excerpt",
+          "page",
+          "score"
+        ],
+        "title": "ProcedureSearchHitOut",
+        "type": "object"
+      },
+      "ProcedureSearchOut": {
+        "properties": {
+          "answer": {
+            "title": "Answer",
+            "type": "string"
+          },
+          "citations": {
+            "items": {
+              "$ref": "#/components/schemas/ProcedureSearchHitOut"
+            },
+            "title": "Citations",
+            "type": "array"
+          },
+          "embedding_model": {
+            "title": "Embedding Model",
+            "type": "string"
+          }
+        },
+        "required": [
+          "answer",
+          "citations",
+          "embedding_model"
+        ],
+        "title": "ProcedureSearchOut",
         "type": "object"
       },
       "PublicPortalAttachmentIn": {
@@ -7060,6 +8275,88 @@
           "locked"
         ],
         "title": "SetupStatusOut",
+        "type": "object"
+      },
+      "TemplateDetailOut": {
+        "properties": {
+          "available_fields": {
+            "items": {
+              "$ref": "#/components/schemas/TemplateFieldOut"
+            },
+            "title": "Available Fields",
+            "type": "array"
+          },
+          "template": {
+            "$ref": "#/components/schemas/TemplateVersion"
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/TemplateVersion"
+            },
+            "title": "Versions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "template",
+          "versions",
+          "available_fields"
+        ],
+        "title": "TemplateDetailOut",
+        "type": "object"
+      },
+      "TemplateFieldOut": {
+        "properties": {
+          "case_type": {
+            "title": "Case Type",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "case_type"
+        ],
+        "title": "TemplateFieldOut",
+        "type": "object"
+      },
+      "TemplatePage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TemplateVersion"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "page_size": {
+            "title": "Page Size",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "page",
+          "page_size",
+          "total"
+        ],
+        "title": "TemplatePage",
         "type": "object"
       },
       "TemplateTest": {
@@ -10791,7 +12088,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/GeneratedDocumentQueuedOut"
+                }
               }
             },
             "description": "Successful Response"
@@ -13378,12 +14677,7 @@
           }
         ],
         "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
+          "307": {
             "description": "Successful Response"
           },
           "422": {
@@ -13515,7 +14809,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/CasePayloadOut"
+                }
               }
             },
             "description": "Successful Response"
@@ -13578,7 +14874,13 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ConnectorOut"
+                  },
+                  "title": "Response List Connectors Api V1 Integrations Connectors Get",
+                  "type": "array"
+                }
               }
             },
             "description": "Successful Response"
@@ -13649,7 +14951,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectorOut"
+                }
               }
             },
             "description": "Successful Response"
@@ -13797,7 +15101,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectorOut"
+                }
               }
             },
             "description": "Successful Response"
@@ -13869,7 +15175,13 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DeliveryOut"
+                  },
+                  "title": "Response List Deliveries Api V1 Integrations Connectors  Connector Id  Deliveries Get",
+                  "type": "array"
+                }
               }
             },
             "description": "Successful Response"
@@ -13942,7 +15254,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectorExampleOut"
+                }
               }
             },
             "description": "Successful Response"
@@ -14015,7 +15329,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryResultOut"
+                }
               }
             },
             "description": "Successful Response"
@@ -14088,7 +15404,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryOut"
+                }
               }
             },
             "description": "Successful Response"
@@ -14225,7 +15543,20 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/CaseExportOut"
+                }
+              },
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              },
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
               }
             },
             "description": "Successful Response"
@@ -14288,7 +15619,13 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MappingOut"
+                  },
+                  "title": "Response List Mappings Api V1 Integrations Mappings Get",
+                  "type": "array"
+                }
               }
             },
             "description": "Successful Response"
@@ -14359,7 +15696,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/MappingOut"
+                }
               }
             },
             "description": "Successful Response"
@@ -14431,7 +15770,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/MappingOut"
+                }
               }
             },
             "description": "Successful Response"
@@ -14513,7 +15854,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/MappingOut"
+                }
               }
             },
             "description": "Successful Response"
@@ -14577,7 +15920,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectorOptionsOut"
+                }
               }
             },
             "description": "Successful Response"
@@ -16159,7 +17504,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/ProcedurePage"
+                }
               }
             },
             "description": "Successful Response"
@@ -16230,7 +17577,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/ProcedureQueuedOut"
+                }
               }
             },
             "description": "Successful Response"
@@ -16305,7 +17654,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/ProcedureSearchOut"
+                }
               }
             },
             "description": "Successful Response"
@@ -16442,7 +17793,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/ProcedureDetailOut"
+                }
               }
             },
             "description": "Successful Response"
@@ -16514,7 +17867,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/ProcedureReindexOut"
+                }
               }
             },
             "description": "Successful Response"
@@ -19046,7 +20401,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/TemplatePage"
+                }
               }
             },
             "description": "Successful Response"
@@ -19191,7 +20548,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/TemplateDetailOut"
+                }
               }
             },
             "description": "Successful Response"
@@ -19429,7 +20788,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/GeneratedDocumentQueuedOut"
+                }
               }
             },
             "description": "Successful Response"
