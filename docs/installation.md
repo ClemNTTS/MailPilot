@@ -467,12 +467,17 @@ docker compose down -v     # supprime aussi les données et les secrets
   le même compteur ; et trente erreurs sur un compte en dix minutes, venues d’adresses
   différentes, ralentissent ce compte pour tout le monde.
 
-- **Travaux d’arrière-plan** : si le worker s’arrête en plein travail, la relève d’une
-  boîte, le chargement des exemples et l’indexation d’une procédure sont repris, au plus
-  tard une heure après (`TASK_REDELIVERY_SECONDS`). Le traitement d’un dossier et les
-  envois d’e-mails ne le sont pas, pour ne jamais écrire deux fois à un fournisseur : un
-  dossier interrompu se relance depuis sa fiche. Aucune tâche ne dure plus de trente
-  minutes (`TASK_TIME_LIMIT_SECONDS`), sauf le téléchargement d’un modèle local.
+- **Travaux d’arrière-plan** : si le worker s’arrête en plein travail, le traitement
+  d’un dossier, la relève d’une boîte, le chargement des exemples et l’indexation d’une
+  procédure sont repris, au plus tard une heure après (`TASK_REDELIVERY_SECONDS`). Le
+  traitement reprend à l’étape interrompue, sans refaire les précédentes. Sa réponse au
+  correspondant part **une fois au plus** : elle est enregistrée avant de partir, et un
+  worker tué pendant l’envoi ne la renvoie pas — le dossier indique alors « Envoi
+  interrompu », le message étant peut-être parti. Une étape qui fait tomber le worker
+  trois fois de suite met le dossier en échec au lieu de tourner sans fin. Les autres
+  envois (demande manuelle, avertissement, confirmation du portail) ne sont pas rejoués.
+  Aucune tâche ne dure plus de trente minutes (`TASK_TIME_LIMIT_SECONDS`), sauf le
+  téléchargement d’un modèle local.
 
 - une seule machine : pas de haute disponibilité ni de répartition de charge ;
 - HTTPS intégré pour un domaine public seulement, pas pour un certificat d’entreprise ;

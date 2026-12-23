@@ -828,6 +828,12 @@ def _raise_incidents(db: Session, organization_id: str) -> None:
         logger.exception("Incident detection failed after the analysis")
 
 
+# A worker killed in the middle of a step gives its task back, and the step starts again.
+# One that kills its worker every time (out of memory on a huge document) must not be
+# handed round for ever: past this many starts it fails, and a person looks at it.
+MAX_INTERRUPTIONS = 3
+
+
 def run(
     db: Session, case: models.Case, execution: models.PipelineExecution
 ) -> models.PipelineExecution:
@@ -854,6 +860,22 @@ def _run(
         if step.status in {"completed", "skipped"}:
             context.update(step.metrics or {})
             continue
+        if step.status == "running" and step.attempts >= MAX_INTERRUPTIONS:
+            # Still marked as running when it starts: its worker died on it, each time.
+            step.status = "failed"
+            step.error = (
+                f"Traitement interrompu {step.attempts} fois à cette étape : l’exécution "
+                "s’arrête. Relancez-la depuis la fiche du dossier."
+            )
+            step.finished_at = utcnow()
+            execution.status = "failed"
+            execution.error = f"{name}: {step.error}"
+            execution.finished_at = utcnow()
+            from .integrations.service import queue_event
+
+            queue_event(db, case, "case.exception")
+            db.commit()
+            return execution
         step.status = "running"
         step.attempts += 1
         step.started_at = utcnow()

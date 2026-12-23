@@ -712,8 +712,16 @@ def sync_mailbox(mailbox_id: str) -> int:
         db.commit()
         from .workers import run_pipeline
 
+        from .pipeline import create_execution
+
         for case_id in processed_case_ids:
-            run_pipeline.delay(case_id)
+            # The execution exists before the task: given back by a dead worker, the task
+            # carries on with this one instead of starting another from the beginning.
+            opened = db.get(models.Case, case_id)
+            if opened:
+                execution = create_execution(db, opened)
+                db.commit()
+                run_pipeline.delay(case_id, execution.id)
     except Exception as exc:
         db.rollback()
         failed_mailbox = db.get(models.Mailbox, mailbox_id)
@@ -754,6 +762,26 @@ def send_missing_information(
         select(models.EmailMessage).where(models.EmailMessage.idempotency_key == key)
     )
     if existing:
+        if existing.send_status == "queued":
+            # Written down, never confirmed: the worker died while this message was
+            # leaving. It may have left; it is not sent again.
+            existing.send_status = "failed"
+            existing.processing_status = "failed"
+            existing.send_error = (
+                "Envoi interrompu : le message est peut-être parti, il n’a pas été renvoyé."
+            )
+            audit(
+                db,
+                case.organization_id,
+                "information_request_failed",
+                "email",
+                existing.id,
+                "Envoi interrompu, non renvoyé",
+                case_id=case.id,
+                user_id=requested_by,
+            )
+            db.commit()
+            return {"status": "skipped", "reason": "interrupted", "message_id": existing.id}
         return {"status": "skipped", "reason": "duplicate", "message_id": existing.id}
     org_settings = db.scalar(
         select(models.OrganizationSettings).where(
@@ -813,7 +841,9 @@ def send_missing_information(
         idempotency_key=key,
     )
     db.add(outbound)
-    db.flush()
+    # Kept before the message leaves: whoever comes back after a dead worker finds its key
+    # and does not write to the correspondent a second time.
+    db.commit()
     msg = SMTPMessage()
     msg["From"] = mailbox.email_address
     msg["To"] = case.sender_email

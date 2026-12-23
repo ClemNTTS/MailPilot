@@ -451,5 +451,8 @@
   "Échec de génération du document": "Document generation failed",
   "Échec de la demande de complément": "Request for more information failed",
   "Échec de la notification du portail externe": "External portal notification failed",
-  "à valider par une personne": "to be reviewed by a person"
+  "à valider par une personne": "to be reviewed by a person",
+  "Envoi interrompu : le message est peut-être parti, il n’a pas été renvoyé.": "Sending interrupted: the message may have left, it was not sent again.",
+  "Envoi interrompu, non renvoyé": "Sending interrupted, not sent again",
+  "Traitement interrompu {0} fois à cette étape : l’exécution s’arrête. Relancez-la depuis la fiche du dossier.": "Processing interrupted {0} times at this step: the run stops. Start it again from the case."
 }
