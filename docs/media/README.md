@@ -7,7 +7,8 @@ Images et vidéo produites sur une installation chargée avec la démonstration
 MAILPILOT_URL=http://localhost:3000 MAILPILOT_PASSWORD=... node scripts/capture-readme.mjs
 ```
 
-Le script écrit les PNG et `walkthrough.webm`. Conversion :
+Le script écrit les PNG et `walkthrough.webm`. La vidéo et son GIF ne sont pas gardés dans
+le dépôt (8 Mo). Conversion :
 
 ```bash
 ffmpeg -y -i walkthrough.webm -c:v libx264 -pix_fmt yuv420p -crf 26 -movflags +faststart walkthrough.mp4

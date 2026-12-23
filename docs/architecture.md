@@ -108,4 +108,4 @@ Les requêtes et tâches propagent un identifiant de corrélation. Les logs sont
 
 ## Déploiement
 
-En local, Docker Compose fournit PostgreSQL/pgvector, Redis, MinIO, Mailpit, API, worker, scheduler et frontend. En production, les conteneurs peuvent être déployés sur Azure Container Apps avec des services managés externes.
+En local, Docker Compose fournit PostgreSQL/pgvector, Redis, MinIO, Mailpit, API, worker, scheduler et frontend.
