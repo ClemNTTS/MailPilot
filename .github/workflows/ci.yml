@@ -151,6 +151,24 @@ jobs:
           test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d "$ACCOUNT" $api/setup)" = 409
           curl --fail -s $api/setup | grep -q '"needs_setup":false'
           curl --fail -s $api/health/ready | grep -q '"storage":{"ok":true}'
+      - name: Once removed, the examples leave no row, no document and no secret
+        working-directory: install
+        run: |
+          docker compose exec -T backend python -m app.fingerprint | tee removed.json
+          python3 - <<'EOF'
+          import json
+          found = json.load(open("removed.json"))
+          gone = ("cases", "mailboxes", "email_messages", "attachments",
+                  "extracted_field_values", "procedure_documents", "procedure_chunks")
+          left = {name: found["rows"][name] for name in gone if found["rows"][name]}
+          assert not left, f"Left behind by the examples: {left}"
+          assert found["documents"]["read"] == 0, found["documents"]
+          assert found["secrets"] == {"opened": 0, "unreadable": 0}, found["secrets"]
+          assert found["rows"]["audit_events"] > 0, "The journal went with the examples"
+          EOF
+          # The storage holds no file of theirs either.
+          test "$(docker compose exec -T backend python -m app.fingerprint --stored-objects)" = 0
+      # Loaded again after a removal: the backup and restore below work on this set.
       - name: Check the business outcome from the command line, on a second set
         working-directory: install
         run: >

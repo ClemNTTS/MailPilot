@@ -105,8 +105,18 @@ Les réponses que MailPilot envoie arrivent dans une boîte locale, visible sur
   mot de passe donné ; le bouton ne crée aucun compte.
 - Recharger ne duplique pas les dossiers ; en ligne de commande, `--run-id <nom>` en
   crée un nouveau jeu.
-- Il n’existe pas de commande pour retirer la démonstration : elle se supprime avec
-  les données (`docker compose down -v`).
+- **Retirer les exemples** : le bouton du même nom, dans la **Mise en route** ou sur la
+  ligne de la boîte de démonstration (page **Boîtes e-mail**), supprime les dossiers
+  d’exemple, leurs e-mails et pièces jointes, la boîte de démonstration, la procédure et
+  les modèles de documents livrés avec eux. Vos dossiers, vos boîtes et vos documents ne
+  sont pas touchés ; une procédure ou un modèle d’exemple que vous avez modifié, ou dont
+  un vrai dossier se sert, est conservé. Le journal d’activité garde ses lignes et note le
+  retrait. Les comptes relecteur et opérateur créés en ligne de commande restent : ils se
+  retirent page **Utilisateurs**.
+  Tout ce qui est arrivé dans la boîte de démonstration part avec elle, y compris un
+  message qu’un administrateur y aurait importé à la main. Si un exemple est encore en
+  cours de traitement, le retrait est refusé sans rien supprimer : réessayez une minute
+  plus tard.
 
 ## Ce qui se passe au premier démarrage
 

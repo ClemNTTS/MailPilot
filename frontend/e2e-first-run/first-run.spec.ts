@@ -51,3 +51,46 @@ test("a new installation gives an account from its form, then five example cases
     demo: { state: "done" },
   });
 });
+
+test("the examples go away at one click, and nothing of them is left", async ({
+  page,
+}) => {
+  await page.goto("/login");
+  await page.locator("#email").fill(ACCOUNT.email);
+  await page.locator("#password").fill(ACCOUNT.password);
+  await page.locator("#password").press("Enter");
+  await expect(page).toHaveURL(/\/dashboard$/);
+
+  const firstSteps = page.getByTestId("getting-started");
+  await firstSteps
+    .getByRole("button", { name: "Retirer les exemples" })
+    .click();
+  const question = page.getByRole("alertdialog");
+  await expect(question).toContainText("Vos propres dossiers");
+  await question.getByRole("button", { name: "Retirer les exemples" }).click();
+
+  // The step leaves with them: two steps are left, numbered 1 and 2.
+  await expect(question).toBeHidden();
+  await expect(firstSteps.getByRole("listitem")).toHaveCount(2);
+  await expect(
+    firstSteps.getByText("Voir MailPilot sur des exemples"),
+  ).toBeHidden();
+
+  const get = async (path: string) => {
+    const response = await page.request.get(`/api/v1${path}`);
+    expect(response.ok(), path).toBe(true);
+    return response.json();
+  };
+  for (const list of ["cases", "mailboxes", "procedures", "templates"]) {
+    const body = await get(`/${list}?page_size=50`);
+    expect(body.items ?? body, list).toHaveLength(0);
+  }
+  expect(await get("/setup/checklist")).toMatchObject({
+    cases: 0,
+    mailbox: false,
+    demo: { state: "removed" },
+  });
+  // Written down: who looks at the journal reads that there were examples.
+  const journal = await get("/audit?page_size=5");
+  expect(JSON.stringify(journal)).toContain("Exemples retirés");
+});
