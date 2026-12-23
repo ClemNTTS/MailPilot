@@ -1,33 +1,9 @@
-export type ExtractedValue = {
-  id: string;
-  display_value?: string;
-  confidence: number;
-  source_type: string;
-  source_email_id?: string | null;
-  source_attachment_id?: string | null;
-  source_excerpt?: string | null;
-  source_page?: number | null;
-  manually_corrected?: boolean;
-  status?: string;
-};
-export type CaseValue = {
-  field_id: string;
-  key: string;
-  label: string;
-  field_type: string;
-  required: boolean;
-  value?: ExtractedValue | null;
-};
-export type CaseEmail = {
-  id: string;
-  direction: string;
-  sender: string;
-  recipients: string[];
-  subject: string;
-  body_text: string;
-  received_at: string;
-  send_status?: string | null;
-};
+import type { components } from "@/lib/api-schema";
+
+export type ExtractedValue = components["schemas"]["ExtractedValue"];
+export type CaseValue = components["schemas"]["CaseFieldValue"];
+export type CaseEmail = components["schemas"]["EmailMessageOut"];
+/** An attachment as the case screen shows it (see the CONTRACT note where the case is read). */
 export type CaseAttachment = {
   id: string;
   filename: string;
@@ -39,87 +15,22 @@ export type CaseAttachment = {
   antivirus_status?: string | null;
   download_url: string;
 };
-export type PipelineStep = {
-  id: string;
-  name: string;
-  status: string;
-  attempts: number;
-  started_at?: string;
-  finished_at?: string;
-  error?: string;
-  metrics: Record<string, unknown>;
-};
-export type Detail = {
-  case: {
-    external_reference: string;
-    title: string;
-    sender_email: string;
-    sender_name?: string;
-    completeness_score: number;
-    status: string;
-    risk_level: string;
-    current_step?: string;
-    completed_at?: string;
+export type PipelineStep = components["schemas"]["PipelineStep"];
+/** A generated document whose snapshot is spelled out (same CONTRACT note). */
+export type CaseDocument = Omit<
+  components["schemas"]["GeneratedDocument"],
+  "input_snapshot"
+> & {
+  input_snapshot?: {
+    template_version?: number;
+    values?: Record<string, unknown>;
   };
-  emails: CaseEmail[];
+};
+export type Detail = Omit<
+  components["schemas"]["CaseDetail"],
+  "attachments" | "documents"
+> & {
   attachments: CaseAttachment[];
-  values: CaseValue[];
-  validations: Array<{
-    id: string;
-    title: string;
-    explanation: string;
-    result: string;
-    severity: string;
-    confidence: number;
-  }>;
-  procedure_citations: Array<{
-    id: string;
-    status: string;
-    conclusion: string;
-    excerpt?: string;
-    page?: number;
-    score: number;
-    procedure_name?: string;
-    procedure_version?: number;
-  }>;
-  reviews: Array<{
-    id: string;
-    reason: string;
-    priority: string;
-    status: string;
-    decision?: string;
-  }>;
-  pipeline: Array<{
-    id: string;
-    status: string;
-    trigger: string;
-    started_at: string;
-    finished_at?: string;
-    error?: string;
-    steps: PipelineStep[];
-  }>;
-  documents: Array<{
-    id: string;
-    filename: string;
-    status: string;
-    created_at: string;
-    download_url: string;
-    input_snapshot?: {
-      template_version?: number;
-      values?: Record<string, unknown>;
-    };
-  }>;
-  templates: Array<{ id: string; name: string; file_type: string }>;
-  audit: Array<{ id: string; created_at: string; message: string }>;
+  documents: CaseDocument[];
 };
-export type PortalLink = {
-  id: string;
-  recipient_email: string;
-  allowed_field_keys: string[];
-  requested_documents: string[];
-  expires_at: string;
-  max_uses: number;
-  use_count: number;
-  status: string;
-  public_url?: string;
-};
+export type PortalLink = components["schemas"]["PublicPortalLinkOut"];
