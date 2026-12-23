@@ -11,6 +11,8 @@ jobs:
       - run: uv sync --directory backend --all-extras --dev
       - run: uv run --directory backend ruff check app tests
       - run: uv run --directory backend mypy app
+      - name: The API contract the frontend types are generated from is the server's
+        run: uv run --directory backend python -m app.openapi_export | diff - frontend/openapi.json
       - run: uv run --directory backend pytest -q
       - name: Extraction quality floor (deterministic baseline)
         run: uv run --directory backend python scripts/run_evals.py --dataset supplier_onboarding --min-f1 0.65
@@ -63,6 +65,8 @@ jobs:
         with: {enable-cache: true}
       - run: npm ci
       - run: npm run format:check
+      - name: The generated API types are those of the contract
+        run: npm run api:check
       - run: npm run lint
       - run: npm test
       - run: npm run build

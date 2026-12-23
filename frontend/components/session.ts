@@ -4,25 +4,13 @@ import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 
 import { apiJson } from "@/app/api";
+import type { components } from "@/lib/api-schema";
 import { canFrom, type Can } from "@/lib/permissions";
 
-/** Shape of `GET /api/v1/auth/me`. `role` is a key; `role_name` is what people read. */
-export type SessionUser = {
-  id: string;
-  full_name: string;
-  email: string;
-  role: string;
-  role_name: string;
-  is_active: boolean;
-  permissions: string[];
-  /** Mode of the screens (system, light, dark) and the colour kept for each side; see
-   *  `lib/themes`. */
-  theme: string;
-  theme_light: string;
-  theme_dark: string;
-  /** Language of the screens kept with the account; none follows the browser. */
-  language: string | null;
-};
+/** Shape of `GET /api/v1/auth/me`, as the server declares it. `role` is a key;
+ *  `role_name` is what people read. `theme*`: mode of the screens and the colour kept
+ *  for each side, see `lib/themes`. `language`: none follows the browser. */
+export type SessionUser = components["schemas"]["SessionUser"];
 
 export function useSession() {
   return useQuery({
