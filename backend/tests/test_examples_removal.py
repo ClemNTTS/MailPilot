@@ -235,6 +235,72 @@ def test_once_removed_the_examples_are_no_longer_offered(installed, loaded) -> N
     assert again.json()["removed"]["cases"] == 0
 
 
+def test_examples_loaded_again_are_there_again(installed, factory, loaded) -> None:
+    """From the command line, which leaves no word in the journal."""
+    installed.post("/api/v1/demo/remove", headers=csrf(installed))
+
+    installed.post(
+        "/api/v1/demo/mailbox", headers=csrf(installed), json={"case_type_id": a_case_type(factory)}
+    )
+
+    assert installed.get("/api/v1/setup/checklist").json()["demo"]["state"] == "done"
+
+
+def test_a_file_a_person_still_uses_stays_in_the_store(installed, factory, objects, loaded) -> None:
+    """Stored files are named after their content: a second version shares the first's."""
+    with factory() as db:
+        organization = db.scalar(select(models.Organization))
+        connector_template = models.DocumentTemplate(
+            organization_id=organization.id,
+            name="Ma fiche",
+            file_type="docx",
+            original_filename=TEMPLATE.name,
+            storage_key="templates/shipped",
+        )
+        db.add(connector_template)
+        db.commit()
+
+    removed = installed.post("/api/v1/demo/remove", headers=csrf(installed)).json()
+
+    assert removed["removed"]["templates"] == 1
+    assert "templates/shipped" in objects
+
+
+def test_a_message_never_joins_a_case_across_the_examples(installed, factory, loaded) -> None:
+    """Else removing the examples would take a real message, or leave one of theirs."""
+    from app.demo import keep_examples_apart
+
+    with factory() as db:
+        example = db.get(models.Mailbox, loaded["mailbox"])
+        real = db.scalar(select(models.Mailbox).where(models.Mailbox.is_example.is_(False)))
+        real_case = db.get(models.Case, loaded["case"])
+        example_case = db.scalar(select(models.Case).where(models.Case.mailbox_id == example.id))
+
+        assert keep_examples_apart(db, real_case, example) is None
+        assert keep_examples_apart(db, example_case, real) is None
+        assert keep_examples_apart(db, real_case, real) is real_case
+        assert keep_examples_apart(db, example_case, example) is example_case
+        assert keep_examples_apart(db, None, real) is None
+
+
+def test_a_removal_that_meets_a_running_pipeline_is_asked_again(
+    installed, factory, loaded, monkeypatch
+) -> None:
+    from sqlalchemy.exc import IntegrityError
+
+    def busy(db, organization_id):
+        raise IntegrityError("insert", {}, Exception("still referenced"))
+
+    monkeypatch.setattr(removal, "remove_examples", busy)
+
+    refused = installed.post("/api/v1/demo/remove", headers=csrf(installed))
+
+    assert refused.status_code == 409
+    assert refused.json()["code"] == "demo_busy"
+    with factory() as db:
+        assert count(db, models.Case) == 3
+
+
 def test_what_real_work_uses_is_kept(installed, factory, objects, loaded) -> None:
     """A real case that cites the examples' procedure keeps it."""
     with factory() as db:

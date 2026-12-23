@@ -85,8 +85,15 @@ def remove_examples(db: Session, organization_id: str) -> tuple[dict[str, int], 
         models.Mailbox.is_example.is_(True),
     )
     cases = column(models.Case.id, models.Case.mailbox_id.in_(mailboxes))
-    emails = column(models.EmailMessage.id, models.EmailMessage.case_id.in_(cases))
-    attached = column(models.Attachment.storage_key, models.Attachment.case_id.in_(cases))
+    emails = column(
+        models.EmailMessage.id,
+        models.EmailMessage.case_id.in_(cases) | models.EmailMessage.mailbox_id.in_(mailboxes),
+    )
+    attached = column(
+        models.Attachment.storage_key,
+        # Also what a message of this inbox carried into a case of another one.
+        models.Attachment.case_id.in_(cases) | models.Attachment.email_message_id.in_(emails),
+    )
     keys = attached + column(
         models.GeneratedDocument.storage_key, models.GeneratedDocument.case_id.in_(cases)
     )
@@ -119,6 +126,15 @@ def remove_examples(db: Session, organization_id: str) -> tuple[dict[str, int], 
                 purge(db, table, [item.id])
                 removed[label] += 1
     db.expire_all()
+    # Stored files are named after their content: another version of a template, or a
+    # person's own import of the same file, may still read the one a removed row had.
+    for kind in (
+        models.Attachment,
+        models.GeneratedDocument,
+        models.ProcedureDocument,
+        models.DocumentTemplate,
+    ):
+        keys = [key for key in keys if key not in set(column(kind.storage_key))]
     return removed, keys
 
 

@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from .. import models, schemas
 from ..api.dependencies import require, error, tenant_item
 from ..database import get_db
+from ..demo import keep_examples_apart
 from ..mail import ingest_raw_message
 from ..permissions import can
 from ..services import audit, create_reference, find_case_for_email, validate_case
@@ -46,6 +47,7 @@ def ingest_email(
         str(body.sender),
         body.subject,
     )
+    case = keep_examples_apart(db, case, mailbox)
     if not case:
         if not mailbox.case_type_id:
             error(

@@ -12,6 +12,7 @@ from datetime import timedelta
 from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from .. import ai_config, models, schemas
@@ -119,8 +120,9 @@ def demo_state(db: Session, organization_id: str) -> dict:
         .order_by(models.AuditEvent.created_at.desc(), models.AuditEvent.id.desc())
         .limit(1)
     )
-    if event is None:
-        # Loaded from the command line, which leaves no such event.
+    state = DEMO_EVENTS[event.event_type] if event else "idle"
+    if state in {"idle", "removed"}:
+        # Loaded from the command line, which leaves no such event: the inbox says it.
         loaded = db.scalar(
             select(models.Mailbox.id)
             .where(
@@ -129,8 +131,8 @@ def demo_state(db: Session, organization_id: str) -> dict:
             )
             .limit(1)
         )
-        return {"state": "done" if loaded else "idle", "detail": None}
-    state = DEMO_EVENTS[event.event_type]
+        return {"state": "done" if loaded else state, "detail": None}
+    assert event is not None
     if state == "running":
         started = event.created_at
         if started.tzinfo is None:
@@ -252,7 +254,12 @@ def remove_demo(
     """Take the examples away: their inbox, their cases, what the loader imported."""
     if demo_state(db, user.organization_id)["state"] == "running":
         error("demo_load_running", "Les exemples sont déjà en cours de chargement.", 409)
-    removed, documents = removal.remove_examples(db, user.organization_id)
+    try:
+        removed, documents = removal.remove_examples(db, user.organization_id)
+    except IntegrityError:
+        # A pipeline wrote on an example case meanwhile: nothing was removed.
+        db.rollback()
+        error("demo_busy", "Un exemple est encore en cours de traitement. Réessayez.", 409)
     audit(
         db,
         user.organization_id,
