@@ -90,7 +90,9 @@ services:
     depends_on:
       init: {condition: service_completed_successfully}
     healthcheck:
-      test: ["CMD-SHELL", "mc alias set local http://localhost:9000 mailpilot \"$$(cat /run/mailpilot/minio_password)\" >/dev/null && mc ready local"]
+      # Sans identifiants : le mot de passe peut commencer par un tiret, que « mc alias set »
+      # prend pour une option. Le contrôle échouait alors sans fin, serveur pourtant prêt.
+      test: ["CMD-SHELL", "MC_HOST_local=http://127.0.0.1:9000 mc ready local"]
       interval: 5s
       timeout: 10s
       retries: 30

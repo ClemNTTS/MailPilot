@@ -48,6 +48,17 @@ echo "::group::Install ${previous} as published, load the examples"
 git show "${previous}:deploy/docker-compose.yml" > docker-compose.yml
 # The examples of the previous release need the fixed rules to be asked for.
 export MAILPILOT_VERSION="${previous#v}" EXTRACTION_PROVIDER=deterministic
+# Releases up to 0.8.0 never start when the storage password they draw begins with a
+# dash (one time in sixty-four): their health check reads it as an option. That defect
+# is theirs and is tested elsewhere; here the secrets are drawn first, and drawn again
+# in that one case, so that this job only speaks about the update.
+for _ in 1 2 3 4 5; do
+  docker compose run --rm init
+  first="$(docker compose run --rm --no-deps --entrypoint sh init \
+    -c 'head -c 1 /run/mailpilot/minio_password')"
+  [ "$first" != "-" ] && break
+  docker compose down -v
+done
 docker compose up -d --wait
 status() { curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' "$@"; }
 test "$(status -c cookies.txt -d "$account" "$address/setup")" = 201
