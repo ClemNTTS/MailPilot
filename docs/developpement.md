@@ -116,9 +116,22 @@ npm --prefix frontend run api:types
 Sous Windows PowerShell 5, la redirection `>` écrit en UTF-16 : lancez la première
 commande depuis Git Bash ou PowerShell 7.
 
-Un écran prend ses types là : `components["schemas"]["SessionUser"]`. Limite connue :
-38 schémas de réponse sont déclarés pour 158 opérations ; les autres réponses sont encore
-typées à la main dans les écrans, à remplacer au fil des modifications du serveur.
+## Appels à l’API
+
+Un écran appelle le serveur par `api.get/post/put/patch/delete` (`frontend/app/api.ts`) :
+`api.get("/api/v1/cases/{case_id}", { path: { case_id } })`. La route, ses paramètres, son
+corps et sa réponse sont typés par le contrat ; un écran n’écrit donc aucun type de réponse.
+Pour nommer un type, un alias suffit : `type Detail = components["schemas"]["CaseDetail"]`.
+Si le contrat est trop vague pour l’écran, corrigez le modèle Pydantic de la route, puis
+régénérez les types (commandes ci-dessus) ; `npm run api:check` vérifie qu’ils sont à jour.
+Un champ de réponse qui a une valeur par défaut porte `model_config = ANSWER`
+(`backend/app/schemas.py`), sinon il est généré optionnel.
+
+Aucun appel ne reçoit de type écrit à la main ; cette commande doit afficher `0` :
+
+```bash
+grep -rnE "apiJson<|apiList<|api\.(get|post|put|patch|delete)<" frontend/app frontend/components frontend/lib --include=*.ts --include=*.tsx | wc -l
+```
 
 ## Mise à jour d’une installation existante
 

@@ -136,14 +136,9 @@ def _organization(db, slug: str, mailbox_status: str | None = "connected"):
     return organization
 
 
-def test_administrators_are_emailed_once_per_version() -> None:
-    from sqlalchemy import create_engine
+def test_administrators_are_emailed_once_per_version(database_engine) -> None:
     from sqlalchemy.orm import Session
 
-    from app.database import Base
-
-    engine = create_engine("sqlite://")
-    Base.metadata.create_all(engine)
     sent: list[tuple[list[str], str, str]] = []
 
     def send(db, mailbox, recipients, subject, body) -> None:
@@ -151,7 +146,7 @@ def test_administrators_are_emailed_once_per_version() -> None:
             raise OSError("smtp down")
         sent.append((recipients, subject, body))
 
-    with Session(engine) as db:
+    with Session(database_engine) as db:
         _organization(db, "acme")
         _organization(db, "nomailbox", mailbox_status=None)
         _organization(db, "broken")

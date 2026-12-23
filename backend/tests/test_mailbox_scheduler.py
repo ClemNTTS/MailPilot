@@ -1,8 +1,6 @@
-from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from app import models, workers
-from app.database import Base
 
 
 def mailbox(organization_id: str, name: str, status: str) -> models.Mailbox:
@@ -22,10 +20,8 @@ def mailbox(organization_id: str, name: str, status: str) -> models.Mailbox:
     )
 
 
-def test_scheduler_only_queues_authorized_mailboxes(monkeypatch) -> None:
-    engine = create_engine("sqlite://")
-    Base.metadata.create_all(engine)
-    factory = sessionmaker(engine, expire_on_commit=False)
+def test_scheduler_only_queues_authorized_mailboxes(monkeypatch, database_engine) -> None:
+    factory = sessionmaker(database_engine, expire_on_commit=False)
     with factory() as db:
         organization = models.Organization(name="Scheduler", slug="scheduler")
         db.add(organization)

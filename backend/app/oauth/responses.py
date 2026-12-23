@@ -17,7 +17,7 @@ class GuideStepOut(BaseModel):
 class OAuthAppOut(BaseModel):
     secret_expires_on: date | None
     secret_days_left: int | None
-    provider: str
+    provider: Literal["gmail", "microsoft"]
     label: str
     configured: bool
     source: str  # organization, environment or none

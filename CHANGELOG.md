@@ -40,6 +40,18 @@ Les versions antérieures à la 0.9.0 sont décrites sur la page
   dossier au lieu d'être renvoyé. Trois interruptions à la même étape mettent le dossier
   en échec. Avant, un dossier interrompu restait « en cours » jusqu'à une relance à la main.
 
+### Tests sur PostgreSQL
+
+- **Plus de remplacement caché** : la suite ne remplace plus `create_engine` quand elle
+  tourne sur PostgreSQL. Un test obtient sa base par la fixture `database_engine`, et
+  seulement par elle ; 58 ouvertures de base écrites dans 39 fichiers de tests y passent.
+- **Le schéma des migrations** : sur PostgreSQL, la base des tests est construite par
+  `alembic upgrade head`, comme une installation, et non par les modèles.
+- **Le compte fait foi** : chaque connexion ouverte par un test est relevée. Sur
+  PostgreSQL, un test qui ouvre SQLite échoue (sauf marqué `sqlite_only`), et la suite se
+  termine sur le compte — « 725 tests opened a PostgreSQL connection, of 725 that touch
+  the application's database » — qui la fait échouer s'il n'est pas égal.
+
 ### Contrat d'API
 
 - **Schémas de réponse** : les routes de configuration, de comptes, de mise en route, de
@@ -59,6 +71,17 @@ Les versions antérieures à la 0.9.0 sont décrites sur la page
   inconnue, une méthode absente, un identifiant manquant ou un champ de corps erroné ne
   compilent plus. Les écrans sont convertis dossier par dossier, et leurs types écrits à
   la main supprimés.
+- **Contrat précisé là où les écrans le lisaient à l'aveugle** : listes fermées
+  (`payload_kind`, `provider`, `smtp_security`, `field_type`) et modèles nommés à la place
+  des dictionnaires libres (modèles de réponse d'un type, essai d'une configuration,
+  catalogue, essais du bac à sable, portail, pièces d'un dossier, historique d'un
+  problème, réglages). Trois réponses changent : `constraints` du portail vaut `null` et
+  non `{}` quand le lien n'est plus valable ; `input_snapshot` d'un document non généré
+  porte ses clés à `null` ; `metrics` d'un essai ne porte que ses clés déclarées.
+- **Plus aucun type de réponse d'API écrit à la main** : les derniers appels passent par
+  l'appel typé ; `apiJson<T>` et `apiList<T>` n'existent plus, un écran ne peut plus
+  donner lui-même le type d'une réponse. Le compte et sa commande sont dans
+  `docs/developpement.md`.
 
 ## 0.9.0
 

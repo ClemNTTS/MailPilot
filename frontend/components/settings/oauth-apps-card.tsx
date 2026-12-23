@@ -13,7 +13,7 @@ import {
 import { useEffect, useState } from "react";
 import { useTranslations } from "use-intl";
 
-import { api, apiJson } from "@/app/api";
+import { api } from "@/app/api";
 import type { components } from "@/lib/api-schema";
 import { ProviderLogo } from "@/components/provider-logo";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -30,9 +30,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
 
-type OAuthApp = Omit<components["schemas"]["OAuthAppOut"], "provider"> & {
-  provider: "gmail" | "microsoft";
-};
+type OAuthApp = components["schemas"]["OAuthAppOut"];
 type Notice = { ok: boolean; text: string };
 
 function CopyValue({ value }: { value: string }) {
@@ -350,9 +348,7 @@ export function OAuthAppsCard() {
   const t = useTranslations();
   const remote = useQuery({
     queryKey: ["settings", "oauth"],
-    // CONTRACT: GET /api/v1/settings/oauth — `provider` is a plain string; the card
-    // picks its wording by it and needs "gmail" | "microsoft".
-    queryFn: () => apiJson<OAuthApp[]>("/api/v1/settings/oauth"),
+    queryFn: () => api.get("/api/v1/settings/oauth"),
     retry: false,
   });
   if (!remote.data) return null;

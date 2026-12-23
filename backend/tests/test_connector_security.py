@@ -3,11 +3,11 @@ import hmac
 
 import pytest
 from cryptography.fernet import Fernet
-from sqlalchemy import create_engine
+from sqlalchemy import Engine
 from sqlalchemy.orm import Session
 
 from app import models
-from app.database import Base, settings
+from app.database import settings
 from app.integrations import service
 from app.integrations.security import DestinationRefused, check_destination
 
@@ -84,11 +84,9 @@ def _delivery(db: Session, url: str, secret: str | None = None) -> models.Integr
 
 
 @pytest.fixture
-def db(monkeypatch: pytest.MonkeyPatch):
+def db(monkeypatch: pytest.MonkeyPatch, database_engine: Engine):
     monkeypatch.setattr(settings, "fernet_key", Fernet.generate_key().decode())
-    engine = create_engine("sqlite://")
-    Base.metadata.create_all(engine)
-    with Session(engine) as session:
+    with Session(database_engine) as session:
         yield session
 
 

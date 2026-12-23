@@ -4,7 +4,7 @@ import { type Dispatch, type SetStateAction, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 
 import { useTranslations } from "use-intl";
-import { api, apiJson } from "@/app/api";
+import { api } from "@/app/api";
 import {
   type FieldSuggestion,
   fieldFromSuggestion,
@@ -65,17 +65,16 @@ export function useFieldEditor({
             : t("caseTypes.fieldDialog.labelMissing"),
         );
       }
-      // CONTRACT: POST /api/v1/case-types/{case_type_id}/fields, PATCH /api/v1/fields/{field_id} — FieldIn.field_type is a closed list; the form (components/case-type/field-form.tsx) holds it as a string
-      return apiJson(
-        editingId
-          ? `/api/v1/fields/${editingId}`
-          : `/api/v1/case-types/${id}/fields`,
-        {
-          method: editingId ? "PATCH" : "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ ...draft, validation_rules: rules }),
-        },
-      );
+      const body = { ...draft, validation_rules: rules };
+      return editingId
+        ? api.patch("/api/v1/fields/{field_id}", {
+            path: { field_id: editingId },
+            body,
+          })
+        : api.post("/api/v1/case-types/{case_type_id}/fields", {
+            path: { case_type_id: id },
+            body,
+          });
     },
     onSuccess: async () => {
       setFieldDialog(false);
@@ -93,16 +92,14 @@ export function useFieldEditor({
         suggestion,
         (fields.data ?? []).map((item) => item.key),
       );
-      // CONTRACT: GET /api/v1/case-types/{case_type_id}/field-suggestions — field_type is a string, where FieldIn (this body) wants one of its closed list
-      await apiJson(`/api/v1/case-types/${id}/fields`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(field),
+      await api.post("/api/v1/case-types/{case_type_id}/fields", {
+        path: { case_type_id: id },
+        body: field,
       });
       return { suggestion, droppedChecks };
     },
     onSuccess: async ({ suggestion, droppedChecks }) => {
-      const origin = suggestion.origins?.[0]?.name;
+      const origin = suggestion.origins[0]?.name;
       const dropped = droppedChecks ? "yes" : "no";
       setMessage(
         origin === undefined
@@ -149,9 +146,7 @@ export function useFieldEditor({
     setDraft(field);
     setRulesText("{}");
     setReusedFrom(
-      (suggestion.origins ?? [])
-        .map((origin) => originLabel(t, origin))
-        .join(" · "),
+      suggestion.origins.map((origin) => originLabel(t, origin)).join(" · "),
     );
     setFormSeed((seed) => seed + 1);
     saveField.reset();
@@ -173,15 +168,15 @@ export function useFieldEditor({
             ai_optimized_description: field.ai_optimized_description || "",
             field_type: field.field_type,
             required: field.required,
-            validation_rules: field.validation_rules || {},
-            accepted_sources: field.accepted_sources || [],
-            allowed_document_types: field.allowed_document_types || [],
-            is_active: field.is_active ?? true,
+            validation_rules: field.validation_rules,
+            accepted_sources: field.accepted_sources,
+            allowed_document_types: field.allowed_document_types,
+            is_active: field.is_active,
             order_index: field.order_index,
           }
         : { ...emptyField, order_index: fields.data?.length || 0 },
     );
-    setRulesText(JSON.stringify(field?.validation_rules || {}, null, 2));
+    setRulesText(JSON.stringify(field?.validation_rules ?? {}, null, 2));
     saveField.reset();
     optimize.reset();
     setFieldDialog(true);

@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 
 import { useTranslations } from "use-intl";
-import { api, apiList } from "../api";
+import { api } from "../api";
 import { PageHeader } from "@/components/page-header";
 import { useCan } from "@/components/session";
 import { IgnoredEmailsCard } from "@/components/mailboxes/ignored-emails-card";
@@ -59,9 +59,7 @@ export default function MailboxesPage() {
 
   const mailboxes = useQuery({
     queryKey: ["mailboxes"],
-    // CONTRACT: GET /api/v1/mailboxes — `smtp_security` is a plain string; the form
-    // it fills needs "auto" | "ssl" | "starttls" | "plain".
-    queryFn: () => apiList<Mailbox>("/api/v1/mailboxes"),
+    queryFn: async () => (await api.get("/api/v1/mailboxes")).items,
     refetchInterval: 30_000,
   });
   const caseTypes = useQuery({

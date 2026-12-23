@@ -25,7 +25,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 
 import { defaultResponseTemplates, replyLabel } from "./labels";
-import type { CaseTypeDetail, ResponseTemplate } from "./types";
+import type { CaseType, ResponseTemplate } from "./types";
 
 export function GeneralInformation({
   current,
@@ -33,7 +33,7 @@ export function GeneralInformation({
   fields,
   onSaved,
 }: {
-  current: CaseTypeDetail;
+  current: CaseType;
   editable: boolean;
   fields: Array<{ key: string; label: string }>;
   onSaved: () => Promise<void>;

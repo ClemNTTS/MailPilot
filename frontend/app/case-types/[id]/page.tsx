@@ -6,14 +6,13 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft } from "lucide-react";
 
 import { useTranslations } from "use-intl";
-import { api, apiJson } from "../../api";
+import { api } from "../../api";
 import { CaseTypeHeader } from "@/components/case-type-detail/case-type-header";
 import { DeleteDialog } from "@/components/case-type-detail/delete-dialog";
 import { FieldDialog } from "@/components/case-type-detail/field-dialog";
 import { FieldsCard } from "@/components/case-type-detail/fields-card";
 import { GeneralInformation } from "@/components/case-type-detail/general-information";
 import { TestDialog } from "@/components/case-type-detail/test-dialog";
-import type { CaseTypeDetail } from "@/components/case-type-detail/types";
 import { useCaseTypeActions } from "@/components/case-type-detail/use-case-type-actions";
 import { useCaseTypeTests } from "@/components/case-type-detail/use-case-type-tests";
 import { useFieldEditor } from "@/components/case-type-detail/use-field-editor";
@@ -41,8 +40,9 @@ export default function CaseTypeDetailPage({
   const caseType = useQuery({
     queryKey: ["case-type", id],
     queryFn: () =>
-      // CONTRACT: GET /api/v1/case-types/{case_type_id} — response_templates is a free dict; the screen edits {subject, body} per kind of reply
-      apiJson<CaseTypeDetail>(`/api/v1/case-types/${id}`),
+      api.get("/api/v1/case-types/{case_type_id}", {
+        path: { case_type_id: id },
+      }),
   });
   const fields = useQuery({
     queryKey: ["case-type-fields", id],

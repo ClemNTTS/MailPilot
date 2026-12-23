@@ -7,13 +7,12 @@ from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, select
+from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session, sessionmaker
-from sqlalchemy.pool import StaticPool
 
 from app import mail, models, workers
 from app.api.dependencies import current_user
-from app.database import Base, get_db
+from app.database import get_db
 from app.main import app
 
 START = datetime(2026, 12, 1, 9, 0, 0)
@@ -23,12 +22,8 @@ MESSAGE = "Le RIB transmis ne correspond pas à la société déclarée."
 
 
 @pytest.fixture
-def factory() -> sessionmaker[Session]:
-    engine = create_engine(
-        "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
-    )
-    Base.metadata.create_all(engine)
-    return sessionmaker(engine, expire_on_commit=False)
+def factory(database_engine: Engine) -> sessionmaker[Session]:
+    return sessionmaker(database_engine, expire_on_commit=False)
 
 
 @pytest.fixture

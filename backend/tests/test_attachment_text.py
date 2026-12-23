@@ -1,11 +1,10 @@
 import pytest
 from fastapi import HTTPException
-from sqlalchemy import create_engine
+from sqlalchemy import Engine
 from sqlalchemy.orm import Session
 
 from app import models
 from app.cases.router import attachment_pages, attachment_text
-from app.database import Base
 
 
 def _attachment(db: Session, organization: models.Organization, **fields) -> models.Attachment:
@@ -58,10 +57,10 @@ def test_attachment_pages_prefers_page_texts_then_full_text() -> None:
     assert attachment_pages(empty) == []
 
 
-def test_attachment_text_is_tenant_scoped_and_hides_quarantined_files() -> None:
-    engine = create_engine("sqlite:///:memory:")
-    Base.metadata.create_all(engine)
-    with Session(engine) as db:
+def test_attachment_text_is_tenant_scoped_and_hides_quarantined_files(
+    database_engine: Engine,
+) -> None:
+    with Session(database_engine) as db:
         first = models.Organization(name="A", slug="text-a")
         second = models.Organization(name="B", slug="text-b")
         db.add_all([first, second])

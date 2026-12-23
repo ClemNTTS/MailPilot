@@ -8,7 +8,7 @@ from .. import schemas
 
 
 class SettingsOut(BaseModel):
-    settings: schemas.OrganizationSettingsIn
+    settings: schemas.OrganizationSettingsOut
     mistral_configured: bool
 
 

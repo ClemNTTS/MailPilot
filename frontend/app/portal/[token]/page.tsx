@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { useLocale, useTranslations } from "use-intl";
 
-import { api, apiJson } from "../../api";
+import { api } from "../../api";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -29,16 +29,6 @@ import { MailPilotMark } from "@/components/mailpilot-mark";
 import type { components } from "@/lib/api-schema";
 import { intlLocale } from "@/lib/i18n";
 
-/** The portal with its upload limits spelled out (see the CONTRACT note where it is read). */
-type PortalContext = Omit<
-  components["schemas"]["PublicPortalContext"],
-  "constraints"
-> & {
-  constraints: {
-    max_file_size_mb: number;
-    accepted_formats: string[];
-  };
-};
 type Upload = components["schemas"]["PublicPortalAttachmentIn"];
 type SubmissionPayload = {
   values: Record<string, string>;
@@ -75,10 +65,7 @@ export default function PublicPortalPage({
   const context = useQuery({
     queryKey: ["public-portal", token],
     queryFn: () =>
-      // CONTRACT: GET /api/v1/public/portal/{token} — constraints is a free dict; the screen reads constraints.max_file_size_mb and constraints.accepted_formats
-      apiJson<PortalContext>(
-        `/api/v1/public/portal/${encodeURIComponent(token)}`,
-      ),
+      api.get("/api/v1/public/portal/{token}", { path: { token } }),
     retry: false,
   });
   const submission = useMutation({
@@ -222,13 +209,15 @@ export default function PublicPortalPage({
                   <span className="font-medium">
                     {t("portal.documents.select")}
                   </span>
-                  <span className="text-xs text-muted-foreground">
-                    {t("portal.documents.constraints", {
-                      formats:
-                        context.data.constraints.accepted_formats.join(", "),
-                      size: context.data.constraints.max_file_size_mb,
-                    })}
-                  </span>
+                  {context.data.constraints && (
+                    <span className="text-xs text-muted-foreground">
+                      {t("portal.documents.constraints", {
+                        formats:
+                          context.data.constraints.accepted_formats.join(", "),
+                        size: context.data.constraints.max_file_size_mb,
+                      })}
+                    </span>
+                  )}
                 </Label>
                 <Input
                   id="portal-files"

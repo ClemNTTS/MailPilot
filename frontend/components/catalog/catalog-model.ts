@@ -1,21 +1,8 @@
 import type { components } from "@/lib/api-schema";
 import type { T } from "@/lib/i18n";
 
-export type CatalogField = {
-  key: string;
-  label: string;
-  field_type: string;
-  required: boolean;
-  allowed_document_types: string[];
-};
-/** A preset whose fields and template are spelled out (see the CONTRACT note where it is read). */
-export type Preset = Omit<
-  components["schemas"]["CatalogPresetOut"],
-  "fields" | "template"
-> & {
-  fields: CatalogField[];
-  template?: { name: string; title: string; lines: string[] } | null;
-};
+export type CatalogField = components["schemas"]["CatalogFieldOut"];
+export type Preset = components["schemas"]["CatalogPresetOut"];
 // The types that have a text in `messages/*/catalog.json`.
 const fieldTypes = [
   "text",

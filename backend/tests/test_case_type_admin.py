@@ -1,19 +1,16 @@
 import pytest
 from fastapi import HTTPException
-from sqlalchemy import create_engine, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import ai_config, models
 from app.case_types import router
-from app.database import Base
 from app.llm import ChatResult
 
 
 @pytest.fixture
-def db():
-    engine = create_engine("sqlite://")
-    Base.metadata.create_all(engine)
-    with Session(engine) as session:
+def db(database_engine):
+    with Session(database_engine) as session:
         yield session
 
 
