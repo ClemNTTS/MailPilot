@@ -285,6 +285,11 @@ jobs:
           docker compose up -d --wait
           docker compose --profile self-update up -d updater
           sleep 8
+          # What the update does after pulling, and that its last steps cannot show here:
+          # the scripts are written again from the image, under this installation's name.
+          docker compose exec -T updater sh -c '
+            export COMPOSE_PROJECT_NAME="$(docker inspect "$(hostname)" --format "{{ index .Config.Labels \"com.docker.compose.project\" }}")"
+            docker compose run --rm --no-deps init'
           docker compose exec -T updater touch /state/request
           for attempt in $(seq 1 100); do
             status="$(docker compose exec -T updater cat /state/status 2> /dev/null || true)"

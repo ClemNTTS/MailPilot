@@ -64,6 +64,28 @@ def test_init_puts_the_scripts_of_the_image_in_the_volume(tmp_path: Path) -> Non
     assert list(volume.glob(".*.tmp")) == []
 
 
+def test_a_start_cut_short_does_not_block_the_next_one(tmp_path: Path) -> None:
+    volume = tmp_path / "tools"
+    volume.mkdir()
+    left = volume / ".restore.sh.tmp"
+    left.write_text("half", encoding="utf-8")
+    left.chmod(0o444)
+    assert install_tools(TOOLS, volume) == ["backup.sh", "restore.sh", "update.sh"]
+    assert list(volume.glob(".*.tmp")) == []
+
+
+def test_a_volume_that_cannot_be_written_is_said_and_does_not_stop_the_start(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    volume = tmp_path / "tools"
+    volume.mkdir()
+    # A directory where the script should go: the rename fails, as on a volume of root.
+    (volume / "backup.sh").mkdir()
+    (volume / "backup.sh" / "kept").write_text("", encoding="utf-8")
+    assert install_tools(TOOLS, volume) == ["restore.sh", "update.sh"]
+    assert "backup.sh non déposé" in capsys.readouterr().err
+
+
 def test_an_installation_without_the_volume_is_left_alone(tmp_path: Path) -> None:
     # The Compose file of 0.9 has no « tools » volume and carries its own scripts.
     assert install_tools(TOOLS, tmp_path / "absent") == []

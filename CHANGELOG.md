@@ -42,6 +42,11 @@ Les versions antérieures à la 0.9.0 sont décrites sur la page
 - **Plus de crochet d'essai dans ce qui est livré** : `MAILPILOT_RESTORE_FAIL_AT` et
   `MAILPILOT_RESTORE_CUT_AT` n'existent plus. La CI casse toujours la restauration à
   chaque étape, par un script du dépôt qui lit celui de l'image comme une bibliothèque.
+- **Ce que cela déplace** : les scripts que lancent `backup`, `restore` (en root) et
+  `updater` (qui détient l'accès à Docker) viennent maintenant de l'image de l'API, et
+  non plus du fichier Compose posé sur le serveur. Le nouveau fichier Compose demande
+  donc des images 0.10 ou plus : avec une version antérieure épinglée, `/tools` reste
+  vide et la sauvegarde s'arrête sur « No such file ».
 - **Rien à faire pour une installation 0.9** : son fichier Compose, qui porte ses propres
   scripts, continue de fonctionner avec les nouvelles images ; la CI joue la mise à jour
   dans les deux cas (fichier gardé, fichier remplacé).
