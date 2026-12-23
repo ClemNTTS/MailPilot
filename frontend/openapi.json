@@ -636,7 +636,8 @@
         "required": [
           "id",
           "full_name",
-          "role"
+          "role",
+          "role_name"
         ],
         "title": "AssignableUser",
         "type": "object"
@@ -1116,8 +1117,7 @@
         "properties": {
           "attachments": {
             "items": {
-              "additionalProperties": true,
-              "type": "object"
+              "$ref": "#/components/schemas/CaseDetailAttachment"
             },
             "title": "Attachments",
             "type": "array"
@@ -1203,6 +1203,92 @@
           "audit"
         ],
         "title": "CaseDetail",
+        "type": "object"
+      },
+      "CaseDetailAttachment": {
+        "properties": {
+          "antivirus_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Antivirus Status"
+          },
+          "document_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Type"
+          },
+          "download_url": {
+            "title": "Download Url",
+            "type": "string"
+          },
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "mime_type": {
+            "title": "Mime Type",
+            "type": "string"
+          },
+          "page_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page Count"
+          },
+          "security_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Security Reason"
+          },
+          "size": {
+            "title": "Size",
+            "type": "integer"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "filename",
+          "mime_type",
+          "size",
+          "status",
+          "document_type",
+          "page_count",
+          "security_reason",
+          "antivirus_status",
+          "download_url"
+        ],
+        "title": "CaseDetailAttachment",
         "type": "object"
       },
       "CaseDetailCase": {
@@ -1657,9 +1743,7 @@
             "$ref": "#/components/schemas/EmailPreview"
           },
           "metrics": {
-            "additionalProperties": true,
-            "title": "Metrics",
-            "type": "object"
+            "$ref": "#/components/schemas/ExtractionMetrics"
           },
           "missing_fields": {
             "items": {
@@ -1685,7 +1769,8 @@
           "attachments",
           "values",
           "missing_fields",
-          "prompt_injection_detected"
+          "prompt_injection_detected",
+          "metrics"
         ],
         "title": "CaseTypeEmailPreview",
         "type": "object"
@@ -1805,7 +1890,9 @@
             "title": "Published At"
           },
           "response_templates": {
-            "additionalProperties": true,
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ResponseTemplateOut"
+            },
             "title": "Response Templates",
             "type": "object"
           },
@@ -1935,6 +2022,78 @@
         "title": "CaseValueCorrection",
         "type": "object"
       },
+      "CatalogFieldOut": {
+        "properties": {
+          "accepted_sources": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Accepted Sources",
+            "type": "array"
+          },
+          "allowed_document_types": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Allowed Document Types",
+            "type": "array"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "field_type": {
+            "enum": [
+              "text",
+              "long_text",
+              "integer",
+              "decimal",
+              "boolean",
+              "date",
+              "datetime",
+              "email",
+              "phone",
+              "iban",
+              "address",
+              "registration_number",
+              "enum",
+              "document",
+              "json"
+            ],
+            "title": "Field Type",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "required": {
+            "title": "Required",
+            "type": "boolean"
+          },
+          "validation_rules": {
+            "additionalProperties": true,
+            "title": "Validation Rules",
+            "type": "object"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "description",
+          "field_type",
+          "required",
+          "accepted_sources",
+          "allowed_document_types",
+          "validation_rules"
+        ],
+        "title": "CatalogFieldOut",
+        "type": "object"
+      },
       "CatalogPage": {
         "properties": {
           "items": {
@@ -1991,8 +2150,7 @@
           },
           "fields": {
             "items": {
-              "additionalProperties": true,
-              "type": "object"
+              "$ref": "#/components/schemas/CatalogFieldOut"
             },
             "title": "Fields",
             "type": "array"
@@ -2047,14 +2205,12 @@
           "template": {
             "anyOf": [
               {
-                "additionalProperties": true,
-                "type": "object"
+                "$ref": "#/components/schemas/CatalogTemplateOut"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Template"
+            ]
           },
           "thresholds": {
             "additionalProperties": {
@@ -2084,9 +2240,40 @@
           "coherence_rules",
           "thresholds",
           "procedure",
-          "demo"
+          "demo",
+          "template",
+          "installed",
+          "installed_case_type_id",
+          "installed_catalog_version",
+          "update_available"
         ],
         "title": "CatalogPresetOut",
+        "type": "object"
+      },
+      "CatalogTemplateOut": {
+        "properties": {
+          "lines": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "title",
+          "lines"
+        ],
+        "title": "CatalogTemplateOut",
         "type": "object"
       },
       "ChecklistOut": {
@@ -2485,6 +2672,10 @@
             "type": "string"
           },
           "payload_kind": {
+            "enum": [
+              "case",
+              "document"
+            ],
             "title": "Payload Kind",
             "type": "string"
           },
@@ -2988,6 +3179,50 @@
         "title": "DescriptionProposalOut",
         "type": "object"
       },
+      "DocumentInputSnapshot": {
+        "description": "What a document was generated from; empty until the generation has run.",
+        "properties": {
+          "mapping": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mapping"
+          },
+          "template_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Template Version"
+          },
+          "values": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Values"
+          }
+        },
+        "title": "DocumentInputSnapshot",
+        "type": "object"
+      },
       "EmailImportedOut": {
         "properties": {
           "case_id": {
@@ -3472,6 +3707,47 @@
         "title": "ExceptionCommentOut",
         "type": "object"
       },
+      "ExceptionHistoryEvent": {
+        "description": "A line of the activity log about a problem.",
+        "properties": {
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "event_type": {
+            "title": "Event Type",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "user_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Id"
+          }
+        },
+        "required": [
+          "id",
+          "event_type",
+          "message",
+          "created_at",
+          "user_id"
+        ],
+        "title": "ExceptionHistoryEvent",
+        "type": "object"
+      },
       "ExceptionPriorityIn": {
         "properties": {
           "priority": {
@@ -3598,6 +3874,10 @@
         },
         "required": [
           "name",
+          "filters",
+          "sort_by",
+          "sort_direction",
+          "is_shared",
           "id",
           "user_id",
           "created_at"
@@ -4041,6 +4321,138 @@
         "title": "ExtractionEvidence",
         "type": "object"
       },
+      "ExtractionMetrics": {
+        "description": "What an extraction cost. Each engine reports what it knows: the rest is null.",
+        "properties": {
+          "cost_known": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Known"
+          },
+          "duration_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Ms"
+          },
+          "estimated_cost": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimated Cost"
+          },
+          "input_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Input Tokens"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "output_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output Tokens"
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider"
+          },
+          "repaired": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Repaired"
+          },
+          "tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tokens"
+          },
+          "ungrounded_fields": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ungrounded Fields"
+          }
+        },
+        "required": [
+          "provider",
+          "model",
+          "input_tokens",
+          "output_tokens",
+          "tokens",
+          "estimated_cost",
+          "cost_known",
+          "duration_ms",
+          "repaired",
+          "ungrounded_fields"
+        ],
+        "title": "ExtractionMetrics",
+        "type": "object"
+      },
       "FieldIn": {
         "properties": {
           "accepted_sources": {
@@ -4237,6 +4649,14 @@
           "key",
           "label",
           "description",
+          "field_type",
+          "required",
+          "validation_rules",
+          "accepted_sources",
+          "allowed_document_types",
+          "is_active",
+          "order_index",
+          "ai_optimized_description",
           "id",
           "case_type_id",
           "created_at",
@@ -4330,14 +4750,12 @@
           "source": {
             "anyOf": [
               {
-                "additionalProperties": true,
-                "type": "object"
+                "$ref": "#/components/schemas/ValueSource"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Source"
+            ]
           }
         },
         "required": [
@@ -4346,7 +4764,11 @@
           "found",
           "required",
           "confidence",
-          "result"
+          "result",
+          "raw_value",
+          "normalized_value",
+          "explanation",
+          "source"
         ],
         "title": "FieldPreview",
         "type": "object"
@@ -4390,6 +4812,23 @@
           },
           "field_type": {
             "default": "text",
+            "enum": [
+              "text",
+              "long_text",
+              "integer",
+              "decimal",
+              "boolean",
+              "date",
+              "datetime",
+              "email",
+              "phone",
+              "iban",
+              "address",
+              "registration_number",
+              "enum",
+              "document",
+              "json"
+            ],
             "title": "Field Type",
             "type": "string"
           },
@@ -4426,7 +4865,17 @@
         },
         "required": [
           "key",
-          "label"
+          "label",
+          "description",
+          "ai_optimized_description",
+          "field_type",
+          "required",
+          "validation_rules",
+          "accepted_sources",
+          "allowed_document_types",
+          "origins",
+          "from_template_only",
+          "already_added"
         ],
         "title": "FieldSuggestion",
         "type": "object"
@@ -4646,9 +5095,7 @@
             "type": "string"
           },
           "input_snapshot": {
-            "additionalProperties": true,
-            "title": "Input Snapshot",
-            "type": "object"
+            "$ref": "#/components/schemas/DocumentInputSnapshot"
           },
           "status": {
             "anyOf": [
@@ -5249,6 +5696,12 @@
           "help_url",
           "requires_app_password",
           "oauth_ready",
+          "oauth_demo",
+          "oauth_provider",
+          "password_supported",
+          "setup_steps",
+          "setup_url",
+          "notice",
           "domains"
         ],
         "title": "MailProviderPreset",
@@ -5511,6 +5964,12 @@
             "type": "integer"
           },
           "smtp_security": {
+            "enum": [
+              "auto",
+              "ssl",
+              "starttls",
+              "plain"
+            ],
             "title": "Smtp Security",
             "type": "string"
           },
@@ -5564,6 +6023,7 @@
           "auto_reply_enabled",
           "case_type_id",
           "auth_mode",
+          "is_example",
           "created_at",
           "updated_at"
         ],
@@ -6275,6 +6735,10 @@
             "type": "array"
           },
           "provider": {
+            "enum": [
+              "gmail",
+              "microsoft"
+            ],
             "title": "Provider",
             "type": "string"
           },
@@ -6631,8 +7095,7 @@
           },
           "history": {
             "items": {
-              "additionalProperties": true,
-              "type": "object"
+              "$ref": "#/components/schemas/ExceptionHistoryEvent"
             },
             "title": "History",
             "type": "array"
@@ -6952,6 +7415,65 @@
           }
         },
         "title": "OrganizationSettingsIn",
+        "type": "object"
+      },
+      "OrganizationSettingsOut": {
+        "description": "The settings as they are stored: every one of them, always.",
+        "properties": {
+          "ai_max_cases_per_minute": {
+            "title": "Ai Max Cases Per Minute",
+            "type": "integer"
+          },
+          "attachment_max_size_mb": {
+            "title": "Attachment Max Size Mb",
+            "type": "integer"
+          },
+          "automatic_responses_enabled": {
+            "title": "Automatic Responses Enabled",
+            "type": "boolean"
+          },
+          "high_confidence_threshold": {
+            "title": "High Confidence Threshold",
+            "type": "number"
+          },
+          "human_review_threshold": {
+            "title": "Human Review Threshold",
+            "type": "number"
+          },
+          "max_auto_replies_per_case": {
+            "title": "Max Auto Replies Per Case",
+            "type": "integer"
+          },
+          "ocr_enabled": {
+            "title": "Ocr Enabled",
+            "type": "boolean"
+          },
+          "ocr_languages": {
+            "title": "Ocr Languages",
+            "type": "string"
+          },
+          "rag_min_score": {
+            "title": "Rag Min Score",
+            "type": "number"
+          },
+          "retention_days": {
+            "title": "Retention Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "high_confidence_threshold",
+          "human_review_threshold",
+          "max_auto_replies_per_case",
+          "ai_max_cases_per_minute",
+          "attachment_max_size_mb",
+          "automatic_responses_enabled",
+          "ocr_enabled",
+          "ocr_languages",
+          "retention_days",
+          "rag_min_score"
+        ],
+        "title": "OrganizationSettingsOut",
         "type": "object"
       },
       "OrganizationUpdate": {
@@ -7445,7 +7967,12 @@
           "id",
           "name",
           "status",
-          "attempts"
+          "attempts",
+          "started_at",
+          "finished_at",
+          "error",
+          "metrics",
+          "ai_cost"
         ],
         "title": "PipelineStep",
         "type": "object"
@@ -8036,6 +8563,27 @@
         "title": "PublicPortalConfirmation",
         "type": "object"
       },
+      "PublicPortalConstraints": {
+        "properties": {
+          "accepted_formats": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Accepted Formats",
+            "type": "array"
+          },
+          "max_file_size_mb": {
+            "title": "Max File Size Mb",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "max_file_size_mb",
+          "accepted_formats"
+        ],
+        "title": "PublicPortalConstraints",
+        "type": "object"
+      },
       "PublicPortalContext": {
         "properties": {
           "available": {
@@ -8044,9 +8592,14 @@
             "type": "boolean"
           },
           "constraints": {
-            "additionalProperties": true,
-            "title": "Constraints",
-            "type": "object"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicPortalConstraints"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "expires_at": {
             "anyOf": [
@@ -8102,6 +8655,16 @@
             "title": "Title"
           }
         },
+        "required": [
+          "available",
+          "reference",
+          "title",
+          "expires_at",
+          "remaining_uses",
+          "fields",
+          "requested_documents",
+          "constraints"
+        ],
         "title": "PublicPortalContext",
         "type": "object"
       },
@@ -8467,6 +9030,27 @@
           "body"
         ],
         "title": "ResponseTemplate",
+        "type": "object"
+      },
+      "ResponseTemplateOut": {
+        "description": "A reply as it is stored: read without the limits of the form, so a row written\nbefore them still answers.",
+        "properties": {
+          "body": {
+            "default": "",
+            "title": "Body",
+            "type": "string"
+          },
+          "subject": {
+            "default": "",
+            "title": "Subject",
+            "type": "string"
+          }
+        },
+        "required": [
+          "subject",
+          "body"
+        ],
+        "title": "ResponseTemplateOut",
         "type": "object"
       },
       "ReviewAssignment": {
@@ -9398,12 +9982,47 @@
         "title": "SandboxAttachmentIn",
         "type": "object"
       },
+      "SandboxChange": {
+        "description": "A value two trials read differently; null on the side that did not have the field.",
+        "properties": {
+          "after": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FieldPreview"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "before": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FieldPreview"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "before",
+          "after"
+        ],
+        "title": "SandboxChange",
+        "type": "object"
+      },
       "SandboxComparison": {
         "properties": {
           "changes": {
             "items": {
-              "additionalProperties": true,
-              "type": "object"
+              "$ref": "#/components/schemas/SandboxChange"
             },
             "title": "Changes",
             "type": "array"
@@ -9421,6 +10040,231 @@
           "changes"
         ],
         "title": "SandboxComparison",
+        "type": "object"
+      },
+      "SandboxExecution": {
+        "properties": {
+          "duration_ms": {
+            "default": 0,
+            "title": "Duration Ms",
+            "type": "number"
+          },
+          "estimated_cost": {
+            "default": 0,
+            "title": "Estimated Cost",
+            "type": "number"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider"
+          },
+          "tokens": {
+            "default": 0,
+            "title": "Tokens",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "duration_ms",
+          "provider",
+          "model",
+          "tokens",
+          "estimated_cost"
+        ],
+        "title": "SandboxExecution",
+        "type": "object"
+      },
+      "SandboxRag": {
+        "properties": {
+          "citations": {
+            "items": {},
+            "title": "Citations",
+            "type": "array"
+          },
+          "conclusion": {
+            "default": "",
+            "title": "Conclusion",
+            "type": "string"
+          },
+          "status": {
+            "default": "",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "conclusion",
+          "citations"
+        ],
+        "title": "SandboxRag",
+        "type": "object"
+      },
+      "SandboxReplyPreview": {
+        "properties": {
+          "body": {
+            "default": "",
+            "title": "Body",
+            "type": "string"
+          },
+          "subject": {
+            "default": "",
+            "title": "Subject",
+            "type": "string"
+          }
+        },
+        "required": [
+          "subject",
+          "body"
+        ],
+        "title": "SandboxReplyPreview",
+        "type": "object"
+      },
+      "SandboxResult": {
+        "description": "The result of a trial, as it was stored when it ran (sandbox/service.py).\n\nEvery part has a default: a trial stored without one of them still answers.",
+        "properties": {
+          "attachments": {
+            "items": {
+              "$ref": "#/components/schemas/AttachmentPreview"
+            },
+            "title": "Attachments",
+            "type": "array"
+          },
+          "completeness": {
+            "default": 0,
+            "title": "Completeness",
+            "type": "number"
+          },
+          "decision": {
+            "default": "",
+            "title": "Decision",
+            "type": "string"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EmailPreview"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "execution": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SandboxExecution"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "metrics": {
+            "$ref": "#/components/schemas/ExtractionMetrics"
+          },
+          "missing_fields": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing Fields",
+            "type": "array"
+          },
+          "prompt_injection_detected": {
+            "default": false,
+            "title": "Prompt Injection Detected",
+            "type": "boolean"
+          },
+          "rag": {
+            "$ref": "#/components/schemas/SandboxRag"
+          },
+          "reply_preview": {
+            "$ref": "#/components/schemas/SandboxReplyPreview"
+          },
+          "safety": {
+            "$ref": "#/components/schemas/SandboxSafety"
+          },
+          "service_mode_requested": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Service Mode Requested"
+          },
+          "service_mode_used": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Service Mode Used"
+          },
+          "timeline": {
+            "items": {
+              "$ref": "#/components/schemas/SandboxTimelineStep"
+            },
+            "title": "Timeline",
+            "type": "array"
+          },
+          "validations": {
+            "items": {
+              "$ref": "#/components/schemas/SandboxValidation"
+            },
+            "title": "Validations",
+            "type": "array"
+          },
+          "values": {
+            "items": {
+              "$ref": "#/components/schemas/FieldPreview"
+            },
+            "title": "Values",
+            "type": "array"
+          }
+        },
+        "required": [
+          "email",
+          "attachments",
+          "values",
+          "missing_fields",
+          "prompt_injection_detected",
+          "metrics",
+          "validations",
+          "completeness",
+          "decision",
+          "reply_preview",
+          "rag",
+          "timeline",
+          "safety",
+          "service_mode_requested",
+          "service_mode_used",
+          "execution"
+        ],
+        "title": "SandboxResult",
         "type": "object"
       },
       "SandboxRunIn": {
@@ -9517,9 +10361,7 @@
             "type": "string"
           },
           "result_snapshot": {
-            "additionalProperties": true,
-            "title": "Result Snapshot",
-            "type": "object"
+            "$ref": "#/components/schemas/SandboxResult"
           },
           "service_mode": {
             "title": "Service Mode",
@@ -9572,6 +10414,130 @@
           "total"
         ],
         "title": "SandboxRunPage",
+        "type": "object"
+      },
+      "SandboxSafety": {
+        "properties": {
+          "emails_sent": {
+            "default": 0,
+            "title": "Emails Sent",
+            "type": "integer"
+          },
+          "files_persisted": {
+            "default": 0,
+            "title": "Files Persisted",
+            "type": "integer"
+          },
+          "production_writes": {
+            "default": 0,
+            "title": "Production Writes",
+            "type": "integer"
+          },
+          "prompt_injection_ignored": {
+            "default": false,
+            "title": "Prompt Injection Ignored",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "production_writes",
+          "emails_sent",
+          "files_persisted",
+          "prompt_injection_ignored"
+        ],
+        "title": "SandboxSafety",
+        "type": "object"
+      },
+      "SandboxTimelineStep": {
+        "properties": {
+          "attempts": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attempts"
+          },
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "duration_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Ms"
+          },
+          "index": {
+            "title": "Index",
+            "type": "integer"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "step": {
+            "title": "Step",
+            "type": "string"
+          }
+        },
+        "required": [
+          "index",
+          "step",
+          "status",
+          "detail",
+          "duration_ms",
+          "attempts"
+        ],
+        "title": "SandboxTimelineStep",
+        "type": "object"
+      },
+      "SandboxValidation": {
+        "properties": {
+          "evidence": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ValueSource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "explanation": {
+            "default": "",
+            "title": "Explanation",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "result": {
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "result",
+          "explanation",
+          "evidence"
+        ],
+        "title": "SandboxValidation",
         "type": "object"
       },
       "SavedViewIn": {
@@ -9812,8 +10778,13 @@
           "email",
           "full_name",
           "role",
+          "role_name",
           "is_active",
-          "permissions"
+          "permissions",
+          "theme",
+          "theme_light",
+          "theme_dark",
+          "language"
         ],
         "title": "SessionUser",
         "type": "object"
@@ -9825,7 +10796,7 @@
             "type": "boolean"
           },
           "settings": {
-            "$ref": "#/components/schemas/OrganizationSettingsIn"
+            "$ref": "#/components/schemas/OrganizationSettingsOut"
           }
         },
         "required": [
@@ -10198,6 +11169,7 @@
           "email",
           "full_name",
           "role",
+          "role_name",
           "is_active"
         ],
         "title": "UserOut",
@@ -10430,6 +11402,44 @@
           "display_value"
         ],
         "title": "ValueCorrection",
+        "type": "object"
+      },
+      "ValueSource": {
+        "description": "Where a value was read: the e-mail or one of its attachments.",
+        "properties": {
+          "excerpt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Excerpt"
+          },
+          "filename": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Filename"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "filename",
+          "excerpt"
+        ],
+        "title": "ValueSource",
         "type": "object"
       },
       "VersionOut": {
@@ -21042,7 +22052,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/OrganizationSettingsIn"
+                  "$ref": "#/components/schemas/OrganizationSettingsOut"
                 }
               }
             },

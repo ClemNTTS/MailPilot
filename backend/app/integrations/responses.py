@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel
 
@@ -45,7 +45,7 @@ class ConnectorOut(BaseModel):
     event_types: list[str]
     mapping_id: str | None
     status: str
-    payload_kind: str
+    payload_kind: Literal["case", "document"]
     template: ConnectorTemplateOut | None
     case_type: ConnectorCaseTypeOut | None
     has_secret: bool

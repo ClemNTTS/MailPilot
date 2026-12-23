@@ -1,7 +1,32 @@
 from datetime import datetime
 import re
 from typing import Any, Literal
-from pydantic import BaseModel, EmailStr, Field, field_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+
+# An answer always carries its fields, the defaulted ones too: its contract lists them as
+# required, so the screens do not read as « maybe absent » what the server always sends.
+# Not for a route that answers with response_model_exclude_unset.
+ANSWER = ConfigDict(json_schema_serialization_defaults_required=True)
+ANSWER_FROM_ROW = ConfigDict(from_attributes=True, json_schema_serialization_defaults_required=True)
+
+FieldType = Literal[
+    "text",
+    "long_text",
+    "integer",
+    "decimal",
+    "boolean",
+    "date",
+    "datetime",
+    "email",
+    "phone",
+    "iban",
+    "address",
+    "registration_number",
+    "enum",
+    "document",
+    "json",
+]
+SmtpSecurity = Literal["auto", "ssl", "starttls", "plain"]
 
 
 class LoginIn(BaseModel):
@@ -54,7 +79,7 @@ class UserOut(BaseModel):
     # The role as people read it; `role` is its key.
     role_name: str = ""
     is_active: bool
-    model_config = {"from_attributes": True}
+    model_config = ANSWER_FROM_ROW
 
 
 class SessionUser(UserOut):
@@ -91,6 +116,15 @@ class UserUpdate(BaseModel):
 class ResponseTemplate(BaseModel):
     subject: str = Field(min_length=1, max_length=300)
     body: str = Field(min_length=1, max_length=10000)
+
+
+class ResponseTemplateOut(BaseModel):
+    """A reply as it is stored: read without the limits of the form, so a row written
+    before them still answers."""
+
+    subject: str = ""
+    body: str = ""
+    model_config = ANSWER
 
 
 def is_security_rule(rule_key: object) -> bool:
@@ -192,7 +226,7 @@ class CaseTypeOut(BaseModel):
     previous_version_id: str | None = None
     name: str
     description: str
-    response_templates: dict = Field(default_factory=dict)
+    response_templates: dict[str, ResponseTemplateOut] = Field(default_factory=dict)
     decision_rules: dict = Field(default_factory=dict)
     version: int
     status: str
@@ -212,19 +246,38 @@ class CaseTypePage(BaseModel):
     total: int
 
 
+class CatalogFieldOut(BaseModel):
+    key: str
+    label: str
+    description: str
+    field_type: FieldType
+    required: bool
+    accepted_sources: list[str]
+    allowed_document_types: list[str]
+    # Rules by name, each with its own kind of value: the field form reads them.
+    validation_rules: dict[str, Any]
+
+
+class CatalogTemplateOut(BaseModel):
+    name: str
+    title: str
+    lines: list[str]
+
+
 class CatalogPresetOut(BaseModel):
+    model_config = ANSWER
     key: str
     version: int
     name: str
     summary: str
     icon: str
-    fields: list[dict[str, Any]]
+    fields: list[CatalogFieldOut]
     expected_documents: list[str]
     coherence_rules: list[str]
     thresholds: dict[str, float]
     procedure: str
     demo: list[str]
-    template: dict[str, Any] | None = None
+    template: CatalogTemplateOut | None = None
     installed: bool = False
     installed_case_type_id: str | None = None
     installed_catalog_version: int | None = None
@@ -256,7 +309,33 @@ class AttachmentPreview(BaseModel):
     text_excerpt: str | None = None
 
 
+class ValueSource(BaseModel):
+    """Where a value was read: the e-mail or one of its attachments."""
+
+    model_config = ANSWER
+    type: str
+    filename: str | None = None
+    excerpt: str | None = None
+
+
+class ExtractionMetrics(BaseModel):
+    """What an extraction cost. Each engine reports what it knows: the rest is null."""
+
+    model_config = ANSWER
+    provider: str | None = None
+    model: str | None = None
+    input_tokens: int | None = None
+    output_tokens: int | None = None
+    tokens: int | None = None
+    estimated_cost: float | None = None
+    cost_known: bool | None = None
+    duration_ms: float | None = None
+    repaired: bool | None = None
+    ungrounded_fields: list[str] | None = None
+
+
 class FieldPreview(BaseModel):
+    model_config = ANSWER
     key: str
     label: str
     found: bool
@@ -266,7 +345,7 @@ class FieldPreview(BaseModel):
     raw_value: str | None = None
     normalized_value: Any = None
     explanation: str | None = None
-    source: dict | None = None
+    source: ValueSource | None = None
 
 
 class CaseTypeEmailPreview(BaseModel):
@@ -275,30 +354,14 @@ class CaseTypeEmailPreview(BaseModel):
     values: list[FieldPreview]
     missing_fields: list[str]
     prompt_injection_detected: bool
-    metrics: dict = Field(default_factory=dict)
+    metrics: ExtractionMetrics
 
 
 class FieldIn(BaseModel):
     key: str = Field(pattern=r"^[a-z][a-z0-9_]*$")
     label: str
     description: str
-    field_type: Literal[
-        "text",
-        "long_text",
-        "integer",
-        "decimal",
-        "boolean",
-        "date",
-        "datetime",
-        "email",
-        "phone",
-        "iban",
-        "address",
-        "registration_number",
-        "enum",
-        "document",
-        "json",
-    ] = "text"
+    field_type: FieldType = "text"
     required: bool = False
     validation_rules: dict = Field(default_factory=dict)
     accepted_sources: list[str] = Field(default_factory=list)
@@ -372,7 +435,7 @@ class FieldOut(FieldIn):
     case_type_id: str
     created_at: datetime
     updated_at: datetime
-    model_config = {"from_attributes": True}
+    model_config = ANSWER_FROM_ROW
 
 
 class FieldPage(BaseModel):
@@ -390,7 +453,7 @@ class MailboxIn(BaseModel):
     port: int = Field(default=993, ge=1, le=65535)
     smtp_host: str | None = None
     smtp_port: int = Field(default=465, ge=1, le=65535)
-    smtp_security: Literal["auto", "ssl", "starttls", "plain"] = "auto"
+    smtp_security: SmtpSecurity = "auto"
     username: str = ""
     password: str | None = None
     use_tls: bool = True
@@ -410,7 +473,7 @@ class MailboxUpdate(BaseModel):
     port: int | None = Field(default=None, ge=1, le=65535)
     smtp_host: str | None = None
     smtp_port: int | None = Field(default=None, ge=1, le=65535)
-    smtp_security: Literal["auto", "ssl", "starttls", "plain"] | None = None
+    smtp_security: SmtpSecurity | None = None
     username: str | None = None
     password: str | None = Field(default=None, min_length=1)
     use_tls: bool | None = None
@@ -431,7 +494,7 @@ class MailboxOut(BaseModel):
     port: int
     smtp_host: str | None
     smtp_port: int
-    smtp_security: str
+    smtp_security: SmtpSecurity
     username: str
     use_tls: bool
     imap_folder: str
@@ -449,7 +512,7 @@ class MailboxOut(BaseModel):
     is_example: bool = False
     created_at: datetime
     updated_at: datetime
-    model_config = {"from_attributes": True}
+    model_config = ANSWER_FROM_ROW
 
 
 class IgnoredEmailOut(BaseModel):
@@ -470,6 +533,7 @@ class MailboxPage(BaseModel):
 
 
 class MailProviderPreset(BaseModel):
+    model_config = ANSWER
     id: str
     label: str
     description: str
@@ -478,7 +542,7 @@ class MailProviderPreset(BaseModel):
     imap_tls: bool
     smtp_host: str
     smtp_port: int
-    smtp_security: Literal["auto", "ssl", "starttls", "plain"]
+    smtp_security: SmtpSecurity
     username_hint: str
     credential_hint: str
     help_url: str | None
@@ -544,6 +608,22 @@ class OrganizationSettingsIn(BaseModel):
     ocr_languages: str = Field(default="fra+eng", pattern=r"^[a-z]{3}(?:\+[a-z]{3})*$")
     retention_days: int = Field(default=365, ge=1, le=3650)
     rag_min_score: float = Field(default=0.05, ge=0, le=1)
+
+
+class OrganizationSettingsOut(BaseModel):
+    """The settings as they are stored: every one of them, always."""
+
+    high_confidence_threshold: float
+    human_review_threshold: float
+    max_auto_replies_per_case: int
+    ai_max_cases_per_minute: int
+    attachment_max_size_mb: int
+    automatic_responses_enabled: bool
+    ocr_enabled: bool
+    ocr_languages: str
+    retention_days: int
+    rag_min_score: float
+    model_config = {"from_attributes": True}
 
 
 class CaseOut(BaseModel):
@@ -648,7 +728,7 @@ class PipelineStep(BaseModel):
     error: str | None = None
     metrics: dict = Field(default_factory=dict)
     ai_cost: float = 0
-    model_config = {"from_attributes": True}
+    model_config = ANSWER_FROM_ROW
 
 
 class PipelineRun(BaseModel):
@@ -755,13 +835,22 @@ class TemplateVersion(BaseModel):
     model_config = {"from_attributes": True}
 
 
+class DocumentInputSnapshot(BaseModel):
+    """What a document was generated from; empty until the generation has run."""
+
+    template_version: int | None = None
+    # Template variable → field it is filled from, then → the value written.
+    mapping: dict[str, str] | None = None
+    values: dict[str, Any] | None = None
+
+
 class GeneratedDocument(BaseModel):
     id: str
     case_id: str
     template_id: str
     filename: str
     generation_status: str
-    input_snapshot: dict = Field(default_factory=dict)
+    input_snapshot: DocumentInputSnapshot = Field(default_factory=DocumentInputSnapshot)
     errors: dict = Field(default_factory=dict)
     status: str | None = None
     download_url: str | None = None
@@ -830,10 +919,23 @@ class AuditEventOut(BaseModel):
     model_config = {"from_attributes": True}
 
 
+class CaseDetailAttachment(BaseModel):
+    id: str
+    filename: str
+    mime_type: str
+    size: int
+    status: str
+    document_type: str | None
+    page_count: int | None
+    security_reason: str | None
+    antivirus_status: str | None
+    download_url: str
+
+
 class CaseDetail(BaseModel):
     case: CaseDetailCase
     emails: list[EmailMessageOut]
-    attachments: list[dict]
+    attachments: list[CaseDetailAttachment]
     values: list[CaseFieldValue]
     validations: list[ValidationResult]
     procedure_citations: list[ProcedureCitation]
@@ -861,6 +963,80 @@ class SandboxRunIn(BaseModel):
     service_mode: Literal["simulated", "real"] = "simulated"
 
 
+class SandboxValidation(BaseModel):
+    model_config = ANSWER
+    key: str
+    label: str
+    result: str
+    explanation: str = ""
+    evidence: ValueSource | None = None
+
+
+class SandboxTimelineStep(BaseModel):
+    model_config = ANSWER
+    index: int
+    step: str
+    status: str
+    detail: str
+    duration_ms: float | None = None
+    attempts: int | None = None
+
+
+class SandboxReplyPreview(BaseModel):
+    model_config = ANSWER
+    subject: str = ""
+    body: str = ""
+
+
+class SandboxRag(BaseModel):
+    model_config = ANSWER
+    status: str = ""
+    conclusion: str = ""
+    # A trial searches no procedure: the list is there for the shape, and stays empty.
+    citations: list[Any] = Field(default_factory=list)
+
+
+class SandboxSafety(BaseModel):
+    model_config = ANSWER
+    production_writes: int = 0
+    emails_sent: int = 0
+    files_persisted: int = 0
+    prompt_injection_ignored: bool = False
+
+
+class SandboxExecution(BaseModel):
+    model_config = ANSWER
+    duration_ms: float = 0
+    provider: str | None = None
+    model: str | None = None
+    tokens: int = 0
+    estimated_cost: float = 0
+
+
+class SandboxResult(BaseModel):
+    """The result of a trial, as it was stored when it ran (sandbox/service.py).
+
+    Every part has a default: a trial stored without one of them still answers."""
+
+    model_config = ANSWER
+    email: EmailPreview | None = None
+    attachments: list[AttachmentPreview] = Field(default_factory=list)
+    values: list[FieldPreview] = Field(default_factory=list)
+    missing_fields: list[str] = Field(default_factory=list)
+    prompt_injection_detected: bool = False
+    metrics: ExtractionMetrics = Field(default_factory=ExtractionMetrics)
+    validations: list[SandboxValidation] = Field(default_factory=list)
+    completeness: float = 0
+    decision: str = ""
+    reply_preview: SandboxReplyPreview = Field(default_factory=SandboxReplyPreview)
+    rag: SandboxRag = Field(default_factory=SandboxRag)
+    timeline: list[SandboxTimelineStep] = Field(default_factory=list)
+    safety: SandboxSafety = Field(default_factory=SandboxSafety)
+    service_mode_requested: str | None = None
+    service_mode_used: str | None = None
+    execution: SandboxExecution | None = None
+
+
 class SandboxRunOut(BaseModel):
     id: str
     case_type_id: str
@@ -868,7 +1044,7 @@ class SandboxRunOut(BaseModel):
     service_mode: str
     status: str
     input_snapshot: dict
-    result_snapshot: dict
+    result_snapshot: SandboxResult
     created_at: datetime
     model_config = {"from_attributes": True}
 
@@ -880,10 +1056,18 @@ class SandboxRunPage(BaseModel):
     total: int
 
 
+class SandboxChange(BaseModel):
+    """A value two trials read differently; null on the side that did not have the field."""
+
+    key: str
+    before: FieldPreview | None
+    after: FieldPreview | None
+
+
 class SandboxComparison(BaseModel):
     left: SandboxRunOut
     right: SandboxRunOut
-    changes: list[dict[str, Any]]
+    changes: list[SandboxChange]
 
 
 class ExceptionCommentIn(BaseModel):
@@ -901,6 +1085,16 @@ class ExceptionCommentOut(BaseModel):
 class EvidenceLine(BaseModel):
     label: str
     value: str
+
+
+class ExceptionHistoryEvent(BaseModel):
+    """A line of the activity log about a problem."""
+
+    id: str
+    event_type: str
+    message: str
+    created_at: str
+    user_id: str | None
 
 
 class OperationalExceptionOut(BaseModel):
@@ -928,7 +1122,7 @@ class OperationalExceptionOut(BaseModel):
     case_reference: str | None = None
     case_title: str | None = None
     comments: list[ExceptionCommentOut] = Field(default_factory=list)
-    history: list[dict[str, Any]] = Field(default_factory=list)
+    history: list[ExceptionHistoryEvent] = Field(default_factory=list)
     model_config = {"from_attributes": True}
 
 
@@ -974,7 +1168,7 @@ class ExceptionSavedViewOut(ExceptionSavedViewIn):
     id: str
     user_id: str
     created_at: datetime
-    model_config = {"from_attributes": True}
+    model_config = ANSWER_FROM_ROW
 
 
 class PublicPortalLinkIn(BaseModel):
@@ -1012,7 +1206,13 @@ class PublicPortalField(BaseModel):
     value: str | None
 
 
+class PublicPortalConstraints(BaseModel):
+    max_file_size_mb: int
+    accepted_formats: list[str]
+
+
 class PublicPortalContext(BaseModel):
+    model_config = ANSWER
     available: bool = True
     reference: str | None = None
     title: str | None = None
@@ -1020,7 +1220,8 @@ class PublicPortalContext(BaseModel):
     remaining_uses: int = 0
     fields: list[PublicPortalField] = Field(default_factory=list)
     requested_documents: list[str] = Field(default_factory=list)
-    constraints: dict = Field(default_factory=dict)
+    # Null when the link is not available: nothing can be sent then.
+    constraints: PublicPortalConstraints | None = None
 
 
 class PublicPortalAttachmentIn(BaseModel):
@@ -1046,7 +1247,7 @@ class AssignableUser(BaseModel):
     full_name: str
     role: str
     role_name: str = ""
-    model_config = {"from_attributes": True}
+    model_config = ANSWER_FROM_ROW
 
 
 class AssignableUsers(BaseModel):
