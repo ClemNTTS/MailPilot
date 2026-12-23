@@ -6,8 +6,17 @@ from .. import models, schemas
 from ..api.dependencies import require, error, tenant_item
 from ..database import get_db
 from ..mail import ingest_raw_message
+from ..permissions import can
 from ..services import audit, create_reference, find_case_for_email, validate_case
 from ..workers import run_pipeline
+
+
+def examples_are_loaded_by_an_administrator(mailbox: models.Mailbox, user: models.User) -> None:
+    """What enters the examples' inbox is read by fixed rules when there is no AI engine:
+    only who loads the examples puts a message there, not whoever may import one."""
+    if mailbox.is_example and not can(user, "settings.manage"):
+        error("unauthorized_action", "Permission insuffisante", 403)
+
 
 router = APIRouter(prefix="/api/v1/emails", tags=["emails"])
 
@@ -19,6 +28,7 @@ def ingest_email(
     db: Session = Depends(get_db),
 ):
     mailbox = tenant_item(db, models.Mailbox, body.mailbox_id, user)
+    examples_are_loaded_by_an_administrator(mailbox, user)
     duplicate = db.scalar(
         select(models.EmailMessage).where(
             models.EmailMessage.mailbox_id == mailbox.id,
@@ -100,6 +110,7 @@ async def import_email_file(
 ):
     """Import an RFC 822 file through the production ingestion path."""
     mailbox = tenant_item(db, models.Mailbox, mailbox_id, user)
+    examples_are_loaded_by_an_administrator(mailbox, user)
     raw = await file.read()
     if len(raw) > 25 * 1024 * 1024:
         error("email_too_large", "L’e-mail dépasse la limite de 25 Mo", 413)

@@ -629,7 +629,9 @@ def received_before(payload: list[Any], moment: float) -> bool:
 def sync_mailbox(mailbox_id: str) -> int:
     db = SessionLocal()
     mailbox = db.get(models.Mailbox, mailbox_id)
-    if not mailbox:
+    # The examples' inbox is never collected, whatever its status came to say.
+    if not mailbox or mailbox.is_example:
+        db.close()
         return 0
     started = time.perf_counter()
     client: imaplib.IMAP4 | None = None

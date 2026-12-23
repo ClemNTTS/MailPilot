@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from .. import models, schemas
 from ..api.dependencies import require, error, paginate, tenant_item
 from ..database import get_db
+from ..demo import is_reserved_name, keep_the_examples_inbox_as_it_is
 from ..mail import diagnose_connections
 from ..security import cipher
 from ..services import audit
@@ -89,12 +90,23 @@ def list_ignored_emails(
     ]
 
 
+def refuse_reserved_name(name: str | None) -> None:
+    """The examples' inbox is made by the application: nobody else takes its name."""
+    if name is not None and is_reserved_name(name):
+        error(
+            "mailbox_name_reserved",
+            "Ce nom est réservé à la boîte des exemples.",
+            422,
+        )
+
+
 @router.post("", response_model=schemas.MailboxOut)
 def create_mailbox(
     body: schemas.MailboxIn,
     user: models.User = Depends(require("mailboxes.manage")),
     db: Session = Depends(get_db),
 ) -> schemas.MailboxOut:
+    refuse_reserved_name(body.name)
     oauth_capable = body.provider in {
         "gmail",
         "google_workspace",
@@ -153,7 +165,9 @@ def update_mailbox(
     db: Session = Depends(get_db),
 ) -> models.Mailbox:
     item = tenant_item(db, models.Mailbox, mailbox_id, user)
+    keep_the_examples_inbox_as_it_is(item)
     changes = body.model_dump(exclude_unset=True)
+    refuse_reserved_name(changes.get("name"))
     if "password" in changes:
         item.encrypted_password = cipher().encrypt(changes.pop("password").encode()).decode()
     for key, value in changes.items():
@@ -243,6 +257,7 @@ def sync_mailbox_now(
     db: Session = Depends(get_db),
 ) -> dict[str, str]:
     item = tenant_item(db, models.Mailbox, mailbox_id, user)
+    keep_the_examples_inbox_as_it_is(item)
     if item.status not in {"connected", "connected_simulated"}:
         error(
             "mailbox_not_connected",

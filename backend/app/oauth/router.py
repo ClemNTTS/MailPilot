@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from .. import models, schemas
 from ..api.dependencies import require, error, tenant_item
+from ..demo import keep_the_examples_inbox_as_it_is
 from ..database import get_db, settings, utcnow
 from ..services import audit
 from .credentials import credentials_for
@@ -62,6 +63,7 @@ def authorize(
     db: Session = Depends(get_db),
 ) -> dict:
     mailbox = tenant_item(db, models.Mailbox, mailbox_id, user)
+    keep_the_examples_inbox_as_it_is(mailbox)
     if provider_id not in {"gmail", "microsoft"}:
         error("oauth_provider_unsupported", "Fournisseur OAuth non pris en charge", 422)
     url, _state, configured = create_authorization(db, mailbox, user, provider_id)
@@ -114,6 +116,7 @@ def simulate(
     if not simulation_allowed():
         error("oauth_simulation_disabled", "Simulation OAuth désactivée en production", 403)
     mailbox = tenant_item(db, models.Mailbox, mailbox_id, user)
+    keep_the_examples_inbox_as_it_is(mailbox)
     if provider_id not in {"gmail", "microsoft"}:
         error("oauth_provider_unsupported", "Fournisseur OAuth non pris en charge", 422)
     _, state, _ = create_authorization(db, mailbox, user, provider_id)

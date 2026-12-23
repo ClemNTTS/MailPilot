@@ -49,6 +49,8 @@
   "mailbox_configuration_invalid|Aucun type de dossier n’est associé à cette boîte": "No case type is linked to this mailbox",
   "mailbox_missing": "This case isn’t linked to any mailbox",
   "mailbox_not_connected": "Finish the diagnostic or the OAuth authorisation before synchronising.",
+  "mailbox_example_read_only": "The examples' inbox cannot be changed.",
+  "mailbox_name_reserved": "This name is reserved for the examples' inbox.",
   "mailbox_password_required": "A password or app password is required",
   "mapping_empty": "Add at least one field to the mapping",
   "mapping_not_published|Le mapping doit être publié": "The mapping must be published",

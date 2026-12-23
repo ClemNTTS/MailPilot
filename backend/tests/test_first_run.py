@@ -4,6 +4,7 @@ from datetime import timedelta
 from pathlib import Path
 
 import pytest
+from cryptography.fernet import Fernet
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import sessionmaker
@@ -200,7 +201,7 @@ def test_the_examples_load_without_an_ai_engine(fresh, monkeypatch) -> None:
     assert len(queued) == 1
 
 
-def a_case_from(db, mailbox_name: str | None) -> models.Case:
+def a_case_from(db, mailbox_name: str | None, example: bool = False) -> models.Case:
     organization = db.scalar(select(models.Organization))
     mailbox = None
     if mailbox_name:
@@ -211,6 +212,7 @@ def a_case_from(db, mailbox_name: str | None) -> models.Case:
             host="mail.example.org",
             username="boite",
             encrypted_password="",
+            is_example=example,
         )
         db.add(mailbox)
         db.flush()
@@ -223,9 +225,12 @@ def test_fixed_rules_read_the_examples_and_nothing_else(fresh, factory, monkeypa
     nothing = ai_config.AIConfig("none", "none")
     monkeypatch.setattr(ai_config, "for_organization", lambda db, organization_id: nothing)
     with factory() as db:
-        assert ai_config.for_case(db, a_case_from(db, DEMO_MAILBOX)).kind == "deterministic"
+        marked = a_case_from(db, "Peu importe son nom", example=True)
+        assert ai_config.for_case(db, marked).kind == "deterministic"
         assert ai_config.for_case(db, a_case_from(db, "Comptabilité")) is nothing
         assert ai_config.for_case(db, a_case_from(db, None)) is nothing
+        # A real mailbox that carries the examples' name is not the examples' inbox.
+        assert ai_config.for_case(db, a_case_from(db, DEMO_MAILBOX)) is nothing
 
 
 def test_a_chosen_engine_reads_the_examples_too(fresh, factory, monkeypatch) -> None:
@@ -233,7 +238,170 @@ def test_a_chosen_engine_reads_the_examples_too(fresh, factory, monkeypatch) -> 
     chosen = ai_config.AIConfig("ollama", ai_config.OLLAMA_KIND, "http://ollama:11434", "a-model")
     monkeypatch.setattr(ai_config, "for_organization", lambda db, organization_id: chosen)
     with factory() as db:
-        assert ai_config.for_case(db, a_case_from(db, DEMO_MAILBOX)) is chosen
+        assert ai_config.for_case(db, a_case_from(db, DEMO_MAILBOX, example=True)) is chosen
+
+
+REAL_MAILBOX = {
+    "email_address": "compta@martin.example",
+    "host": "imap.martin.example",
+    "username": "compta",
+    "password": "un-mot-de-passe-de-boite",
+}
+
+
+@pytest.fixture
+def installed(fresh, monkeypatch):
+    """An installation with its account, able to keep a mailbox password."""
+    monkeypatch.setattr(settings, "fernet_key", Fernet.generate_key().decode())
+    fresh.post("/api/v1/setup", json=ACCOUNT)
+    return fresh
+
+
+def a_case_type(factory) -> str:
+    with factory() as db:
+        organization = db.scalar(select(models.Organization))
+        case_type = models.CaseType(organization_id=organization.id, name="Onboarding fournisseur")
+        db.add(case_type)
+        db.commit()
+        return case_type.id
+
+
+@pytest.mark.parametrize(
+    "name",
+    [DEMO_MAILBOX, "démonstration  mailpit", " DEMONSTRATION MAILPIT ", "Demonstration Mailpit"],
+)
+def test_nobody_gives_a_mailbox_the_name_of_the_examples(installed, name) -> None:
+
+    refused = installed.post(
+        "/api/v1/mailboxes", headers=csrf(installed), json={**REAL_MAILBOX, "name": name}
+    )
+
+    assert refused.status_code == 422
+    assert refused.json()["code"] == "mailbox_name_reserved"
+
+
+def test_a_mailbox_is_not_renamed_into_the_examples(installed) -> None:
+    real = installed.post(
+        "/api/v1/mailboxes", headers=csrf(installed), json={**REAL_MAILBOX, "name": "Comptabilité"}
+    ).json()
+    assert real["is_example"] is False
+
+    renamed = installed.patch(
+        f"/api/v1/mailboxes/{real['id']}", headers=csrf(installed), json={"name": DEMO_MAILBOX}
+    )
+
+    assert renamed.status_code == 422
+    assert renamed.json()["code"] == "mailbox_name_reserved"
+
+
+def test_the_application_makes_the_inbox_of_the_examples_once(installed, factory) -> None:
+    body = {"case_type_id": a_case_type(factory)}
+
+    first = installed.post("/api/v1/demo/mailbox", headers=csrf(installed), json=body)
+    again = installed.post("/api/v1/demo/mailbox", headers=csrf(installed), json=body)
+
+    assert first.status_code == 200
+    made = first.json()
+    assert (made["name"], made["is_example"], made["sync_enabled"]) == (DEMO_MAILBOX, True, False)
+    assert (made["host"], made["smtp_host"]) == ("imap.invalid", "mailpit")
+    assert again.json()["id"] == made["id"]
+    # The inbox of the examples is not a mailbox the installation was given.
+    assert installed.get("/api/v1/setup/checklist").json()["mailbox"] is False
+    assert installed.get("/api/v1/setup/checklist").json()["demo"]["state"] == "done"
+
+
+def test_the_inbox_of_the_examples_is_not_pointed_at_a_real_server(installed, factory) -> None:
+    made = installed.post(
+        "/api/v1/demo/mailbox", headers=csrf(installed), json={"case_type_id": a_case_type(factory)}
+    ).json()
+
+    changed = installed.patch(
+        f"/api/v1/mailboxes/{made['id']}",
+        headers=csrf(installed),
+        json={"host": "imap.martin.example", "sync_enabled": True},
+    )
+
+    assert changed.status_code == 409
+    assert changed.json()["code"] == "mailbox_example_read_only"
+    with factory() as db:
+        assert db.get(models.Mailbox, made["id"]).host == "imap.invalid"
+
+
+def the_examples_inbox(installed, factory) -> dict:
+    return installed.post(
+        "/api/v1/demo/mailbox",
+        headers=csrf(installed),
+        json={"case_type_id": a_case_type(factory)},
+    ).json()
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/api/v1/oauth/gmail/authorize/{id}",
+        "/api/v1/oauth/gmail/simulate/{id}",
+        "/api/v1/mailboxes/{id}/sync",
+    ],
+)
+def test_the_inbox_of_the_examples_is_never_connected_nor_collected(
+    installed, factory, path
+) -> None:
+    """Connected to a real account, it would take real mail in and answer it."""
+    made = the_examples_inbox(installed, factory)
+    with factory() as db:
+        db.get(models.Mailbox, made["id"]).status = "connected"
+        db.commit()
+
+    refused = installed.post(path.format(id=made["id"]), headers=csrf(installed))
+
+    assert refused.status_code == 409
+    assert refused.json()["code"] == "mailbox_example_read_only"
+    with factory() as db:
+        assert db.get(models.Mailbox, made["id"]).auth_mode == "password"
+
+
+def test_the_collection_skips_the_inbox_of_the_examples(installed, factory, monkeypatch) -> None:
+    from app import mail
+
+    made = the_examples_inbox(installed, factory)
+    with factory() as db:
+        db.get(models.Mailbox, made["id"]).status = "connected"
+        db.commit()
+    monkeypatch.setattr(mail, "SessionLocal", factory)
+
+    assert mail.sync_mailbox(made["id"]) == 0
+    with factory() as db:
+        untouched = db.get(models.Mailbox, made["id"])
+        assert (untouched.last_sync_at, untouched.last_sync_error) == (None, None)
+
+
+def test_only_who_loads_the_examples_puts_a_message_in_their_inbox(installed, factory) -> None:
+    made = the_examples_inbox(installed, factory)
+    message = {"mailbox_id": made["id"]}
+    eml = {"file": ("vrai.eml", b"From: a@b.example\nSubject: Vrai\n\nBonjour", "message/rfc822")}
+    with factory() as db:
+        db.scalar(select(models.User)).role = "operator"
+        db.commit()
+
+    imported = installed.post(
+        "/api/v1/emails/import", headers=csrf(installed), data=message, files=eml
+    )
+
+    assert imported.status_code == 403
+
+
+def test_only_an_administrator_makes_the_inbox_of_the_examples(installed, factory) -> None:
+    case_type_id = a_case_type(factory)
+    with factory() as db:
+        user = db.scalar(select(models.User))
+        user.role = "operator"
+        db.commit()
+
+    refused = installed.post(
+        "/api/v1/demo/mailbox", headers=csrf(installed), json={"case_type_id": case_type_id}
+    )
+
+    assert refused.status_code == 403
 
 
 def test_loading_the_examples_is_queued_once(fresh, monkeypatch) -> None:

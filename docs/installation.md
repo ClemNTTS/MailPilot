@@ -78,7 +78,8 @@ dans l’image. Un administrateur les charge depuis le tableau de bord : carte *
 route**, bouton **Charger les exemples**. Tant qu’aucun moteur d’IA n’est choisi, le
 bouton s’appelle **Voir les exemples sans IA** : des règles fixes, écrites pour ces six
 e-mails, remplacent alors le modèle. Elles ne s’appliquent qu’à la boîte de
-démonstration et ne lisent pas de vrais courriers. La carte suit le chargement, qui
+démonstration, que l’application crée et marque elle-même : son nom est réservé, et une
+vraie boîte, même homonyme, n’est jamais lue par ces règles. La carte suit le chargement, qui
 prend quelques minutes avec un modèle, quelques secondes sans.
 
 La même chose existe en ligne de commande, pour une installation automatisée :

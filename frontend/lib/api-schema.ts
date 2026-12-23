@@ -712,6 +712,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/demo/mailbox": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Example Mailbox
+         * @description The examples' inbox, made or put back as it must be. The only way to get one:
+         *     its settings are fixed here, so that it never fetches nor writes to a real server.
+         */
+        post: operations["example_mailbox_api_v1_demo_mailbox_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/emails/import": {
         parameters: {
             query?: never;
@@ -2815,6 +2836,11 @@ export interface components {
             /** Value */
             value: string;
         };
+        /** ExampleMailboxIn */
+        ExampleMailboxIn: {
+            /** Case Type Id */
+            case_type_id: string;
+        };
         /** ExceptionAssignIn */
         ExceptionAssignIn: {
             /** User Id */
@@ -3460,6 +3486,11 @@ export interface components {
             id: string;
             /** Imap Folder */
             imap_folder: string;
+            /**
+             * Is Example
+             * @default false
+             */
+            is_example: boolean;
             /** Last Sync At */
             last_sync_at: string | null;
             /** Last Sync Duration Ms */
@@ -6240,6 +6271,43 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    example_mailbox_api_v1_demo_mailbox_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExampleMailboxIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailboxOut"];
                 };
             };
             /** @description Validation Error */

@@ -24,6 +24,8 @@ export type Mailbox = {
   last_sync_message_count?: number;
   last_sync_error?: string;
   auth_mode: "password" | "oauth";
+  /** The examples' inbox, made by the application: it is not edited. */
+  is_example?: boolean;
 };
 export type CaseType = { id: string; name: string; status?: string };
 export type Diagnostic = {
