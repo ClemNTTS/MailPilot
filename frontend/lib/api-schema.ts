@@ -733,6 +733,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/demo/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remove Demo
+         * @description Take the examples away: their inbox, their cases, what the loader imported.
+         */
+        post: operations["remove_demo_api_v1_demo_remove_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/emails/import": {
         parameters: {
             query?: never;
@@ -2840,6 +2860,17 @@ export interface components {
         ExampleMailboxIn: {
             /** Case Type Id */
             case_type_id: string;
+        };
+        /** ExamplesRemoved */
+        ExamplesRemoved: {
+            /** Detail */
+            detail: string | null;
+            /** Removed */
+            removed: {
+                [key: string]: number;
+            };
+            /** State */
+            state: string;
         };
         /** ExceptionAssignIn */
         ExceptionAssignIn: {
@@ -6308,6 +6339,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MailboxOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_demo_api_v1_demo_remove_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExamplesRemoved"];
                 };
             };
             /** @description Validation Error */

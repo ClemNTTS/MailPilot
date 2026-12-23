@@ -41,6 +41,21 @@ def keep_the_examples_inbox_as_it_is(mailbox: Any) -> None:
         )
 
 
+def keep_examples_apart(db: Any, case: Any, mailbox: Any) -> Any:
+    """The case a message may join: never one from the other side of the examples.
+
+    A reply threads on the sender and the subject, whatever the inbox. Joined to an example
+    case, a real message would leave with the examples; joined to a real case, an example
+    message would have its rows removed from it.
+    """
+    from .. import models
+
+    if case is None:
+        return None
+    origin = db.get(models.Mailbox, case.mailbox_id) if case.mailbox_id else None
+    return case if bool(origin and origin.is_example) == bool(mailbox.is_example) else None
+
+
 def _plain(name: str) -> str:
     folded = unicodedata.normalize("NFKD", name).casefold()
     return " ".join("".join(c for c in folded if not unicodedata.combining(c)).split())

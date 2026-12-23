@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 from . import models
 from .database import SessionLocal, utcnow
 from .security import cipher
+from .demo import keep_examples_apart
 from .services import audit, create_reference, find_case_for_email, validate_case
 from .storage import put
 from .file_security import inspect_file
@@ -455,6 +456,7 @@ def ingest_raw_message(
         sender,
         subject,
     )
+    case = keep_examples_apart(db, case, mailbox)
     if not case:
         if not mailbox.case_type_id:
             return None, False

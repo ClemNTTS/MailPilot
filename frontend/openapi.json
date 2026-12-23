@@ -1585,6 +1585,39 @@
         "title": "ExampleMailboxIn",
         "type": "object"
       },
+      "ExamplesRemoved": {
+        "properties": {
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "removed": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Removed",
+            "type": "object"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "detail",
+          "removed"
+        ],
+        "title": "ExamplesRemoved",
+        "type": "object"
+      },
       "ExceptionAssignIn": {
         "properties": {
           "user_id": {
@@ -10060,6 +10093,72 @@
           }
         },
         "summary": "Example Mailbox",
+        "tags": [
+          "setup"
+        ]
+      }
+    },
+    "/api/v1/demo/remove": {
+      "post": {
+        "description": "Take the examples away: their inbox, their cases, what the loader imported.",
+        "operationId": "remove_demo_api_v1_demo_remove_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "access_token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExamplesRemoved"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Demo",
         "tags": [
           "setup"
         ]

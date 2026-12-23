@@ -12,13 +12,14 @@ from datetime import timedelta
 from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from .. import ai_config, models, schemas
 from ..api.dependencies import error, require, tenant_item
 from ..auth.router import issue_tokens
 from ..database import get_db, settings, utcnow
-from ..demo import EXAMPLE_MAILBOX
+from ..demo import EXAMPLE_MAILBOX, removal
 from ..security import cipher, hash_password
 from ..services import audit
 from ..visitor import from_the_owners_network
@@ -32,6 +33,7 @@ DEMO_EVENTS = {
     "demo_load_requested": "running",
     "demo_loaded": "done",
     "demo_load_failed": "failed",
+    "demo_removed": "removed",
 }
 
 
@@ -118,8 +120,9 @@ def demo_state(db: Session, organization_id: str) -> dict:
         .order_by(models.AuditEvent.created_at.desc(), models.AuditEvent.id.desc())
         .limit(1)
     )
-    if event is None:
-        # Loaded from the command line, which leaves no such event.
+    state = DEMO_EVENTS[event.event_type] if event else "idle"
+    if state in {"idle", "removed"}:
+        # Loaded from the command line, which leaves no such event: the inbox says it.
         loaded = db.scalar(
             select(models.Mailbox.id)
             .where(
@@ -128,8 +131,8 @@ def demo_state(db: Session, organization_id: str) -> dict:
             )
             .limit(1)
         )
-        return {"state": "done" if loaded else "idle", "detail": None}
-    state = DEMO_EVENTS[event.event_type]
+        return {"state": "done" if loaded else state, "detail": None}
+    assert event is not None
     if state == "running":
         started = event.created_at
         if started.tzinfo is None:
@@ -236,3 +239,38 @@ def load_demo(
 
     load_demonstration.delay(user.id)
     return {"state": "running", "detail": None}
+
+
+class ExamplesRemoved(BaseModel):
+    state: str
+    detail: str | None
+    removed: dict[str, int]
+
+
+@router.post("/demo/remove", response_model=ExamplesRemoved)
+def remove_demo(
+    user: models.User = Depends(require("settings.manage")), db: Session = Depends(get_db)
+) -> dict:
+    """Take the examples away: their inbox, their cases, what the loader imported."""
+    if demo_state(db, user.organization_id)["state"] == "running":
+        error("demo_load_running", "Les exemples sont déjà en cours de chargement.", 409)
+    try:
+        removed, documents = removal.remove_examples(db, user.organization_id)
+    except IntegrityError:
+        # A pipeline wrote on an example case meanwhile: nothing was removed.
+        db.rollback()
+        error("demo_busy", "Un exemple est encore en cours de traitement. Réessayez.", 409)
+    audit(
+        db,
+        user.organization_id,
+        "demo_removed",
+        "organization",
+        user.organization_id,
+        f"Exemples retirés : {removed['cases']} dossiers, {removed['emails']} e-mails, "
+        f"{removed['documents']} pièces jointes",
+        user_id=user.id,
+        after=removed,
+    )
+    db.commit()
+    removal.forget_documents(documents)
+    return {"state": "removed", "detail": None, "removed": removed}
