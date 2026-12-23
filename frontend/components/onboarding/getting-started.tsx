@@ -22,6 +22,7 @@ import { Progress } from "@/components/ui/progress";
 import { RemoveExamples } from "./remove-examples";
 import { Spinner } from "@/components/ui/spinner";
 import type { components } from "@/lib/api-schema";
+import { cn } from "@/lib/utils";
 
 export type Checklist = components["schemas"]["ChecklistOut"];
 
@@ -40,7 +41,8 @@ function Step({
   action,
   children,
 }: {
-  index: number;
+  /** Its number among the steps that count; none for a detour. */
+  index?: number;
   done: boolean;
   /** A step that no longer applies: it leaves the list. */
   hidden?: boolean;
@@ -56,11 +58,15 @@ function Step({
     <li className="flex gap-3 rounded-lg border bg-background/60 p-4">
       <span
         aria-hidden
-        className={
-          done
-            ? "flex size-7 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground"
-            : "flex size-7 shrink-0 items-center justify-center rounded-full border text-sm font-medium text-muted-foreground"
-        }
+        className={cn(
+          "flex size-7 shrink-0 items-center justify-center rounded-full text-sm font-medium",
+          // A detour is drawn apart, done or not: it is not one of the steps counted.
+          index === undefined
+            ? "border border-dashed text-muted-foreground"
+            : done
+              ? "bg-primary text-primary-foreground"
+              : "border text-muted-foreground",
+        )}
       >
         {done ? <Check className="size-4" /> : index}
       </span>
@@ -270,16 +276,11 @@ export function GettingStarted() {
             </p>
           </Step>
           <Step
-            index={2}
             done={demoDone}
             hidden={withoutExamples}
             title={t("gettingStarted.demo.title")}
             badge={
-              !demoDone && (
-                <Badge variant="secondary">
-                  {t("gettingStarted.optional")}
-                </Badge>
-              )
+              <Badge variant="secondary">{t("gettingStarted.optional")}</Badge>
             }
             action={
               running ? (
@@ -368,7 +369,7 @@ export function GettingStarted() {
             )}
           </Step>
           <Step
-            index={withoutExamples ? 2 : 3}
+            index={2}
             done={data.mailbox}
             title={t("gettingStarted.mailbox.title")}
             action={

@@ -5,6 +5,17 @@ Les versions antérieures à la 0.9.0 sont décrites sur la page
 
 ## À venir
 
+### Premier lancement
+
+- **Un dossier ouvert à l'instant où la liste s'affiche s'ouvre bien** : la liste des
+  dossiers demandait au routeur sa propre adresse en arrivant ; un clic sur une référence
+  avant la fin de cette navigation laissait la liste à l'écran sous l'adresse et le fil
+  d'Ariane « Détail » du dossier. Reproduit 16 fois sur 16 sur la 0.9.0, 0 fois sur 48
+  après correction. L'adresse est maintenant écrite dans l'historique, sans navigation.
+  Même correction sur « À traiter ».
+- **Mise en route cohérente** : « deux étapes », comptées sur 2, numérotées 1 et 2.
+  L'essai facultatif sur les exemples ne porte plus de numéro.
+
 ### Exemples
 
 - **Boîte des exemples marquée** : les règles fixes qui lisent les exemples sans moteur

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { CircleAlert } from "lucide-react";
 import { Suspense, useEffect } from "react";
 
@@ -34,7 +34,6 @@ export default function WorkPage() {
 
 function WorkWorkspace() {
   const t = useTranslations();
-  const router = useRouter();
   const searchParams = useSearchParams();
   const session = useSession();
   const summary = useWorkSummary();
@@ -44,15 +43,18 @@ function WorkWorkspace() {
   const ready = !session.isPending && !summary.isLoading;
   const chosen = chooseWorkTab(null, summary.data);
 
+  // Written into the history, not asked of the router: a navigation to this very page,
+  // started on arrival, would race with a line opened in the meantime.
   useEffect(() => {
     if (tab || !ready || !allowed) return;
-    router.replace(workHref(chosen, searchParams), { scroll: false });
-  }, [tab, ready, allowed, chosen, router, searchParams]);
+    if (window.location.pathname === "/work")
+      window.history.replaceState(null, "", workHref(chosen, searchParams));
+  }, [tab, ready, allowed, chosen, searchParams]);
 
   function open(next: string) {
     const target = parseWorkTab(next);
     if (target)
-      router.replace(workHref(target, searchParams), { scroll: false });
+      window.history.replaceState(null, "", workHref(target, searchParams));
   }
 
   const counts: Record<WorkTab, number | undefined> = {

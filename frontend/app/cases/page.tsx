@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CircleAlert, Download, Save } from "lucide-react";
 import { Suspense, useEffect, useMemo, useState } from "react";
@@ -48,7 +48,6 @@ function CasesWorkspace() {
       }),
     [locale],
   );
-  const router = useRouter();
   const searchParams = useSearchParams();
   const queryClient = useQueryClient();
   const [filters, setFilters] = useState<Filters>(() =>
@@ -76,11 +75,17 @@ function CasesWorkspace() {
     return () => clearTimeout(timer);
   }, [search, filters.q]);
 
-  // Keep the address shareable: the filters are the URL.
+  // Keep the address shareable: the filters are the URL. Written straight into the
+  // history, which Next.js follows, and only when it differs: asking the router for it
+  // started a navigation to this very list on arrival, and a case opened before that
+  // navigation ended kept the list on screen under the case's address.
   useEffect(() => {
     const query = toQuery(filters, false).toString();
-    router.replace(query ? `/cases?${query}` : "/cases", { scroll: false });
-  }, [filters, router]);
+    const address = query ? `/cases?${query}` : "/cases";
+    const { pathname, search: current } = window.location;
+    if (pathname === "/cases" && pathname + current !== address)
+      window.history.replaceState(null, "", address);
+  }, [filters]);
 
   const apiQuery = useMemo(() => {
     const query = toQuery(filters, true);
