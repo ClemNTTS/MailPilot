@@ -2652,7 +2652,7 @@ export interface components {
              * Description
              * @default
              */
-            description: string;
+            description?: string;
             /** File */
             file: string;
             /** Name */
@@ -2664,7 +2664,7 @@ export interface components {
              * Description
              * @default
              */
-            description: string;
+            description?: string;
             /** File */
             file: string;
             /** Name */
@@ -2703,9 +2703,7 @@ export interface components {
         /** CaseDetail */
         CaseDetail: {
             /** Attachments */
-            attachments: {
-                [key: string]: unknown;
-            }[];
+            attachments: components["schemas"]["CaseDetailAttachment"][];
             /** Audit */
             audit: components["schemas"]["AuditEventOut"][];
             case: components["schemas"]["CaseDetailCase"];
@@ -2725,6 +2723,29 @@ export interface components {
             validations: components["schemas"]["ValidationResult"][];
             /** Values */
             values: components["schemas"]["CaseFieldValue"][];
+        };
+        /** CaseDetailAttachment */
+        CaseDetailAttachment: {
+            /** Antivirus Status */
+            antivirus_status: string | null;
+            /** Document Type */
+            document_type: string | null;
+            /** Download Url */
+            download_url: string;
+            /** Filename */
+            filename: string;
+            /** Id */
+            id: string;
+            /** Mime Type */
+            mime_type: string;
+            /** Page Count */
+            page_count: number | null;
+            /** Security Reason */
+            security_reason: string | null;
+            /** Size */
+            size: number;
+            /** Status */
+            status: string;
         };
         /** CaseDetailCase */
         CaseDetailCase: {
@@ -2888,10 +2909,7 @@ export interface components {
             /** Attachments */
             attachments: components["schemas"]["AttachmentPreview"][];
             email: components["schemas"]["EmailPreview"];
-            /** Metrics */
-            metrics?: {
-                [key: string]: unknown;
-            };
+            metrics: components["schemas"]["ExtractionMetrics"];
             /** Missing Fields */
             missing_fields: string[];
             /** Prompt Injection Detected */
@@ -2909,7 +2927,7 @@ export interface components {
              * Description
              * @default
              */
-            description: string;
+            description?: string;
             /** Name */
             name: string;
             /** Response Templates */
@@ -2948,7 +2966,7 @@ export interface components {
             published_at?: string | null;
             /** Response Templates */
             response_templates?: {
-                [key: string]: unknown;
+                [key: string]: components["schemas"]["ResponseTemplateOut"];
             };
             /** Status */
             status: string;
@@ -2992,7 +3010,31 @@ export interface components {
              * Source Type
              * @default human
              */
-            source_type: string;
+            source_type?: string;
+        };
+        /** CatalogFieldOut */
+        CatalogFieldOut: {
+            /** Accepted Sources */
+            accepted_sources: string[];
+            /** Allowed Document Types */
+            allowed_document_types: string[];
+            /** Description */
+            description: string;
+            /**
+             * Field Type
+             * @enum {string}
+             */
+            field_type: "text" | "long_text" | "integer" | "decimal" | "boolean" | "date" | "datetime" | "email" | "phone" | "iban" | "address" | "registration_number" | "enum" | "document" | "json";
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Required */
+            required: boolean;
+            /** Validation Rules */
+            validation_rules: {
+                [key: string]: unknown;
+            };
         };
         /** CatalogPage */
         CatalogPage: {
@@ -3014,9 +3056,7 @@ export interface components {
             /** Expected Documents */
             expected_documents: string[];
             /** Fields */
-            fields: {
-                [key: string]: unknown;
-            }[];
+            fields: components["schemas"]["CatalogFieldOut"][];
             /** Icon */
             icon: string;
             /**
@@ -3025,9 +3065,9 @@ export interface components {
              */
             installed: boolean;
             /** Installed Case Type Id */
-            installed_case_type_id?: string | null;
+            installed_case_type_id: string | null;
             /** Installed Catalog Version */
-            installed_catalog_version?: number | null;
+            installed_catalog_version: number | null;
             /** Key */
             key: string;
             /** Name */
@@ -3036,10 +3076,7 @@ export interface components {
             procedure: string;
             /** Summary */
             summary: string;
-            /** Template */
-            template?: {
-                [key: string]: unknown;
-            } | null;
+            template: components["schemas"]["CatalogTemplateOut"] | null;
             /** Thresholds */
             thresholds: {
                 [key: string]: number;
@@ -3051,6 +3088,15 @@ export interface components {
             update_available: boolean;
             /** Version */
             version: number;
+        };
+        /** CatalogTemplateOut */
+        CatalogTemplateOut: {
+            /** Lines */
+            lines: string[];
+            /** Name */
+            name: string;
+            /** Title */
+            title: string;
         };
         /** ChecklistOut */
         ChecklistOut: {
@@ -3131,12 +3177,12 @@ export interface components {
              * Connector Type
              * @default generic_http
              */
-            connector_type: string;
+            connector_type?: string;
             /**
              * Enabled
              * @default false
              */
-            enabled: boolean;
+            enabled?: boolean;
             /**
              * Endpoint Url
              * Format: uri
@@ -3152,7 +3198,7 @@ export interface components {
              * Payload Kind
              * @default case
              */
-            payload_kind: string;
+            payload_kind?: string;
             /** Secret */
             secret?: string | null;
             /** Template Id */
@@ -3196,8 +3242,11 @@ export interface components {
             mapping_id: string | null;
             /** Name */
             name: string;
-            /** Payload Kind */
-            payload_kind: string;
+            /**
+             * Payload Kind
+             * @enum {string}
+             */
+            payload_kind: "case" | "document";
             /** Status */
             status: string;
             template: components["schemas"]["ConnectorTemplateOut"] | null;
@@ -3246,7 +3295,7 @@ export interface components {
              * Remove Secret
              * @default false
              */
-            remove_secret: boolean;
+            remove_secret?: boolean;
             /** Secret */
             secret?: string | null;
             /** Template Id */
@@ -3269,7 +3318,7 @@ export interface components {
              * Notify Sender
              * @default true
              */
-            notify_sender: boolean;
+            notify_sender?: boolean;
         };
         /** DeliveryOut */
         DeliveryOut: {
@@ -3335,6 +3384,22 @@ export interface components {
             /** Proposal */
             proposal: string;
         };
+        /**
+         * DocumentInputSnapshot
+         * @description What a document was generated from; empty until the generation has run.
+         */
+        DocumentInputSnapshot: {
+            /** Mapping */
+            mapping?: {
+                [key: string]: string;
+            } | null;
+            /** Template Version */
+            template_version?: number | null;
+            /** Values */
+            values?: {
+                [key: string]: unknown;
+            } | null;
+        };
         /** EmailImportedOut */
         EmailImportedOut: {
             /** Case Id */
@@ -3357,7 +3422,7 @@ export interface components {
              * Body Text
              * @default
              */
-            body_text: string;
+            body_text?: string;
             /** In Reply To */
             in_reply_to?: string | null;
             /** Internet Message Id */
@@ -3493,6 +3558,22 @@ export interface components {
             /** User Id */
             user_id: string;
         };
+        /**
+         * ExceptionHistoryEvent
+         * @description A line of the activity log about a problem.
+         */
+        ExceptionHistoryEvent: {
+            /** Created At */
+            created_at: string;
+            /** Event Type */
+            event_type: string;
+            /** Id */
+            id: string;
+            /** Message */
+            message: string;
+            /** User Id */
+            user_id: string | null;
+        };
         /** ExceptionPriorityIn */
         ExceptionPriorityIn: {
             /**
@@ -3507,7 +3588,7 @@ export interface components {
              * Recalculate
              * @default true
              */
-            recalculate: boolean;
+            recalculate?: boolean;
             /** Resolution */
             resolution: string;
         };
@@ -3521,20 +3602,20 @@ export interface components {
              * Is Shared
              * @default false
              */
-            is_shared: boolean;
+            is_shared?: boolean;
             /** Name */
             name: string;
             /**
              * Sort By
              * @default priority
              */
-            sort_by: string;
+            sort_by?: string;
             /**
              * Sort Direction
              * @default desc
              * @enum {string}
              */
-            sort_direction: "asc" | "desc";
+            sort_direction?: "asc" | "desc";
         };
         /** ExceptionSavedViewOut */
         ExceptionSavedViewOut: {
@@ -3544,7 +3625,7 @@ export interface components {
              */
             created_at: string;
             /** Filters */
-            filters?: {
+            filters: {
                 [key: string]: unknown;
             };
             /** Id */
@@ -3696,6 +3777,32 @@ export interface components {
             /** Source Type */
             source_type: string;
         };
+        /**
+         * ExtractionMetrics
+         * @description What an extraction cost. Each engine reports what it knows: the rest is null.
+         */
+        ExtractionMetrics: {
+            /** Cost Known */
+            cost_known: boolean | null;
+            /** Duration Ms */
+            duration_ms: number | null;
+            /** Estimated Cost */
+            estimated_cost: number | null;
+            /** Input Tokens */
+            input_tokens: number | null;
+            /** Model */
+            model: string | null;
+            /** Output Tokens */
+            output_tokens: number | null;
+            /** Provider */
+            provider: string | null;
+            /** Repaired */
+            repaired: boolean | null;
+            /** Tokens */
+            tokens: number | null;
+            /** Ungrounded Fields */
+            ungrounded_fields: string[] | null;
+        };
         /** FieldIn */
         FieldIn: {
             /** Accepted Sources */
@@ -3711,12 +3818,12 @@ export interface components {
              * @default text
              * @enum {string}
              */
-            field_type: "text" | "long_text" | "integer" | "decimal" | "boolean" | "date" | "datetime" | "email" | "phone" | "iban" | "address" | "registration_number" | "enum" | "document" | "json";
+            field_type?: "text" | "long_text" | "integer" | "decimal" | "boolean" | "date" | "datetime" | "email" | "phone" | "iban" | "address" | "registration_number" | "enum" | "document" | "json";
             /**
              * Is Active
              * @default true
              */
-            is_active: boolean;
+            is_active?: boolean;
             /** Key */
             key: string;
             /** Label */
@@ -3725,12 +3832,12 @@ export interface components {
              * Order Index
              * @default 0
              */
-            order_index: number;
+            order_index?: number;
             /**
              * Required
              * @default false
              */
-            required: boolean;
+            required?: boolean;
             /** Validation Rules */
             validation_rules?: {
                 [key: string]: unknown;
@@ -3739,11 +3846,11 @@ export interface components {
         /** FieldOut */
         FieldOut: {
             /** Accepted Sources */
-            accepted_sources?: string[];
+            accepted_sources: string[];
             /** Ai Optimized Description */
-            ai_optimized_description?: string | null;
+            ai_optimized_description: string | null;
             /** Allowed Document Types */
-            allowed_document_types?: string[];
+            allowed_document_types: string[];
             /** Case Type Id */
             case_type_id: string;
             /**
@@ -3786,7 +3893,7 @@ export interface components {
              */
             updated_at: string;
             /** Validation Rules */
-            validation_rules?: {
+            validation_rules: {
                 [key: string]: unknown;
             };
         };
@@ -3806,7 +3913,7 @@ export interface components {
             /** Confidence */
             confidence: number;
             /** Explanation */
-            explanation?: string | null;
+            explanation: string | null;
             /** Found */
             found: boolean;
             /** Key */
@@ -3814,26 +3921,23 @@ export interface components {
             /** Label */
             label: string;
             /** Normalized Value */
-            normalized_value?: unknown;
+            normalized_value: unknown;
             /** Raw Value */
-            raw_value?: string | null;
+            raw_value: string | null;
             /** Required */
             required: boolean;
             /** Result */
             result: string;
-            /** Source */
-            source?: {
-                [key: string]: unknown;
-            } | null;
+            source: components["schemas"]["ValueSource"] | null;
         };
         /** FieldSuggestion */
         FieldSuggestion: {
             /** Accepted Sources */
-            accepted_sources?: string[];
+            accepted_sources: string[];
             /** Ai Optimized Description */
-            ai_optimized_description?: string | null;
+            ai_optimized_description: string | null;
             /** Allowed Document Types */
-            allowed_document_types?: string[];
+            allowed_document_types: string[];
             /**
              * Already Added
              * @default false
@@ -3847,8 +3951,9 @@ export interface components {
             /**
              * Field Type
              * @default text
+             * @enum {string}
              */
-            field_type: string;
+            field_type: "text" | "long_text" | "integer" | "decimal" | "boolean" | "date" | "datetime" | "email" | "phone" | "iban" | "address" | "registration_number" | "enum" | "document" | "json";
             /**
              * From Template Only
              * @default false
@@ -3859,14 +3964,14 @@ export interface components {
             /** Label */
             label: string;
             /** Origins */
-            origins?: components["schemas"]["FieldSuggestionOrigin"][];
+            origins: components["schemas"]["FieldSuggestionOrigin"][];
             /**
              * Required
              * @default false
              */
             required: boolean;
             /** Validation Rules */
-            validation_rules?: {
+            validation_rules: {
                 [key: string]: unknown;
             };
         };
@@ -3966,10 +4071,7 @@ export interface components {
             generation_status: string;
             /** Id */
             id: string;
-            /** Input Snapshot */
-            input_snapshot?: {
-                [key: string]: unknown;
-            };
+            input_snapshot?: components["schemas"]["DocumentInputSnapshot"];
             /** Status */
             status?: string | null;
             /** Template Id */
@@ -4140,14 +4242,14 @@ export interface components {
             /** Label */
             label: string;
             /** Notice */
-            notice?: string | null;
+            notice: string | null;
             /**
              * Oauth Demo
              * @default false
              */
             oauth_demo: boolean;
             /** Oauth Provider */
-            oauth_provider?: string | null;
+            oauth_provider: string | null;
             /** Oauth Ready */
             oauth_ready: boolean;
             /**
@@ -4158,9 +4260,9 @@ export interface components {
             /** Requires App Password */
             requires_app_password: boolean;
             /** Setup Steps */
-            setup_steps?: string[];
+            setup_steps: string[];
             /** Setup Url */
-            setup_url?: string | null;
+            setup_url: string | null;
             /** Smtp Host */
             smtp_host: string;
             /** Smtp Port */
@@ -4180,12 +4282,12 @@ export interface components {
              * @default password
              * @enum {string}
              */
-            auth_mode: "password" | "oauth";
+            auth_mode?: "password" | "oauth";
             /**
              * Auto Reply Enabled
              * @default true
              */
-            auto_reply_enabled: boolean;
+            auto_reply_enabled?: boolean;
             /** Case Type Id */
             case_type_id?: string | null;
             /**
@@ -4199,7 +4301,7 @@ export interface components {
              * Imap Folder
              * @default INBOX
              */
-            imap_folder: string;
+            imap_folder?: string;
             /** Name */
             name: string;
             /** Password */
@@ -4208,45 +4310,45 @@ export interface components {
              * Port
              * @default 993
              */
-            port: number;
+            port?: number;
             /**
              * Provider
              * @default custom
              */
-            provider: string;
+            provider?: string;
             /** Smtp Host */
             smtp_host?: string | null;
             /**
              * Smtp Port
              * @default 465
              */
-            smtp_port: number;
+            smtp_port?: number;
             /**
              * Smtp Security
              * @default auto
              * @enum {string}
              */
-            smtp_security: "auto" | "ssl" | "starttls" | "plain";
+            smtp_security?: "auto" | "ssl" | "starttls" | "plain";
             /**
              * Sync Batch Size
              * @default 100
              */
-            sync_batch_size: number;
+            sync_batch_size?: number;
             /**
              * Sync Enabled
              * @default true
              */
-            sync_enabled: boolean;
+            sync_enabled?: boolean;
             /**
              * Use Tls
              * @default true
              */
-            use_tls: boolean;
+            use_tls?: boolean;
             /**
              * Username
              * @default
              */
-            username: string;
+            username?: string;
         };
         /** MailboxOut */
         MailboxOut: {
@@ -4297,8 +4399,11 @@ export interface components {
             smtp_host: string | null;
             /** Smtp Port */
             smtp_port: number;
-            /** Smtp Security */
-            smtp_security: string;
+            /**
+             * Smtp Security
+             * @enum {string}
+             */
+            smtp_security: "auto" | "ssl" | "starttls" | "plain";
             /** Status */
             status: string;
             /** Sync Batch Size */
@@ -4512,8 +4617,11 @@ export interface components {
             notice: string | null;
             /** Permissions */
             permissions: string[];
-            /** Provider */
-            provider: string;
+            /**
+             * Provider
+             * @enum {string}
+             */
+            provider: "gmail" | "microsoft";
             /** Redirect Uri */
             redirect_uri: string;
             /** Scopes */
@@ -4615,9 +4723,7 @@ export interface components {
             /** Exception Type */
             exception_type: string;
             /** History */
-            history?: {
-                [key: string]: unknown;
-            }[];
+            history?: components["schemas"]["ExceptionHistoryEvent"][];
             /** Id */
             id: string;
             /** Locked At */
@@ -4706,51 +4812,77 @@ export interface components {
              * Ai Max Cases Per Minute
              * @default 5
              */
-            ai_max_cases_per_minute: number;
+            ai_max_cases_per_minute?: number;
             /**
              * Attachment Max Size Mb
              * @default 15
              */
-            attachment_max_size_mb: number;
+            attachment_max_size_mb?: number;
             /**
              * Automatic Responses Enabled
              * @default true
              */
-            automatic_responses_enabled: boolean;
+            automatic_responses_enabled?: boolean;
             /**
              * High Confidence Threshold
              * @default 0.9
              */
-            high_confidence_threshold: number;
+            high_confidence_threshold?: number;
             /**
              * Human Review Threshold
              * @default 0.7
              */
-            human_review_threshold: number;
+            human_review_threshold?: number;
             /**
              * Max Auto Replies Per Case
              * @default 1
              */
-            max_auto_replies_per_case: number;
+            max_auto_replies_per_case?: number;
             /**
              * Ocr Enabled
              * @default true
              */
-            ocr_enabled: boolean;
+            ocr_enabled?: boolean;
             /**
              * Ocr Languages
              * @default fra+eng
              */
-            ocr_languages: string;
+            ocr_languages?: string;
             /**
              * Rag Min Score
              * @default 0.05
              */
-            rag_min_score: number;
+            rag_min_score?: number;
             /**
              * Retention Days
              * @default 365
              */
+            retention_days?: number;
+        };
+        /**
+         * OrganizationSettingsOut
+         * @description The settings as they are stored: every one of them, always.
+         */
+        OrganizationSettingsOut: {
+            /** Ai Max Cases Per Minute */
+            ai_max_cases_per_minute: number;
+            /** Attachment Max Size Mb */
+            attachment_max_size_mb: number;
+            /** Automatic Responses Enabled */
+            automatic_responses_enabled: boolean;
+            /** High Confidence Threshold */
+            high_confidence_threshold: number;
+            /** Human Review Threshold */
+            human_review_threshold: number;
+            /** Max Auto Replies Per Case */
+            max_auto_replies_per_case: number;
+            /** Ocr Enabled */
+            ocr_enabled: boolean;
+            /** Ocr Languages */
+            ocr_languages: string;
+            /** Rag Min Score */
+            rag_min_score: number;
+            /** Retention Days */
             retention_days: number;
         };
         /** OrganizationUpdate */
@@ -4902,19 +5034,19 @@ export interface components {
             /** Attempts */
             attempts: number;
             /** Error */
-            error?: string | null;
+            error: string | null;
             /** Finished At */
-            finished_at?: string | null;
+            finished_at: string | null;
             /** Id */
             id: string;
             /** Metrics */
-            metrics?: {
+            metrics: {
                 [key: string]: unknown;
             };
             /** Name */
             name: string;
             /** Started At */
-            started_at?: string | null;
+            started_at: string | null;
             /** Status */
             status: string;
         };
@@ -5097,6 +5229,13 @@ export interface components {
             /** Submission Id */
             submission_id: string;
         };
+        /** PublicPortalConstraints */
+        PublicPortalConstraints: {
+            /** Accepted Formats */
+            accepted_formats: string[];
+            /** Max File Size Mb */
+            max_file_size_mb: number;
+        };
         /** PublicPortalContext */
         PublicPortalContext: {
             /**
@@ -5104,25 +5243,22 @@ export interface components {
              * @default true
              */
             available: boolean;
-            /** Constraints */
-            constraints?: {
-                [key: string]: unknown;
-            };
+            constraints: components["schemas"]["PublicPortalConstraints"] | null;
             /** Expires At */
-            expires_at?: string | null;
+            expires_at: string | null;
             /** Fields */
-            fields?: components["schemas"]["PublicPortalField"][];
+            fields: components["schemas"]["PublicPortalField"][];
             /** Reference */
-            reference?: string | null;
+            reference: string | null;
             /**
              * Remaining Uses
              * @default 0
              */
             remaining_uses: number;
             /** Requested Documents */
-            requested_documents?: string[];
+            requested_documents: string[];
             /** Title */
-            title?: string | null;
+            title: string | null;
         };
         /** PublicPortalField */
         PublicPortalField: {
@@ -5183,12 +5319,12 @@ export interface components {
              * Expires In Hours
              * @default 72
              */
-            expires_in_hours: number;
+            expires_in_hours?: number;
             /**
              * Max Uses
              * @default 1
              */
-            max_uses: number;
+            max_uses?: number;
             /**
              * Recipient Email
              * Format: email
@@ -5264,7 +5400,7 @@ export interface components {
              * Notify Sender
              * @default true
              */
-            notify_sender: boolean;
+            notify_sender?: boolean;
             /** Sender Message */
             sender_message?: string | null;
         };
@@ -5273,6 +5409,23 @@ export interface components {
             /** Body */
             body: string;
             /** Subject */
+            subject: string;
+        };
+        /**
+         * ResponseTemplateOut
+         * @description A reply as it is stored: read without the limits of the form, so a row written
+         *     before them still answers.
+         */
+        ResponseTemplateOut: {
+            /**
+             * Body
+             * @default
+             */
+            body: string;
+            /**
+             * Subject
+             * @default
+             */
             subject: string;
         };
         /** ReviewAssignment */
@@ -5527,7 +5680,7 @@ export interface components {
              * Description
              * @default
              */
-            description: string;
+            description?: string;
             /** Name */
             name: string;
             /** Permissions */
@@ -5565,23 +5718,124 @@ export interface components {
              * Extracted Text
              * @default
              */
-            extracted_text: string;
+            extracted_text?: string;
             /** Filename */
             filename: string;
             /**
              * Mime Type
              * @default text/plain
              */
-            mime_type: string;
+            mime_type?: string;
+        };
+        /**
+         * SandboxChange
+         * @description A value two trials read differently; null on the side that did not have the field.
+         */
+        SandboxChange: {
+            after: components["schemas"]["FieldPreview"] | null;
+            before: components["schemas"]["FieldPreview"] | null;
+            /** Key */
+            key: string;
         };
         /** SandboxComparison */
         SandboxComparison: {
             /** Changes */
-            changes: {
-                [key: string]: unknown;
-            }[];
+            changes: components["schemas"]["SandboxChange"][];
             left: components["schemas"]["SandboxRunOut"];
             right: components["schemas"]["SandboxRunOut"];
+        };
+        /** SandboxExecution */
+        SandboxExecution: {
+            /**
+             * Duration Ms
+             * @default 0
+             */
+            duration_ms: number;
+            /**
+             * Estimated Cost
+             * @default 0
+             */
+            estimated_cost: number;
+            /** Model */
+            model: string | null;
+            /** Provider */
+            provider: string | null;
+            /**
+             * Tokens
+             * @default 0
+             */
+            tokens: number;
+        };
+        /** SandboxRag */
+        SandboxRag: {
+            /** Citations */
+            citations: unknown[];
+            /**
+             * Conclusion
+             * @default
+             */
+            conclusion: string;
+            /**
+             * Status
+             * @default
+             */
+            status: string;
+        };
+        /** SandboxReplyPreview */
+        SandboxReplyPreview: {
+            /**
+             * Body
+             * @default
+             */
+            body: string;
+            /**
+             * Subject
+             * @default
+             */
+            subject: string;
+        };
+        /**
+         * SandboxResult
+         * @description The result of a trial, as it was stored when it ran (sandbox/service.py).
+         *
+         *     Every part has a default: a trial stored without one of them still answers.
+         */
+        SandboxResult: {
+            /** Attachments */
+            attachments: components["schemas"]["AttachmentPreview"][];
+            /**
+             * Completeness
+             * @default 0
+             */
+            completeness: number;
+            /**
+             * Decision
+             * @default
+             */
+            decision: string;
+            email: components["schemas"]["EmailPreview"] | null;
+            execution: components["schemas"]["SandboxExecution"] | null;
+            metrics: components["schemas"]["ExtractionMetrics"];
+            /** Missing Fields */
+            missing_fields: string[];
+            /**
+             * Prompt Injection Detected
+             * @default false
+             */
+            prompt_injection_detected: boolean;
+            rag: components["schemas"]["SandboxRag"];
+            reply_preview: components["schemas"]["SandboxReplyPreview"];
+            safety: components["schemas"]["SandboxSafety"];
+            /** Service Mode Requested */
+            service_mode_requested: string | null;
+            /** Service Mode Used */
+            service_mode_used: string | null;
+            /** Timeline */
+            timeline: components["schemas"]["SandboxTimelineStep"][];
+            /** Validations */
+            validations: components["schemas"]["SandboxValidation"][];
+            /** Values */
+            values: components["schemas"]["FieldPreview"][];
         };
         /** SandboxRunIn */
         SandboxRunIn: {
@@ -5605,7 +5859,7 @@ export interface components {
              * @default simulated
              * @enum {string}
              */
-            service_mode: "simulated" | "real";
+            service_mode?: "simulated" | "real";
             /** Subject */
             subject: string;
         };
@@ -5626,10 +5880,7 @@ export interface components {
             };
             /** Name */
             name: string;
-            /** Result Snapshot */
-            result_snapshot: {
-                [key: string]: unknown;
-            };
+            result_snapshot: components["schemas"]["SandboxResult"];
             /** Service Mode */
             service_mode: string;
             /** Status */
@@ -5646,6 +5897,59 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** SandboxSafety */
+        SandboxSafety: {
+            /**
+             * Emails Sent
+             * @default 0
+             */
+            emails_sent: number;
+            /**
+             * Files Persisted
+             * @default 0
+             */
+            files_persisted: number;
+            /**
+             * Production Writes
+             * @default 0
+             */
+            production_writes: number;
+            /**
+             * Prompt Injection Ignored
+             * @default false
+             */
+            prompt_injection_ignored: boolean;
+        };
+        /** SandboxTimelineStep */
+        SandboxTimelineStep: {
+            /** Attempts */
+            attempts: number | null;
+            /** Detail */
+            detail: string;
+            /** Duration Ms */
+            duration_ms: number | null;
+            /** Index */
+            index: number;
+            /** Status */
+            status: string;
+            /** Step */
+            step: string;
+        };
+        /** SandboxValidation */
+        SandboxValidation: {
+            evidence: components["schemas"]["ValueSource"] | null;
+            /**
+             * Explanation
+             * @default
+             */
+            explanation: string;
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Result */
+            result: string;
+        };
         /** SavedViewIn */
         SavedViewIn: {
             /** Filters */
@@ -5656,19 +5960,19 @@ export interface components {
              * Is Shared
              * @default false
              */
-            is_shared: boolean;
+            is_shared?: boolean;
             /** Name */
             name: string;
             /**
              * Sort By
              * @default updated_at
              */
-            sort_by: string;
+            sort_by?: string;
             /**
              * Sort Direction
              * @default desc
              */
-            sort_direction: string;
+            sort_direction?: string;
         };
         /** SavedViewListOut */
         SavedViewListOut: {
@@ -5744,7 +6048,7 @@ export interface components {
             /** Is Active */
             is_active: boolean;
             /** Language */
-            language?: string | null;
+            language: string | null;
             /** Permissions */
             permissions: string[];
             /** Role */
@@ -5774,7 +6078,7 @@ export interface components {
         SettingsOut: {
             /** Mistral Configured */
             mistral_configured: boolean;
-            settings: components["schemas"]["OrganizationSettingsIn"];
+            settings: components["schemas"]["OrganizationSettingsOut"];
         };
         /** SetupIn */
         SetupIn: {
@@ -5789,14 +6093,14 @@ export interface components {
              * Organization Name
              * @default
              */
-            organization_name: string;
+            organization_name?: string;
             /** Password */
             password: string;
             /**
              * Setup Token
              * @default
              */
-            setup_token: string;
+            setup_token?: string;
         };
         /** SetupStatusOut */
         SetupStatusOut: {
@@ -6003,6 +6307,18 @@ export interface components {
             normalized_value?: {
                 [key: string]: unknown;
             } | null;
+        };
+        /**
+         * ValueSource
+         * @description Where a value was read: the e-mail or one of its attachments.
+         */
+        ValueSource: {
+            /** Excerpt */
+            excerpt: string | null;
+            /** Filename */
+            filename: string | null;
+            /** Type */
+            type: string;
         };
         /** VersionOut */
         VersionOut: {
@@ -10837,7 +11153,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["OrganizationSettingsIn"];
+                    "application/json": components["schemas"]["OrganizationSettingsOut"];
                 };
             };
             /** @description Validation Error */

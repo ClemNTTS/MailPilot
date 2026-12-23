@@ -2,7 +2,11 @@ import { describe, expect, it } from "vitest";
 
 import { frT as t } from "@/lib/translators.fixtures";
 
-import { fieldFromSuggestion, matchesSearch } from "./field-suggestions";
+import {
+  type FieldSuggestion,
+  fieldFromSuggestion,
+  matchesSearch,
+} from "./field-suggestions";
 import {
   ignoredRules,
   mergeExample,
@@ -97,10 +101,11 @@ describe("rule warnings", () => {
 });
 
 describe("reusing a field", () => {
-  const suggestion = {
+  const suggestion: FieldSuggestion = {
     key: "iban",
     label: "IBAN",
     description: "Le compte à créditer.",
+    ai_optimized_description: null,
     field_type: "iban",
     required: true,
     validation_rules: {

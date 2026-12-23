@@ -32,17 +32,17 @@ def get_settings(
 ) -> dict:
     item = get_or_create_settings(db, user.organization_id)
     return {
-        "settings": schemas.OrganizationSettingsIn.model_validate(item, from_attributes=True),
+        "settings": schemas.OrganizationSettingsOut.model_validate(item),
         "mistral_configured": bool(settings.mistral_api_key),
     }
 
 
-@router.patch("", response_model=schemas.OrganizationSettingsIn)
+@router.patch("", response_model=schemas.OrganizationSettingsOut)
 def update_settings(
     body: schemas.OrganizationSettingsIn,
     user: models.User = Depends(require("settings.manage")),
     db: Session = Depends(get_db),
-) -> schemas.OrganizationSettingsIn:
+) -> schemas.OrganizationSettingsOut:
     item = get_or_create_settings(db, user.organization_id)
     for key, value in body.model_dump().items():
         setattr(item, key, value)
@@ -56,4 +56,4 @@ def update_settings(
         user_id=user.id,
     )
     db.commit()
-    return schemas.OrganizationSettingsIn.model_validate(item, from_attributes=True)
+    return schemas.OrganizationSettingsOut.model_validate(item)

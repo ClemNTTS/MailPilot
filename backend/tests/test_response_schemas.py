@@ -47,3 +47,77 @@ def test_a_route_without_a_schema_is_seen() -> None:
     assert not _vague({"$ref": "#/components/schemas/CaseOut"})
     assert not _vague({"type": "array", "items": {"$ref": "#/components/schemas/CaseOut"}})
     assert not _vague({"type": "object", "properties": {"ok": {"type": "boolean"}}})
+
+
+def _named(node: object, found: set[str]) -> None:
+    """The schemas a piece of the contract refers to."""
+    if isinstance(node, dict):
+        for key, value in node.items():
+            if key == "$ref":
+                found.add(str(value).rsplit("/", 1)[-1])
+            else:
+                _named(value, found)
+    elif isinstance(node, list):
+        for value in node:
+            _named(value, found)
+
+
+def answers_with_an_optional_default() -> dict[str, list[str]]:
+    contract = app.openapi()
+    schemas = contract["components"]["schemas"]
+    todo: set[str] = set()
+    for operations in contract["paths"].values():
+        for operation in operations.values():
+            _named(operation["responses"], todo)
+    answered: set[str] = set()
+    while todo:
+        name = todo.pop()
+        if name not in answered:
+            answered.add(name)
+            _named(schemas[name], todo)
+    found = {}
+    for name in sorted(answered):
+        required = schemas[name].get("required", [])
+        loose = [
+            key
+            for key, value in schemas[name].get("properties", {}).items()
+            if "default" in value and key not in required
+        ]
+        if loose:
+            found[name] = loose
+    return found
+
+
+def test_an_answer_lists_its_defaulted_fields_as_required() -> None:
+    """The screens' types are generated with ``--default-non-nullable false``, so that a
+    request may leave out what the server defaults. An answer always carries its fields:
+    one that has a default must still be listed as required, or the screens read it as
+    « maybe absent »."""
+    assert not answers_with_an_optional_default(), (
+        "Give these answer models model_config = ANSWER (app/schemas.py)."
+    )
+
+
+def test_a_trial_stored_without_its_parts_still_answers() -> None:
+    """A stored result is read back through the model: a missing part must not be a 500."""
+    from app import schemas
+
+    old = schemas.SandboxResult.model_validate({})
+    assert old.values == [] and old.execution is None
+    partial = schemas.SandboxResult.model_validate(
+        {
+            "values": [
+                {
+                    "key": "iban",
+                    "label": "IBAN",
+                    "found": False,
+                    "required": True,
+                    "confidence": 0,
+                    "result": "missing",
+                }
+            ],
+            "metrics": {"provider": "deterministic", "another_key": 1},
+        }
+    )
+    assert partial.values[0].source is None
+    assert partial.metrics.provider == "deterministic"
