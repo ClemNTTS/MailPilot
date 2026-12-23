@@ -241,7 +241,11 @@ jobs:
           # The update no longer leaves a backup of the database alone.
           if ls backups | grep -q '\.dump$'; then exit 1; fi
       - if: failure()
-        run: docker compose --project-directory install logs
+        run: |
+          docker compose --project-directory install logs
+          # Why a container was called unhealthy: the output of its last health checks.
+          docker compose --project-directory install ps -aq \
+            | xargs -r docker inspect --format '{{.Name}} {{json .State.Health}}'
 
   upgrade:
     # Mise à jour d'une installation existante : la version publiée précédente, avec des
