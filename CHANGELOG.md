@@ -32,24 +32,17 @@ Les versions antérieures à la 0.9.0 sont décrites sur la page
   (`demo_mail_catcher_absent`) au lieu d'échouer en cours de chargement. Par défaut rien
   ne change : Mailpit reste lancé. `/setup/checklist` gagne `examples_available`.
 
-### Installation
+### Tests sur PostgreSQL
 
-- **Le fichier d'installation redevient une configuration** : les scripts de sauvegarde,
-  de restauration et de mise à jour quittent `docker-compose.yml` (545 lignes → 272) pour
-  l'image (`backend/tools/`). Le service `init` les dépose à chaque démarrage dans un
-  volume `tools`, que les services `backup`, `restore` et `updater` lisent sans pouvoir
-  y écrire. Mêmes commandes qu'avant.
-- **Plus de crochet d'essai dans ce qui est livré** : `MAILPILOT_RESTORE_FAIL_AT` et
-  `MAILPILOT_RESTORE_CUT_AT` n'existent plus. La CI casse toujours la restauration à
-  chaque étape, par un script du dépôt qui lit celui de l'image comme une bibliothèque.
-- **Ce que cela déplace** : les scripts que lancent `backup`, `restore` (en root) et
-  `updater` (qui détient l'accès à Docker) viennent maintenant de l'image de l'API, et
-  non plus du fichier Compose posé sur le serveur. Le nouveau fichier Compose demande
-  donc des images 0.10 ou plus : avec une version antérieure épinglée, `/tools` reste
-  vide et la sauvegarde s'arrête sur « No such file ».
-- **Rien à faire pour une installation 0.9** : son fichier Compose, qui porte ses propres
-  scripts, continue de fonctionner avec les nouvelles images ; la CI joue la mise à jour
-  dans les deux cas (fichier gardé, fichier remplacé).
+- **Plus de remplacement caché** : la suite ne remplace plus `create_engine` quand elle
+  tourne sur PostgreSQL. Un test obtient sa base par la fixture `database_engine`, et
+  seulement par elle ; 58 ouvertures de base écrites dans 39 fichiers de tests y passent.
+- **Le schéma des migrations** : sur PostgreSQL, la base des tests est construite par
+  `alembic upgrade head`, comme une installation, et non par les modèles.
+- **Le compte fait foi** : chaque connexion ouverte par un test est relevée. Sur
+  PostgreSQL, un test qui ouvre SQLite échoue (sauf marqué `sqlite_only`), et la suite se
+  termine sur le compte — « 725 tests opened a PostgreSQL connection, of 725 that touch
+  the application's database » — qui la fait échouer s'il n'est pas égal.
 
 ### Contrat d'API
 
@@ -81,6 +74,25 @@ Les versions antérieures à la 0.9.0 sont décrites sur la page
   l'appel typé ; `apiJson<T>` et `apiList<T>` n'existent plus, un écran ne peut plus
   donner lui-même le type d'une réponse. Le compte et sa commande sont dans
   `docs/developpement.md`.
+
+### Installation
+
+- **Le fichier d'installation redevient une configuration** : les scripts de sauvegarde,
+  de restauration et de mise à jour quittent `docker-compose.yml` (545 lignes → 272) pour
+  l'image (`backend/tools/`). Le service `init` les dépose à chaque démarrage dans un
+  volume `tools`, que les services `backup`, `restore` et `updater` lisent sans pouvoir
+  y écrire. Mêmes commandes qu'avant.
+- **Plus de crochet d'essai dans ce qui est livré** : `MAILPILOT_RESTORE_FAIL_AT` et
+  `MAILPILOT_RESTORE_CUT_AT` n'existent plus. La CI casse toujours la restauration à
+  chaque étape, par un script du dépôt qui lit celui de l'image comme une bibliothèque.
+- **Ce que cela déplace** : les scripts que lancent `backup`, `restore` (en root) et
+  `updater` (qui détient l'accès à Docker) viennent maintenant de l'image de l'API, et
+  non plus du fichier Compose posé sur le serveur. Le nouveau fichier Compose demande
+  donc des images 0.10 ou plus : avec une version antérieure épinglée, `/tools` reste
+  vide et la sauvegarde s'arrête sur « No such file ».
+- **Rien à faire pour une installation 0.9** : son fichier Compose, qui porte ses propres
+  scripts, continue de fonctionner avec les nouvelles images ; la CI joue la mise à jour
+  dans les deux cas (fichier gardé, fichier remplacé).
 
 ## 0.9.0
 

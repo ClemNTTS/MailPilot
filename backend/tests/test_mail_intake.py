@@ -3,21 +3,18 @@
 from datetime import datetime
 
 import pytest
-from sqlalchemy import create_engine, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import mail, models
-from app.database import Base
 from app.mail import first_sync_criteria, ingest_raw_message, received_before
 from app.services import find_case_for_email
 
 
 @pytest.fixture
-def db(monkeypatch):
-    engine = create_engine("sqlite://")
-    Base.metadata.create_all(engine)
+def db(monkeypatch, database_engine):
     monkeypatch.setattr(mail, "put", lambda *args, **kwargs: None)
-    with Session(engine) as session:
+    with Session(database_engine) as session:
         yield session
 
 

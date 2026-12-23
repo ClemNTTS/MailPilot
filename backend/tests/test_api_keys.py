@@ -2,26 +2,20 @@ from datetime import timedelta
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
-from sqlalchemy.pool import StaticPool
 
 from app import models
 from app.api.dependencies import bearer_api_key
 from app.api_keys.router import ApiKeyIn, create_key, hash_key, list_keys, revoke_key
-from app.database import Base, get_db, utcnow
+from app.database import get_db, utcnow
 from app.main import app
 from app.schemas import UserUpdate
 from app.users.router import update_user, users
 
 
 @pytest.fixture
-def factory():
-    engine = create_engine(
-        "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
-    )
-    Base.metadata.create_all(engine)
-    return sessionmaker(engine, expire_on_commit=False)
+def factory(database_engine):
+    return sessionmaker(database_engine, expire_on_commit=False)
 
 
 @pytest.fixture
