@@ -19,7 +19,9 @@ export function setServerTexts(say: ServerTexts | null) {
   serverTexts = say;
 }
 
-export async function apiJson<T>(url: string, init?: RequestInit): Promise<T> {
+// Not exported: a screen calls `api.get/post/…` below, and takes its types from the
+// contract. Nothing here lets it name a type of its own for an answer.
+async function request(url: string, init?: RequestInit): Promise<unknown> {
   const method = (init?.method || "GET").toUpperCase();
   const headers = new Headers(init?.headers);
   if (
@@ -66,21 +68,9 @@ export async function apiJson<T>(url: string, init?: RequestInit): Promise<T> {
         "Une erreur est survenue.",
     );
   }
-  if (response.status === 204) return undefined as T;
-  const body = (await response.json()) as T;
+  if (response.status === 204) return undefined;
+  const body: unknown = await response.json();
   return serverTexts ? translated(body, serverTexts) : body;
-}
-
-export async function apiList<T>(url: string): Promise<T[]> {
-  const body = await apiJson<unknown>(url);
-  if (Array.isArray(body)) return body as T[];
-  if (
-    body &&
-    typeof body === "object" &&
-    Array.isArray((body as { items?: unknown }).items)
-  )
-    return (body as { items: T[] }).items;
-  return [];
 }
 
 // --- Calls typed by the contract -------------------------------------------------------
@@ -164,7 +154,7 @@ function caller<M extends Method>(method: M) {
       signal?: AbortSignal;
     };
     const form = typeof FormData !== "undefined" && body instanceof FormData;
-    return apiJson(apiUrl(route, path, query), {
+    return request(apiUrl(route, path, query), {
       method: method.toUpperCase(),
       signal,
       ...(body === undefined
@@ -175,7 +165,7 @@ function caller<M extends Method>(method: M) {
               body: JSON.stringify(body),
               headers: { "content-type": "application/json" },
             }),
-    });
+    }) as Promise<Answer<Operation<P, M>>>;
   };
 }
 

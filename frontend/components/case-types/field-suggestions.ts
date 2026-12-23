@@ -66,7 +66,7 @@ export function searchText(t: T, suggestion: FieldSuggestion): string {
     suggestion.label,
     suggestion.key,
     fieldTypeLabel(t, suggestion.field_type),
-    ...(suggestion.origins ?? []).map((origin) => originLabel(t, origin)),
+    ...suggestion.origins.map((origin) => originLabel(t, origin)),
   ].join(" ");
 }
 
@@ -79,7 +79,7 @@ export function fieldFromSuggestion(
   fieldKeys: string[],
 ) {
   const { rules, dropped } = withoutDanglingChecks(
-    suggestion.validation_rules ?? {},
+    suggestion.validation_rules,
     fieldKeys,
   );
   return {
@@ -87,15 +87,15 @@ export function fieldFromSuggestion(
     field: {
       key: suggestion.key,
       label: suggestion.label,
-      description: suggestion.description ?? "",
+      description: suggestion.description,
       ai_optimized_description: suggestion.ai_optimized_description ?? "",
       field_type: suggestion.field_type,
       required: suggestion.required,
       validation_rules: rules,
       accepted_sources: suggestion.from_template_only
         ? ["email_body", "attachment"]
-        : (suggestion.accepted_sources ?? []),
-      allowed_document_types: suggestion.allowed_document_types ?? [],
+        : suggestion.accepted_sources,
+      allowed_document_types: suggestion.allowed_document_types,
       is_active: true,
       order_index: fieldKeys.length,
     },

@@ -3,7 +3,7 @@
 import { useMutation, type QueryClient } from "@tanstack/react-query";
 import { type UseFormReturn } from "react-hook-form";
 
-import { api, apiJson } from "@/app/api";
+import { api } from "@/app/api";
 import { type T } from "@/lib/i18n";
 import {
   defaults,
@@ -42,24 +42,21 @@ export function useMailboxMutations({
         !values.password
       )
         throw new Error(t("mailboxes.validation.passwordRequired"));
-      const payload: Record<string, unknown> = {
-        ...values,
+      const { password, ...rest } = values;
+      const payload = {
+        ...rest,
         name: values.name || values.email_address,
         username: values.username || values.email_address,
         case_type_id: values.case_type_id || null,
         auth_mode: connectionMethod,
       };
-      if (editing && !values.password) delete payload.password;
-      // CONTRACT: POST /api/v1/mailboxes, PATCH /api/v1/mailboxes/{mailbox_id} —
-      // `smtp_security` of the answer is a plain string; see `Mailbox`.
-      return apiJson<Mailbox>(
-        editing ? `/api/v1/mailboxes/${editing.id}` : "/api/v1/mailboxes",
-        {
-          method: editing ? "PATCH" : "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify(payload),
-        },
-      );
+      // An empty password leaves the stored one as it is.
+      return editing
+        ? api.patch("/api/v1/mailboxes/{mailbox_id}", {
+            path: { mailbox_id: editing.id },
+            body: password ? { ...payload, password } : payload,
+          })
+        : api.post("/api/v1/mailboxes", { body: { ...payload, password } });
     },
     onSuccess: async (mailbox) => {
       await queryClient.invalidateQueries({ queryKey: ["mailboxes"] });

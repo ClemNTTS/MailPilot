@@ -4,68 +4,9 @@ import type { components } from "@/lib/api-schema";
 import { type T } from "@/lib/i18n";
 
 export type CaseType = components["schemas"]["CaseTypeOut"];
-export type SandboxValue = {
-  key: string;
-  label: string;
-  found: boolean;
-  raw_value?: string;
-  normalized_value?: unknown;
-  confidence: number;
-  result: string;
-  explanation?: string;
-  source?: { type: string; filename?: string; excerpt?: string };
-};
-/** A trial whose result is spelled out (see the CONTRACT notes where it is read). */
-export type SandboxRun = Omit<
-  components["schemas"]["SandboxRunOut"],
-  "result_snapshot"
-> & {
-  result_snapshot: {
-    values: SandboxValue[];
-    validations: Array<{
-      key: string;
-      label: string;
-      result: string;
-      explanation: string;
-      evidence?: SandboxValue["source"];
-    }>;
-    timeline: Array<{
-      index: number;
-      step: string;
-      status: string;
-      detail: string;
-      duration_ms?: number;
-      attempts?: number;
-    }>;
-    completeness: number;
-    decision: string;
-    missing_fields: string[];
-    prompt_injection_detected: boolean;
-    reply_preview: { subject: string; body: string };
-    rag: { status: string; conclusion: string; citations: unknown[] };
-    safety: {
-      production_writes: number;
-      emails_sent: number;
-      files_persisted: number;
-      prompt_injection_ignored: boolean;
-    };
-    service_mode_used: string;
-    execution?: {
-      duration_ms: number;
-      provider?: string;
-      model?: string;
-      tokens: number;
-      estimated_cost: number;
-    };
-  };
-};
-export type SandboxComparison = {
-  changes: Array<{
-    key: string;
-    before?: SandboxValue;
-    after?: SandboxValue;
-  }>;
-};
+export type SandboxValue = components["schemas"]["FieldPreview"];
+export type SandboxRun = components["schemas"]["SandboxRunOut"];
+export type SandboxComparison = components["schemas"]["SandboxComparison"];
 
 /** The form's rules, with their messages in the language of the screens. */
 export const formSchema = (t: T) =>

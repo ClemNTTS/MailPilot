@@ -3,14 +3,7 @@ import { z } from "zod";
 import type { components } from "@/lib/api-schema";
 import { type T } from "@/lib/i18n";
 
-/** A box as the server answers it, but for `smtp_security`, which its contract leaves a
- *  plain string while the form holds one of four values. */
-export type Mailbox = Omit<
-  components["schemas"]["MailboxOut"],
-  "smtp_security"
-> & {
-  smtp_security: "auto" | "ssl" | "starttls" | "plain";
-};
+export type Mailbox = components["schemas"]["MailboxOut"];
 export type CaseType = components["schemas"]["CaseTypeOut"];
 export type Diagnostic = components["schemas"]["ConnectionCheckOut"];
 export type ProviderPreset = components["schemas"]["MailProviderPreset"];
