@@ -85,6 +85,12 @@ describe("getting started", () => {
     open();
     expect(await screen.findByText("Mise en route")).toBeTruthy();
     expect(screen.getByText("0 sur 2")).toBeTruthy();
+    // « Two steps », counted out of two, numbered one and two: the examples are a
+    // detour and carry no number.
+    const numbers = screen
+      .getAllByRole("listitem")
+      .map((step) => step.firstElementChild?.textContent);
+    expect(numbers).toEqual(["1", "", "2"]);
     expect(
       screen
         .getByRole("link", { name: /Choisir le moteur d’IA/ })

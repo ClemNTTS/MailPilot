@@ -44,10 +44,13 @@ function WorkWorkspace() {
   const ready = !session.isPending && !summary.isLoading;
   const chosen = chooseWorkTab(null, summary.data);
 
+  // Written into the history, not asked of the router: a navigation to this very page,
+  // started on arrival, would race with a line opened in the meantime.
   useEffect(() => {
     if (tab || !ready || !allowed) return;
-    router.replace(workHref(chosen, searchParams), { scroll: false });
-  }, [tab, ready, allowed, chosen, router, searchParams]);
+    if (window.location.pathname === "/work")
+      window.history.replaceState(null, "", workHref(chosen, searchParams));
+  }, [tab, ready, allowed, chosen, searchParams]);
 
   function open(next: string) {
     const target = parseWorkTab(next);

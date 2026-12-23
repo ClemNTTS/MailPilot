@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, Check, CircleCheck, X } from "lucide-react";
+import { ArrowRight, Check, CircleCheck, Plus, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -40,7 +40,8 @@ function Step({
   action,
   children,
 }: {
-  index: number;
+  /** Its number among the steps that count; none for a detour. */
+  index?: number;
   done: boolean;
   /** A step that no longer applies: it leaves the list. */
   hidden?: boolean;
@@ -62,7 +63,11 @@ function Step({
             : "flex size-7 shrink-0 items-center justify-center rounded-full border text-sm font-medium text-muted-foreground"
         }
       >
-        {done ? <Check className="size-4" /> : index}
+        {done ? (
+          <Check className="size-4" />
+        ) : (
+          (index ?? <Plus className="size-4" />)
+        )}
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-3 md:flex-row md:items-center md:justify-between md:gap-6">
         <div className="flex min-w-0 flex-col gap-1">
@@ -270,7 +275,6 @@ export function GettingStarted() {
             </p>
           </Step>
           <Step
-            index={2}
             done={demoDone}
             hidden={withoutExamples}
             title={t("gettingStarted.demo.title")}
@@ -368,7 +372,7 @@ export function GettingStarted() {
             )}
           </Step>
           <Step
-            index={withoutExamples ? 2 : 3}
+            index={2}
             done={data.mailbox}
             title={t("gettingStarted.mailbox.title")}
             action={

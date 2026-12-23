@@ -3,10 +3,12 @@ import { expect, test } from "@playwright/test";
 // What somebody does on a MailPilot that has just been installed and never opened: no
 // account, no .env, no AI engine, no key. Run once, against a new installation:
 //   npm run test:first-run
+// The account can be another one to replay a single scenario on an installation that
+// already has its own.
 const ACCOUNT = {
   name: "CI",
-  email: "ci@mailpilot.example",
-  password: "ci-only-passphrase-2026",
+  email: process.env.FIRST_RUN_EMAIL || "ci@mailpilot.example",
+  password: process.env.FIRST_RUN_PASSWORD || "ci-only-passphrase-2026",
   organization: "CI",
 };
 
@@ -50,6 +52,41 @@ test("a new installation gives an account from its form, then five example cases
     cases: 5,
     demo: { state: "done" },
   });
+});
+
+test("a case opened the instant the list appears is the one shown", async ({
+  page,
+}) => {
+  await page.goto("/login");
+  await page.locator("#email").fill(ACCOUNT.email);
+  await page.locator("#password").fill(ACCOUNT.password);
+  await page.locator("#password").press("Enter");
+  await expect(page).toHaveURL(/\/dashboard$/);
+
+  // The list used to ask the router for its own address on arrival; a case opened
+  // before that ended kept the list on screen under the case's address and breadcrumb.
+  for (let round = 0; round < 8; round++) {
+    // Asked of the page itself, in the same breath as the reference appears: no person
+    // is that fast every time, but the first click after a slow load is.
+    await page
+      .locator('a[href="/cases"]')
+      .first()
+      .waitFor({ state: "attached" });
+    await page.evaluate(async (nth) => {
+      document.querySelector<HTMLAnchorElement>('a[href="/cases"]')!.click();
+      const references = () =>
+        document.querySelectorAll<HTMLAnchorElement>('main a[href^="/cases/"]');
+      while (references().length <= nth)
+        await new Promise((soon) => setTimeout(soon, 5));
+      await new Promise((soon) => setTimeout(soon, 0));
+      references()[nth].click();
+    }, round % 3);
+    await expect(page).toHaveURL(/\/cases\/[0-9a-f-]{36}$/);
+    await expect(page.locator("main h1")).not.toHaveText("Dossiers", {
+      timeout: 5_000,
+    });
+    await expect(page.locator("main table tbody tr")).toHaveCount(0);
+  }
 });
 
 test("the examples go away at one click, and nothing of them is left", async ({
