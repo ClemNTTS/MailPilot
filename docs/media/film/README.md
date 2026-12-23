@@ -1,6 +1,9 @@
 # Film de présentation
 
-Le film de 45 secondes qui ouvre le README est une page web : `film.html` dessine la
+Le MP4 et le GIF produits ne sont pas gardés dans le dépôt (12 Mo) : ils se régénèrent
+avec les commandes ci-dessous, et se joignent à une version publiée.
+
+Le film de présentation (45 secondes) est une page web : `film.html` dessine la
 scène (1920 × 1080) pour n’importe quel instant `t`, grâce à la fonction `seek(t)`. Rien
 n’y bouge tout seul ; chaque image se rend donc à l’identique, autant de fois qu’on veut.
 

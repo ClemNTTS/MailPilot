@@ -7,10 +7,7 @@ as soon as there is a doubt.
 
 [Lire en français](README.md)
 
-![MailPilot reads an e-mail, extracts the fields with their source, then leaves the decision to a person](docs/media/mailpilot-film.gif)
-
-The full film runs 45 seconds, with French captions:
-[docs/media/mailpilot-film.mp4](docs/media/mailpilot-film.mp4).
+![On first launch, MailPilot offers three steps: choose the AI engine, see examples, connect a mailbox](docs/media/getting-started.png)
 
 ## What it does
 
@@ -96,10 +93,20 @@ IMAP / SMTP / OAuth ────┘      │
   the server's sentences are translated in the interface, without changing the API.
   Details and limits: [docs/traduction.md](docs/traduction.md).
 
+Three design decisions, with what was set aside and what each costs:
+[docs/adr/](docs/adr/README.md) (French).
+
 ## Quality
 
-- 1,049 server tests, 85 of them replayed on PostgreSQL; 186 interface unit tests;
-  14 Playwright scenarios.
+- 1,113 server tests, run on SQLite then all of them on PostgreSQL; 198 interface unit
+  tests; 15 Playwright scenarios, one of them the first launch of a fresh install. These
+  figures come from:
+
+  ```bash
+  uv run --directory backend --extra dev pytest --collect-only -q | tail -1
+  cd frontend && npm test
+  npx playwright test --list && npx playwright test --list --config playwright.first-run.config.ts
+  ```
 - CI also runs static analysis, a dependency audit, and a full install from the
   published Compose file alone: first account, examples, then backup, removal of every
   volume, and a restore compared with the original.
@@ -118,7 +125,6 @@ Commands and conventions: [docs/developpement.md](docs/developpement.md).
   concurrent calls are not measured.
 - **Only Gmail and Mailpit are verified end to end.** Microsoft 365 is implemented,
   not proven on a real tenant.
-- **The Azure deployment** (`infrastructure/azure`) is an unmaintained starting point.
 
 ## Licence
 

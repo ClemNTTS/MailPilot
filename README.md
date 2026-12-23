@@ -7,9 +7,7 @@ dès qu’un doute subsiste.
 
 [Read this in English](README.en.md)
 
-![MailPilot lit un e-mail, en extrait les champs avec leur source, puis laisse la décision à une personne](docs/media/mailpilot-film.gif)
-
-Le film complet dure 45 secondes : [docs/media/mailpilot-film.mp4](docs/media/mailpilot-film.mp4).
+![Au premier lancement, MailPilot propose trois étapes : choisir le moteur d’IA, voir des exemples, connecter une boîte e-mail](docs/media/getting-started.png)
 
 ## Ce que fait le produit
 
@@ -33,8 +31,8 @@ qui corrige et qui décide (34 permissions, rôles personnalisés).
 | Fiche dossier | Rôles et permissions |
 |---|---|
 | ![Fiche dossier](docs/media/case.png) | ![Droits d’un rôle](docs/media/roles.png) |
-| **Interface en anglais** | **Thèmes de couleur** |
-| ![Fiche dossier en anglais](docs/media/case-english.png) | ![Les thèmes sur le tableau de bord](docs/media/themes-dashboard.png) |
+| **Interface en anglais** | **Liste des dossiers** |
+| ![Fiche dossier en anglais](docs/media/case-english.png) | ![Liste des dossiers](docs/media/cases.png) |
 
 ## Essayer
 
@@ -96,8 +94,15 @@ IMAP / SMTP / OAuth ────┘      │
 
 ## Qualité
 
-- 1 049 tests du serveur, dont 85 rejoués sur PostgreSQL ; 186 tests unitaires de
-  l’interface ; 14 scénarios Playwright.
+- 1 113 tests du serveur, lancés sur SQLite puis en entier sur PostgreSQL ; 198 tests
+  unitaires de l’interface ; 15 scénarios Playwright, dont le premier lancement sur une
+  installation neuve. Ces chiffres se retrouvent ainsi :
+
+  ```bash
+  uv run --directory backend --extra dev pytest --collect-only -q | tail -1
+  cd frontend && npm test
+  npx playwright test --list && npx playwright test --list --config playwright.first-run.config.ts
+  ```
 - La CI lance aussi l’analyse statique, l’audit des dépendances et une installation
   complète à partir du seul fichier Compose publié : premier compte, exemples, puis
   sauvegarde, suppression de tous les volumes et restauration comparée à l’original.
@@ -116,7 +121,6 @@ Commandes et conventions : [docs/developpement.md](docs/developpement.md).
   ([docs/performance.md](docs/performance.md)) ; les appels simultanés ne sont pas mesurés.
 - **Seuls Gmail et Mailpit sont vérifiés de bout en bout.** Microsoft 365 est codé,
   pas éprouvé sur un vrai locataire.
-- **Le déploiement Azure** (`infrastructure/azure`) est une base non maintenue.
 
 ## Documentation
 
@@ -129,6 +133,7 @@ Commandes et conventions : [docs/developpement.md](docs/developpement.md).
 | [docs/developpement.md](docs/developpement.md) | Lancer les sources, tests, migrations |
 | [docs/performance.md](docs/performance.md) | Temps de réponse mesurés sur 50 000 dossiers |
 | [docs/traduction.md](docs/traduction.md) | Fonctionnement des deux langues |
+| [docs/adr/](docs/adr/README.md) | Trois décisions de conception : ce qui a été choisi, écarté, et ce que cela coûte |
 
 ## Licence
 
