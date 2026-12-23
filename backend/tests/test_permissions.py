@@ -757,6 +757,7 @@ def run(engine, step) -> None:
             step()
 
 
+@pytest.mark.sqlite_only
 def test_the_migration_goes_up_and_comes_back(monkeypatch, tmp_path) -> None:
     # A file of its own: this step is played on bare SQLite tables (and read back through
     # sqlite_master), whatever the database the rest of the suite runs on.
