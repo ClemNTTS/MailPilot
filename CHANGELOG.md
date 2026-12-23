@@ -32,6 +32,13 @@ Les versions antérieures à la 0.9.0 sont décrites sur la page
   (`demo_mail_catcher_absent`) au lieu d'échouer en cours de chargement. Par défaut rien
   ne change : Mailpit reste lancé. `/setup/checklist` gagne `examples_available`.
 
+### Contrat d'API
+
+- **Schémas de réponse** : les routes de configuration, de comptes, de mise en route, de
+  santé, de journal et de tableau de bord déclarent ce qu'elles répondent (32 routes). Un
+  test échoue si une route JSON est ajoutée sans schéma ; la liste de celles qui restent
+  à faire ne peut que diminuer. La forme des réponses ne change pas.
+
 ## 0.9.0
 
 Une installation sûre par défaut, une restauration qui ne laisse rien à moitié fait, et

@@ -11,6 +11,7 @@ from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel
 from redis import Redis
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -439,12 +440,35 @@ async def unexpected_error(request: Request, exc: Exception):
     )
 
 
-@app.get("/api/v1/health/live")
+class LivenessOut(BaseModel):
+    status: str
+    service: str
+
+
+class HealthCheckOut(BaseModel):
+    ok: bool
+    error: str | None = None  # the exception's class name, on a failed check
+    required: bool | None = None  # absent means required
+    provider: str | None = None  # extraction only
+
+
+class ReadinessOut(BaseModel):
+    status: str  # ready, or degraded with a 503
+    checks: dict[str, HealthCheckOut]
+
+
+@app.get("/api/v1/health/live", response_model=LivenessOut)
 def health_live():
     return {"status": "ok", "service": "mailpilot-api"}
 
 
-@app.get("/api/v1/health/ready")
+# exclude_unset: each check keeps only the keys it was given.
+@app.get(
+    "/api/v1/health/ready",
+    response_model=ReadinessOut,
+    response_model_exclude_unset=True,
+    responses={503: {"model": ReadinessOut}},
+)
 def health_ready(db: Session = Depends(get_db)):
     checks: dict[str, dict[str, object]] = {}
     try:

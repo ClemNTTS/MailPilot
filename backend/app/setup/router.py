@@ -8,6 +8,7 @@ theirs for the taking. Once an account exists these routes refuse for good.
 
 import secrets
 from datetime import timedelta
+from typing import Literal
 
 from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, EmailStr, Field
@@ -46,6 +47,25 @@ class SetupIn(BaseModel):
     setup_token: str = ""
 
 
+class SetupStatusOut(BaseModel):
+    needs_setup: bool
+    token_required: bool
+    locked: bool
+
+
+class DemoStateOut(BaseModel):
+    state: Literal["idle", "running", "done", "failed", "removed"]
+    detail: str | None
+
+
+class ChecklistOut(BaseModel):
+    ai_engine: bool
+    mailbox: bool
+    cases: int
+    demo: DemoStateOut
+    examples_available: bool
+
+
 def needs_setup(db: Session) -> bool:
     people = select(models.User.id).where(models.User.is_service.is_(False)).limit(1)
     return db.scalar(people) is None
@@ -56,7 +76,7 @@ def closed_to(request: Request) -> bool:
     return not settings.setup_token and not from_the_owners_network(request)
 
 
-@router.get("/setup")
+@router.get("/setup", response_model=SetupStatusOut)
 def setup_status(request: Request, db: Session = Depends(get_db)) -> dict:
     waiting = needs_setup(db)
     return {
@@ -148,7 +168,7 @@ def engine_ready(db: Session, organization_id: str) -> bool:
     return bool(config.usable or config.kind == "deterministic")
 
 
-@router.get("/setup/checklist")
+@router.get("/setup/checklist", response_model=ChecklistOut)
 def checklist(
     user: models.User = Depends(require("settings.manage")), db: Session = Depends(get_db)
 ) -> dict:
@@ -221,7 +241,7 @@ def example_mailbox(
     return item
 
 
-@router.post("/demo/load", status_code=202)
+@router.post("/demo/load", status_code=202, response_model=DemoStateOut)
 def load_demo(
     user: models.User = Depends(require("settings.manage")), db: Session = Depends(get_db)
 ) -> dict:

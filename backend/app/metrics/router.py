@@ -15,6 +15,7 @@ from .. import models
 from ..api.dependencies import require
 from ..database import get_db
 from ..permissions import can
+from .responses import MetricsOut
 
 router = APIRouter(prefix="/api/v1/metrics", tags=["metrics"])
 
@@ -107,7 +108,7 @@ def step_figures(db: Session, organization_id: str) -> tuple[dict, dict[str, flo
     return {**totals, "cost_known": unpriced_steps == 0}, by_type
 
 
-@router.get("")
+@router.get("", response_model=MetricsOut)
 def metrics(
     user: models.User = Depends(require("dashboard.view")),
     db: Session = Depends(get_db),

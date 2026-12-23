@@ -2313,6 +2313,17 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AICheckOut */
+        AICheckOut: {
+            /** Answer */
+            answer: unknown;
+            /** Duration Ms */
+            duration_ms: number | null;
+            /** Ok */
+            ok: boolean;
+            /** Understood */
+            understood: boolean;
+        };
         /** AIChoice */
         AIChoice: {
             /** Api Key */
@@ -2323,6 +2334,56 @@ export interface components {
             model?: string | null;
             /** Provider */
             provider?: string | null;
+        };
+        /** AICostOut */
+        AICostOut: {
+            /** Cost By Type */
+            cost_by_type: {
+                [key: string]: number;
+            };
+            /** Cost Known */
+            cost_known: boolean;
+            /** Estimated Cost */
+            estimated_cost: number;
+            /** Tokens */
+            tokens: number;
+        };
+        /** AICurrentOut */
+        AICurrentOut: {
+            /** Base Url */
+            base_url: string;
+            /** Embedding Model */
+            embedding_model: string;
+            /** Has Api Key */
+            has_api_key: boolean;
+            /** Label */
+            label: string;
+            /** Locked By Environment */
+            locked_by_environment: boolean;
+            /** Model */
+            model: string;
+            /** Provider */
+            provider: string;
+            /** Ready */
+            ready: boolean;
+            /** Source */
+            source: string;
+            /** Stored Provider */
+            stored_provider: string | null;
+            /** Usable */
+            usable: boolean;
+        };
+        /** AIModelOut */
+        AIModelOut: {
+            /** Id */
+            id: string;
+            /** Size Gb */
+            size_gb?: number | null;
+        };
+        /** AIModelsOut */
+        AIModelsOut: {
+            /** Models */
+            models: components["schemas"]["AIModelOut"][];
         };
         /**
          * AIProbe
@@ -2338,12 +2399,100 @@ export interface components {
             /** Provider */
             provider: string;
         };
+        /** AIProviderOut */
+        AIProviderOut: {
+            /** Base Url */
+            base_url: string;
+            /** Custom Url */
+            custom_url: boolean;
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Local */
+            local: boolean;
+            /** Needs Key */
+            needs_key: boolean;
+        };
+        /** AISettingsOut */
+        AISettingsOut: {
+            current: components["schemas"]["AICurrentOut"];
+            /** Local Suggestions */
+            local_suggestions: components["schemas"]["LocalSuggestionOut"][];
+            /** Providers */
+            providers: components["schemas"]["AIProviderOut"][];
+            pull: components["schemas"]["ModelPullOut"] | null;
+        };
+        /** AISettingsSavedOut */
+        AISettingsSavedOut: {
+            current: components["schemas"]["AICurrentOut"];
+            /** Procedures Reindexed */
+            procedures_reindexed: number;
+        };
+        /**
+         * ApiKeyCreatedOut
+         * @description The only answer that carries the secret: it is shown once.
+         */
+        ApiKeyCreatedOut: {
+            /** Active */
+            active: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Expires At */
+            expires_at: string | null;
+            /** Id */
+            id: string;
+            /** Key */
+            key: string;
+            /** Last Used At */
+            last_used_at: string | null;
+            /** Name */
+            name: string;
+            /** Prefix */
+            prefix: string;
+            /** Revoked At */
+            revoked_at: string | null;
+            /** Scope */
+            scope: string;
+        };
         /** ApiKeyIn */
         ApiKeyIn: {
             /** Expires In Days */
             expires_in_days?: number | null;
             /** Name */
             name: string;
+            /** Scope */
+            scope: string;
+        };
+        /** ApiKeyListOut */
+        ApiKeyListOut: {
+            /** Items */
+            items: components["schemas"]["ApiKeyOut"][];
+        };
+        /** ApiKeyOut */
+        ApiKeyOut: {
+            /** Active */
+            active: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Expires At */
+            expires_at: string | null;
+            /** Id */
+            id: string;
+            /** Last Used At */
+            last_used_at: string | null;
+            /** Name */
+            name: string;
+            /** Prefix */
+            prefix: string;
+            /** Revoked At */
+            revoked_at: string | null;
             /** Scope */
             scope: string;
         };
@@ -2419,6 +2568,62 @@ export interface components {
             previous_value?: {
                 [key: string]: unknown;
             } | null;
+        };
+        /**
+         * AuditLogEventOut
+         * @description A journal row as it has always been answered: every column, under its attribute
+         *     name (hence ``metadata_``).
+         */
+        AuditLogEventOut: {
+            /** Case Id */
+            case_id: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Entity Id */
+            entity_id: string;
+            /** Entity Type */
+            entity_type: string;
+            /** Event Type */
+            event_type: string;
+            /** Id */
+            id: string;
+            /** Message */
+            message: string;
+            /** Metadata */
+            metadata_: {
+                [key: string]: unknown;
+            };
+            /** New Value */
+            new_value: {
+                [key: string]: unknown;
+            } | null;
+            /** Organization Id */
+            organization_id: string;
+            /** Previous Value */
+            previous_value: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** User Id */
+            user_id: string | null;
+        };
+        /** AuditLogPage */
+        AuditLogPage: {
+            /** Items */
+            items: components["schemas"]["AuditLogEventOut"][];
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+            /** Total */
+            total: number;
         };
         /** Body_import_email_file_api_v1_emails_import_post */
         Body_import_email_file_api_v1_emails_import_post: {
@@ -2709,6 +2914,29 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** ChecklistOut */
+        ChecklistOut: {
+            /** Ai Engine */
+            ai_engine: boolean;
+            /** Cases */
+            cases: number;
+            demo: components["schemas"]["DemoStateOut"];
+            /** Examples Available */
+            examples_available: boolean;
+            /** Mailbox */
+            mailbox: boolean;
+        };
+        /** ConnectionCheckOut */
+        ConnectionCheckOut: {
+            /** Message */
+            message: string;
+            /** Ok */
+            ok: boolean;
+            /** Service */
+            service: string;
+            /** Suggestion */
+            suggestion?: string | null;
+        };
         /** ConnectorIn */
         ConnectorIn: {
             /** Case Type Id */
@@ -2771,6 +2999,15 @@ export interface components {
             /** Template Id */
             template_id?: string | null;
         };
+        /** DailyActivityOut */
+        DailyActivityOut: {
+            /** Date */
+            date: string;
+            /** Received */
+            received: number;
+            /** Settled */
+            settled: number;
+        };
         /** DecisionComment */
         DecisionComment: {
             /** Comment */
@@ -2780,6 +3017,16 @@ export interface components {
              * @default true
              */
             notify_sender: boolean;
+        };
+        /** DemoStateOut */
+        DemoStateOut: {
+            /** Detail */
+            detail: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "idle" | "running" | "done" | "failed" | "removed";
         };
         /** EmailIn */
         EmailIn: {
@@ -3246,6 +3493,15 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** FileFiguresOut */
+        FileFiguresOut: {
+            /** Bytes */
+            bytes: number;
+            /** Count */
+            count: number;
+            /** Quarantined */
+            quarantined: number;
+        };
         /** GeneratedDocument */
         GeneratedDocument: {
             /** Case Id */
@@ -3281,10 +3537,30 @@ export interface components {
              */
             updated_at: string;
         };
+        /** GuideStepOut */
+        GuideStepOut: {
+            /** Copy */
+            copy?: ("redirect_uri" | "permissions") | null;
+            /** Text */
+            text: string;
+            /** Title */
+            title: string;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** HealthCheckOut */
+        HealthCheckOut: {
+            /** Error */
+            error?: string | null;
+            /** Ok */
+            ok: boolean;
+            /** Provider */
+            provider?: string | null;
+            /** Required */
+            required?: boolean | null;
         };
         /** HumanReviewOut */
         HumanReviewOut: {
@@ -3339,12 +3615,28 @@ export interface components {
             /** Fields */
             fields?: string[];
         };
+        /** LivenessOut */
+        LivenessOut: {
+            /** Service */
+            service: string;
+            /** Status */
+            status: string;
+        };
         /** LocalModel */
         LocalModel: {
             /** Base Url */
             base_url?: string | null;
             /** Model */
             model: string;
+        };
+        /** LocalSuggestionOut */
+        LocalSuggestionOut: {
+            /** Name */
+            name: string;
+            /** Note */
+            note: string;
+            /** Size Gb */
+            size_gb: number;
         };
         /** LoginIn */
         LoginIn: {
@@ -3571,6 +3863,41 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** MailboxSyncFiguresOut */
+        MailboxSyncFiguresOut: {
+            /** Id */
+            id: string;
+            /** Last Sync At */
+            last_sync_at: string | null;
+            /** Last Sync Duration Ms */
+            last_sync_duration_ms: number | null;
+            /** Last Sync Message Count */
+            last_sync_message_count: number;
+            /** Last Uid Processed */
+            last_uid_processed: number | null;
+            /** Name */
+            name: string;
+            /** Send Only */
+            send_only: boolean;
+            /** Status */
+            status: string;
+        };
+        /** MailboxSyncOut */
+        MailboxSyncOut: {
+            /** Status */
+            status: string;
+            /** Task Id */
+            task_id: string;
+        };
+        /** MailboxTestOut */
+        MailboxTestOut: {
+            /** Checks */
+            checks: components["schemas"]["ConnectionCheckOut"][];
+            /** Message */
+            message: string;
+            /** Ok */
+            ok: boolean;
+        };
         /** MailboxUpdate */
         MailboxUpdate: {
             /** Auth Mode */
@@ -3621,6 +3948,40 @@ export interface components {
             /** Target System */
             target_system: string;
         };
+        /** MetricsOut */
+        MetricsOut: {
+            /** Activity */
+            activity: components["schemas"]["DailyActivityOut"][];
+            ai: components["schemas"]["AICostOut"] | null;
+            /** By Status */
+            by_status: {
+                [key: string]: number;
+            };
+            files: components["schemas"]["FileFiguresOut"];
+            /** Human Review Rate */
+            human_review_rate: number;
+            /** Mailboxes */
+            mailboxes: components["schemas"]["MailboxSyncFiguresOut"][];
+            pipeline: components["schemas"]["PipelineFiguresOut"];
+            reviews: components["schemas"]["ReviewFiguresOut"];
+            /** Total */
+            total: number;
+        };
+        /** ModelPullOut */
+        ModelPullOut: {
+            /** At */
+            at: string;
+            /** Detail */
+            detail: string;
+            /** Model */
+            model: string;
+            /** Status */
+            status: string;
+        };
+        /** ModelPullRequestedOut */
+        ModelPullRequestedOut: {
+            pull: components["schemas"]["ModelPullOut"] | null;
+        };
         /**
          * OAuthAppIn
          * @description An omitted secret means: keep the one already saved.
@@ -3634,6 +3995,50 @@ export interface components {
             secret_expires_on?: string | null;
             /** Tenant */
             tenant?: string | null;
+        };
+        /** OAuthAppOut */
+        OAuthAppOut: {
+            /** Client Id */
+            client_id: string;
+            /** Configured */
+            configured: boolean;
+            /** Console Label */
+            console_label: string;
+            /** Console Url */
+            console_url: string;
+            /** Has Secret */
+            has_secret: boolean;
+            /** Label */
+            label: string;
+            /** Notice */
+            notice: string | null;
+            /** Permissions */
+            permissions: string[];
+            /** Provider */
+            provider: string;
+            /** Redirect Uri */
+            redirect_uri: string;
+            /** Scopes */
+            scopes: string[];
+            /** Secret Days Left */
+            secret_days_left: number | null;
+            /** Secret Expires On */
+            secret_expires_on: string | null;
+            /** Source */
+            source: string;
+            /** Steps */
+            steps: components["schemas"]["GuideStepOut"][];
+            /** Tenant */
+            tenant: string | null;
+            /** Who */
+            who: string;
+        };
+        /** OAuthAppTestOut */
+        OAuthAppTestOut: {
+            /** Message */
+            message: string;
+            /** Ok */
+            ok: boolean;
         };
         /** OAuthAuthorizeOut */
         OAuthAuthorizeOut: {
@@ -3678,6 +4083,11 @@ export interface components {
             status: string;
             /** Token Version */
             token_version: number;
+        };
+        /** OkOut */
+        OkOut: {
+            /** Ok */
+            ok: boolean;
         };
         /** OperationalExceptionOut */
         OperationalExceptionOut: {
@@ -3837,6 +4247,39 @@ export interface components {
             /** New Password */
             new_password: string;
         };
+        /** PasswordChangedOut */
+        PasswordChangedOut: {
+            /** Ok */
+            ok: boolean;
+            /** Reauthentication Required */
+            reauthentication_required: boolean;
+        };
+        /** PermissionOut */
+        PermissionOut: {
+            /** Group */
+            group: string;
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+        };
+        /** PipelineFiguresOut */
+        PipelineFiguresOut: {
+            /** Average Latency Ms */
+            average_latency_ms: number;
+            /** Error Rate */
+            error_rate: number;
+            /** Executions */
+            executions: number;
+            /** Extraction Success Rate */
+            extraction_success_rate: number;
+            /** Failed Executions */
+            failed_executions: number;
+            /** Failed Steps */
+            failed_steps: number;
+            /** Steps */
+            steps: number;
+        };
         /** PipelineRun */
         PipelineRun: {
             /** Error */
@@ -3906,6 +4349,17 @@ export interface components {
             theme_dark?: ("dark" | "theme-midnight" | "theme-aurora" | "theme-emerald" | "theme-ember") | null;
             /** Theme Light */
             theme_light?: ("light" | "theme-ocean" | "theme-forest" | "theme-coral" | "theme-lavender" | "theme-amber" | "theme-peony") | null;
+        };
+        /** PreferencesOut */
+        PreferencesOut: {
+            /** Language */
+            language: string | null;
+            /** Theme */
+            theme: string;
+            /** Theme Dark */
+            theme_dark: string;
+            /** Theme Light */
+            theme_light: string;
         };
         /** ProcedureCitation */
         ProcedureCitation: {
@@ -4098,6 +4552,15 @@ export interface components {
                 [key: string]: string;
             };
         };
+        /** ReadinessOut */
+        ReadinessOut: {
+            /** Checks */
+            checks: {
+                [key: string]: components["schemas"]["HealthCheckOut"];
+            };
+            /** Status */
+            status: string;
+        };
         /** ResolveReview */
         ResolveReview: {
             /** Comment */
@@ -4130,6 +4593,15 @@ export interface components {
             /** Status */
             status: string;
         };
+        /** ReviewFiguresOut */
+        ReviewFiguresOut: {
+            /** Open */
+            open: number;
+            /** Total */
+            total: number;
+            /** Waiting */
+            waiting: number;
+        };
         /** ReviewPriorityIn */
         ReviewPriorityIn: {
             /**
@@ -4149,6 +4621,32 @@ export interface components {
             name: string;
             /** Permissions */
             permissions: string[];
+        };
+        /** RoleListOut */
+        RoleListOut: {
+            /** Grantable */
+            grantable: string[];
+            /** Items */
+            items: components["schemas"]["RoleOut"][];
+            /** Permissions */
+            permissions: components["schemas"]["PermissionOut"][];
+        };
+        /** RoleOut */
+        RoleOut: {
+            /** Description */
+            description: string;
+            /** Id */
+            id: string;
+            /** Key */
+            key: string;
+            /** Name */
+            name: string;
+            /** Permissions */
+            permissions: string[];
+            /** System */
+            system: boolean;
+            /** Users */
+            users: number;
         };
         /** SandboxAttachmentIn */
         SandboxAttachmentIn: {
@@ -4261,6 +4759,21 @@ export interface components {
              */
             sort_direction: string;
         };
+        /** SelfUpdateOut */
+        SelfUpdateOut: {
+            /** Available */
+            available: boolean;
+            /** Installed */
+            installed: boolean;
+            /** Log */
+            log: string[];
+            /** Pinned */
+            pinned: boolean;
+            /** Requested */
+            requested: boolean;
+            /** State */
+            state: string;
+        };
         /**
          * SessionUser
          * @description The signed-in account, with what it may do: the screens show or hide from this.
@@ -4304,6 +4817,12 @@ export interface components {
              */
             theme_light: string;
         };
+        /** SettingsOut */
+        SettingsOut: {
+            /** Mistral Configured */
+            mistral_configured: boolean;
+            settings: components["schemas"]["OrganizationSettingsIn"];
+        };
         /** SetupIn */
         SetupIn: {
             /**
@@ -4325,6 +4844,15 @@ export interface components {
              * @default
              */
             setup_token: string;
+        };
+        /** SetupStatusOut */
+        SetupStatusOut: {
+            /** Locked */
+            locked: boolean;
+            /** Needs Setup */
+            needs_setup: boolean;
+            /** Token Required */
+            token_required: boolean;
         };
         /** TemplateTest */
         TemplateTest: {
@@ -4381,6 +4909,10 @@ export interface components {
             };
             /** Version */
             version: number;
+        };
+        /** UpdateRequestedOut */
+        UpdateRequestedOut: {
+            self_update: components["schemas"]["SelfUpdateOut"];
         };
         /** UserIn */
         UserIn: {
@@ -4491,6 +5023,26 @@ export interface components {
                 [key: string]: unknown;
             } | null;
         };
+        /** VersionOut */
+        VersionOut: {
+            /** Check Enabled */
+            check_enabled: boolean;
+            /** Checked At */
+            checked_at: string;
+            /** Commands */
+            commands: string[];
+            /** Current */
+            current: string;
+            /** Latest */
+            latest: string | null;
+            /** Published At */
+            published_at: string | null;
+            /** Release Url */
+            release_url: string | null;
+            self_update: components["schemas"]["SelfUpdateOut"];
+            /** Update Available */
+            update_available: boolean;
+        };
         /** WorkQueueCount */
         WorkQueueCount: {
             /** Open */
@@ -4529,9 +5081,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["ApiKeyListOut"];
                 };
             };
             /** @description Validation Error */
@@ -4568,9 +5118,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["ApiKeyCreatedOut"];
                 };
             };
             /** @description Validation Error */
@@ -4605,9 +5153,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["ApiKeyOut"];
                 };
             };
             /** @description Validation Error */
@@ -4713,7 +5259,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["AuditLogPage"];
                 };
             };
             /** @description Validation Error */
@@ -4777,9 +5323,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: boolean;
-                    };
+                    "application/json": components["schemas"]["OkOut"];
                 };
             };
             /** @description Validation Error */
@@ -4849,9 +5393,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: boolean;
-                    };
+                    "application/json": components["schemas"]["PasswordChangedOut"];
                 };
             };
             /** @description Validation Error */
@@ -4888,9 +5430,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: string | null;
-                    };
+                    "application/json": components["schemas"]["PreferencesOut"];
                 };
             };
             /** @description Validation Error */
@@ -4921,9 +5461,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: boolean;
-                    };
+                    "application/json": components["schemas"]["OkOut"];
                 };
             };
             /** @description Validation Error */
@@ -6299,9 +6837,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["DemoStateOut"];
                 };
             };
             /** @description Validation Error */
@@ -7144,7 +7680,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["LivenessOut"];
                 };
             };
         };
@@ -7164,7 +7700,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ReadinessOut"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadinessOut"];
                 };
             };
         };
@@ -7974,9 +8519,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: string;
-                    };
+                    "application/json": components["schemas"]["MailboxSyncOut"];
                 };
             };
             /** @description Validation Error */
@@ -8011,9 +8554,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["MailboxTestOut"];
                 };
             };
             /** @description Validation Error */
@@ -8046,7 +8587,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["MetricsOut"];
                 };
             };
             /** @description Validation Error */
@@ -8250,13 +8791,11 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Successful Response */
-            200: {
+            307: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": unknown;
-                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -8971,9 +9510,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["RoleListOut"];
                 };
             };
             /** @description Validation Error */
@@ -9010,9 +9547,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["RoleOut"];
                 };
             };
             /** @description Validation Error */
@@ -9084,9 +9619,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["RoleOut"];
                 };
             };
             /** @description Validation Error */
@@ -9296,9 +9829,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["SettingsOut"];
                 };
             };
             /** @description Validation Error */
@@ -9368,9 +9899,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["AISettingsOut"];
                 };
             };
             /** @description Validation Error */
@@ -9407,9 +9936,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["AISettingsSavedOut"];
                 };
             };
             /** @description Validation Error */
@@ -9446,9 +9973,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["ModelPullRequestedOut"];
                 };
             };
             /** @description Validation Error */
@@ -9485,9 +10010,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["AIModelsOut"];
                 };
             };
             /** @description Validation Error */
@@ -9524,9 +10047,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["AICheckOut"];
                 };
             };
             /** @description Validation Error */
@@ -9559,9 +10080,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    }[];
+                    "application/json": components["schemas"]["OAuthAppOut"][];
                 };
             };
             /** @description Validation Error */
@@ -9600,9 +10119,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["OAuthAppOut"];
                 };
             };
             /** @description Validation Error */
@@ -9637,9 +10154,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["OAuthAppOut"];
                 };
             };
             /** @description Validation Error */
@@ -9678,9 +10193,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["OAuthAppTestOut"];
                 };
             };
             /** @description Validation Error */
@@ -9709,9 +10222,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["SetupStatusOut"];
                 };
             };
         };
@@ -9768,9 +10279,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["ChecklistOut"];
                 };
             };
             /** @description Validation Error */
@@ -9803,9 +10312,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["UpdateRequestedOut"];
                 };
             };
             /** @description Validation Error */
@@ -9838,9 +10345,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["VersionOut"];
                 };
             };
             /** @description Validation Error */

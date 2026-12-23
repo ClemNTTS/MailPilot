@@ -6,6 +6,7 @@ from .. import models, schemas
 from ..api.dependencies import require
 from ..database import get_db, settings
 from ..services import audit
+from .responses import SettingsOut
 
 router = APIRouter(prefix="/api/v1/settings", tags=["settings"])
 
@@ -24,7 +25,7 @@ def get_or_create_settings(db: Session, organization_id: str) -> models.Organiza
     return item
 
 
-@router.get("")
+@router.get("", response_model=SettingsOut)
 def get_settings(
     user: models.User = Depends(require("settings.manage")),
     db: Session = Depends(get_db),
