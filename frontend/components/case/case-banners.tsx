@@ -5,6 +5,7 @@ import { TriangleAlert } from "lucide-react";
 import { useTranslations } from "use-intl";
 
 import type { Detail } from "@/components/case/types";
+import type { components } from "@/lib/api-schema";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { priorityLabel } from "@/lib/case-labels";
@@ -19,7 +20,7 @@ export function CaseBanners({
 }: {
   data: Detail;
   openReviews: Detail["reviews"];
-  openProblems: Array<{ id: string; case_id?: string; cause: string }>;
+  openProblems: components["schemas"]["OperationalExceptionOut"][];
   mayDecide: boolean;
   staff: boolean;
 }) {

@@ -2,23 +2,19 @@
 
 import { useQuery } from "@tanstack/react-query";
 
-import { apiJson, apiList } from "@/app/api";
+import { api } from "@/app/api";
 import { useCan } from "@/components/session";
-import { canSeeWork, workSummaryKey, type WorkSummary } from "@/lib/work";
+import type { components } from "@/lib/api-schema";
+import { canSeeWork, workSummaryKey } from "@/lib/work";
 
-export type AssignableUser = {
-  id: string;
-  full_name: string;
-  role: string;
-  role_name: string;
-};
+export type AssignableUser = components["schemas"]["AssignableUser"];
 
 /** Open decisions and problems of the current user: sidebar badge and tab counts. */
 export function useWorkSummary() {
   const can = useCan();
   return useQuery({
     queryKey: workSummaryKey,
-    queryFn: () => apiJson<WorkSummary>("/api/v1/work/summary"),
+    queryFn: () => api.get("/api/v1/work/summary"),
     enabled: canSeeWork(can),
     refetchInterval: 30_000,
     retry: false,
@@ -33,10 +29,9 @@ export function useAssignableUsers(purpose?: "decisions", enabled = true) {
   const can = useCan();
   return useQuery({
     queryKey: ["users", "assignable", purpose ?? "all"],
-    queryFn: () =>
-      apiList<AssignableUser>(
-        `/api/v1/users/assignable${purpose ? `?for=${purpose}` : ""}`,
-      ),
+    queryFn: async () =>
+      (await api.get("/api/v1/users/assignable", { query: { for: purpose } }))
+        .items,
     enabled: enabled && canSeeWork(can),
     retry: false,
   });

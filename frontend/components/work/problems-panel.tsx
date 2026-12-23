@@ -22,7 +22,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 
 import { useLocale, useTranslations } from "use-intl";
-import { apiJson, apiList } from "@/app/api";
+import { api, apiJson, apiList } from "@/app/api";
 import { useCan, useSession } from "@/components/session";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -57,6 +57,7 @@ import {
 import { useAssignableUsers } from "@/components/work/use-work";
 import { riskLabel } from "@/lib/case-labels";
 import { intlLocale, type T } from "@/lib/i18n";
+import type { components } from "@/lib/api-schema";
 import { cn } from "@/lib/utils";
 import {
   canHandleIncidents,
@@ -64,49 +65,26 @@ import {
   problemRepairLink,
   readableEvidence,
   workSummaryKey,
-  type EvidenceLine,
 } from "@/lib/work";
 
-type ProblemComment = {
-  id: string;
-  user_id: string;
-  comment: string;
-  created_at: string;
-};
-type Problem = {
-  id: string;
-  case_id?: string;
-  case_reference?: string;
-  case_title?: string;
-  exception_type: string;
-  cause: string;
-  risk_level: string;
-  evidence_lines?: EvidenceLine[];
-  recommended_actions: string[];
-  pipeline_step?: string;
-  status: string;
-  priority: string;
-  assigned_to?: string;
-  locked_by?: string;
-  locked_at?: string;
-  sla_due_at?: string;
-  resolution?: string;
-  comments: ProblemComment[];
-  history: Array<{
+/** A problem whose history is spelled out (see the CONTRACT notes where it is read). */
+type Problem = Omit<
+  components["schemas"]["OperationalExceptionOut"],
+  "history"
+> & {
+  history?: Array<{
     id: string;
     event_type: string;
     message: string;
     created_at: string;
     user_id?: string;
   }>;
-  created_at: string;
 };
-type SavedView = {
-  id: string;
-  name: string;
-  filters: Record<string, string>;
-  sort_by: string;
-  sort_direction: string;
+type SavedView = components["schemas"]["ExceptionSavedViewOut"];
+/** A filter of a saved view: the server keeps them as they were sent, unread. */
+const savedFilter = (view: SavedView, name: string): string => {
+  const value = view.filters?.[name];
+  return typeof value === "string" ? value : "";
 };
 
 // Problem types of the server, in the order of the filter; their text is in
@@ -185,13 +163,14 @@ export function ProblemsPanel({
   });
   const problems = useQuery({
     queryKey: ["exceptions", params.toString()],
+    // CONTRACT: GET /api/v1/exceptions — history[] are free dicts; the screen reads id, event_type, message, created_at, user_id
     queryFn: () => apiList<Problem>(`/api/v1/exceptions?${params}`),
     refetchInterval: 30_000,
   });
   const users = useAssignableUsers();
   const views = useQuery({
     queryKey: ["exception-views"],
-    queryFn: () => apiList<SavedView>("/api/v1/exceptions/views"),
+    queryFn: () => api.get("/api/v1/exceptions/views"),
   });
   const invalidate = () =>
     Promise.all([
@@ -199,10 +178,7 @@ export function ProblemsPanel({
       queryClient.invalidateQueries({ queryKey: workSummaryKey }),
     ]);
   const refresh = useMutation({
-    mutationFn: () =>
-      apiJson<{ created: number }>("/api/v1/exceptions/refresh", {
-        method: "POST",
-      }),
+    mutationFn: () => api.post("/api/v1/exceptions/refresh"),
     onSuccess: invalidate,
   });
   const mutateItem = useMutation({
@@ -217,6 +193,7 @@ export function ProblemsPanel({
       method?: "POST" | "PATCH";
       body?: object;
     }) =>
+      // CONTRACT: POST|PATCH /api/v1/exceptions/{exception_id}/lock|unlock|assign|priority|resolve — history[] are free dicts (as above)
       apiJson<Problem>(`/api/v1/exceptions/${id}/${action}`, {
         method,
         headers: body ? { "content-type": "application/json" } : undefined,
@@ -230,14 +207,14 @@ export function ProblemsPanel({
   });
   const addComment = useMutation({
     mutationFn: (id: string) =>
-      apiJson(`/api/v1/exceptions/${id}/comments`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ comment }),
+      api.post("/api/v1/exceptions/{exception_id}/comments", {
+        path: { exception_id: id },
+        body: { comment },
       }),
     onSuccess: async () => {
       setComment("");
       if (selected) {
+        // CONTRACT: GET /api/v1/exceptions/{exception_id} — history[] are free dicts (as above)
         const item = await apiJson<Problem>(
           `/api/v1/exceptions/${selected.id}`,
         );
@@ -247,12 +224,8 @@ export function ProblemsPanel({
     },
   });
   const bulk = useMutation({
-    mutationFn: (body: object) =>
-      apiJson<{ updated: number }>("/api/v1/exceptions/bulk", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(body),
-      }),
+    mutationFn: (body: components["schemas"]["ExceptionBulkIn"]) =>
+      api.post("/api/v1/exceptions/bulk", { body }),
     onSuccess: async () => {
       setChecked([]);
       setBulkAssignee("");
@@ -261,10 +234,8 @@ export function ProblemsPanel({
   });
   const saveView = useMutation({
     mutationFn: () =>
-      apiJson("/api/v1/exceptions/views", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
+      api.post("/api/v1/exceptions/views", {
+        body: {
           name: viewName,
           filters: {
             q: query,
@@ -276,7 +247,7 @@ export function ProblemsPanel({
           sort_by: sortBy,
           sort_direction: "desc",
           is_shared: false,
-        }),
+        },
       }),
     onSuccess: async () => {
       setViewName("");
@@ -332,14 +303,13 @@ export function ProblemsPanel({
   );
 
   function applyView(view: SavedView) {
-    setQuery(view.filters.q || "");
+    setQuery(savedFilter(view, "q"));
     // Filters saved before « À régler » had its own value used "open".
-    setStatus(
-      view.filters.status === "open" ? TODO : view.filters.status || "",
-    );
-    setType(view.filters.exception_type || "");
-    setPriority(view.filters.priority || "");
-    setRisk(view.filters.risk_level || "");
+    const saved = savedFilter(view, "status");
+    setStatus(saved === "open" ? TODO : saved);
+    setType(savedFilter(view, "exception_type"));
+    setPriority(savedFilter(view, "priority"));
+    setRisk(savedFilter(view, "risk_level"));
     setSortBy(view.sort_by || "priority");
   }
 
@@ -899,7 +869,7 @@ export function ProblemsPanel({
                   )}
                 </TabsContent>
                 <TabsContent value="comments" className="flex flex-col gap-4">
-                  {selected.comments.map((item) => (
+                  {(selected.comments ?? []).map((item) => (
                     <div
                       key={item.id}
                       className="min-w-0 rounded-xl border p-3"
@@ -910,7 +880,7 @@ export function ProblemsPanel({
                       </p>
                     </div>
                   ))}
-                  {selected.comments.length === 0 && (
+                  {!selected.comments?.length && (
                     <p className="text-sm text-muted-foreground">
                       {t("workQueue.problems.detail.noComments")}
                     </p>
@@ -944,7 +914,7 @@ export function ProblemsPanel({
                   )}
                 </TabsContent>
                 <TabsContent value="history" className="flex flex-col gap-3">
-                  {selected.history.map((event) => (
+                  {(selected.history ?? []).map((event) => (
                     <div
                       key={event.id}
                       className="flex min-w-0 gap-3 rounded-xl border p-3"
@@ -964,7 +934,7 @@ export function ProblemsPanel({
                       </div>
                     </div>
                   ))}
-                  {selected.history.length === 0 && (
+                  {!selected.history?.length && (
                     <p className="text-sm text-muted-foreground">
                       {t("workQueue.problems.detail.noHistory")}
                     </p>

@@ -91,7 +91,7 @@ export function DocumentsTab({
         )}
         {data.documents.length ? (
           data.documents.map((item) => {
-            const state = runStatusLabel(t, item.status);
+            const state = runStatusLabel(t, item.status ?? undefined);
             return (
               <Row key={item.id}>
                 <FileText className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
@@ -114,7 +114,7 @@ export function DocumentsTab({
                 </div>
                 {mayDownload && item.status === "completed" && (
                   <Button asChild variant="outline" size="sm">
-                    <a href={item.download_url}>
+                    <a href={item.download_url ?? undefined}>
                       <Download data-icon="inline-start" />
                       {t("common.download")}
                     </a>
@@ -194,13 +194,13 @@ export function PipelineTab({
                       {triggerLabel(t, run.trigger)}
                     </p>
                     <p className="text-xs text-muted-foreground">
-                      {dateTime(run.started_at)}
+                      {run.started_at ? dateTime(run.started_at) : ""}
                     </p>
                   </div>
                   <Badge variant={state.tone}>{state.label}</Badge>
                 </div>
                 <ol className="grid gap-x-6 px-3 py-1 sm:grid-cols-2">
-                  {run.steps.map((pipelineStep) => (
+                  {(run.steps ?? []).map((pipelineStep) => (
                     <li
                       key={pipelineStep.id}
                       className="flex items-center gap-2 py-1.5 [&_svg]:size-4 [&_svg]:shrink-0"

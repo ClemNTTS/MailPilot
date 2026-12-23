@@ -13,9 +13,8 @@ import { type Dispatch, type SetStateAction } from "react";
 import { useTranslations } from "use-intl";
 
 import {
-  type Case,
+  type CasePage,
   type Filters,
-  type Page,
   riskLevelLabel,
   riskTone,
 } from "@/components/cases-list/cases-model";
@@ -59,7 +58,7 @@ export function CasesTable({
   total,
 }: {
   cases: { isPending: boolean };
-  result: Page<Case> | undefined;
+  result: CasePage | undefined;
   filters: Filters;
   sortBy: (column: string) => void;
   receivedFormat: Intl.DateTimeFormat;

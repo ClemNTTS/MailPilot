@@ -1,25 +1,10 @@
+import type { components } from "@/lib/api-schema";
 import { type CaseGroup } from "@/lib/case-groups";
 import { type T as Translator } from "@/lib/i18n";
 
-export type Case = {
-  id: string;
-  external_reference: string;
-  title: string;
-  sender_email: string;
-  status: string;
-  completeness_score: number;
-  risk_level: string;
-  received_at: string;
-  retry_scheduled?: boolean;
-};
-export type Page<T> = {
-  items: T[];
-  page: number;
-  page_size: number;
-  total: number;
-  /** Finished cases that match the filters and were left out of the work list. */
-  finished_hidden?: number;
-};
+export type Case = components["schemas"]["CaseRowOut"];
+/** A page of cases; `finished_hidden` counts the finished ones left out of the work list. */
+export type CasePage = components["schemas"]["CaseListOut"];
 export type Filters = {
   q: string;
   status: string;
@@ -31,15 +16,7 @@ export type Filters = {
   sort_by: string;
   sort_direction: string;
 };
-export type SavedView = {
-  id: string;
-  name: string;
-  filters: Partial<Filters>;
-  sort_by: string;
-  sort_direction: string;
-  is_shared: boolean;
-  user_id?: string;
-};
+export type SavedView = components["schemas"]["SavedViewOut"];
 
 export const defaults: Filters = {
   q: "",
@@ -78,6 +55,16 @@ export function filtersFromUrl(params: URLSearchParams): Filters {
     if (value) next[key] = value;
   }
   return next;
+}
+
+/** The filters a saved view holds: the server keeps them as they were sent, unread. */
+export function filtersFromView(saved: SavedView["filters"]): Partial<Filters> {
+  const filters: Partial<Filters> = {};
+  for (const key of Object.keys(defaults) as Array<keyof Filters>) {
+    const value = saved[key];
+    if (typeof value === "string") filters[key] = value;
+  }
+  return filters;
 }
 
 export function toQuery(

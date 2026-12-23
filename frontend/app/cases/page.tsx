@@ -6,18 +6,16 @@ import { CircleAlert, Download, Save } from "lucide-react";
 import { Suspense, useEffect, useMemo, useState } from "react";
 
 import { useLocale, useTranslations } from "use-intl";
-import { apiJson, apiList } from "../api";
+import { api } from "../api";
 import { CasesFilters } from "@/components/cases-list/cases-filters";
 import {
   ALL,
-  type Case,
   defaults,
   filterKeys,
   type Filters,
   filtersFromUrl,
+  filtersFromView,
   PAGE_SIZE,
-  type Page,
-  type SavedView,
   toQuery,
 } from "@/components/cases-list/cases-model";
 import { CasesTable } from "@/components/cases-list/cases-table";
@@ -103,25 +101,24 @@ function CasesWorkspace() {
 
   const cases = useQuery({
     queryKey: ["cases", apiQuery],
-    queryFn: () => apiJson<Page<Case>>(`/api/v1/cases?${apiQuery}`),
+    queryFn: () =>
+      api.get("/api/v1/cases", { query: new URLSearchParams(apiQuery) }),
     placeholderData: (previous) => previous,
   });
   const views = useQuery({
     queryKey: ["case-views"],
-    queryFn: () => apiList<SavedView>("/api/v1/cases/views"),
+    queryFn: async () => (await api.get("/api/v1/cases/views")).items,
   });
   const saveView = useMutation({
     mutationFn: () =>
-      apiJson("/api/v1/cases/views", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
+      api.post("/api/v1/cases/views", {
+        body: {
           name: viewName,
           filters,
           sort_by: filters.sort_by,
           sort_direction: filters.sort_direction,
           is_shared: can("views.share") && shareView,
-        }),
+        },
       }),
     onSuccess: async () => {
       setSaveDialog(false);
@@ -132,7 +129,7 @@ function CasesWorkspace() {
   });
   const removeView = useMutation({
     mutationFn: (id: string) =>
-      apiJson(`/api/v1/cases/views/${id}`, { method: "DELETE" }),
+      api.delete("/api/v1/cases/views/{view_id}", { path: { view_id: id } }),
     onSuccess: async () => {
       setSelectedView("");
       await queryClient.invalidateQueries({ queryKey: ["case-views"] });
@@ -152,7 +149,7 @@ function CasesWorkspace() {
       ...defaults,
       // A view saved before finished cases were hidden listed them: it still does.
       scope: ALL,
-      ...view.filters,
+      ...filtersFromView(view.filters),
       sort_by: view.sort_by,
       sort_direction: view.sort_direction,
     };
