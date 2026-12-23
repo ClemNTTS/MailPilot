@@ -1,0 +1,89 @@
+# Journal des versions
+
+Les versions antérieures à la 0.9.0 sont décrites sur la page
+[Releases](https://github.com/ClemNTTS/MailPilot/releases).
+
+## 0.9.0
+
+Une installation sûre par défaut, une restauration qui ne laisse rien à moitié fait, et
+des exemples visibles sans moteur d'IA. Aucune nouvelle fonction métier.
+
+### Correctif à connaître
+
+- **Installation neuve qui ne démarre pas** : jusqu'à la 0.8.0, une installation neuve sur
+  soixante-quatre restait bloquée, le stockage des documents étant déclaré « unhealthy »
+  alors qu'il fonctionnait. Le contrôle de santé échouait quand le mot de passe tiré au
+  premier démarrage commençait par un tiret. Les installations qui ont démarré ne sont pas
+  concernées.
+
+### Sécurité par défaut
+
+- **Ports fermés** : le stockage des documents et la boîte des exemples n'écoutent plus que
+  sur la machine elle-même. Une installation par défaut ne publie que le port 3000.
+  `STORAGE_BIND=0.0.0.0` et `MAIL_CATCHER_BIND=0.0.0.0` les rouvrent.
+- **Premier compte** : l'écran de création est refusé hors de la machine et de son réseau
+  local tant que `SETUP_TOKEN` est vide.
+- **Limite de connexion** : les connexions réussies ne sont plus comptées, et le blocage sec
+  devient un délai progressif. Dix échecs d'un tiers n'empêchent plus le titulaire d'entrer.
+- **Adresse du visiteur** : elle est lue sans réglage derrière le frontend interne.
+- **Image web** : elle ne contient plus `npm` ; ses paquets système sont à jour.
+
+### Sauvegarde, restauration, mise à jour
+
+- **Restauration atomique** : les documents et les secrets sont extraits à côté, puis
+  permutés après la base. Une restauration interrompue rend l'installation telle qu'elle
+  était.
+- **Mise à jour depuis l'application** : elle écrit d'abord une sauvegarde complète (base,
+  documents, secrets), plus seulement la base.
+
+### Premier lancement
+
+- **« Voir les exemples sans IA »** : les cinq dossiers d'exemple se chargent sans clé ni
+  moteur d'IA, par des règles fixes réservées à la boîte des exemples.
+
+### Travaux d'arrière-plan
+
+- **Limite de temps** : une tâche est arrêtée au bout de `TASK_TIME_LIMIT_SECONDS`
+  (1 800 par défaut).
+- **Reprise** : la relève d'une boîte, le chargement des exemples et l'indexation d'une
+  procédure sont repris si le worker meurt, après `TASK_REDELIVERY_SECONDS` (3 600 par
+  défaut). Les tâches qui envoient un e-mail et le traitement d'un message ne sont jamais
+  rejoués automatiquement.
+
+### Qualité
+
+- **Publication** : une étiquette posée sur un commit dont la CI n'est pas verte ne publie
+  rien.
+- **PostgreSQL** : toute la suite backend tourne aussi sur PostgreSQL à chaque changement.
+- **Mise à jour N-1 → N** : la CI installe la version précédente avec ses exemples, passe à
+  la version courante et compare les empreintes.
+- **Premier lancement** : il est joué dans un navigateur sur l'installation packagée.
+- **Restauration** : elle est cassée exprès à chaque étape, l'empreinte d'origine doit
+  revenir.
+- **Dépendances** : Dependabot propose les mises à jour ; les deux images sont analysées,
+  une faille haute ou critique corrigeable bloque la CI.
+- **Interface** : plus aucune page au-dessus de 400 lignes ; types de l'API générés depuis
+  le contrat du serveur et vérifiés en CI ; `cn` et `shadcn` hors des dépendances
+  d'exécution.
+- **Documentation** : trois notes de décision dans `docs/adr/`.
+
+### Mise à jour
+
+- Aucune migration de base.
+- **Remplace ton `docker-compose.yml`** par celui de cette version : le correctif du
+  stockage, les ports fermés et la restauration atomique s'y trouvent.
+- Si tu ouvrais le stockage (port 9000) ou la boîte des exemples (port 8025) depuis une autre
+  machine, ajoute `STORAGE_BIND=0.0.0.0` ou `MAIL_CATCHER_BIND=0.0.0.0` à ton `.env`.
+- **API** : `demo_needs_ai_engine` disparaît de l'état du premier lancement.
+- Le dossier `infrastructure/azure`, non maintenu, est retiré du dépôt.
+
+### À savoir
+
+- Sous Docker Desktop, tout visiteur paraît local : sur un tel poste ouvert à Internet,
+  définis `SETUP_TOKEN`.
+- Le traitement d'un message interrompu par la mort d'un worker n'est pas remis en file
+  automatiquement.
+- Les types générés ne couvrent encore que les réponses que le serveur décrit : 65 routes
+  sur 156.
+- La sauvegarde reste manuelle, sans planification ni rotation.
+- Le film de présentation n'est plus dans le dépôt.
