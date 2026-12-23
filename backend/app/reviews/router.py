@@ -9,6 +9,7 @@ from ..exceptions.router import assignee_for, person
 from ..exceptions.service import DECISION_STATUSES, is_warning_review
 from ..permissions import can
 from ..services import audit
+from . import responses
 
 router = APIRouter(prefix="/api/v1/reviews", tags=["reviews"])
 
@@ -69,7 +70,7 @@ def can_decide(review: models.HumanReview, user: models.User) -> bool:
     )
 
 
-@router.get("")
+@router.get("", response_model=responses.ReviewPage)
 def list_reviews(
     status: str | None = None,
     priority: str | None = None,
@@ -157,7 +158,7 @@ def list_reviews(
     return {**result, "items": items}
 
 
-@router.get("/{review_id}")
+@router.get("/{review_id}", response_model=responses.ReviewDetailOut)
 def review_detail(
     review_id: str,
     user: models.User = Depends(require("work.view")),
@@ -251,7 +252,7 @@ def assign_review(
     }
 
 
-@router.post("/{review_id}/claim")
+@router.post("/{review_id}/claim", response_model=responses.ReviewLockOut)
 def claim_review(
     review_id: str,
     user: models.User = Depends(require("decisions.decide")),
@@ -305,7 +306,7 @@ def claim_review(
     return {"id": item.id, "status": item.status, "locked_by": item.locked_by}
 
 
-@router.post("/{review_id}/release")
+@router.post("/{review_id}/release", response_model=responses.ReviewLockOut)
 def release_review(
     review_id: str,
     user: models.User = Depends(require("decisions.decide")),
@@ -345,7 +346,7 @@ def release_review(
     return {"id": item.id, "status": item.status, "locked_by": item.locked_by}
 
 
-@router.patch("/{review_id}/priority")
+@router.patch("/{review_id}/priority", response_model=responses.ReviewPriorityOut)
 def prioritize_review(
     review_id: str,
     body: schemas.ReviewPriorityIn,
@@ -376,7 +377,7 @@ def prioritize_review(
     return {"id": item.id, "priority": item.priority, "status": item.status}
 
 
-@router.post("/{review_id}/resolve")
+@router.post("/{review_id}/resolve", response_model=responses.ReviewResolvedOut)
 def resolve_review(
     review_id: str,
     body: schemas.ResolveReview,

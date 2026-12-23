@@ -15,6 +15,7 @@ from ..case_type_versions import clone_as_draft, duplicate_as_new_type, publish_
 from ..database import get_db
 from ..llm import structured_chat
 from ..services import audit
+from . import responses
 from .suggestions import FieldSuggestionList, field_suggestions
 
 router = APIRouter(tags=["case-types"])
@@ -238,7 +239,11 @@ def publish(
     return item
 
 
-@router.post("/api/v1/case-types/{case_type_id}/test")
+@router.post(
+    "/api/v1/case-types/{case_type_id}/test",
+    response_model=responses.ConfigurationTestOut,
+    response_model_exclude_unset=True,
+)
 def test_case_type(
     case_type_id: str,
     body: schemas.CaseTypeTestIn,
@@ -475,7 +480,7 @@ REWRITE_SCHEMA = {
 }
 
 
-@router.post("/api/v1/fields/optimize-description")
+@router.post("/api/v1/fields/optimize-description", response_model=responses.DescriptionProposalOut)
 def optimize_description(
     body: dict,
     user: models.User = Depends(require("case_types.manage")),

@@ -562,3 +562,33 @@ def test_the_mail_catcher_is_looked_for_where_the_examples_send() -> None:
     # The same port, now closed; and a name that does not exist, as without the service.
     assert demo.answers("127.0.0.1", port) is False
     assert demo.answers("mailpit.invalid", 1025) is False
+
+
+def test_a_message_handed_over_as_json_opens_a_case(installed, factory, monkeypatch) -> None:
+    """``POST /emails/ingest`` answered 500 to every message: the mailbox was given twice."""
+    from app.emails import router as emails
+
+    monkeypatch.setattr(emails.run_pipeline, "delay", lambda *args: None)
+    mailbox = installed.post(
+        "/api/v1/mailboxes",
+        headers=csrf(installed),
+        json={**REAL_MAILBOX, "name": "Comptabilité", "case_type_id": a_case_type(factory)},
+    ).json()
+
+    received = installed.post(
+        "/api/v1/emails/ingest",
+        headers=csrf(installed),
+        json={
+            "mailbox_id": mailbox["id"],
+            "provider_message_id": "<1@fournisseur.example>",
+            "sender": "contact@fournisseur.example",
+            "subject": "Demande de référencement",
+            "body_text": "Bonjour",
+        },
+    )
+
+    assert received.status_code in {200, 201}, received.text
+    with factory() as db:
+        message = db.scalar(select(models.EmailMessage))
+        assert (message.mailbox_id, message.subject) == (mailbox["id"], "Demande de référencement")
+        assert db.get(models.Case, message.case_id).mailbox_id == mailbox["id"]

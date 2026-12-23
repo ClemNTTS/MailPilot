@@ -10,6 +10,7 @@ from ..mail import ingest_raw_message
 from ..permissions import can
 from ..services import audit, create_reference, find_case_for_email, validate_case
 from ..workers import run_pipeline
+from . import responses
 
 
 def examples_are_loaded_by_an_administrator(mailbox: models.Mailbox, user: models.User) -> None:
@@ -22,7 +23,7 @@ def examples_are_loaded_by_an_administrator(mailbox: models.Mailbox, user: model
 router = APIRouter(prefix="/api/v1/emails", tags=["emails"])
 
 
-@router.post("/ingest")
+@router.post("/ingest", response_model=responses.EmailIngestedOut)
 def ingest_email(
     body: schemas.EmailIn,
     user: models.User = Depends(require("emails.import")),
@@ -78,7 +79,7 @@ def ingest_email(
     message = models.EmailMessage(
         case_id=case.id,
         mailbox_id=mailbox.id,
-        **body.model_dump(),
+        **body.model_dump(exclude={"mailbox_id"}),
         direction="inbound",
     )
     db.add(message)
@@ -102,7 +103,9 @@ def ingest_email(
     }
 
 
-@router.post("/import")
+@router.post(
+    "/import", response_model=responses.EmailImportedOut, response_model_exclude_unset=True
+)
 async def import_email_file(
     request: Request,
     mailbox_id: str = Form(...),

@@ -728,6 +728,32 @@
         "title": "AttachmentPreview",
         "type": "object"
       },
+      "AttachmentTextOut": {
+        "properties": {
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "pages": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Pages",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "filename",
+          "pages"
+        ],
+        "title": "AttachmentTextOut",
+        "type": "object"
+      },
       "AuditEventOut": {
         "properties": {
           "created_at": {
@@ -1010,6 +1036,82 @@
         "title": "Body_upload_template_api_v1_templates_post",
         "type": "object"
       },
+      "CaseAttachmentOut": {
+        "properties": {
+          "download_url": {
+            "title": "Download Url",
+            "type": "string"
+          },
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "mime_type": {
+            "title": "Mime Type",
+            "type": "string"
+          },
+          "size": {
+            "title": "Size",
+            "type": "integer"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "filename",
+          "mime_type",
+          "size",
+          "status",
+          "download_url"
+        ],
+        "title": "CaseAttachmentOut",
+        "type": "object"
+      },
+      "CaseDecisionOut": {
+        "properties": {
+          "already_announced": {
+            "title": "Already Announced",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "reference": {
+            "title": "Reference",
+            "type": "string"
+          },
+          "reviews_resolved": {
+            "title": "Reviews Resolved",
+            "type": "integer"
+          },
+          "sender_notified": {
+            "title": "Sender Notified",
+            "type": "boolean"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "reference",
+          "status",
+          "reviews_resolved",
+          "sender_notified",
+          "already_announced"
+        ],
+        "title": "CaseDecisionOut",
+        "type": "object"
+      },
       "CaseDetail": {
         "properties": {
           "attachments": {
@@ -1279,6 +1381,42 @@
         "title": "CaseFieldValue",
         "type": "object"
       },
+      "CaseListOut": {
+        "properties": {
+          "finished_hidden": {
+            "title": "Finished Hidden",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CaseRowOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "page_size": {
+            "title": "Page Size",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "page",
+          "page_size",
+          "total",
+          "finished_hidden"
+        ],
+        "title": "CaseListOut",
+        "type": "object"
+      },
       "CasePayloadOut": {
         "description": "``mapping`` and ``target`` are only there when a mapping was asked for.",
         "properties": {
@@ -1330,6 +1468,161 @@
           "values"
         ],
         "title": "CasePayloadOut",
+        "type": "object"
+      },
+      "CaseRowOut": {
+        "properties": {
+          "auto_reply_count": {
+            "title": "Auto Reply Count",
+            "type": "integer"
+          },
+          "case_type_id": {
+            "title": "Case Type Id",
+            "type": "string"
+          },
+          "completed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          },
+          "completeness_score": {
+            "title": "Completeness Score",
+            "type": "number"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "current_step": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Step"
+          },
+          "email_thread_identifier": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email Thread Identifier"
+          },
+          "external_reference": {
+            "title": "External Reference",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "last_auto_reply_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Auto Reply At"
+          },
+          "mailbox_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mailbox Id"
+          },
+          "organization_id": {
+            "title": "Organization Id",
+            "type": "string"
+          },
+          "received_at": {
+            "format": "date-time",
+            "title": "Received At",
+            "type": "string"
+          },
+          "retry_scheduled": {
+            "title": "Retry Scheduled",
+            "type": "boolean"
+          },
+          "risk_level": {
+            "title": "Risk Level",
+            "type": "string"
+          },
+          "sender_email": {
+            "title": "Sender Email",
+            "type": "string"
+          },
+          "sender_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sender Name"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "organization_id",
+          "case_type_id",
+          "mailbox_id",
+          "external_reference",
+          "title",
+          "sender_email",
+          "sender_name",
+          "email_thread_identifier",
+          "status",
+          "completeness_score",
+          "risk_level",
+          "current_step",
+          "completed_at",
+          "auto_reply_count",
+          "last_auto_reply_at",
+          "received_at",
+          "created_at",
+          "updated_at",
+          "retry_scheduled"
+        ],
+        "title": "CaseRowOut",
         "type": "object"
       },
       "CaseTypeDuplicate": {
@@ -1826,6 +2119,78 @@
           "examples_available"
         ],
         "title": "ChecklistOut",
+        "type": "object"
+      },
+      "ConfigurationOutcomeOut": {
+        "properties": {
+          "evidence": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "normalized": {
+            "title": "Normalized"
+          },
+          "result": {
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "result",
+          "message"
+        ],
+        "title": "ConfigurationOutcomeOut",
+        "type": "object"
+      },
+      "ConfigurationTestOut": {
+        "properties": {
+          "configuration_errors": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Configuration Errors",
+            "type": "array"
+          },
+          "outcomes": {
+            "items": {
+              "$ref": "#/components/schemas/ConfigurationOutcomeOut"
+            },
+            "title": "Outcomes",
+            "type": "array"
+          },
+          "valid_configuration": {
+            "title": "Valid Configuration",
+            "type": "boolean"
+          },
+          "would_publish": {
+            "title": "Would Publish",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "valid_configuration",
+          "configuration_errors",
+          "outcomes",
+          "would_publish"
+        ],
+        "title": "ConfigurationTestOut",
         "type": "object"
       },
       "ConnectionCheckOut": {
@@ -2605,6 +2970,73 @@
         "title": "DemoStateOut",
         "type": "object"
       },
+      "DescriptionProposalOut": {
+        "properties": {
+          "engine": {
+            "title": "Engine",
+            "type": "string"
+          },
+          "proposal": {
+            "title": "Proposal",
+            "type": "string"
+          }
+        },
+        "required": [
+          "proposal",
+          "engine"
+        ],
+        "title": "DescriptionProposalOut",
+        "type": "object"
+      },
+      "EmailImportedOut": {
+        "properties": {
+          "case_id": {
+            "title": "Case Id",
+            "type": "string"
+          },
+          "execution_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Execution Id"
+          },
+          "reference": {
+            "title": "Reference",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "queued",
+              "duplicate"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "task_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Id"
+          }
+        },
+        "required": [
+          "status",
+          "case_id",
+          "reference"
+        ],
+        "title": "EmailImportedOut",
+        "type": "object"
+      },
       "EmailIn": {
         "properties": {
           "body_text": {
@@ -2681,6 +3113,32 @@
           "subject"
         ],
         "title": "EmailIn",
+        "type": "object"
+      },
+      "EmailIngestedOut": {
+        "properties": {
+          "case_id": {
+            "title": "Case Id",
+            "type": "string"
+          },
+          "missing_fields": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing Fields",
+            "type": "array"
+          },
+          "reference": {
+            "title": "Reference",
+            "type": "string"
+          }
+        },
+        "required": [
+          "case_id",
+          "reference",
+          "missing_fields"
+        ],
+        "title": "EmailIngestedOut",
         "type": "object"
       },
       "EmailMessageOut": {
@@ -3147,6 +3605,32 @@
         "title": "ExceptionSavedViewOut",
         "type": "object"
       },
+      "ExceptionsRefreshedOut": {
+        "properties": {
+          "created": {
+            "title": "Created",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "created"
+        ],
+        "title": "ExceptionsRefreshedOut",
+        "type": "object"
+      },
+      "ExceptionsUpdatedOut": {
+        "properties": {
+          "updated": {
+            "title": "Updated",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "updated"
+        ],
+        "title": "ExceptionsUpdatedOut",
+        "type": "object"
+      },
       "ExtractedValue": {
         "properties": {
           "confidence": {
@@ -3298,6 +3782,182 @@
           "manually_corrected"
         ],
         "title": "ExtractedValue",
+        "type": "object"
+      },
+      "ExtractedValueOut": {
+        "description": "The stored row, where ``ExtractedValue`` is the part the case screen shows.",
+        "properties": {
+          "case_id": {
+            "title": "Case Id",
+            "type": "string"
+          },
+          "confidence": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Confidence",
+            "type": "number"
+          },
+          "corrected_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Corrected At"
+          },
+          "corrected_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Corrected By"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "display_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Value"
+          },
+          "extraction_method": {
+            "title": "Extraction Method",
+            "type": "string"
+          },
+          "field_definition_id": {
+            "title": "Field Definition Id",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "manually_corrected": {
+            "title": "Manually Corrected",
+            "type": "boolean"
+          },
+          "normalized_value": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Normalized Value"
+          },
+          "raw_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Raw Value"
+          },
+          "source_attachment_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Attachment Id"
+          },
+          "source_coordinates": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Coordinates"
+          },
+          "source_email_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Email Id"
+          },
+          "source_excerpt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Excerpt"
+          },
+          "source_page": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Page"
+          },
+          "source_type": {
+            "title": "Source Type",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_type",
+          "extraction_method",
+          "confidence",
+          "id",
+          "status",
+          "manually_corrected",
+          "case_id",
+          "field_definition_id",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "ExtractedValueOut",
         "type": "object"
       },
       "ExtractionEvidence": {
@@ -3847,6 +4507,105 @@
         "title": "FileFiguresOut",
         "type": "object"
       },
+      "FindingOut": {
+        "description": "The stored finding, where ``ValidationResult`` is the part the case screen shows.",
+        "properties": {
+          "case_id": {
+            "title": "Case Id",
+            "type": "string"
+          },
+          "confidence": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Confidence",
+            "type": "number"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "evidence": {
+            "additionalProperties": true,
+            "title": "Evidence",
+            "type": "object"
+          },
+          "explanation": {
+            "title": "Explanation",
+            "type": "string"
+          },
+          "field_definition_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Field Definition Id"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "procedure_chunk_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Procedure Chunk Ids",
+            "type": "array"
+          },
+          "result": {
+            "enum": [
+              "pass",
+              "warning",
+              "human_review",
+              "review",
+              "blocked"
+            ],
+            "title": "Result",
+            "type": "string"
+          },
+          "rule_key": {
+            "title": "Rule Key",
+            "type": "string"
+          },
+          "severity": {
+            "title": "Severity",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "validation_type": {
+            "title": "Validation Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "validation_type",
+          "rule_key",
+          "result",
+          "severity",
+          "confidence",
+          "title",
+          "explanation",
+          "case_id",
+          "field_definition_id",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "FindingOut",
+        "type": "object"
+      },
       "GeneratedDocument": {
         "properties": {
           "case_id": {
@@ -4209,6 +4968,32 @@
           }
         },
         "title": "InformationRequest",
+        "type": "object"
+      },
+      "InformationRequestQueuedOut": {
+        "properties": {
+          "fields": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Fields",
+            "type": "array"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "task_id": {
+            "title": "Task Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "task_id",
+          "status",
+          "fields"
+        ],
+        "title": "InformationRequestQueuedOut",
         "type": "object"
       },
       "LivenessOut": {
@@ -6458,6 +7243,37 @@
         "title": "PipelineFiguresOut",
         "type": "object"
       },
+      "PipelineQueuedOut": {
+        "properties": {
+          "execution_id": {
+            "title": "Execution Id",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "steps": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "task_id": {
+            "title": "Task Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "task_id",
+          "execution_id",
+          "status",
+          "steps"
+        ],
+        "title": "PipelineQueuedOut",
+        "type": "object"
+      },
       "PipelineRun": {
         "properties": {
           "error": {
@@ -7693,6 +8509,182 @@
         "title": "ReviewAssignment",
         "type": "object"
       },
+      "ReviewCaseOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "reference": {
+            "title": "Reference",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "reference",
+          "title",
+          "status"
+        ],
+        "title": "ReviewCaseOut",
+        "type": "object"
+      },
+      "ReviewDetailOut": {
+        "properties": {
+          "can_claim": {
+            "title": "Can Claim",
+            "type": "boolean"
+          },
+          "can_decide": {
+            "title": "Can Decide",
+            "type": "boolean"
+          },
+          "case": {
+            "$ref": "#/components/schemas/ReviewCaseOut"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/FindingOut"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewEventOut"
+            },
+            "title": "History",
+            "type": "array"
+          },
+          "review": {
+            "$ref": "#/components/schemas/ReviewRowOut"
+          }
+        },
+        "required": [
+          "review",
+          "case",
+          "evidence",
+          "history",
+          "can_decide",
+          "can_claim"
+        ],
+        "title": "ReviewDetailOut",
+        "type": "object"
+      },
+      "ReviewEventOut": {
+        "properties": {
+          "case_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Case Id"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "entity_id": {
+            "title": "Entity Id",
+            "type": "string"
+          },
+          "entity_type": {
+            "title": "Entity Type",
+            "type": "string"
+          },
+          "event_type": {
+            "title": "Event Type",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "metadata_": {
+            "additionalProperties": true,
+            "title": "Metadata",
+            "type": "object"
+          },
+          "new_value": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "New Value"
+          },
+          "organization_id": {
+            "title": "Organization Id",
+            "type": "string"
+          },
+          "previous_value": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Value"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "user_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Id"
+          }
+        },
+        "required": [
+          "id",
+          "organization_id",
+          "case_id",
+          "user_id",
+          "event_type",
+          "entity_type",
+          "entity_id",
+          "message",
+          "previous_value",
+          "new_value",
+          "metadata_",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "ReviewEventOut",
+        "type": "object"
+      },
       "ReviewFiguresOut": {
         "properties": {
           "open": {
@@ -7716,6 +8708,207 @@
         "title": "ReviewFiguresOut",
         "type": "object"
       },
+      "ReviewListItemOut": {
+        "properties": {
+          "assigned_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assigned Name"
+          },
+          "assigned_to": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assigned To"
+          },
+          "can_claim": {
+            "title": "Can Claim",
+            "type": "boolean"
+          },
+          "can_decide": {
+            "title": "Can Decide",
+            "type": "boolean"
+          },
+          "case_id": {
+            "title": "Case Id",
+            "type": "string"
+          },
+          "case_reference": {
+            "title": "Case Reference",
+            "type": "string"
+          },
+          "case_title": {
+            "title": "Case Title",
+            "type": "string"
+          },
+          "comment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comment"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "decision": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision"
+          },
+          "due_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due At"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/FindingOut"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "locked_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Locked By"
+          },
+          "priority": {
+            "title": "Priority",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "case_id",
+          "case_reference",
+          "case_title",
+          "reason",
+          "priority",
+          "status",
+          "assigned_to",
+          "assigned_name",
+          "locked_by",
+          "due_at",
+          "decision",
+          "comment",
+          "created_at",
+          "evidence",
+          "can_decide",
+          "can_claim"
+        ],
+        "title": "ReviewListItemOut",
+        "type": "object"
+      },
+      "ReviewLockOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "locked_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Locked By"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "locked_by"
+        ],
+        "title": "ReviewLockOut",
+        "type": "object"
+      },
+      "ReviewPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewListItemOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "page_size": {
+            "title": "Page Size",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "page",
+          "page_size",
+          "total"
+        ],
+        "title": "ReviewPage",
+        "type": "object"
+      },
       "ReviewPriorityIn": {
         "properties": {
           "priority": {
@@ -7733,6 +8926,341 @@
           "priority"
         ],
         "title": "ReviewPriorityIn",
+        "type": "object"
+      },
+      "ReviewPriorityOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "priority": {
+            "title": "Priority",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "priority",
+          "status"
+        ],
+        "title": "ReviewPriorityOut",
+        "type": "object"
+      },
+      "ReviewResolvedOut": {
+        "properties": {
+          "already_announced": {
+            "title": "Already Announced",
+            "type": "boolean"
+          },
+          "assigned_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assigned At"
+          },
+          "assigned_to": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assigned To"
+          },
+          "case_id": {
+            "title": "Case Id",
+            "type": "string"
+          },
+          "comment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comment"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "decision": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision"
+          },
+          "due_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due At"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "locked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Locked At"
+          },
+          "locked_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Locked By"
+          },
+          "notice": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notice"
+          },
+          "priority": {
+            "title": "Priority",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "resolved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolved At"
+          },
+          "sender_notified": {
+            "title": "Sender Notified",
+            "type": "boolean"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "case_id",
+          "assigned_to",
+          "assigned_at",
+          "locked_by",
+          "locked_at",
+          "due_at",
+          "status",
+          "reason",
+          "priority",
+          "decision",
+          "comment",
+          "resolved_at",
+          "created_at",
+          "updated_at",
+          "sender_notified",
+          "already_announced",
+          "notice"
+        ],
+        "title": "ReviewResolvedOut",
+        "type": "object"
+      },
+      "ReviewRowOut": {
+        "properties": {
+          "assigned_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assigned At"
+          },
+          "assigned_to": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assigned To"
+          },
+          "case_id": {
+            "title": "Case Id",
+            "type": "string"
+          },
+          "comment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comment"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "decision": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision"
+          },
+          "due_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due At"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "locked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Locked At"
+          },
+          "locked_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Locked By"
+          },
+          "priority": {
+            "title": "Priority",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "resolved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolved At"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "case_id",
+          "assigned_to",
+          "assigned_at",
+          "locked_by",
+          "locked_at",
+          "due_at",
+          "status",
+          "reason",
+          "priority",
+          "decision",
+          "comment",
+          "resolved_at",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "ReviewRowOut",
         "type": "object"
       },
       "RoleIn": {
@@ -8081,6 +9609,98 @@
           "name"
         ],
         "title": "SavedViewIn",
+        "type": "object"
+      },
+      "SavedViewListOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SavedViewOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "page_size": {
+            "title": "Page Size",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "page",
+          "page_size",
+          "total"
+        ],
+        "title": "SavedViewListOut",
+        "type": "object"
+      },
+      "SavedViewOut": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "filters": {
+            "additionalProperties": true,
+            "title": "Filters",
+            "type": "object"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "is_shared": {
+            "title": "Is Shared",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "organization_id": {
+            "title": "Organization Id",
+            "type": "string"
+          },
+          "sort_by": {
+            "title": "Sort By",
+            "type": "string"
+          },
+          "sort_direction": {
+            "title": "Sort Direction",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "user_id": {
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "organization_id",
+          "user_id",
+          "name",
+          "filters",
+          "sort_by",
+          "sort_direction",
+          "is_shared",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "SavedViewOut",
         "type": "object"
       },
       "SelfUpdateOut": {
@@ -9184,12 +10804,7 @@
           }
         ],
         "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
+          "307": {
             "description": "Successful Response"
           },
           "422": {
@@ -9260,7 +10875,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/AttachmentTextOut"
+                }
               }
             },
             "description": "Successful Response"
@@ -10899,9 +12516,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Test Case Type Api V1 Case Types  Case Type Id  Test Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/ConfigurationTestOut"
                 }
               }
             },
@@ -11383,7 +12998,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/CaseListOut"
+                }
               }
             },
             "description": "Successful Response"
@@ -11577,8 +13194,10 @@
         "responses": {
           "200": {
             "content": {
-              "application/json": {
-                "schema": {}
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
               }
             },
             "description": "Successful Response"
@@ -11641,7 +13260,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/SavedViewListOut"
+                }
               }
             },
             "description": "Successful Response"
@@ -11712,7 +13333,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/SavedViewOut"
+                }
               }
             },
             "description": "Successful Response"
@@ -11935,7 +13558,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/CaseDecisionOut"
+                }
               }
             },
             "description": "Successful Response"
@@ -12007,7 +13632,13 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CaseAttachmentOut"
+                  },
+                  "title": "Response Case Attachments Api V1 Cases  Case Id  Attachments Get",
+                  "type": "array"
+                }
               }
             },
             "description": "Successful Response"
@@ -12270,7 +13901,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/PipelineQueuedOut"
+                }
               }
             },
             "description": "Successful Response"
@@ -12512,7 +14145,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/CaseDecisionOut"
+                }
               }
             },
             "description": "Successful Response"
@@ -12600,7 +14235,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/PipelineQueuedOut"
+                }
               }
             },
             "description": "Successful Response"
@@ -12682,7 +14319,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/InformationRequestQueuedOut"
+                }
               }
             },
             "description": "Successful Response"
@@ -12764,7 +14403,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/InformationRequestQueuedOut"
+                }
               }
             },
             "description": "Successful Response"
@@ -12855,7 +14496,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/ExtractedValueOut"
+                }
               }
             },
             "description": "Successful Response"
@@ -13136,7 +14779,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/EmailImportedOut"
+                }
               }
             },
             "description": "Successful Response"
@@ -13209,7 +14854,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/EmailIngestedOut"
+                }
               }
             },
             "description": "Successful Response"
@@ -13458,9 +15105,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Bulk Action Api V1 Exceptions Bulk Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/ExceptionsUpdatedOut"
                 }
               }
             },
@@ -13525,9 +15170,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Refresh Api V1 Exceptions Refresh Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/ExceptionsRefreshedOut"
                 }
               }
             },
@@ -14377,7 +16020,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/ExtractedValueOut"
+                }
               }
             },
             "description": "Successful Response"
@@ -14454,11 +16099,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": {
-                    "type": "string"
-                  },
-                  "title": "Response Optimize Description Api V1 Fields Optimize Description Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/DescriptionProposalOut"
                 }
               }
             },
@@ -18120,7 +19761,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewPage"
+                }
               }
             },
             "description": "Successful Response"
@@ -18192,7 +19835,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewDetailOut"
+                }
               }
             },
             "description": "Successful Response"
@@ -18348,7 +19993,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewLockOut"
+                }
               }
             },
             "description": "Successful Response"
@@ -18430,7 +20077,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewPriorityOut"
+                }
               }
             },
             "description": "Successful Response"
@@ -18503,7 +20152,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewLockOut"
+                }
               }
             },
             "description": "Successful Response"
@@ -18585,7 +20236,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewResolvedOut"
+                }
               }
             },
             "description": "Successful Response"

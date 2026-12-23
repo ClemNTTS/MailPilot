@@ -10,6 +10,7 @@ from ..api.dependencies import error, escape_like, paginate, require, tenant_ite
 from ..database import get_db, utcnow
 from ..permissions import can
 from ..services import audit, validate_case
+from . import responses
 from .evidence import evidence_lines
 from .service import refresh_organization
 
@@ -215,7 +216,7 @@ def list_exceptions(
     return {**result, "items": _out_many(db, result["items"])}
 
 
-@router.post("/refresh")
+@router.post("/refresh", response_model=responses.ExceptionsRefreshedOut)
 def refresh(
     user: models.User = Depends(require("incidents.handle")),
     db: Session = Depends(get_db),
@@ -312,7 +313,7 @@ def delete_view(
     return Response(status_code=204)
 
 
-@router.post("/bulk")
+@router.post("/bulk", response_model=responses.ExceptionsUpdatedOut)
 def bulk_action(
     body: schemas.ExceptionBulkIn,
     user: models.User = Depends(require("incidents.handle")),
