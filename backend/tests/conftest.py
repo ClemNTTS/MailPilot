@@ -106,6 +106,14 @@ def database_engine() -> Iterator[Engine]:
         engine.dispose()
 
 
+@pytest.fixture(autouse=True)
+def the_mail_catcher_is_there(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Tests run without the examples' mail catcher; those about its absence say so."""
+    from app import demo
+
+    monkeypatch.setattr(demo, "mail_catcher_reachable", lambda: True)
+
+
 def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
     """What only PostgreSQL can answer is skipped without it, never faked on SQLite."""
     if ON_POSTGRES:

@@ -151,6 +151,31 @@ describe("getting started", () => {
     expect(steps[1].textContent).toMatch(/^2Connecter votre boîte e-mail/);
   });
 
+  it("does not offer the examples to an installation without their mail catcher", async () => {
+    server({ ...NEW, examples_available: false });
+    open();
+    expect(
+      await screen.findByRole("link", { name: /Choisir le moteur d’IA/ }),
+    ).toBeTruthy();
+    expect(screen.queryByText("Voir MailPilot sur des exemples")).toBeNull();
+    expect(screen.queryByText(/essai facultatif/)).toBeNull();
+    expect(screen.getAllByRole("listitem")[1].textContent).toMatch(
+      /^2Connecter votre boîte e-mail/,
+    );
+  });
+
+  it("still lets remove examples loaded before the mail catcher was left out", async () => {
+    server({
+      ...NEW,
+      examples_available: false,
+      demo: { state: "done", detail: null },
+    });
+    open();
+    expect(
+      await screen.findByRole("button", { name: "Retirer les exemples" }),
+    ).toBeTruthy();
+  });
+
   it("says why the loading failed and offers to try again", async () => {
     server({
       ...NEW,

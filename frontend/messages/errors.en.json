@@ -26,6 +26,7 @@
   "delivery_not_retryable|Seul un envoi en échec peut être relancé": "Only a failed delivery can be retried",
   "demo_busy": "An example is still being processed. Try again.",
   "demo_load_running": "The examples are already being loaded.",
+  "demo_mail_catcher_absent": "The examples are not available: their inbox is not running.",
   "description_required": "First describe the information in your own words.",
   "document_not_ready": "The document isn’t available yet",
   "document_retention_deleted": "This document was deleted under the retention policy",

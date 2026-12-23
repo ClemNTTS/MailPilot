@@ -33,6 +33,9 @@ def run(argv: list[str]) -> int:
         return main(argv, packaged_defaults(dict(os.environ)))
     except (RuntimeError, httpx.HTTPError) as error:
         print(f"Chargement de la démonstration interrompu : {error}", file=sys.stderr)
+        if "boîte de réception" in str(error):
+            # Started with MAIL_CATCHER=0: neither the account nor the button would help.
+            return 1
         print(
             "Indiquez le compte administrateur avec --email et --password, ou utilisez "
             "le bouton « Charger les exemples » du tableau de bord.",

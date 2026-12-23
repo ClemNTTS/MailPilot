@@ -26,6 +26,8 @@ export type Checklist = {
   ai_engine: boolean;
   mailbox: boolean;
   cases: number;
+  /** False when the installation runs without the examples' mail catcher. */
+  examples_available?: boolean;
   demo: {
     state: "idle" | "running" | "done" | "failed" | "removed";
     detail: string | null;
@@ -209,10 +211,14 @@ export function GettingStarted() {
   const running = data.demo.state === "running";
   // Taken away on purpose: the examples are not offered again.
   const removed = data.demo.state === "removed";
+  // Nowhere for their replies to go: not offered, rather than left to fail. Examples
+  // already loaded stay shown, so that they can still be removed.
+  const withoutExamples =
+    removed || (data.examples_available === false && !demoDone && !running);
   // One filled button at a time: the next thing to do.
   const next = !data.ai_engine
     ? "engine"
-    : !demoDone && !running && !removed
+    : !demoDone && !running && !withoutExamples
       ? "demo"
       : "mailbox";
 
@@ -225,7 +231,7 @@ export function GettingStarted() {
           </CardTitle>
           <CardDescription>
             {t(
-              removed
+              withoutExamples
                 ? "gettingStarted.descriptionWithoutDemo"
                 : "gettingStarted.description",
             )}
@@ -276,7 +282,7 @@ export function GettingStarted() {
           <Step
             index={2}
             done={demoDone}
-            hidden={removed}
+            hidden={withoutExamples}
             title={t("gettingStarted.demo.title")}
             badge={
               !demoDone && (
@@ -372,7 +378,7 @@ export function GettingStarted() {
             )}
           </Step>
           <Step
-            index={removed ? 2 : 3}
+            index={withoutExamples ? 2 : 3}
             done={data.mailbox}
             title={t("gettingStarted.mailbox.title")}
             action={
