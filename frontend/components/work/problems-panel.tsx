@@ -22,7 +22,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 
 import { useLocale, useTranslations } from "use-intl";
-import { api, apiJson, apiList } from "@/app/api";
+import { api } from "@/app/api";
 import { useCan, useSession } from "@/components/session";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -50,6 +50,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import {
+  isWorkPriority,
   workPriorities,
   workPriorityChoice,
   workPriorityName,
@@ -67,19 +68,14 @@ import {
   workSummaryKey,
 } from "@/lib/work";
 
-/** A problem whose history is spelled out (see the CONTRACT notes where it is read). */
-type Problem = Omit<
-  components["schemas"]["OperationalExceptionOut"],
-  "history"
-> & {
-  history?: Array<{
-    id: string;
-    event_type: string;
-    message: string;
-    created_at: string;
-    user_id?: string;
-  }>;
-};
+type Problem = components["schemas"]["OperationalExceptionOut"];
+/** What can be done to one problem: each with the body its route takes. */
+type ProblemChange = { id: string } & (
+  | { action: "lock" | "unlock" }
+  | { action: "assign"; body: components["schemas"]["ExceptionAssignIn"] }
+  | { action: "priority"; body: components["schemas"]["ExceptionPriorityIn"] }
+  | { action: "resolve"; body: components["schemas"]["ExceptionResolutionIn"] }
+);
 type SavedView = components["schemas"]["ExceptionSavedViewOut"];
 /** A filter of a saved view: the server keeps them as they were sent, unread. */
 const savedFilter = (view: SavedView, name: string): string => {
@@ -163,8 +159,8 @@ export function ProblemsPanel({
   });
   const problems = useQuery({
     queryKey: ["exceptions", params.toString()],
-    // CONTRACT: GET /api/v1/exceptions — history[] are free dicts; the screen reads id, event_type, message, created_at, user_id
-    queryFn: () => apiList<Problem>(`/api/v1/exceptions?${params}`),
+    queryFn: async () =>
+      (await api.get("/api/v1/exceptions", { query: params })).items,
     refetchInterval: 30_000,
   });
   const users = useAssignableUsers();
@@ -182,23 +178,32 @@ export function ProblemsPanel({
     onSuccess: invalidate,
   });
   const mutateItem = useMutation({
-    mutationFn: ({
-      id,
-      action,
-      method = "POST",
-      body,
-    }: {
-      id: string;
-      action: string;
-      method?: "POST" | "PATCH";
-      body?: object;
-    }) =>
-      // CONTRACT: POST|PATCH /api/v1/exceptions/{exception_id}/lock|unlock|assign|priority|resolve — history[] are free dicts (as above)
-      apiJson<Problem>(`/api/v1/exceptions/${id}/${action}`, {
-        method,
-        headers: body ? { "content-type": "application/json" } : undefined,
-        body: body ? JSON.stringify(body) : undefined,
-      }),
+    mutationFn: (change: ProblemChange) => {
+      const path = { exception_id: change.id };
+      switch (change.action) {
+        case "lock":
+          return api.post("/api/v1/exceptions/{exception_id}/lock", { path });
+        case "unlock":
+          return api.post("/api/v1/exceptions/{exception_id}/unlock", {
+            path,
+          });
+        case "assign":
+          return api.patch("/api/v1/exceptions/{exception_id}/assign", {
+            path,
+            body: change.body,
+          });
+        case "priority":
+          return api.patch("/api/v1/exceptions/{exception_id}/priority", {
+            path,
+            body: change.body,
+          });
+        case "resolve":
+          return api.post("/api/v1/exceptions/{exception_id}/resolve", {
+            path,
+            body: change.body,
+          });
+      }
+    },
     onSuccess: async (item, variables) => {
       setSelected(item);
       if (variables.action === "resolve") setResolution("");
@@ -214,11 +219,11 @@ export function ProblemsPanel({
     onSuccess: async () => {
       setComment("");
       if (selected) {
-        // CONTRACT: GET /api/v1/exceptions/{exception_id} — history[] are free dicts (as above)
-        const item = await apiJson<Problem>(
-          `/api/v1/exceptions/${selected.id}`,
+        setSelected(
+          await api.get("/api/v1/exceptions/{exception_id}", {
+            path: { exception_id: selected.id },
+          }),
         );
-        setSelected(item);
       }
       await queryClient.invalidateQueries({ queryKey: ["exceptions"] });
     },
@@ -748,7 +753,6 @@ export function ProblemsPanel({
                       mutateItem.mutate({
                         id: selected.id,
                         action: "assign",
-                        method: "PATCH",
                         body: { user_id: event.target.value || null },
                       })
                     }
@@ -763,14 +767,15 @@ export function ProblemsPanel({
                   <NativeSelect
                     aria-label={t("workQueue.problems.detail.changePriority")}
                     value={selected.priority}
-                    onChange={(event) =>
-                      mutateItem.mutate({
-                        id: selected.id,
-                        action: "priority",
-                        method: "PATCH",
-                        body: { priority: event.target.value },
-                      })
-                    }
+                    onChange={(event) => {
+                      const priority = event.target.value;
+                      if (isWorkPriority(priority))
+                        mutateItem.mutate({
+                          id: selected.id,
+                          action: "priority",
+                          body: { priority },
+                        });
+                    }}
                   >
                     {priorityChoices.map((value) => (
                       <option key={value} value={value}>

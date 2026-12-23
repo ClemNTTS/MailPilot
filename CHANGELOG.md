@@ -58,6 +58,10 @@ Les versions antérieures à la 0.9.0 sont décrites sur la page
   problème, réglages). Trois réponses changent : `constraints` du portail vaut `null` et
   non `{}` quand le lien n'est plus valable ; `input_snapshot` d'un document non généré
   porte ses clés à `null` ; `metrics` d'un essai ne porte que ses clés déclarées.
+- **Plus aucun type de réponse d'API écrit à la main** : les derniers appels passent par
+  l'appel typé ; `apiJson<T>` et `apiList<T>` n'existent plus, un écran ne peut plus
+  donner lui-même le type d'une réponse. Le compte et sa commande sont dans
+  `docs/developpement.md`.
 
 ## 0.9.0
 

@@ -4,9 +4,7 @@ import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 
 import { useTranslations } from "use-intl";
-import { api, apiJson } from "@/app/api";
-
-import type { EmailPreview } from "./types";
+import { api } from "@/app/api";
 
 export function useCaseTypeTests(id: string) {
   const t = useTranslations();
@@ -24,9 +22,8 @@ export function useCaseTypeTests(id: string) {
       if (!testEmailFile) throw new Error(t("caseTypes.test.emailFileMissing"));
       const form = new FormData();
       form.append("file", testEmailFile);
-      // CONTRACT: POST /api/v1/case-types/{case_type_id}/test-email — metrics and values[].source are free dicts; the screen reads metrics.provider/tokens and source.type/filename/excerpt
-      return apiJson<EmailPreview>(`/api/v1/case-types/${id}/test-email`, {
-        method: "POST",
+      return api.post("/api/v1/case-types/{case_type_id}/test-email", {
+        path: { case_type_id: id },
         body: form,
       });
     },
