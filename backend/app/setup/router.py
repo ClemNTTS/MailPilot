@@ -30,7 +30,7 @@ router = APIRouter(prefix="/api/v1", tags=["setup"])
 
 # A load whose worker died is taken again by another one (see app/workers.py). Past that
 # moment and still silent, it is lost.
-DEMO_STALE_AFTER = timedelta(seconds=settings.task_redelivery_seconds + 600)
+DEMO_STALE_AFTER = timedelta(seconds=settings.task_redelivery_after_seconds + 600)
 DEMO_EVENTS = {
     "demo_load_requested": "running",
     "demo_loaded": "done",
