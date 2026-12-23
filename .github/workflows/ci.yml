@@ -79,6 +79,22 @@ jobs:
       - uses: actions/checkout@v4
       - run: docker build -t mailpilot-api:ci backend
       - run: docker build -t mailpilot-web:ci frontend
+      - name: No critical or high vulnerability with a fix in the server image
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: mailpilot-api:ci
+          scanners: vuln
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+      - name: No critical or high vulnerability with a fix in the web image
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: mailpilot-web:ci
+          scanners: vuln
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
       - name: Start from the distribution file alone
         run: |
           mkdir install && cp deploy/docker-compose.yml install/
