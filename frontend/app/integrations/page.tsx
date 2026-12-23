@@ -5,7 +5,7 @@ import { Plus } from "lucide-react";
 import { useState } from "react";
 import { useTranslations } from "use-intl";
 
-import { api, apiJson } from "../api";
+import { api } from "../api";
 import { ConnectorFormDialog } from "@/components/integrations/connector-form-dialog";
 import { ConnectorGuideDialog } from "@/components/integrations/connector-guide-dialog";
 import { ConnectorHistoryDialog } from "@/components/integrations/connector-history-dialog";
@@ -14,12 +14,12 @@ import { ConnectorTable } from "@/components/integrations/connector-table";
 import { ConnectorTestDialog } from "@/components/integrations/connector-test-dialog";
 import {
   blank,
-  json,
   megabytes,
   sameSet,
 } from "@/components/integrations/connector-utils";
 import type {
   Connector,
+  ConnectorUpdate,
   Delivery,
   FormState,
   SendResult,
@@ -43,8 +43,7 @@ export default function IntegrationsPage() {
 
   const connectors = useQuery({
     queryKey: ["connectors"],
-    // CONTRACT: GET /api/v1/integrations/connectors — payload_kind is a string, the form needs "case" | "document"
-    queryFn: () => apiJson<Connector[]>("/api/v1/integrations/connectors"),
+    queryFn: () => api.get("/api/v1/integrations/connectors"),
   });
   const options = useQuery({
     queryKey: ["connectors", "options"],
@@ -104,10 +103,8 @@ export default function IntegrationsPage() {
       const template_id =
         form.payload_kind === "document" ? form.template_id : null;
       if (!current)
-        // CONTRACT: POST /api/v1/integrations/connectors — the body requires connector_type (the server defaults it); the answer's payload_kind is a string
-        return apiJson<Connector>(
-          "/api/v1/integrations/connectors",
-          json("POST", {
+        return api.post("/api/v1/integrations/connectors", {
+          body: {
             name: form.name,
             endpoint_url: form.endpoint_url,
             event_types: form.event_types,
@@ -116,11 +113,11 @@ export default function IntegrationsPage() {
             case_type_id: form.case_type_id || null,
             enabled: true,
             ...(form.secret ? { secret: form.secret } : {}),
-          }),
-        );
+          },
+        });
       // Only what the administrator changed is sent: everything else stays as it is on
       // the server, including a template or a case type this form could not show.
-      const body: Record<string, unknown> = {};
+      const body: ConnectorUpdate = {};
       if (form.name !== initial.name) body.name = form.name;
       if (form.endpoint_url !== initial.endpoint_url)
         body.endpoint_url = form.endpoint_url;
@@ -137,11 +134,10 @@ export default function IntegrationsPage() {
         body.case_type_id = form.case_type_id || null;
       if (form.secret) body.secret = form.secret;
       if (form.remove_secret && !form.secret) body.remove_secret = true;
-      // CONTRACT: PATCH /api/v1/integrations/connectors/{connector_id} — the body requires remove_secret (the server defaults it); the answer's payload_kind is a string
-      return apiJson<Connector>(
-        `/api/v1/integrations/connectors/${current.id}`,
-        json("PATCH", body),
-      );
+      return api.patch("/api/v1/integrations/connectors/{connector_id}", {
+        path: { connector_id: current.id },
+        body,
+      });
     },
     onSuccess: async (item) => {
       const created = !current;
@@ -158,11 +154,10 @@ export default function IntegrationsPage() {
   });
   const toggle = useMutation({
     mutationFn: (item: Connector) =>
-      // CONTRACT: PATCH /api/v1/integrations/connectors/{connector_id} — the body requires remove_secret (the server defaults it); the answer's payload_kind is a string
-      apiJson<Connector>(
-        `/api/v1/integrations/connectors/${item.id}`,
-        json("PATCH", { enabled: item.status !== "enabled" }),
-      ),
+      api.patch("/api/v1/integrations/connectors/{connector_id}", {
+        path: { connector_id: item.id },
+        body: { enabled: item.status !== "enabled" },
+      }),
     onSuccess: refresh,
     onError: fail,
   });

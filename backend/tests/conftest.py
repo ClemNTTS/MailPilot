@@ -1,10 +1,15 @@
 """The database the tests run on.
 
 In memory by default: fast, no service to start. With ``TEST_DATABASE_URL`` pointing at a
-PostgreSQL that has pgvector, every test runs on it instead, on a schema emptied each
-time a test asks for a database. CI does both: SQL that SQLite accepts and PostgreSQL
-refuses (a JSON cast, a foreign key left dangling, a text compared to a number) is
-caught there.
+PostgreSQL that has pgvector, every test runs on it instead: on the schema the migrations
+build, as an installation gets it, emptied each time a test asks for a database. CI does
+both: SQL that SQLite accepts and PostgreSQL refuses (a JSON cast, a foreign key left
+dangling, a text compared to a number) is caught there.
+
+Nothing is taken on trust. Every connection a test opens is noted with its kind of
+database; on PostgreSQL, a test that opens SQLite fails unless it says it is about SQLite
+itself (``sqlite_only``), and the run ends on the count of tests that opened PostgreSQL,
+which must be every test that touches a database.
 
     docker run -d -e POSTGRES_PASSWORD=test -p 127.0.0.1:15432:5432 pgvector/pgvector:pg16
     TEST_DATABASE_URL=postgresql+psycopg://postgres:test@127.0.0.1:15432/postgres \\
@@ -12,10 +17,13 @@ caught there.
 """
 
 import os
+import subprocess
+import sys
 from collections.abc import Iterator
+from pathlib import Path
 
 import pytest
-from sqlalchemy import Engine, create_engine, text
+from sqlalchemy import Connection, Engine, create_engine, event, text
 from sqlalchemy.pool import StaticPool
 
 from app.database import Base
@@ -25,8 +33,9 @@ ON_POSTGRES = TEST_DATABASE_URL.startswith("postgresql")
 
 
 _given: list[Engine] = []
-# Whether the schema in place is the current tables, untouched since they were created.
-_current_tables = False
+# Whether the schema in place is the one the migrations built, untouched since.
+_migrated = False
+BACKEND = Path(__file__).resolve().parents[1]
 
 
 def alone_on_postgres() -> Engine:
@@ -48,8 +57,8 @@ def alone_on_postgres() -> Engine:
 
 def empty_postgres() -> Engine:
     """The test database with nothing in it but the vector extension."""
-    global _current_tables
-    _current_tables = False
+    global _migrated
+    _migrated = False
     engine = alone_on_postgres()
     with engine.begin() as connection:
         connection.execute(text("DROP SCHEMA IF EXISTS public CASCADE"))
@@ -58,22 +67,28 @@ def empty_postgres() -> Engine:
     return engine
 
 
-def postgres_for_memory(url: object, **options: object) -> Engine:
-    """What the tests ask SQLite for in memory, served by PostgreSQL when one is given.
+def migrated_postgres() -> Engine:
+    """The test database as an installation has it, with no row in it.
 
-    Most tests build their own engine with ``create_engine("sqlite://")``. Rather than
-    rewrite each of them, the name they import is this function: the in-memory address
-    becomes the emptied test database, any other address is opened as asked.
+    Built by ``alembic upgrade head``, not by the models: a column the models have and
+    no migration adds is then missing here as it would be in production.
     """
-    global _current_tables
-    if str(url) not in {"sqlite://", "sqlite:///:memory:"}:
-        return create_engine(url, **options)  # type: ignore[arg-type]
-    if not _current_tables:
-        engine = empty_postgres()
-        Base.metadata.create_all(engine)
-        _current_tables = True
-        return engine
-    # Emptying the tables is much faster than building them again for each test.
+    global _migrated
+    if not _migrated:
+        empty_postgres().dispose()
+        _given.clear()
+        done = subprocess.run(
+            [sys.executable, "-m", "alembic", "upgrade", "head"],
+            cwd=BACKEND,
+            env={**os.environ, "DATABASE_URL": TEST_DATABASE_URL},
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert done.returncode == 0, done.stderr[-2000:]
+        _migrated = True
+    # Emptying the tables is much faster than migrating again for each test; it also
+    # takes away the rows a migration writes, which no test may count on.
     engine = alone_on_postgres()
     tables = ", ".join(f'"{table.name}"' for table in Base.metadata.sorted_tables)
     with engine.begin() as connection:
@@ -81,25 +96,20 @@ def postgres_for_memory(url: object, **options: object) -> Engine:
     return engine
 
 
-if ON_POSTGRES:
-    import sqlalchemy
-
-    # Test modules are imported after this file: their ``from sqlalchemy import
-    # create_engine`` finds the function above. The application's own engine, imported
-    # above with app.database, is not touched.
-    sqlalchemy.create_engine = postgres_for_memory  # type: ignore[assignment]
-
-
 @pytest.fixture
 def database_engine() -> Iterator[Engine]:
-    """An empty database with the current tables: PostgreSQL when one is given."""
+    """An empty database with the current tables: PostgreSQL, migrated, when one is given.
+
+    The only way a test gets a database. Nothing is swapped behind its back: a test that
+    builds an engine of its own gets exactly the engine it wrote.
+    """
     if ON_POSTGRES:
-        engine = empty_postgres()
+        engine = migrated_postgres()
     else:
         engine = create_engine(
             "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
         )
-    Base.metadata.create_all(engine)
+        Base.metadata.create_all(engine)
     try:
         yield engine
     finally:
@@ -112,6 +122,73 @@ def the_mail_catcher_is_there(monkeypatch: pytest.MonkeyPatch) -> None:
     from app import demo
 
     monkeypatch.setattr(demo, "mail_catcher_reachable", lambda: True)
+
+
+# --- What each test really opened -------------------------------------------------------
+
+# The kinds of database the running test opened a connection to.
+_opened: set[str] = set()
+# Over the run: tests that opened PostgreSQL, tests about SQLite itself, and those caught.
+_counts = {"postgresql": 0, "sqlite_only": 0, "database": 0}
+_caught: list[str] = []
+
+
+@event.listens_for(Engine, "engine_connect")
+def _note_the_database(connection: Connection) -> None:
+    _opened.add(connection.dialect.name)
+
+
+def believed_on_postgres(opened: set[str], sqlite_only: bool) -> bool:
+    """A test that runs on SQLite while the suite says PostgreSQL."""
+    return ON_POSTGRES and "sqlite" in opened and not sqlite_only
+
+
+@pytest.hookimpl(hookwrapper=True)
+def pytest_runtest_protocol(item: pytest.Item) -> Iterator[None]:
+    _opened.clear()
+    yield
+    sqlite_only = item.get_closest_marker("sqlite_only") is not None
+    if _opened:
+        _counts["database"] += 1
+    if sqlite_only and _opened:
+        _counts["sqlite_only"] += 1
+    elif "postgresql" in _opened:
+        _counts["postgresql"] += 1
+    if believed_on_postgres(_opened, sqlite_only):
+        _caught.append(item.nodeid)
+
+
+@pytest.fixture(autouse=True)
+def on_the_database_the_suite_says(request: pytest.FixtureRequest) -> Iterator[None]:
+    """On PostgreSQL, a test that opened SQLite fails: it proved nothing about PostgreSQL."""
+    yield
+    if believed_on_postgres(_opened, request.node.get_closest_marker("sqlite_only") is not None):
+        pytest.fail(
+            "This test opened a SQLite database while the suite runs on PostgreSQL. Take "
+            "the database from the `database_engine` fixture, or mark the test "
+            "`sqlite_only` if it is about SQLite itself.",
+            pytrace=False,
+        )
+
+
+def pytest_terminal_summary(terminalreporter: pytest.TerminalReporter) -> None:
+    if not ON_POSTGRES:
+        return
+    on_application_database = _counts["database"] - _counts["sqlite_only"]
+    terminalreporter.write_sep("=", "databases opened")
+    terminalreporter.write_line(
+        f"{_counts['postgresql']} tests opened a PostgreSQL connection, of "
+        f"{on_application_database} that touch the application's database "
+        f"({_counts['sqlite_only']} more are about SQLite itself)."
+    )
+    for nodeid in _caught:
+        terminalreporter.write_line(f"on SQLite behind the suite's back: {nodeid}")
+
+
+def pytest_sessionfinish(session: pytest.Session) -> None:
+    # The count is the proof: it must not be possible to read it green and unequal.
+    if ON_POSTGRES and _counts["postgresql"] != _counts["database"] - _counts["sqlite_only"]:
+        session.exitstatus = pytest.ExitCode.TESTS_FAILED
 
 
 def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:

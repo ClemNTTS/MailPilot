@@ -1,18 +1,15 @@
 from datetime import timedelta
 
-from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
 from app import models, retention
-from app.database import Base, utcnow
+from app.database import utcnow
 
 
-def test_retention_redacts_content_but_preserves_traceability(monkeypatch):
-    engine = create_engine("sqlite:///:memory:")
-    Base.metadata.create_all(engine)
+def test_retention_redacts_content_but_preserves_traceability(monkeypatch, database_engine):
     deleted = []
     monkeypatch.setattr(retention, "delete", lambda key: deleted.append(key))
-    with Session(engine) as db:
+    with Session(database_engine) as db:
         org = models.Organization(name="Org", slug="retention")
         db.add(org)
         db.flush()

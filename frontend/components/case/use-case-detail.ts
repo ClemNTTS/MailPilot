@@ -4,8 +4,8 @@ import type { Dispatch, SetStateAction } from "react";
 import { useMutation, useQuery, type QueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
-import { api, apiJson } from "@/app/api";
-import type { CaseValue, Detail } from "@/components/case/types";
+import { api } from "@/app/api";
+import type { CaseValue } from "@/components/case/types";
 import { stepLabel } from "@/lib/case-labels";
 import type { T } from "@/lib/i18n";
 
@@ -20,8 +20,8 @@ export function useCaseQueries({
 }) {
   const detail = useQuery({
     queryKey: ["case-detail", id],
-    // CONTRACT: GET /api/v1/cases/{case_id} — attachments[] are free dicts (the screen reads id, filename, mime_type, size, status, page_count, security_reason, antivirus_status, download_url) and documents[].input_snapshot too (template_version, values)
-    queryFn: () => apiJson<Detail>(`/api/v1/cases/${id}`),
+    queryFn: () =>
+      api.get("/api/v1/cases/{case_id}", { path: { case_id: id } }),
     refetchInterval: (query) =>
       query.state.data?.pipeline.some((run) =>
         ["queued", "running"].includes(run.status),

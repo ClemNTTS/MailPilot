@@ -4,14 +4,13 @@ from collections.abc import Iterator
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
+from sqlalchemy import Engine
 from sqlalchemy.orm import Session, sessionmaker
-from sqlalchemy.pool import StaticPool
 
 from app import models
 from app.api.dependencies import current_user
 from app.cases.router import FINISHED_STATUSES
-from app.database import Base, get_db
+from app.database import get_db
 from app.main import app
 
 STATUSES = [
@@ -27,12 +26,8 @@ STATUSES = [
 
 
 @pytest.fixture
-def client() -> Iterator[TestClient]:
-    engine = create_engine(
-        "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
-    )
-    Base.metadata.create_all(engine)
-    factory = sessionmaker(engine, expire_on_commit=False)
+def client(database_engine: Engine) -> Iterator[TestClient]:
+    factory = sessionmaker(database_engine, expire_on_commit=False)
     with factory() as db:
         organization = models.Organization(name="Acme", slug="acme")
         other = models.Organization(name="Autre", slug="autre")

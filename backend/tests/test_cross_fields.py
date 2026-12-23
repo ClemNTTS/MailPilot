@@ -1,9 +1,8 @@
-from sqlalchemy import create_engine, select
+from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session
 
 from app import models
 from app.cross_fields import evaluate_cross_field
-from app.database import Base
 from app.services import validate_case
 
 
@@ -23,10 +22,10 @@ def test_cross_field_operators_are_generic() -> None:
     ).valid
 
 
-def test_configured_inconsistency_lowers_confidence_and_requires_review() -> None:
-    engine = create_engine("sqlite:///:memory:")
-    Base.metadata.create_all(engine)
-    with Session(engine) as db:
+def test_configured_inconsistency_lowers_confidence_and_requires_review(
+    database_engine: Engine,
+) -> None:
+    with Session(database_engine) as db:
         org = models.Organization(name="Org", slug="cross-org")
         db.add(org)
         db.flush()
@@ -104,10 +103,8 @@ def test_configured_inconsistency_lowers_confidence_and_requires_review() -> Non
         )
 
 
-def test_low_confidence_is_reviewed_for_any_field_type() -> None:
-    engine = create_engine("sqlite:///:memory:")
-    Base.metadata.create_all(engine)
-    with Session(engine) as db:
+def test_low_confidence_is_reviewed_for_any_field_type(database_engine: Engine) -> None:
+    with Session(database_engine) as db:
         org = models.Organization(name="Org", slug="confidence-org")
         db.add(org)
         db.flush()

@@ -16,7 +16,7 @@ from sqlalchemy.pool import StaticPool
 
 from app import models
 from app.api.dependencies import current_user
-from app.database import Base, get_db
+from app.database import get_db
 from app.main import app
 from app.permissions import (
     API_READ,
@@ -81,12 +81,8 @@ GUARDED = [(method, path, guard) for method, path, guard in routes() if guard in
 
 
 @pytest.fixture
-def factory():
-    engine = create_engine(
-        "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
-    )
-    Base.metadata.create_all(engine)
-    return sessionmaker(engine, expire_on_commit=False)
+def factory(database_engine):
+    return sessionmaker(database_engine, expire_on_commit=False)
 
 
 class World:
@@ -761,6 +757,7 @@ def run(engine, step) -> None:
             step()
 
 
+@pytest.mark.sqlite_only
 def test_the_migration_goes_up_and_comes_back(monkeypatch, tmp_path) -> None:
     # A file of its own: this step is played on bare SQLite tables (and read back through
     # sqlite_master), whatever the database the rest of the suite runs on.

@@ -5,7 +5,7 @@ import { Building2, KeyRound, Save } from "lucide-react";
 import { FormEvent, useEffect, useState } from "react";
 import { useTranslations } from "use-intl";
 
-import { api, apiJson } from "../api";
+import { api } from "../api";
 import { PageHeader } from "@/components/page-header";
 import { useCan } from "@/components/session";
 import { AIEngineCard } from "@/components/settings/ai-engine-card";
@@ -24,20 +24,9 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
+import type { components } from "@/lib/api-schema";
 
-type OperationalSettings = {
-  high_confidence_threshold: number;
-  human_review_threshold: number;
-  max_auto_replies_per_case: number;
-  ai_max_cases_per_minute: number;
-  attachment_max_size_mb: number;
-  automatic_responses_enabled: boolean;
-  ocr_enabled: boolean;
-  ocr_languages: string;
-  retention_days: number;
-  rag_min_score: number;
-};
-type SettingsResponse = { settings: OperationalSettings };
+type OperationalSettings = components["schemas"]["OrganizationSettingsOut"];
 const defaults: OperationalSettings = {
   high_confidence_threshold: 0.9,
   human_review_threshold: 0.7,
@@ -64,10 +53,7 @@ export default function SettingsPage() {
     enabled: manages,
     queryFn: async () => {
       const [body, organization] = await Promise.all([
-        // CONTRACT: GET /api/v1/settings — every key of `settings` is optional
-        // (OrganizationSettingsIn, the request model, is reused for the answer); the
-        // form needs them all present.
-        apiJson<SettingsResponse>("/api/v1/settings"),
+        api.get("/api/v1/settings"),
         api.get("/api/v1/organization"),
       ]);
       return { ...body, organization };
@@ -80,14 +66,7 @@ export default function SettingsPage() {
     }
   }, [remote.data]);
   const saveSettings = useMutation({
-    mutationFn: () =>
-      // CONTRACT: PATCH /api/v1/settings — answers OrganizationSettingsIn, whose keys
-      // are all optional; the form needs them all present.
-      apiJson<OperationalSettings>("/api/v1/settings", {
-        method: "PATCH",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(settings),
-      }),
+    mutationFn: () => api.patch("/api/v1/settings", { body: settings }),
     onSuccess: async (body) => {
       setSettings(body);
       setMessage(t("settings.saved"));

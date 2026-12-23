@@ -5,6 +5,7 @@ from __future__ import annotations
 import importlib.util
 from pathlib import Path
 
+import pytest
 import sqlalchemy as sa
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
@@ -75,6 +76,7 @@ def test_a_value_out_of_its_list_is_refused(world) -> None:  # noqa: F811
     assert preferences(client) == DEFAULTS
 
 
+@pytest.mark.sqlite_only
 def test_the_migrations_go_up_twice_and_come_back(tmp_path: Path) -> None:
     # A file of its own: these steps are played on a bare SQLite table, whatever the
     # database the rest of the suite runs on.

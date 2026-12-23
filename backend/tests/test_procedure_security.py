@@ -1,14 +1,11 @@
-from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
 from app import models, procedure_service
-from app.database import Base, settings
+from app.database import settings
 from app.file_security import AntivirusResult
 
 
-def test_infected_procedure_is_quarantined_before_indexing(monkeypatch) -> None:
-    engine = create_engine("sqlite:///:memory:")
-    Base.metadata.create_all(engine)
+def test_infected_procedure_is_quarantined_before_indexing(monkeypatch, database_engine) -> None:
     monkeypatch.setattr(settings, "clamav_enabled", True)
     monkeypatch.setattr(procedure_service, "get", lambda key: b"infected")
 
@@ -20,7 +17,7 @@ def test_infected_procedure_is_quarantined_before_indexing(monkeypatch) -> None:
             return AntivirusResult("infected", signature="Eicar-Test-Signature")
 
     monkeypatch.setattr(procedure_service, "ClamAVScanner", InfectedScanner)
-    with Session(engine) as db:
+    with Session(database_engine) as db:
         org = models.Organization(name="Org", slug="procedure-security")
         db.add(org)
         db.flush()

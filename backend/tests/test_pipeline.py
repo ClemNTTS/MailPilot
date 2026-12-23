@@ -1,7 +1,6 @@
 from app import models
 from app.coherence import bank_field, holder_threshold, identity_field, name_similarity
 from app.pipeline import PIPELINE_STEPS, STAGE_HANDLERS
-from app.database import Base
 from app.pipeline import (
     _decision,
     _rag,
@@ -12,7 +11,7 @@ from app.pipeline import (
     run,
 )
 from app.schemas import LLMExtraction, LLMField
-from sqlalchemy import create_engine, select
+from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker
 
 
@@ -69,10 +68,8 @@ def test_every_declared_pipeline_step_has_an_implementation():
     assert set(PIPELINE_STEPS) == set(STAGE_HANDLERS)
 
 
-def test_decision_rules_override_validation_outcomes_and_thresholds():
-    engine = create_engine("sqlite:///:memory:")
-    Base.metadata.create_all(engine)
-    session = sessionmaker(engine, expire_on_commit=False)()
+def test_decision_rules_override_validation_outcomes_and_thresholds(database_engine):
+    session = sessionmaker(database_engine, expire_on_commit=False)()
     org = models.Organization(name="Org", slug="decision-rules")
     session.add(org)
     session.flush()
@@ -116,10 +113,8 @@ def test_decision_rules_override_validation_outcomes_and_thresholds():
     assert result["decision_rules_applied"]["minimum_completeness"] == 80
 
 
-def test_orchestrator_persists_every_step_and_is_idempotent(monkeypatch):
-    engine = create_engine("sqlite:///:memory:")
-    Base.metadata.create_all(engine)
-    session = sessionmaker(engine, expire_on_commit=False)()
+def test_orchestrator_persists_every_step_and_is_idempotent(monkeypatch, database_engine):
+    session = sessionmaker(database_engine, expire_on_commit=False)()
     session.add(models.Organization(id="org", name="Org", slug="orchestrator"))
     session.flush()
     session.add(models.CaseType(id="type", organization_id="org", name="Type"))
@@ -154,10 +149,8 @@ def test_orchestrator_persists_every_step_and_is_idempotent(monkeypatch):
     assert all(step.attempts == 1 for step in steps)
 
 
-def test_prompt_injection_is_logged_once_and_never_used_as_instruction():
-    engine = create_engine("sqlite:///:memory:")
-    Base.metadata.create_all(engine)
-    session = sessionmaker(engine, expire_on_commit=False)()
+def test_prompt_injection_is_logged_once_and_never_used_as_instruction(database_engine):
+    session = sessionmaker(database_engine, expire_on_commit=False)()
     org = models.Organization(name="Org", slug="injection")
     session.add(org)
     session.flush()
@@ -211,10 +204,8 @@ def test_prompt_injection_is_logged_once_and_never_used_as_instruction():
     assert validation.evidence["content_used_as_instruction"] is False
 
 
-def test_unreadable_attachment_requires_human_review():
-    engine = create_engine("sqlite:///:memory:")
-    Base.metadata.create_all(engine)
-    session = sessionmaker(engine, expire_on_commit=False)()
+def test_unreadable_attachment_requires_human_review(database_engine):
+    session = sessionmaker(database_engine, expire_on_commit=False)()
     org = models.Organization(name="Org", slug="unreadable")
     session.add(org)
     session.flush()
@@ -274,10 +265,8 @@ def test_unreadable_attachment_requires_human_review():
     assert result.result == "human_review" and result.confidence == 0
 
 
-def test_rag_marks_insufficient_sources_and_persists_real_citations(monkeypatch):
-    engine = create_engine("sqlite:///:memory:")
-    Base.metadata.create_all(engine)
-    session = sessionmaker(engine, expire_on_commit=False)()
+def test_rag_marks_insufficient_sources_and_persists_real_citations(monkeypatch, database_engine):
+    session = sessionmaker(database_engine, expire_on_commit=False)()
     org = models.Organization(name="Org", slug="rag-pipeline")
     session.add(org)
     session.flush()
@@ -343,10 +332,8 @@ def test_rag_marks_insufficient_sources_and_persists_real_citations(monkeypatch)
     assert "revue humaine" in (citation.excerpt or "")
 
 
-def test_extraction_preserves_attachment_and_page_evidence(monkeypatch):
-    engine = create_engine("sqlite:///:memory:")
-    Base.metadata.create_all(engine)
-    session = sessionmaker(engine, expire_on_commit=False)()
+def test_extraction_preserves_attachment_and_page_evidence(monkeypatch, database_engine):
+    session = sessionmaker(database_engine, expire_on_commit=False)()
     org = models.Organization(name="Org", slug="evidence")
     session.add(org)
     session.flush()
@@ -438,12 +425,12 @@ def test_extraction_preserves_attachment_and_page_evidence(monkeypatch):
     assert value.source_email_id is None
 
 
-def test_a_case_awaiting_a_human_decision_is_not_announced_as_complete(monkeypatch):
+def test_a_case_awaiting_a_human_decision_is_not_announced_as_complete(
+    monkeypatch, database_engine
+):
     from app import mail, pipeline
 
-    engine = create_engine("sqlite:///:memory:")
-    Base.metadata.create_all(engine)
-    session = sessionmaker(engine, expire_on_commit=False)()
+    session = sessionmaker(database_engine, expire_on_commit=False)()
     session.add(models.Organization(id="org", name="Org", slug="awaiting-decision"))
     session.flush()
     session.add(models.CaseType(id="type", organization_id="org", name="Type"))

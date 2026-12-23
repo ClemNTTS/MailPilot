@@ -1,15 +1,12 @@
-from sqlalchemy import create_engine, select
+from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session
 
 from app import models
 from app.case_type_versions import clone_as_draft, duplicate_as_new_type, publish_version
-from app.database import Base
 
 
-def test_clone_creates_immutable_version_and_copies_fields() -> None:
-    engine = create_engine("sqlite:///:memory:")
-    Base.metadata.create_all(engine)
-    with Session(engine) as db:
+def test_clone_creates_immutable_version_and_copies_fields(database_engine: Engine) -> None:
+    with Session(database_engine) as db:
         org = models.Organization(name="Org", slug="org-version")
         db.add(org)
         db.flush()
@@ -59,10 +56,8 @@ def test_clone_creates_immutable_version_and_copies_fields() -> None:
         assert source.status == "published" and source.version == 1
 
 
-def test_publish_switches_active_version_and_mailbox() -> None:
-    engine = create_engine("sqlite:///:memory:")
-    Base.metadata.create_all(engine)
-    with Session(engine) as db:
+def test_publish_switches_active_version_and_mailbox(database_engine: Engine) -> None:
+    with Session(database_engine) as db:
         org = models.Organization(name="Org", slug="org-publish")
         db.add(org)
         db.flush()
@@ -90,10 +85,8 @@ def test_publish_switches_active_version_and_mailbox() -> None:
         assert mailbox.case_type_id == draft.id
 
 
-def test_duplicate_creates_independent_family() -> None:
-    engine = create_engine("sqlite:///:memory:")
-    Base.metadata.create_all(engine)
-    with Session(engine) as db:
+def test_duplicate_creates_independent_family(database_engine: Engine) -> None:
+    with Session(database_engine) as db:
         org = models.Organization(name="Org", slug="org-duplicate")
         db.add(org)
         db.flush()

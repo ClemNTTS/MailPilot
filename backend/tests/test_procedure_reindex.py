@@ -1,8 +1,6 @@
-from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
 from app import embeddings, models, procedure_service
-from app.database import Base
 
 
 class Engine:
@@ -14,15 +12,13 @@ class Engine:
 
 
 def _setup(
-    monkeypatch, text: list[str], model: list[str]
+    monkeypatch, engine, text: list[str], model: list[str]
 ) -> tuple[Session, models.ProcedureDocument]:
     monkeypatch.setattr(procedure_service, "get", lambda key: b"x")
     monkeypatch.setattr(procedure_service, "detect_mime", lambda data, name: "text/plain")
     monkeypatch.setattr(procedure_service, "extract", lambda data, mime, name: (text[0], 1))
     monkeypatch.setattr(procedure_service, "provider", lambda config: Engine(model[0]))
     monkeypatch.setattr(procedure_service.settings, "clamav_enabled", False)
-    engine = create_engine("sqlite://")
-    Base.metadata.create_all(engine)
     db = Session(engine)
     organization = models.Organization(name="Org", slug="org")
     db.add(organization)
@@ -66,9 +62,9 @@ def _cite(db: Session, document: models.ProcedureDocument) -> models.ProcedureCi
     return citation
 
 
-def test_reindexing_a_cited_procedure_keeps_its_citations(monkeypatch) -> None:
+def test_reindexing_a_cited_procedure_keeps_its_citations(monkeypatch, database_engine) -> None:
     text, model = ["Tout changement de RIB exige un contre-appel."], ["hash"]
-    db, document = _setup(monkeypatch, text, model)
+    db, document = _setup(monkeypatch, database_engine, text, model)
     procedure_service.index_procedure(db, document)
     citation = _cite(db, document)
     chunk_id = citation.procedure_chunk_id
@@ -80,9 +76,11 @@ def test_reindexing_a_cited_procedure_keeps_its_citations(monkeypatch) -> None:
     assert citation.procedure_chunk_id == chunk_id
 
 
-def test_reindexing_changed_text_detaches_past_citations_without_failing(monkeypatch) -> None:
+def test_reindexing_changed_text_detaches_past_citations_without_failing(
+    monkeypatch, database_engine
+) -> None:
     text, model = ["Ancien texte de la procédure."], ["hash"]
-    db, document = _setup(monkeypatch, text, model)
+    db, document = _setup(monkeypatch, database_engine, text, model)
     procedure_service.index_procedure(db, document)
     citation = _cite(db, document)
     text[0] = "Nouveau texte de la procédure."
