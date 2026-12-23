@@ -5,7 +5,7 @@ import { ArrowUpCircle, ExternalLink } from "lucide-react";
 import { useState } from "react";
 import { useTranslations } from "use-intl";
 
-import { apiJson } from "@/app/api";
+import { api } from "@/app/api";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -18,24 +18,6 @@ import {
 } from "@/components/ui/card";
 import { Spinner } from "@/components/ui/spinner";
 
-type SelfUpdate = {
-  installed: boolean;
-  pinned: boolean;
-  available: boolean;
-  state: "idle" | "running" | "done" | "failed";
-  requested: boolean;
-  log: string[];
-};
-type Version = {
-  current: string;
-  check_enabled: boolean;
-  latest: string | null;
-  update_available: boolean;
-  release_url: string | null;
-  commands: string[];
-  self_update: SelfUpdate;
-};
-
 export function VersionCard() {
   const t = useTranslations();
   const queryClient = useQueryClient();
@@ -43,7 +25,7 @@ export function VersionCard() {
   const [confirming, setConfirming] = useState(false);
   const version = useQuery({
     queryKey: ["system", "version"],
-    queryFn: () => apiJson<Version>("/api/v1/system/version"),
+    queryFn: () => api.get("/api/v1/system/version"),
     // The API restarts during an update: keep asking instead of giving up.
     retry: 20,
     retryDelay: 3000,
@@ -53,10 +35,7 @@ export function VersionCard() {
     },
   });
   const update = useMutation({
-    mutationFn: () =>
-      apiJson<{ self_update: SelfUpdate }>("/api/v1/system/update", {
-        method: "POST",
-      }),
+    mutationFn: () => api.post("/api/v1/system/update"),
     onSuccess: async () => {
       setError(undefined);
       setConfirming(false);

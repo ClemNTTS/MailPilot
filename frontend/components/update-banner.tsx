@@ -6,10 +6,8 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useTranslations } from "use-intl";
 
-import { apiJson } from "@/app/api";
+import { api } from "@/app/api";
 import { Button } from "@/components/ui/button";
-
-type Version = { latest: string | null; update_available: boolean };
 
 const storageKey = "mailpilot:update-dismissed";
 
@@ -20,7 +18,7 @@ export function UpdateBanner() {
   useEffect(() => setDismissed(localStorage.getItem(storageKey)), []);
   const version = useQuery({
     queryKey: ["system", "version", "banner"],
-    queryFn: () => apiJson<Version>("/api/v1/system/version"),
+    queryFn: () => api.get("/api/v1/system/version"),
     retry: false,
     staleTime: 3_600_000,
   });

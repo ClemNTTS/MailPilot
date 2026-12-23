@@ -5,7 +5,7 @@ import { Building2, KeyRound, Save } from "lucide-react";
 import { FormEvent, useEffect, useState } from "react";
 import { useTranslations } from "use-intl";
 
-import { apiJson } from "../api";
+import { api, apiJson } from "../api";
 import { PageHeader } from "@/components/page-header";
 import { useCan } from "@/components/session";
 import { AIEngineCard } from "@/components/settings/ai-engine-card";
@@ -38,7 +38,6 @@ type OperationalSettings = {
   rag_min_score: number;
 };
 type SettingsResponse = { settings: OperationalSettings };
-type Organization = { id: string; name: string; slug: string };
 const defaults: OperationalSettings = {
   high_confidence_threshold: 0.9,
   human_review_threshold: 0.7,
@@ -65,8 +64,11 @@ export default function SettingsPage() {
     enabled: manages,
     queryFn: async () => {
       const [body, organization] = await Promise.all([
+        // CONTRACT: GET /api/v1/settings — every key of `settings` is optional
+        // (OrganizationSettingsIn, the request model, is reused for the answer); the
+        // form needs them all present.
         apiJson<SettingsResponse>("/api/v1/settings"),
-        apiJson<Organization>("/api/v1/organization"),
+        api.get("/api/v1/organization"),
       ]);
       return { ...body, organization };
     },
@@ -79,6 +81,8 @@ export default function SettingsPage() {
   }, [remote.data]);
   const saveSettings = useMutation({
     mutationFn: () =>
+      // CONTRACT: PATCH /api/v1/settings — answers OrganizationSettingsIn, whose keys
+      // are all optional; the form needs them all present.
       apiJson<OperationalSettings>("/api/v1/settings", {
         method: "PATCH",
         headers: { "content-type": "application/json" },
@@ -92,25 +96,22 @@ export default function SettingsPage() {
   });
   const saveOrganization = useMutation({
     mutationFn: () =>
-      apiJson<Organization>("/api/v1/organization", {
-        method: "PATCH",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ name: organizationName }),
-      }),
+      api.patch("/api/v1/organization", { body: { name: organizationName } }),
     onSuccess: async () => {
       setMessage(t("settings.organization.updated"));
       await queryClient.invalidateQueries({ queryKey: ["settings"] });
     },
   });
   const password = useMutation({
-    mutationFn: (data: Record<string, FormDataEntryValue>) =>
-      apiJson("/api/v1/auth/password", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(data),
+    mutationFn: (data: FormData) =>
+      api.post("/api/v1/auth/password", {
+        body: {
+          current_password: String(data.get("current_password") ?? ""),
+          new_password: String(data.get("new_password") ?? ""),
+        },
       }),
     onSuccess: async () => {
-      await apiJson("/api/v1/auth/logout", { method: "POST" });
+      await api.post("/api/v1/auth/logout");
       window.location.assign("/login");
     },
   });
@@ -193,9 +194,7 @@ export default function SettingsPage() {
               className="space-y-4"
               onSubmit={(event: FormEvent<HTMLFormElement>) => {
                 event.preventDefault();
-                password.mutate(
-                  Object.fromEntries(new FormData(event.currentTarget)),
-                );
+                password.mutate(new FormData(event.currentTarget));
               }}
             >
               <div className="space-y-2">

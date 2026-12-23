@@ -8,7 +8,7 @@ import { useForm } from "react-hook-form";
 import { useTranslations } from "use-intl";
 import { z } from "zod";
 
-import { apiJson, apiList } from "../api";
+import { api } from "../api";
 import { PageHeader } from "@/components/page-header";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -41,24 +41,12 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import {
-  roleName,
-  rolesKey,
-  type RolesResponse,
-} from "@/components/users/roles";
+import { roleName, rolesKey } from "@/components/users/roles";
 import { RolesPanel, type RoleEditor } from "@/components/users/roles-panel";
+import type { components } from "@/lib/api-schema";
 import type { T } from "@/lib/i18n";
 import { withinReach } from "@/lib/permissions";
 
-type User = {
-  id: string;
-  email: string;
-  full_name: string;
-  /** Key of the role; `role_name` is what people read. */
-  role: string;
-  role_name: string;
-  is_active: boolean;
-};
 const formSchema = (t: T) =>
   z.object({
     full_name: z.string().trim().min(2),
@@ -82,11 +70,11 @@ export default function UsersPage() {
   });
   const users = useQuery({
     queryKey: ["users"],
-    queryFn: () => apiList<User>("/api/v1/users"),
+    queryFn: () => api.get("/api/v1/users").then((page) => page.items),
   });
   const roles = useQuery({
     queryKey: rolesKey,
-    queryFn: () => apiJson<RolesResponse>("/api/v1/roles"),
+    queryFn: () => api.get("/api/v1/roles"),
   });
   const grantable = useMemo(
     () => new Set(roles.data?.grantable ?? []),
@@ -106,11 +94,7 @@ export default function UsersPage() {
     ]);
   const create = useMutation({
     mutationFn: (values: FormValues) =>
-      apiJson<User>("/api/v1/users", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(values),
-      }),
+      api.post("/api/v1/users", { body: values }),
     onSuccess: async () => {
       setOpen(false);
       form.reset();
@@ -119,11 +103,16 @@ export default function UsersPage() {
     },
   });
   const update = useMutation({
-    mutationFn: ({ id, changes }: { id: string; changes: Partial<User> }) =>
-      apiJson<User>(`/api/v1/users/${id}`, {
-        method: "PATCH",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(changes),
+    mutationFn: ({
+      id,
+      changes,
+    }: {
+      id: string;
+      changes: components["schemas"]["UserUpdate"];
+    }) =>
+      api.patch("/api/v1/users/{user_id}", {
+        path: { user_id: id },
+        body: changes,
       }),
     onSuccess: async () => {
       setMessage(t("users.updated"));
@@ -254,8 +243,11 @@ export default function UsersPage() {
                               ) : (
                                 // Still loading, or an account placed above the reader.
                                 <span>
-                                  {roleName(t, user.role, user.role_name) ||
-                                    "—"}
+                                  {roleName(
+                                    t,
+                                    user.role,
+                                    user.role_name ?? "",
+                                  ) || "—"}
                                 </span>
                               )}
                             </TableCell>
