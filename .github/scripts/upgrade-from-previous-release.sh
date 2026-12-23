@@ -18,6 +18,26 @@ account='{"full_name":"CI","email":"ci@mailpilot.example","password":"ci-only-pa
 
 mkdir upgrade
 cd upgrade
+# A failure says why: which container is not well, what it and its health check wrote,
+# and what the machine had left.
+explain() {
+  code=$?
+  [ "$code" = 0 ] && return
+  echo "::endgroup::"
+  echo "::group::Why it failed"
+  docker compose ps -a || true
+  for name in $(docker compose ps -a --format '{{.Name}} {{.Health}} {{.State}}' \
+    | awk '$2 == "unhealthy" || $3 == "exited" || $3 == "restarting" {print $1}'); do
+    echo "--- $name"
+    docker inspect "$name" --format '{{.State.Status}} exit={{.State.ExitCode}} oom={{.State.OOMKilled}}' || true
+    docker inspect "$name" --format '{{range .State.Health.Log}}{{.ExitCode}} {{.Output}}{{end}}' 2> /dev/null | tail -5 || true
+    docker logs --tail 60 "$name" 2>&1 || true
+  done
+  df -h / | tail -1
+  free -m | sed -n 2p
+  echo "::endgroup::"
+}
+trap explain EXIT
 fingerprint() {
   # Nothing may write while the installation is described.
   docker compose stop scheduler worker frontend
@@ -28,6 +48,17 @@ echo "::group::Install ${previous} as published, load the examples"
 git show "${previous}:deploy/docker-compose.yml" > docker-compose.yml
 # The examples of the previous release need the fixed rules to be asked for.
 export MAILPILOT_VERSION="${previous#v}" EXTRACTION_PROVIDER=deterministic
+# Releases up to 0.8.0 never start when the storage password they draw begins with a
+# dash (one time in sixty-four): their health check reads it as an option. That defect
+# is theirs and is tested elsewhere; here the secrets are drawn first, and drawn again
+# in that one case, so that this job only speaks about the update.
+for _ in 1 2 3 4 5; do
+  docker compose run --rm init
+  first="$(docker compose run --rm --no-deps --entrypoint sh init \
+    -c 'head -c 1 /run/mailpilot/minio_password')"
+  [ "$first" != "-" ] && break
+  docker compose down -v
+done
 docker compose up -d --wait
 status() { curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' "$@"; }
 test "$(status -c cookies.txt -d "$account" "$address/setup")" = 201

@@ -79,6 +79,22 @@ jobs:
       - uses: actions/checkout@v4
       - run: docker build -t mailpilot-api:ci backend
       - run: docker build -t mailpilot-web:ci frontend
+      - name: No critical or high vulnerability with a fix in the server image
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: mailpilot-api:ci
+          scanners: vuln
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+      - name: No critical or high vulnerability with a fix in the web image
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: mailpilot-web:ci
+          scanners: vuln
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
       - name: Start from the distribution file alone
         run: |
           mkdir install && cp deploy/docker-compose.yml install/
@@ -241,7 +257,11 @@ jobs:
           # The update no longer leaves a backup of the database alone.
           if ls backups | grep -q '\.dump$'; then exit 1; fi
       - if: failure()
-        run: docker compose --project-directory install logs
+        run: |
+          docker compose --project-directory install logs
+          # Why a container was called unhealthy: the output of its last health checks.
+          docker compose --project-directory install ps -aq \
+            | xargs -r docker inspect --format '{{.Name}} {{json .State.Health}}'
 
   upgrade:
     # Mise à jour d'une installation existante : la version publiée précédente, avec des
