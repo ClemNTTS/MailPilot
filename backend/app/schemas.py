@@ -935,8 +935,21 @@ class CaseDetailAttachment(BaseModel):
     download_url: str
 
 
+class CaseTypeApplied(BaseModel):
+    """The type a case was handled with: a case keeps its version when the type moves on."""
+
+    id: str
+    name: str
+    version: int
+    is_active: bool
+    # The version new cases use now, when it is not this one.
+    active_version: int | None = None
+    model_config = {"from_attributes": True}
+
+
 class CaseDetail(BaseModel):
     case: CaseDetailCase
+    case_type: CaseTypeApplied | None = None
     emails: list[EmailMessageOut]
     attachments: list[CaseDetailAttachment]
     values: list[CaseFieldValue]

@@ -5,6 +5,15 @@ Les versions antérieures à la 0.9.0 sont décrites sur la page
 
 ## À venir
 
+### Dossiers
+
+- **Le type de dossier est sur la fiche** : le résumé d'un dossier nomme son type et la
+  version appliquée (« Onboarding fournisseur — Version 1 »), et précise quand les
+  nouveaux dossiers utilisent désormais une autre version. Le nom mène à la configuration
+  pour les comptes qui peuvent la lire.
+- **API** : `case_type` (`id`, `name`, `version`, `is_active`, `active_version`) dans la
+  réponse de `GET /api/v1/cases/{id}`.
+
 ### Types de dossier
 
 - **Enregistrer un brouillon se voit** : le bouton « Enregistrer toute la configuration »

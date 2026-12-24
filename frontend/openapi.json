@@ -1132,6 +1132,16 @@
           "case": {
             "$ref": "#/components/schemas/CaseDetailCase"
           },
+          "case_type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CaseTypeApplied"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "documents": {
             "items": {
               "$ref": "#/components/schemas/GeneratedDocument"
@@ -1709,6 +1719,46 @@
           "retry_scheduled"
         ],
         "title": "CaseRowOut",
+        "type": "object"
+      },
+      "CaseTypeApplied": {
+        "description": "The type a case was handled with: a case keeps its version when the type moves on.",
+        "properties": {
+          "active_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Version"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "is_active": {
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "version",
+          "is_active"
+        ],
+        "title": "CaseTypeApplied",
         "type": "object"
       },
       "CaseTypeDuplicate": {
