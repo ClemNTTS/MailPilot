@@ -6,7 +6,7 @@ import time
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import ai_config, models, off_topic
+from . import ai_config, handover, models, off_topic
 from .ai import extraction_provider
 from .coherence import bank_field as find_bank_field
 from .coherence import holder_threshold, identity_field, name_similarity
@@ -602,7 +602,14 @@ def _decision(db: Session, case: models.Case, context: dict) -> dict:
         )
     else:
         case.status = "incomplete"
-    return {"status": case.status, "risk_level": case.risk_level, "decision_rules_applied": rules}
+    # Five e-mails and nobody looked: a person reads the conversation.
+    handed_over = handover.settle(db, case)
+    return {
+        "status": case.status,
+        "risk_level": case.risk_level,
+        "decision_rules_applied": rules,
+        "handed_over": handed_over,
+    }
 
 
 def _automatic_response(db: Session, case: models.Case, context: dict) -> dict:
@@ -629,6 +636,12 @@ def _automatic_response(db: Session, case: models.Case, context: dict) -> dict:
     mailbox = db.get(models.Mailbox, case.mailbox_id)
     if not mailbox or not mailbox.auto_reply_enabled:
         return {"_status": "skipped", "reason": "Réponses automatiques désactivées"}
+    if handover.due(db, case):
+        # Nothing more is written until a person has read the conversation.
+        return {
+            "_status": "skipped",
+            "reason": "Cinq e-mails reçus sans intervention : en attente d’une relecture",
+        }
     if case.status == off_topic.STATUS:
         return off_topic.tell(db, mailbox, case, resumed=bool(context.get("_resumed")))
     if not missing and case.status in {"human_review", "blocked"}:
