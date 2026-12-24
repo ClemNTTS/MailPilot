@@ -24,6 +24,8 @@ const account = (
   role,
   role_name: role,
   is_active,
+  must_change_password: false,
+  invitation_pending: false,
 });
 
 const ACCOUNTS = [

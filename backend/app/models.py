@@ -61,6 +61,13 @@ class OrganizationSettings(Timestamped, Base):
     sender_verified_at: Mapped[datetime | None] = mapped_column(DateTime)
 
 
+# In place of a hash for an invited account: no password matches it.
+NO_PASSWORD = "!invited"
+# In place of the hash once an administrator asked for a new password: the old one no
+# longer opens anything, the link sent does.
+PASSWORD_WITHDRAWN = "!withdrawn"
+
+
 class User(Timestamped, Base):
     __tablename__ = "users"
     organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), index=True)
@@ -71,6 +78,14 @@ class User(Timestamped, Base):
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     # Identity behind an API key: never signs in, hidden from user management.
     is_service: Mapped[bool] = mapped_column(Boolean, default=False)
+    # The password was chosen by somebody else (an administrator, the server command):
+    # the person chooses their own before any other screen and any other route.
+    must_change_password: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=false()
+    )
+    # When every session of the account was last closed: an access token written before
+    # is refused, without waiting for its own quarter of an hour to end.
+    sessions_closed_at: Mapped[datetime | None] = mapped_column(DateTime)
     # How the person reads the screens: `theme` is the mode (system, light, dark), and each
     # side keeps its own colour, so that following the system keeps both choices.
     theme: Mapped[str] = mapped_column(String(30), default="system", server_default="system")
@@ -78,6 +93,11 @@ class User(Timestamped, Base):
     theme_dark: Mapped[str] = mapped_column(String(30), default="dark", server_default="dark")
     # Language of the screens: one of `schemas.Language`; empty follows the browser.
     language: Mapped[str | None] = mapped_column(String(5))
+
+    @property
+    def invitation_pending(self) -> bool:
+        """Invited, and no password chosen yet: nobody can sign in to this account."""
+        return self.password_hash == NO_PASSWORD
 
     @property
     def role_name(self) -> str:
@@ -112,6 +132,20 @@ class ApiKey(Timestamped, Base):
     expires_at: Mapped[datetime | None] = mapped_column(DateTime)
     last_used_at: Mapped[datetime | None] = mapped_column(DateTime)
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+
+class PasswordLink(Timestamped, Base):
+    """A link sent by e-mail to choose a password: used once, within its time."""
+
+    __tablename__ = "password_links"
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    # "invitation" (a new account, 72 h) or "reset" (a forgotten password, 1 h).
+    purpose: Mapped[str] = mapped_column(String(20))
+    # The link itself is never kept: only what proves it when it comes back.
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime)
+    used_at: Mapped[datetime | None] = mapped_column(DateTime)
+    created_by_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"))
 
 
 class AuthSession(Timestamped, Base):

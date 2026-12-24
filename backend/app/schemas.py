@@ -36,7 +36,7 @@ class LoginIn(BaseModel):
 
 class PasswordChange(BaseModel):
     current_password: str = Field(min_length=8)
-    new_password: str = Field(min_length=12)
+    new_password: str = Field(min_length=12, max_length=200)
 
 
 class OrganizationUpdate(BaseModel):
@@ -79,6 +79,10 @@ class UserOut(BaseModel):
     # The role as people read it; `role` is its key.
     role_name: str = ""
     is_active: bool
+    # The password was chosen by somebody else: the person must choose their own.
+    must_change_password: bool = False
+    # Invited, no password chosen yet: nobody can sign in to this account.
+    invitation_pending: bool = False
     model_config = ANSWER_FROM_ROW
 
 
@@ -103,14 +107,16 @@ class UserIn(BaseModel):
     email: EmailStr
     full_name: str
     role: str = Field(min_length=1, max_length=30)
-    password: str = Field(min_length=12)
+    # Left out: the person receives a link to choose it (needs the application's sending
+    # account). Given: a provisional password, to be changed at the first sign-in.
+    password: str | None = Field(default=None, min_length=12, max_length=200)
 
 
 class UserUpdate(BaseModel):
     full_name: str | None = None
     role: str | None = Field(default=None, min_length=1, max_length=30)
     is_active: bool | None = None
-    password: str | None = Field(default=None, min_length=12)
+    password: str | None = Field(default=None, min_length=12, max_length=200)
 
 
 class ResponseTemplate(BaseModel):

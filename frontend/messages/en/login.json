@@ -18,7 +18,46 @@
   "welcome": "Welcome",
   "intro": "Sign in to open your workspace.",
   "email": "Email address",
-  "password": "Password",
+  "password": {
+    "new": "Your password",
+    "again": "Confirm your password",
+    "rule": "At least 12 characters. A sentence is better than a complicated word; neither your name nor your address.",
+    "problems": {
+      "tooShort": "Too short: at least 12 characters.",
+      "obvious": "This password repeats the name or the address of the account.",
+      "mismatch": "The two entries are not the same."
+    }
+  },
   "pending": "Signing in…",
-  "submit": "Sign in"
+  "submit": "Sign in",
+  "passwordLabel": "Password",
+  "forgotLink": "Forgot your password?",
+  "backToSignIn": "Back to sign-in",
+  "passwordChanged": "Password saved. Sign in with your new password.",
+  "forgot": {
+    "title": "Forgotten password",
+    "intro": "Give the e-mail address of your account: you will receive a link to choose a new password.",
+    "submit": "Receive the link",
+    "sent": "If an account exists for {email}, a link was just sent to it. It is valid for one hour. Remember to look in your junk mail.",
+    "otherAddress": "Use another address"
+  },
+  "reset": {
+    "title": "Choose a new password",
+    "welcome": "Welcome to MailPilot",
+    "intro": "Choose the new password of the account {email}.",
+    "introInvited": "Choose the password of your account {email} to sign in.",
+    "submit": "Save the password",
+    "done": "Your password is saved. You can sign in.",
+    "noLink": "This page opens from the link received by e-mail.",
+    "askAgain": "Ask for a new link",
+    "askAdministrator": "A link works once and for a limited time. Ask for a new one, or contact your administrator."
+  },
+  "change": {
+    "title": "Choose your password",
+    "intro": "Your current password is provisional: an administrator gave it to you. Choose your own before going on.",
+    "current": "Provisional password (the one you just typed)",
+    "submit": "Save and sign in again",
+    "signOut": "Sign out",
+    "same": "Choose a password different from the provisional one."
+  }
 }

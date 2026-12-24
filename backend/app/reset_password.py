@@ -1,8 +1,9 @@
 """Give an account a new password from the server: ``python -m app.reset_password EMAIL``.
 
-MailPilot sends no "forgot password" e-mail: it may have no outgoing mail at all. Who
-can run a command on the server already owns the installation, so this is the way back
-in when the only administrator has lost their password.
+The "forgot password" e-mail needs the application's sending account, and an installation
+may have none. Who can run a command on the server already owns the installation, so this
+is the way back in when the only administrator has lost their password. The password
+printed is provisional: it has to be changed at the first sign-in.
 """
 
 # ruff: noqa: E402
@@ -15,11 +16,10 @@ if __name__ == "__main__":
 import secrets
 import sys
 
-from sqlalchemy import select, update
+from sqlalchemy import select
 
-from . import models
-from .database import SessionLocal, utcnow
-from .security import hash_password
+from . import models, passwords
+from .database import SessionLocal
 from .services import audit
 
 
@@ -34,13 +34,10 @@ def reset(email: str) -> str | None:
         if user is None:
             return None
         password = secrets.token_urlsafe(18)
-        user.password_hash = hash_password(password)
+        # A password read on a terminal is provisional: its owner chooses their own.
+        # Sessions and links still waiting are closed with the old one.
+        passwords.set_password(db, user, password, chosen_by_them=False)
         user.is_active = True
-        db.execute(
-            update(models.AuthSession)
-            .where(models.AuthSession.user_id == user.id, models.AuthSession.revoked_at.is_(None))
-            .values(revoked_at=utcnow())
-        )
         audit(
             db,
             user.organization_id,

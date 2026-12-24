@@ -5127,6 +5127,20 @@
         "title": "FindingOut",
         "type": "object"
       },
+      "ForgotIn": {
+        "properties": {
+          "email": {
+            "format": "email",
+            "title": "Email",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "title": "ForgotIn",
+        "type": "object"
+      },
       "GeneratedDocument": {
         "properties": {
           "case_id": {
@@ -5513,6 +5527,48 @@
           "fields"
         ],
         "title": "InformationRequestQueuedOut",
+        "type": "object"
+      },
+      "LinkIn": {
+        "properties": {
+          "token": {
+            "maxLength": 200,
+            "minLength": 20,
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "title": "LinkIn",
+        "type": "object"
+      },
+      "LinkOut": {
+        "properties": {
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "full_name": {
+            "title": "Full Name",
+            "type": "string"
+          },
+          "purpose": {
+            "enum": [
+              "invitation",
+              "reset"
+            ],
+            "title": "Purpose",
+            "type": "string"
+          }
+        },
+        "required": [
+          "purpose",
+          "email",
+          "full_name"
+        ],
+        "title": "LinkOut",
         "type": "object"
       },
       "LivenessOut": {
@@ -7383,6 +7439,19 @@
         "title": "OptionTemplateOut",
         "type": "object"
       },
+      "OptionsOut": {
+        "properties": {
+          "password_reset": {
+            "title": "Password Reset",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "password_reset"
+        ],
+        "title": "OptionsOut",
+        "type": "object"
+      },
       "OrganizationOut": {
         "properties": {
           "created_at": {
@@ -7571,6 +7640,7 @@
             "type": "string"
           },
           "new_password": {
+            "maxLength": 200,
             "minLength": 12,
             "title": "New Password",
             "type": "string"
@@ -7599,6 +7669,41 @@
           "reauthentication_required"
         ],
         "title": "PasswordChangedOut",
+        "type": "object"
+      },
+      "PasswordLinkSent": {
+        "properties": {
+          "purpose": {
+            "enum": [
+              "invitation",
+              "reset"
+            ],
+            "title": "Purpose",
+            "type": "string"
+          },
+          "valid_hours": {
+            "title": "Valid Hours",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "purpose",
+          "valid_hours"
+        ],
+        "title": "PasswordLinkSent",
+        "type": "object"
+      },
+      "PasswordOptions": {
+        "properties": {
+          "links": {
+            "title": "Links",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "links"
+        ],
+        "title": "PasswordOptions",
         "type": "object"
       },
       "PayloadCaseOut": {
@@ -9042,6 +9147,28 @@
           "checks"
         ],
         "title": "ReadinessOut",
+        "type": "object"
+      },
+      "ResetIn": {
+        "properties": {
+          "new_password": {
+            "maxLength": 200,
+            "minLength": 12,
+            "title": "New Password",
+            "type": "string"
+          },
+          "token": {
+            "maxLength": 200,
+            "minLength": 20,
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "new_password"
+        ],
+        "title": "ResetIn",
         "type": "object"
       },
       "ResolveReview": {
@@ -10939,6 +11066,11 @@
             "title": "Id",
             "type": "string"
           },
+          "invitation_pending": {
+            "default": false,
+            "title": "Invitation Pending",
+            "type": "boolean"
+          },
           "is_active": {
             "title": "Is Active",
             "type": "boolean"
@@ -10953,6 +11085,11 @@
               }
             ],
             "title": "Language"
+          },
+          "must_change_password": {
+            "default": false,
+            "title": "Must Change Password",
+            "type": "boolean"
           },
           "permissions": {
             "items": {
@@ -10993,6 +11130,8 @@
           "role",
           "role_name",
           "is_active",
+          "must_change_password",
+          "invitation_pending",
           "permissions",
           "theme",
           "theme_light",
@@ -11328,9 +11467,17 @@
             "type": "string"
           },
           "password": {
-            "minLength": 12,
-            "title": "Password",
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 12,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Password"
           },
           "role": {
             "maxLength": 30,
@@ -11342,8 +11489,7 @@
         "required": [
           "email",
           "full_name",
-          "role",
-          "password"
+          "role"
         ],
         "title": "UserIn",
         "type": "object"
@@ -11363,8 +11509,18 @@
             "title": "Id",
             "type": "string"
           },
+          "invitation_pending": {
+            "default": false,
+            "title": "Invitation Pending",
+            "type": "boolean"
+          },
           "is_active": {
             "title": "Is Active",
+            "type": "boolean"
+          },
+          "must_change_password": {
+            "default": false,
+            "title": "Must Change Password",
             "type": "boolean"
           },
           "role": {
@@ -11383,7 +11539,9 @@
           "full_name",
           "role",
           "role_name",
-          "is_active"
+          "is_active",
+          "must_change_password",
+          "invitation_pending"
         ],
         "title": "UserOut",
         "type": "object"
@@ -11446,6 +11604,7 @@
           "password": {
             "anyOf": [
               {
+                "maxLength": 200,
                 "minLength": 12,
                 "type": "string"
               },
@@ -12362,6 +12521,27 @@
         ]
       }
     },
+    "/api/v1/auth/options": {
+      "get": {
+        "operationId": "options_api_v1_auth_options_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OptionsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Options",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
     "/api/v1/auth/password": {
       "post": {
         "operationId": "change_password_api_v1_auth_password_post",
@@ -12432,6 +12612,132 @@
           }
         },
         "summary": "Change Password",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/password/forgot": {
+      "post": {
+        "description": "Ask for a reset link. The answer is always the same, and is given before anything\nis looked up.",
+        "operationId": "forgot_password_api_v1_auth_password_forgot_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ForgotIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OkOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Forgot Password",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/password/link": {
+      "post": {
+        "description": "Whose password the link lets choose, while it still opens something.",
+        "operationId": "read_link_api_v1_auth_password_link_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Link",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/password/reset": {
+      "post": {
+        "description": "Choose the password the link was sent for. The link then opens nothing, and every\nsession of the account is closed: the person signs in with the new password.",
+        "operationId": "choose_password_api_v1_auth_password_reset_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResetIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OkOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Choose Password",
         "tags": [
           "auth"
         ]
@@ -24348,6 +24654,71 @@
         ]
       }
     },
+    "/api/v1/users/password-options": {
+      "get": {
+        "operationId": "password_options_api_v1_users_password_options_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "access_token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasswordOptions"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Password Options",
+        "tags": [
+          "users"
+        ]
+      }
+    },
     "/api/v1/users/{user_id}": {
       "patch": {
         "operationId": "update_user_api_v1_users__user_id__patch",
@@ -24427,6 +24798,81 @@
           }
         },
         "summary": "Update User",
+        "tags": [
+          "users"
+        ]
+      }
+    },
+    "/api/v1/users/{user_id}/password-link": {
+      "post": {
+        "description": "E-mail the account a single-use link to choose a new password, and close its\nsessions. An account still waiting for its invitation receives a new invitation.",
+        "operationId": "send_password_link_api_v1_users__user_id__password_link_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "title": "User Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "access_token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasswordLinkSent"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Send Password Link",
         "tags": [
           "users"
         ]

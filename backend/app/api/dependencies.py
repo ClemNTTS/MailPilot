@@ -1,4 +1,5 @@
 from collections.abc import Callable
+from datetime import UTC
 from typing import Any, NoReturn, TypeVar, cast
 
 from fastapi import Cookie, Depends, Header, HTTPException, Request
@@ -8,7 +9,7 @@ from sqlalchemy.orm import Session
 from .. import models
 from ..database import get_db, utcnow
 from ..repositories import ResourceRepository
-from ..security import decode
+from ..security import claims
 
 ModelT = TypeVar("ModelT")
 
@@ -92,6 +93,11 @@ def api_key_user(db: Session, secret: str, method: str) -> models.User:
     return user
 
 
+# What an account still holding a password chosen by somebody else may reach: who it
+# is, and the change of its password. Signing out asks for no account.
+BEFORE_OWN_PASSWORD = {"/api/v1/auth/me", "/api/v1/auth/password"}
+
+
 def current_user(
     request: Request,
     access_token: str | None = Cookie(None),
@@ -104,11 +110,22 @@ def current_user(
     if not access_token:
         error("unauthorized_action", "Authentification requise", 401)
     try:
-        user = db.get(models.User, decode(access_token, "access"))
+        session = claims(access_token, "access")
+        user = db.get(models.User, str(session["sub"]))
     except Exception:
         error("unauthorized_action", "Session invalide", 401)
     if not user or not user.is_active:
         error("unauthorized_action", "Compte inactif", 401)
+    closed = user.sessions_closed_at
+    if closed and float(session.get("iat", 0)) < closed.replace(tzinfo=UTC).timestamp():
+        # Written before the password changed: closed with the sessions of that time.
+        error("unauthorized_action", "Session expirée ou révoquée", 401)
+    if user.must_change_password and request.url.path not in BEFORE_OWN_PASSWORD:
+        error(
+            "password_change_required",
+            "Choisissez votre mot de passe avant de continuer",
+            403,
+        )
     return user
 
 

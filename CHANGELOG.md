@@ -5,6 +5,43 @@ Les versions antérieures à la 0.9.0 sont décrites sur la page
 
 ## À venir
 
+### Comptes et mots de passe
+
+- **Invitation** : quand le compte d'envoi de l'application est réglé, un nouveau compte
+  est créé sans mot de passe ; la personne reçoit un lien valable 72 heures et choisit
+  elle-même le sien. L'administrateur ne le connaît jamais. La liste signale les
+  invitations en attente et permet de les renvoyer.
+- **Mot de passe provisoire** : sans compte d'envoi, ou au choix, l'administrateur donne un
+  mot de passe provisoire. À la première connexion, la personne doit le remplacer avant
+  tout autre écran et toute autre route de l'API (refus `password_change_required`).
+  Le mot de passe écrit par `python -m app.reset_password` est provisoire lui aussi.
+- **Mot de passe oublié** : l'écran de connexion propose un lien « Mot de passe oublié ? »
+  quand un message peut être envoyé. La réponse est la même que l'adresse ait un compte
+  ou non, et elle est donnée avant toute recherche ; un seul message part par compte
+  toutes les deux minutes, trois par heure au plus, et les demandes sont limitées à 5 par
+  minute et par adresse d'appel. Une demande faite par un inconnu n'annule pas une
+  invitation en attente.
+- **Réinitialisation par un administrateur** : « Nouveau mot de passe » envoie un lien
+  valable une heure, ferme les sessions du compte et retire tout de suite l'ancien mot
+  de passe ; au choix, ou sans compte d'envoi, il donne un mot de passe provisoire,
+  affiché en clair et que l'application peut générer. Son propre mot de passe ne se
+  change que depuis Paramètres, où l'actuel est demandé.
+- **Sessions fermées pour de bon** : après un changement de mot de passe, le jeton
+  d'accès encore en main est refusé aussitôt, sans attendre sa fin (15 minutes
+  auparavant).
+- **Connexion** : le temps de réponse est le même qu'un compte existe ou non.
+- **Liens à usage unique** : un lien ne sert qu'une fois, dans son délai ; un lien plus
+  récent remplace le précédent ; seule son empreinte est conservée. Le secret est placé
+  après le « # » de l'adresse et la quitte dès l'ouverture de la page. Choisir un mot de
+  passe ferme toutes les sessions du compte et s'inscrit au journal.
+- **Règle** : 12 caractères au moins, pas le nom ni l'adresse de la personne (provisoire
+  compris), pas le mot de passe provisoire. Aucune règle de composition.
+- **API** : `GET /api/v1/auth/options`, `POST /api/v1/auth/password/forgot`, `/link`,
+  `/reset`, `GET /api/v1/users/password-options`,
+  `POST /api/v1/users/{id}/password-link` ; `password` devient facultatif dans
+  `POST /api/v1/users` ; `must_change_password` et `invitation_pending` dans les réponses
+  de compte. Migration `0050`, réversible.
+
 ### Paramètres
 
 - **Compte d'envoi de l'application** : une carte de Paramètres règle le compte SMTP propre
