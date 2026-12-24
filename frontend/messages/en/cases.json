@@ -224,6 +224,22 @@
       "requalify": "Open as a case",
       "requalifyHelp": "If it is a real request, open it as a case: it becomes a case like any other, and an e-mail asking for what is missing may be sent to {email}.",
       "done": "Message requalified: the case is being processed."
+    },
+    "caseType": {
+      "title": "Case type to choose",
+      "text": "The mailbox of this message opens several case types, and the automatic choice was not sure enough. Nothing was read or replied to.",
+      "label": "Case type",
+      "placeholder": "Choose…",
+      "choose": "Choose this type",
+      "change": "Change type",
+      "help": "The case will then be processed: its information will be read, and an e-mail asking for what is missing may be sent to the sender.",
+      "waiting": "Someone allowed to decide has to choose the type.",
+      "byEngine": "Case type: {name}, chosen by the AI engine.",
+      "byPerson": "Case type: {name}.",
+      "correct": "Correct the type",
+      "changeHelp": "The information already found, corrections included, will be erased and the case read again with the new type. An e-mail asking for what is missing may be sent to the sender.",
+      "done": "Type saved: the case is being processed.",
+      "confirm": "Change the type of this case? The information already found, corrections included, will be erased."
     }
   }
 }

@@ -183,6 +183,10 @@ class Mailbox(Timestamped, Base):
     last_sync_error: Mapped[str | None] = mapped_column(Text)
     auto_reply_enabled: Mapped[bool] = mapped_column(Boolean, default=True)
     case_type_id: Mapped[str | None] = mapped_column(ForeignKey("case_types.id"))
+    # The other case types the mailbox may open, and how sure the choice between them has
+    # to be (0.7 when empty). See routing.py.
+    additional_case_type_ids: Mapped[list | None] = mapped_column(JSON)
+    routing_threshold: Mapped[float | None] = mapped_column(Float)
     auth_mode: Mapped[str] = mapped_column(String(20), default="password")
     # The inbox of the examples: made by the application alone, never by a person.
     is_example: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
@@ -283,6 +287,9 @@ class Case(Timestamped, Base):
     # "off_topic" while the conversation never held enough of what its case type asks
     # for; "confirmed" once a person said it is a real request. See off_topic.py.
     relevance: Mapped[str | None] = mapped_column(String(20))
+    # Where the choice of the case type stands when the mailbox opens several:
+    # "to_choose" by a person, chosen by the "ai" engine, or by a "human".
+    type_choice: Mapped[str | None] = mapped_column(String(20))
 
 
 class EmailMessage(Timestamped, Base):

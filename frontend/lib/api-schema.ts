@@ -656,6 +656,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cases/{case_id}/case-type": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Choose Case Type
+         * @description Say which case type a case is: chosen where the AI engine was not sure, or corrected
+         *     where it was wrong. What was read with the fields of the other type is dropped, and the
+         *     case is treated again from its e-mails and documents.
+         */
+        put: operations["choose_case_type_api_v1_cases__case_id__case_type_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cases/{case_id}/case-type-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Case Type Options
+         * @description The case types this case may be: those its mailbox opens.
+         */
+        get: operations["case_type_options_api_v1_cases__case_id__case_type_options_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cases/{case_id}/generate/{template_id}": {
         parameters: {
             query?: never;
@@ -2981,6 +3023,8 @@ export interface components {
             status: string;
             /** Title */
             title: string;
+            /** Type Choice */
+            type_choice?: string | null;
             /**
              * Updated At
              * Format: date-time
@@ -3117,6 +3161,11 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** CaseTypeChoice */
+        CaseTypeChoice: {
+            /** Case Type Id */
+            case_type_id: string;
+        };
         /** CaseTypeDuplicate */
         CaseTypeDuplicate: {
             /** Name */
@@ -3152,6 +3201,17 @@ export interface components {
             response_templates?: {
                 [key: string]: components["schemas"]["ResponseTemplate"];
             };
+        };
+        /** CaseTypeOption */
+        CaseTypeOption: {
+            /** Current */
+            current: boolean;
+            /** Description */
+            description: string;
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
         };
         /** CaseTypeOut */
         CaseTypeOut: {
@@ -4524,6 +4584,8 @@ export interface components {
         };
         /** MailboxIn */
         MailboxIn: {
+            /** Additional Case Type Ids */
+            additional_case_type_ids?: string[];
             /**
              * Auth Mode
              * @default password
@@ -4563,6 +4625,11 @@ export interface components {
              * @default custom
              */
             provider?: string;
+            /**
+             * Routing Threshold
+             * @default 0.7
+             */
+            routing_threshold?: number;
             /** Smtp Host */
             smtp_host?: string | null;
             /**
@@ -4599,6 +4666,8 @@ export interface components {
         };
         /** MailboxOut */
         MailboxOut: {
+            /** Additional Case Type Ids */
+            additional_case_type_ids: string[];
             /** Auth Mode */
             auth_mode: string;
             /** Auto Reply Enabled */
@@ -4642,6 +4711,11 @@ export interface components {
             port: number;
             /** Provider */
             provider: string;
+            /**
+             * Routing Threshold
+             * @default 0.7
+             */
+            routing_threshold: number;
             /** Smtp Host */
             smtp_host: string | null;
             /** Smtp Port */
@@ -4715,6 +4789,8 @@ export interface components {
         };
         /** MailboxUpdate */
         MailboxUpdate: {
+            /** Additional Case Type Ids */
+            additional_case_type_ids?: string[] | null;
             /** Auth Mode */
             auth_mode?: ("password" | "oauth") | null;
             /** Auto Reply Enabled */
@@ -4735,6 +4811,8 @@ export interface components {
             port?: number | null;
             /** Provider */
             provider?: string | null;
+            /** Routing Threshold */
+            routing_threshold?: number | null;
             /** Smtp Host */
             smtp_host?: string | null;
             /** Smtp Port */
@@ -8231,6 +8309,80 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CaseAttachmentOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    choose_case_type_api_v1_cases__case_id__case_type_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                case_id: string;
+            };
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CaseTypeChoice"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PipelineQueuedOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    case_type_options_api_v1_cases__case_id__case_type_options_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                case_id: string;
+            };
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaseTypeOption"][];
                 };
             };
             /** @description Validation Error */

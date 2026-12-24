@@ -470,5 +470,14 @@
   "Trop de messages hors sujet dans l’heure": "Too many off-topic messages in the hour",
   "Cinq e-mails reçus sans intervention : relisez la conversation avant toute nouvelle réponse.": "Five e-mails received with nobody stepping in: read the conversation before any new reply.",
   "Cinq e-mails reçus sans intervention : en attente d’une relecture": "Five e-mails received with nobody stepping in: waiting for a person to read them",
-  "Une personne est intervenue sur le dossier.": "A person stepped in on the case."
+  "Une personne est intervenue sur le dossier.": "A person stepped in on the case.",
+  "Type de dossier choisi par une personne": "Case type chosen by a person",
+  "Type de dossier à choisir par une personne": "Case type to be chosen by a person",
+  "Type de dossier à choisir : cette boîte en ouvre plusieurs et le choix automatique n’est pas assez sûr.": "Case type to choose: this mailbox opens several and the automatic choice is not sure enough.",
+  "Aucun moteur d’IA n’est configuré": "No AI engine is set up",
+  "Réponse du moteur d’IA inexploitable": "The AI engine’s answer could not be used",
+  "Type de dossier choisi par le moteur d’IA": "Case type chosen by the AI engine",
+  "La boîte n’ouvre plus qu’un type de dossier.": "The mailbox now opens one case type only.",
+  "Type choisi par le moteur d’IA : {0}": "Type chosen by the AI engine: {0}",
+  "Type choisi : {0}": "Type chosen: {0}"
 }

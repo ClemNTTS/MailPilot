@@ -48,6 +48,13 @@ export function useMailboxMutations({
         name: values.name || values.email_address,
         username: values.username || values.email_address,
         case_type_id: values.case_type_id || null,
+        // The first type is never also an additional one.
+        additional_case_type_ids: values.case_type_id
+          ? values.additional_case_type_ids.filter(
+              (id) => id !== values.case_type_id,
+            )
+          : [],
+        routing_threshold: values.routing_threshold / 100,
         auth_mode: connectionMethod,
       };
       // An empty password leaves the stored one as it is.

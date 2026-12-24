@@ -605,9 +605,13 @@ def delete_type(
             "pour garder leur historique.",
             409,
         )
-    mailboxes = db.scalars(
-        select(models.Mailbox.name).where(models.Mailbox.case_type_id.in_(ids))
-    ).all()
+    mailboxes = [
+        mailbox.name
+        for mailbox in db.scalars(
+            select(models.Mailbox).where(models.Mailbox.organization_id == user.organization_id)
+        )
+        if set(ids) & {mailbox.case_type_id, *(mailbox.additional_case_type_ids or [])}
+    ]
     if mailboxes:
         error(
             "case_type_in_use",

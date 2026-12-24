@@ -478,6 +478,10 @@ class MailboxIn(BaseModel):
     sync_enabled: bool = True
     auto_reply_enabled: bool = True
     case_type_id: str | None = None
+    # The other case types this mailbox may open, and how sure the automatic choice
+    # between them has to be.
+    additional_case_type_ids: list[str] = Field(default_factory=list, max_length=9)
+    routing_threshold: float = Field(default=0.7, ge=0, le=1)
     auth_mode: Literal["password", "oauth"] = "password"
 
 
@@ -498,6 +502,8 @@ class MailboxUpdate(BaseModel):
     sync_enabled: bool | None = None
     auto_reply_enabled: bool | None = None
     case_type_id: str | None = None
+    additional_case_type_ids: list[str] | None = Field(default=None, max_length=9)
+    routing_threshold: float | None = Field(default=None, ge=0, le=1)
     auth_mode: Literal["password", "oauth"] | None = None
 
 
@@ -524,8 +530,21 @@ class MailboxOut(BaseModel):
     last_sync_error: str | None
     auto_reply_enabled: bool
     case_type_id: str | None
+    additional_case_type_ids: list[str] = Field(default_factory=list)
+    routing_threshold: float = 0.7
     auth_mode: str
     is_example: bool = False
+
+    @field_validator("additional_case_type_ids", mode="before")
+    @classmethod
+    def no_list_is_an_empty_one(cls, value: list[str] | None) -> list[str]:
+        return value or []
+
+    @field_validator("routing_threshold", mode="before")
+    @classmethod
+    def no_threshold_is_the_usual_one(cls, value: float | None) -> float:
+        return 0.7 if value is None else value
+
     created_at: datetime
     updated_at: datetime
     model_config = ANSWER_FROM_ROW
@@ -885,6 +904,9 @@ class CaseDetailCase(BaseModel):
     completeness_score: float
     risk_level: str
     current_step: str | None = None
+    # "to_choose" while a person has to say which case type this is; "ai" or "human"
+    # once chosen; empty when the mailbox opens one type only.
+    type_choice: str | None = None
     received_at: datetime
     completed_at: datetime | None = None
     created_at: datetime
@@ -1294,3 +1316,14 @@ class WorkSummary(BaseModel):
 
 class ReviewPriorityIn(BaseModel):
     priority: Literal["low", "normal", "high", "urgent"]
+
+
+class CaseTypeChoice(BaseModel):
+    case_type_id: str
+
+
+class CaseTypeOption(BaseModel):
+    id: str
+    name: str
+    description: str
+    current: bool

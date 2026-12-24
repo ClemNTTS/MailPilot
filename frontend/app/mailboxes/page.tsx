@@ -205,6 +205,8 @@ export default function MailboxesPage() {
       sync_enabled: mailbox.sync_enabled ?? true,
       auto_reply_enabled: mailbox.auto_reply_enabled,
       case_type_id: mailbox.case_type_id || "",
+      additional_case_type_ids: mailbox.additional_case_type_ids ?? [],
+      routing_threshold: Math.round((mailbox.routing_threshold ?? 0.7) * 100),
     });
     setShowAdvanced(
       mailbox.provider === "custom" || mailbox.provider === "imap",

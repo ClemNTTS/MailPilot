@@ -5,6 +5,27 @@ Les versions antérieures à la 0.9.0 sont décrites sur la page
 
 ## À venir
 
+### Plusieurs types de dossier par boîte
+
+- **Une boîte peut ouvrir plusieurs types de dossier** : en plus de son type principal,
+  on coche d'autres types dans le formulaire de la boîte. Un avertissement dit ce que
+  cela coûte : un appel au moteur d'IA par nouvelle conversation, et un choix laissé à une
+  personne quand cet appel n'est pas assez sûr.
+- **Aiguillage** : à la première lecture, le moteur d'IA choisit le type et donne sa
+  certitude. Au-dessus du seuil de la boîte (70 % par défaut, réglable), le dossier prend
+  ce type, et le choix est inscrit au journal. En dessous, sans moteur d'IA, ou si la
+  réponse est inexploitable, le dossier passe dans « À traiter » avec le motif « Type de
+  dossier à choisir » : rien n'est extrait, rien n'est demandé au correspondant, aucun
+  type n'est pris au hasard.
+- **Type corrigeable sur la fiche** : une personne habilitée à décider choisit le type, ou
+  corrige celui du moteur d'IA, parmi ceux de la boîte (`PUT /api/v1/cases/{id}/case-type`).
+  Les informations relevées avec l'ancien type sont effacées et le dossier est relu.
+- **Corrigé** : le type de dossier donné à une boîte est maintenant vérifié comme
+  appartenant à l'organisation (il ne l'était pas à la création ni à la modification).
+- Migration `0052` (réversible) : `mailboxes.additional_case_type_ids`,
+  `mailboxes.routing_threshold`, `cases.type_choice`. Les boîtes à un seul type et leurs
+  dossiers ne changent pas.
+
 ### Relecture humaine après cinq e-mails
 
 - **Une conversation qui s'éternise est confiée à une personne** : quand un dossier a reçu

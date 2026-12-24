@@ -27,6 +27,7 @@ DECISIONS = (
     "information_request_queued",
     "warning_sent",
     "case_requalified",
+    "case_type_changed",
     "public_portal_link_created",
 )
 SETTLED = "Une personne est intervenue sur le dossier."

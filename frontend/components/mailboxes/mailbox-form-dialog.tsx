@@ -22,6 +22,7 @@ import { NativeSelect } from "@/components/ui/select-native";
 import { Field } from "./field";
 import { MailboxAdvancedSettings } from "./mailbox-advanced-settings";
 import { MailboxCredentialsSection } from "./mailbox-credentials-section";
+import { MailboxOtherCaseTypes } from "./mailbox-other-case-types";
 import {
   type CaseType,
   type FormValues,
@@ -146,6 +147,7 @@ export function MailboxFormDialog({
                   ))}
                 </NativeSelect>
               </div>
+              <MailboxOtherCaseTypes form={form} caseTypes={caseTypes.data} />
 
               <MailboxAdvancedSettings
                 form={form}

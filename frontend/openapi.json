@@ -1375,6 +1375,17 @@
             "title": "Title",
             "type": "string"
           },
+          "type_choice": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type Choice"
+          },
           "updated_at": {
             "format": "date-time",
             "title": "Updated At",
@@ -1761,6 +1772,19 @@
         "title": "CaseTypeApplied",
         "type": "object"
       },
+      "CaseTypeChoice": {
+        "properties": {
+          "case_type_id": {
+            "title": "Case Type Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "case_type_id"
+        ],
+        "title": "CaseTypeChoice",
+        "type": "object"
+      },
       "CaseTypeDuplicate": {
         "properties": {
           "name": {
@@ -1853,6 +1877,34 @@
           "name"
         ],
         "title": "CaseTypeIn",
+        "type": "object"
+      },
+      "CaseTypeOption": {
+        "properties": {
+          "current": {
+            "title": "Current",
+            "type": "boolean"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "description",
+          "current"
+        ],
+        "title": "CaseTypeOption",
         "type": "object"
       },
       "CaseTypeOut": {
@@ -5837,6 +5889,14 @@
       },
       "MailboxIn": {
         "properties": {
+          "additional_case_type_ids": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 9,
+            "title": "Additional Case Type Ids",
+            "type": "array"
+          },
           "auth_mode": {
             "default": "password",
             "enum": [
@@ -5907,6 +5967,13 @@
             "title": "Provider",
             "type": "string"
           },
+          "routing_threshold": {
+            "default": 0.7,
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Routing Threshold",
+            "type": "number"
+          },
           "smtp_host": {
             "anyOf": [
               {
@@ -5969,6 +6036,13 @@
       },
       "MailboxOut": {
         "properties": {
+          "additional_case_type_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Additional Case Type Ids",
+            "type": "array"
+          },
           "auth_mode": {
             "title": "Auth Mode",
             "type": "string"
@@ -6076,6 +6150,11 @@
             "title": "Provider",
             "type": "string"
           },
+          "routing_threshold": {
+            "default": 0.7,
+            "title": "Routing Threshold",
+            "type": "number"
+          },
           "smtp_host": {
             "anyOf": [
               {
@@ -6150,6 +6229,8 @@
           "last_sync_error",
           "auto_reply_enabled",
           "case_type_id",
+          "additional_case_type_ids",
+          "routing_threshold",
           "auth_mode",
           "is_example",
           "created_at",
@@ -6305,6 +6386,21 @@
       },
       "MailboxUpdate": {
         "properties": {
+          "additional_case_type_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 9,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Additional Case Type Ids"
+          },
           "auth_mode": {
             "anyOf": [
               {
@@ -6426,6 +6522,19 @@
               }
             ],
             "title": "Provider"
+          },
+          "routing_threshold": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Routing Threshold"
           },
           "smtp_host": {
             "anyOf": [
@@ -15259,6 +15368,170 @@
           }
         },
         "summary": "Case Attachments",
+        "tags": [
+          "cases"
+        ]
+      }
+    },
+    "/api/v1/cases/{case_id}/case-type": {
+      "put": {
+        "description": "Say which case type a case is: chosen where the AI engine was not sure, or corrected\nwhere it was wrong. What was read with the fields of the other type is dropped, and the\ncase is treated again from its e-mails and documents.",
+        "operationId": "choose_case_type_api_v1_cases__case_id__case_type_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "title": "Case Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "access_token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CaseTypeChoice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PipelineQueuedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Choose Case Type",
+        "tags": [
+          "cases"
+        ]
+      }
+    },
+    "/api/v1/cases/{case_id}/case-type-options": {
+      "get": {
+        "description": "The case types this case may be: those its mailbox opens.",
+        "operationId": "case_type_options_api_v1_cases__case_id__case_type_options_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "title": "Case Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "access_token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CaseTypeOption"
+                  },
+                  "title": "Response Case Type Options Api V1 Cases  Case Id  Case Type Options Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Case Type Options",
         "tags": [
           "cases"
         ]
