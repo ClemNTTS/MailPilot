@@ -33,6 +33,11 @@ PUBLIC = {
     ("POST", "/api/v1/auth/login"),
     ("POST", "/api/v1/auth/refresh"),
     ("POST", "/api/v1/auth/logout"),
+    # A password link is all the person has: forgotten, or not chosen yet.
+    ("GET", "/api/v1/auth/options"),
+    ("POST", "/api/v1/auth/password/forgot"),
+    ("POST", "/api/v1/auth/password/link"),
+    ("POST", "/api/v1/auth/password/reset"),
     ("GET", "/api/v1/oauth/{provider_id}/callback"),
     # First run: nobody has an account yet. Both refuse once one exists.
     ("GET", "/api/v1/setup"),

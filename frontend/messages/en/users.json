@@ -18,18 +18,38 @@
     "unknownRole": "Unknown role",
     "disabled": "Deactivated",
     "disable": "Deactivate",
-    "enable": "Reactivate"
+    "enable": "Reactivate",
+    "invited": "Invitation pending",
+    "provisional": "Provisional password",
+    "newPassword": "New password",
+    "inviteAgain": "Send the invitation again",
+    "newPasswordFor": "New password for {name}",
+    "inviteAgainFor": "Send the invitation to {name} again"
   },
   "form": {
-    "title": "Create a user",
+    "title": "Create an account",
     "description": "The account will be attached to your organisation straight away.",
     "fullName": "Full name",
     "email": "Email address",
-    "password": "Initial password",
-    "passwordTooShort": "The password must be at least 12 characters long.",
+    "password": "Provisional password",
     "role": "Role",
-    "roleRequired": "Choose a role.",
-    "submit": "Create the account"
+    "submit": "Create the account",
+    "firstPassword": "First password",
+    "passwordHelp": "At least 12 characters, shown so that you can pass it on. The person will have to replace it with their own at the next sign-in, before any other screen.",
+    "submitInvitation": "Create and invite",
+    "ways": {
+      "invitation": {
+        "title": "Send an invitation",
+        "text": "The person receives a link by e-mail and chooses their own password. You never know it.",
+        "unavailable": "Unavailable: set the application’s sending account in Settings first."
+      },
+      "provisional": {
+        "title": "Give a provisional password",
+        "text": "You pass it on yourself; it must be changed at the first sign-in."
+      }
+    },
+    "generate": "Generate",
+    "incomplete": "To create the account: a name, a valid e-mail address and, for a provisional password, at least 12 characters."
   },
   "abilities": {
     "count": "{granted, plural, =0 {No right} one {# right} other {# rights}} out of {total}",
@@ -53,5 +73,23 @@
     "count": "{shown, plural, =0 {No account} one {# account} other {# accounts}} out of {total}",
     "empty": "No account matches these criteria.",
     "truncated": "Only the first {loaded} accounts out of {total} are loaded: the search only covers them."
+  },
+  "invited": "Account created. An invitation was sent to {email}: the link is valid for 72 hours.",
+  "createdProvisional": "Account created. Give the provisional password to the person: they will have to change it at their first sign-in.",
+  "password": {
+    "title": "New password for {name}",
+    "titleInvite": "Send the invitation to {name} again",
+    "textLink": "A single-use link, valid for one hour, is sent to {email}. From now on, the current password no longer works and the open sessions are closed.",
+    "textInvite": "A new link, valid for 72 hours, is sent to {email}. The previous one will stop working.",
+    "textProvisional": "Without a sending account for the application, give a provisional password and pass it on yourself. The open sessions of this account are closed.",
+    "submitLink": "Send the link",
+    "submitProvisional": "Give this password",
+    "sent": {
+      "reset": "Link sent to {email}, valid for {hours, plural, one {# hour} other {# hours}}. Their sessions are closed.",
+      "invitation": "Invitation sent again to {email}, valid for {hours, plural, one {# hour} other {# hours}}."
+    },
+    "given": "Provisional password given to {name}: it will have to be changed at the next sign-in.",
+    "preferProvisional": "Give a provisional password instead",
+    "preferLink": "Send a link by e-mail instead"
   }
 }

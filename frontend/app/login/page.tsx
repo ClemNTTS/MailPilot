@@ -2,6 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowRight, LockKeyhole, Mail } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslations } from "use-intl";
@@ -44,6 +45,21 @@ export default function Login() {
   // A brand-new installation has no account to sign in with: the first visitor creates
   // it. The form waits for that answer so nobody sees a sign-in they cannot use.
   const [ready, setReady] = useState(false);
+  // « Mot de passe oublié » is offered only where a link can be e-mailed.
+  const [canReset, setCanReset] = useState(false);
+  const [changed, setChanged] = useState(false);
+  useEffect(() => {
+    // Said once: the mark leaves the address, so a reload does not say it again.
+    const query = new URLSearchParams(window.location.search);
+    if (query.get("notice") === "new-password") {
+      setChanged(true);
+      window.history.replaceState(null, "", window.location.pathname);
+    }
+    api
+      .get("/api/v1/auth/options")
+      .then((options) => setCanReset(options.password_reset))
+      .catch(() => undefined);
+  }, []);
   useEffect(() => {
     let current = true;
     api
@@ -120,6 +136,13 @@ export default function Login() {
             className="space-y-5"
             onSubmit={form.handleSubmit(submit)}
           >
+            {changed && (
+              <Alert role="status">
+                <AlertDescription>
+                  {t("login.passwordChanged")}
+                </AlertDescription>
+              </Alert>
+            )}
             <div className="space-y-2">
               <Label htmlFor="email">{t("login.email")}</Label>
               <div className="relative">
@@ -139,7 +162,7 @@ export default function Login() {
               )}
             </div>
             <div className="space-y-2">
-              <Label htmlFor="password">{t("login.password")}</Label>
+              <Label htmlFor="password">{t("login.passwordLabel")}</Label>
               <div className="relative">
                 <LockKeyhole className="absolute left-3 top-3 size-4 text-muted-foreground" />
                 <Input
@@ -153,6 +176,16 @@ export default function Login() {
               {form.formState.errors.password && (
                 <p className="text-xs text-destructive">
                   {form.formState.errors.password.message}
+                </p>
+              )}
+              {canReset && (
+                <p className="text-right text-sm">
+                  <Link
+                    href="/forgot-password"
+                    className="underline underline-offset-4"
+                  >
+                    {t("login.forgotLink")}
+                  </Link>
                 </p>
               )}
             </div>

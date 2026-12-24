@@ -1,6 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 
-const publicPaths = new Set(["/", "/login", "/setup"]);
+// Reached without a session: sign-in, first run, and the password links.
+const publicPaths = new Set([
+  "/",
+  "/login",
+  "/setup",
+  "/forgot-password",
+  "/reset-password",
+]);
 
 export function middleware(request: NextRequest) {
   const pathname = request.nextUrl.pathname.replace(/\/$/, "") || "/";

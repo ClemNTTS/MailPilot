@@ -1,15 +1,13 @@
 "use client";
 
-import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Info, Plus, Search, UserCheck, UserX } from "lucide-react";
+import { Info, KeyRound, Plus, Search, UserCheck, UserX } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
-import { useForm } from "react-hook-form";
 import { useTranslations } from "use-intl";
-import { z } from "zod";
 
 import { api } from "../api";
 import { PageHeader } from "@/components/page-header";
+import { useSession } from "@/components/session";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -51,21 +49,15 @@ import {
   filterAccounts,
   noFilter,
 } from "@/components/users/accounts";
+import { CreateAccountDialog } from "@/components/users/create-account-dialog";
+import { PasswordDialog } from "@/components/users/password-dialog";
 import { RoleAbilities, RoleIcon } from "@/components/users/role-abilities";
 import { roleName, rolesKey } from "@/components/users/roles";
 import { RolesPanel, type RoleEditor } from "@/components/users/roles-panel";
 import type { components } from "@/lib/api-schema";
-import type { T } from "@/lib/i18n";
 import { withinReach } from "@/lib/permissions";
 
-const formSchema = (t: T) =>
-  z.object({
-    full_name: z.string().trim().min(2),
-    email: z.string().email(),
-    password: z.string().min(12, t("users.form.passwordTooShort")),
-    role: z.string().min(1, t("users.form.roleRequired")),
-  });
-type FormValues = z.infer<ReturnType<typeof formSchema>>;
+type Account = components["schemas"]["UserOut"];
 
 export default function UsersPage() {
   const t = useTranslations();
@@ -74,11 +66,11 @@ export default function UsersPage() {
   const [open, setOpen] = useState(false);
   const [editor, setEditor] = useState<RoleEditor | null>(null);
   const [message, setMessage] = useState<string>();
-  const schema = useMemo(() => formSchema(t), [t]);
-  const form = useForm<FormValues>({
-    resolver: zodResolver(schema),
-    defaultValues: { full_name: "", email: "", password: "", role: "operator" },
-  });
+  // Whose password is being given again, when the dialog for it is open.
+  const [passwordOf, setPasswordOf] = useState<Account | null>(null);
+  // The button that opened a dialog: the keyboard goes back to it afterwards.
+  const opener = useRef<HTMLElement | null>(null);
+  const me = useSession().data?.id;
   const [filter, setFilter] = useState<AccountFilter>(noFilter);
   const search = useRef<HTMLInputElement>(null);
   // The link that clears the filters goes away with them: the keyboard returns to the search.
@@ -101,7 +93,12 @@ export default function UsersPage() {
   });
   const roleOf = (key: string) =>
     roles.data?.items.find((item) => item.key === key);
-  const pickedRole = roleOf(form.watch("role"));
+  // Whether the application can e-mail a link to choose a password.
+  const options = useQuery({
+    queryKey: ["users", "password-options"],
+    queryFn: () => api.get("/api/v1/users/password-options"),
+  });
+  const links = options.data?.links ?? false;
   const grantable = useMemo(
     () => new Set(roles.data?.grantable ?? []),
     [roles.data?.grantable],
@@ -118,16 +115,6 @@ export default function UsersPage() {
       // The signed-in account may be the one that just changed.
       queryClient.invalidateQueries({ queryKey: ["session"] }),
     ]);
-  const create = useMutation({
-    mutationFn: (values: FormValues) =>
-      api.post("/api/v1/users", { body: values }),
-    onSuccess: async () => {
-      setOpen(false);
-      form.reset();
-      setMessage(t("users.created"));
-      await invalidate();
-    },
-  });
   const update = useMutation({
     mutationFn: ({
       id,
@@ -163,8 +150,8 @@ export default function UsersPage() {
             </Button>
           ) : (
             <Button
-              onClick={() => {
-                create.reset();
+              onClick={(event) => {
+                opener.current = event.currentTarget;
                 setOpen(true);
               }}
             >
@@ -317,8 +304,13 @@ export default function UsersPage() {
                                   />
                                 </div>
                                 <div>
-                                  <p className="font-medium">
+                                  <p className="flex flex-wrap items-center gap-2 font-medium">
                                     {user.full_name}
+                                    {user.must_change_password && (
+                                      <Badge variant="secondary">
+                                        {t("users.list.provisional")}
+                                      </Badge>
+                                    )}
                                   </p>
                                   <p className="text-xs text-muted-foreground">
                                     {user.email}
@@ -406,35 +398,68 @@ export default function UsersPage() {
                               </div>
                             </TableCell>
                             <TableCell>
+                              {/* Invited and not there yet: nobody can sign in to it. */}
                               <Badge
                                 variant={
-                                  user.is_active ? "success" : "destructive"
+                                  !user.is_active
+                                    ? "destructive"
+                                    : user.invitation_pending
+                                      ? "warning"
+                                      : "success"
                                 }
                               >
-                                {user.is_active
-                                  ? t("common.active")
-                                  : t("users.list.disabled")}
+                                {!user.is_active
+                                  ? t("users.list.disabled")
+                                  : user.invitation_pending
+                                    ? t("users.list.invited")
+                                    : t("common.active")}
                               </Badge>
                             </TableCell>
                             <TableCell className="text-right">
-                              {editable && (
-                                <Button
-                                  variant="outline"
-                                  size="sm"
-                                  disabled={update.isPending}
-                                  onClick={() =>
-                                    update.mutate({
-                                      id: user.id,
-                                      changes: { is_active: !user.is_active },
-                                    })
-                                  }
-                                >
-                                  {user.is_active ? <UserX /> : <UserCheck />}
-                                  {user.is_active
-                                    ? t("users.list.disable")
-                                    : t("users.list.enable")}
-                                </Button>
-                              )}
+                              <div className="flex flex-wrap justify-end gap-2">
+                                {/* One's own password is changed in the settings. */}
+                                {editable &&
+                                  user.is_active &&
+                                  user.id !== me && (
+                                    <Button
+                                      variant="outline"
+                                      size="sm"
+                                      aria-label={t(
+                                        user.invitation_pending && links
+                                          ? "users.list.inviteAgainFor"
+                                          : "users.list.newPasswordFor",
+                                        { name: user.full_name },
+                                      )}
+                                      onClick={(event) => {
+                                        opener.current = event.currentTarget;
+                                        setPasswordOf(user);
+                                      }}
+                                    >
+                                      <KeyRound />
+                                      {user.invitation_pending && links
+                                        ? t("users.list.inviteAgain")
+                                        : t("users.list.newPassword")}
+                                    </Button>
+                                  )}
+                                {editable && (
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    disabled={update.isPending}
+                                    onClick={() =>
+                                      update.mutate({
+                                        id: user.id,
+                                        changes: { is_active: !user.is_active },
+                                      })
+                                    }
+                                  >
+                                    {user.is_active ? <UserX /> : <UserCheck />}
+                                    {user.is_active
+                                      ? t("users.list.disable")
+                                      : t("users.list.enable")}
+                                  </Button>
+                                )}
+                              </div>
                             </TableCell>
                           </TableRow>
                         );
@@ -456,92 +481,27 @@ export default function UsersPage() {
           />
         </TabsContent>
       </Tabs>
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg">
-          <form
-            onSubmit={form.handleSubmit((values) => create.mutate(values))}
-            className="flex flex-col gap-4"
-          >
-            <DialogHeader>
-              <DialogTitle>{t("users.form.title")}</DialogTitle>
-              <DialogDescription>
-                {t("users.form.description")}
-              </DialogDescription>
-            </DialogHeader>
-            {create.error && (
-              <Alert variant="destructive">
-                <AlertDescription>{create.error.message}</AlertDescription>
-              </Alert>
-            )}
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="user-name">{t("users.form.fullName")}</Label>
-              <Input id="user-name" {...form.register("full_name")} />
-            </div>
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="user-email">{t("users.form.email")}</Label>
-              <Input id="user-email" type="email" {...form.register("email")} />
-            </div>
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="user-password">{t("users.form.password")}</Label>
-              <Input
-                id="user-password"
-                type="password"
-                {...form.register("password")}
-              />
-              {form.formState.errors.password && (
-                <p className="text-sm text-destructive">
-                  {form.formState.errors.password.message}
-                </p>
-              )}
-            </div>
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="user-role">{t("users.form.role")}</Label>
-              <NativeSelect id="user-role" {...form.register("role")}>
-                {roles.data?.items.map((role) => (
-                  <option
-                    key={role.key}
-                    value={role.key}
-                    disabled={!withinReach(role.permissions, grantable)}
-                  >
-                    {roleName(t, role.key, role.name)}
-                  </option>
-                ))}
-              </NativeSelect>
-              {form.formState.errors.role && (
-                <p className="text-sm text-destructive">
-                  {form.formState.errors.role.message}
-                </p>
-              )}
-              {pickedRole && roles.data && (
-                <div
-                  role="region"
-                  aria-live="polite"
-                  aria-label={t("users.abilities.title", {
-                    name: roleName(t, pickedRole.key, pickedRole.name),
-                  })}
-                  className="rounded-lg border bg-muted/30 p-3"
-                >
-                  <p className="mb-2 flex items-center gap-2 text-sm font-medium">
-                    <RoleIcon roleKey={pickedRole.key} className="size-4" />
-                    {t("users.abilities.title", {
-                      name: roleName(t, pickedRole.key, pickedRole.name),
-                    })}
-                  </p>
-                  <RoleAbilities
-                    role={pickedRole}
-                    catalogue={roles.data.permissions}
-                  />
-                </div>
-              )}
-            </div>
-            <DialogFooter>
-              <Button disabled={create.isPending || !roles.data}>
-                {t("users.form.submit")}
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
+      <CreateAccountDialog
+        open={open}
+        onOpenChange={setOpen}
+        roles={roles.data}
+        links={links}
+        returnFocusTo={opener}
+        onCreated={async (text) => {
+          setMessage(text);
+          await invalidate();
+        }}
+      />
+      <PasswordDialog
+        account={passwordOf}
+        links={links}
+        returnFocusTo={opener}
+        onClose={() => setPasswordOf(null)}
+        onDone={async (text) => {
+          setMessage(text);
+          await invalidate();
+        }}
+      />
     </div>
   );
 }

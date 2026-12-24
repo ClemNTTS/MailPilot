@@ -11,25 +11,45 @@
   },
   "list": {
     "title": "Comptes de l’organisation",
-    "description": "Les changements de rôle, statut et mot de passe sont audités.",
+    "description": "Les changements de rôle, d’état et de mot de passe sont inscrits au journal.",
     "user": "Utilisateur",
     "role": "Rôle",
     "roleOf": "Rôle de {name}",
     "unknownRole": "Rôle inconnu",
     "disabled": "Désactivé",
     "disable": "Désactiver",
-    "enable": "Réactiver"
+    "enable": "Réactiver",
+    "invited": "Invitation en attente",
+    "provisional": "Mot de passe provisoire",
+    "newPassword": "Nouveau mot de passe",
+    "inviteAgain": "Renvoyer l’invitation",
+    "newPasswordFor": "Nouveau mot de passe pour {name}",
+    "inviteAgainFor": "Renvoyer l’invitation à {name}"
   },
   "form": {
-    "title": "Créer un utilisateur",
-    "description": "Le compte sera immédiatement rattaché à votre organisation.",
+    "title": "Créer un compte",
+    "description": "Le compte est rattaché à votre organisation.",
     "fullName": "Nom complet",
     "email": "Adresse e-mail",
-    "password": "Mot de passe initial",
-    "passwordTooShort": "Le mot de passe doit contenir au moins 12 caractères.",
+    "password": "Mot de passe provisoire",
     "role": "Rôle",
-    "roleRequired": "Choisissez un rôle.",
-    "submit": "Créer le compte"
+    "submit": "Créer le compte",
+    "firstPassword": "Premier mot de passe",
+    "passwordHelp": "12 caractères au moins, affiché pour que vous puissiez le transmettre. La personne devra le remplacer par le sien à sa prochaine connexion, avant tout autre écran.",
+    "submitInvitation": "Créer et inviter",
+    "ways": {
+      "invitation": {
+        "title": "Envoyer une invitation",
+        "text": "La personne reçoit un lien par e-mail et choisit elle-même son mot de passe. Vous ne le connaissez jamais.",
+        "unavailable": "Indisponible : réglez d’abord le compte d’envoi de l’application dans Paramètres."
+      },
+      "provisional": {
+        "title": "Donner un mot de passe provisoire",
+        "text": "Vous le transmettez vous-même ; il doit être changé à la première connexion."
+      }
+    },
+    "generate": "Générer",
+    "incomplete": "Pour créer le compte : un nom, une adresse e-mail valide et, pour un mot de passe provisoire, 12 caractères au moins."
   },
   "abilities": {
     "count": "{granted, plural, =0 {Aucun droit} one {# droit} other {# droits}} sur {total}",
@@ -53,5 +73,23 @@
     "count": "{shown, plural, =0 {Aucun compte} one {# compte} other {# comptes}} sur {total}",
     "empty": "Aucun compte ne correspond à ces critères.",
     "truncated": "Seuls les {loaded} premiers comptes sur {total} sont chargés : la recherche ne porte que sur eux."
+  },
+  "invited": "Compte créé. Une invitation a été envoyée à {email} : le lien est valable 72 heures.",
+  "createdProvisional": "Compte créé. Transmettez le mot de passe provisoire à la personne : elle devra le changer à sa première connexion.",
+  "password": {
+    "title": "Nouveau mot de passe pour {name}",
+    "titleInvite": "Renvoyer l’invitation à {name}",
+    "textLink": "Un lien à usage unique, valable une heure, est envoyé à {email}. Dès maintenant, son mot de passe actuel ne fonctionne plus et ses sessions ouvertes sont fermées.",
+    "textInvite": "Un nouveau lien, valable 72 heures, est envoyé à {email}. Le précédent ne fonctionnera plus.",
+    "textProvisional": "Sans compte d’envoi de l’application, donnez un mot de passe provisoire et transmettez-le vous-même. Les sessions ouvertes de ce compte sont fermées.",
+    "submitLink": "Envoyer le lien",
+    "submitProvisional": "Donner ce mot de passe",
+    "sent": {
+      "reset": "Lien envoyé à {email}, valable {hours, plural, one {# heure} other {# heures}}. Ses sessions sont fermées.",
+      "invitation": "Invitation renvoyée à {email}, valable {hours, plural, one {# heure} other {# heures}}."
+    },
+    "given": "Mot de passe provisoire donné à {name} : il devra être changé à la prochaine connexion.",
+    "preferProvisional": "Donner plutôt un mot de passe provisoire",
+    "preferLink": "Envoyer plutôt un lien par e-mail"
   }
 }

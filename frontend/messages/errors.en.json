@@ -148,5 +148,12 @@
   "sender_timeout": "The sending server doesn’t answer: check its name, its port and your network.",
   "sender_sign_in_unsupported": "The sending server doesn’t accept this way of signing in.",
   "sender_unreachable": "Can’t connect to the sending server: check its name and its port.",
-  "sender_host_refused": "This server is not an allowed sending destination."
+  "sender_host_refused": "This server is not an allowed sending destination.",
+  "password_change_required": "Choose your password before going on.",
+  "password_link_invalid": "This link is no longer valid: it was already used or it has expired.",
+  "password_link_not_sent": "The message could not be sent: check the sending account in Settings.",
+  "password_link_unavailable": "Set the application’s sending account in Settings first.",
+  "password_required": "Without a sending account for the application, give a provisional password.",
+  "password_too_obvious": "This password repeats your name or your address: choose another one.",
+  "own_password_elsewhere": "Change your own password from Settings."
 }
