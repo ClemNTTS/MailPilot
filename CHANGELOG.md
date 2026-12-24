@@ -5,6 +5,13 @@ Les versions antérieures à la 0.9.0 sont décrites sur la page
 
 ## À venir
 
+### Utilisateurs
+
+- **Recherche et filtres** : par nom ou adresse (sans tenir compte des majuscules ni des
+  accents), par rôle et par état (actifs, désactivés), avec le nombre de comptes affichés.
+  La liste charge désormais jusqu'à 100 comptes au lieu de 25 ; au-delà, l'écran dit que
+  la recherche ne porte que sur les comptes chargés.
+
 ### Dossiers
 
 - **Le type de dossier est sur la fiche** : le résumé d'un dossier nomme son type et la

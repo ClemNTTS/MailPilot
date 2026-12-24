@@ -30,5 +30,19 @@
     "role": "Rôle",
     "roleRequired": "Choisissez un rôle.",
     "submit": "Créer le compte"
+  },
+  "filters": {
+    "search": "Rechercher un compte",
+    "searchPlaceholder": "Nom ou adresse e-mail",
+    "role": "Filtrer par rôle",
+    "allRoles": "Tous les rôles",
+    "state": "Filtrer par état",
+    "allStates": "Actifs et désactivés",
+    "active": "Actifs",
+    "disabled": "Désactivés",
+    "reset": "Effacer les filtres",
+    "count": "{shown, plural, =0 {Aucun compte} one {# compte} other {# comptes}} sur {total}",
+    "empty": "Aucun compte ne correspond à ces critères.",
+    "truncated": "Seuls les {loaded} premiers comptes sur {total} sont chargés : la recherche ne porte que sur eux."
   }
 }
