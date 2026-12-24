@@ -2,7 +2,8 @@
   "eyebrow": "Business configuration",
   "status": {
     "draft": "Draft",
-    "published": "Published"
+    "inForce": "In force",
+    "replaced": "Replaced"
   },
   "fieldType": {
     "text": "Text",
@@ -26,8 +27,7 @@
     "description": "Define the expected data, the check rules and the versions your cases use.",
     "descriptionReadOnly": "The expected data and the check rules your cases use.",
     "create": "Create a type",
-    "versionPublished": "v{version} · Published",
-    "versionDraft": "v{version} · Draft",
+    "versionDraft": "Version {version} · Draft",
     "openConfiguration": "Open configuration",
     "view": "View",
     "emptyTitle": "No case types",
@@ -42,25 +42,46 @@
       "submit": "Create and configure",
       "nameTooShort": "Enter a name of at least 3 characters.",
       "descriptionTooShort": "Briefly describe the business process."
-    }
+    },
+    "inForce": "Version {version} · In force",
+    "notInForce": "No version in force",
+    "openDraft": "Open the draft (version {version})",
+    "openLabel": "{action}: {name}"
   },
   "detail": {
     "notFound": "Case type not found.",
     "back": "Back to types",
     "eyebrow": "Business configuration · version {version}",
-    "descriptionDraft": "This version is a draft: configure it, test it, then publish it.",
+    "descriptionDraft": "This version is a draft: it applies to no case until it is published.",
     "descriptionReadOnly": "You are viewing this configuration: your access does not allow you to change it.",
-    "descriptionPublished": "This version cannot be changed, to protect the cases that use it.",
+    "descriptionPublished": "This version is in force: new cases use it. It can’t be changed, to preserve the cases that use it.",
     "deleteLabel": "Delete this case type",
     "newVersion": "Create a new version",
-    "published": "Version published. Existing cases keep their version.",
+    "published": "Version {version} published: it is now in force. Existing cases keep their version.",
+    "descriptionReplaced": "This version is no longer in force: new cases use version {version}. You can put it back in force from the version history.",
+    "descriptionNeverInForce": "This published version is not in force.",
+    "descriptionDraftBeside": "This version is a draft: new cases use version {version} until this draft is published.",
+    "versionState": "Version {version} · {state}",
     "publishBlocked": "Save the draft before publishing it."
   },
   "versions": {
     "title": "Version history",
-    "description": "Each case stays linked to the configuration used to process it.",
-    "published": "v{version} · published",
-    "draft": "v{version} · draft"
+    "description": "A single version is in force: the one new cases use. Each case stays linked to the version used to process it.",
+    "name": "Version {version}",
+    "state": {
+      "inForce": "In force",
+      "draft": "Draft",
+      "replaced": "Replaced"
+    },
+    "shown": "shown below",
+    "restore": "Put back in force",
+    "restoreLabel": "Put back in force version {version}",
+    "restoreTitle": "Put version {version} back in force?",
+    "restoreDescription": "New cases will be processed with version {version} instead of version {current}. The mailboxes attached to this type will use version {version} too. Cases already open keep their version. The operation is recorded in the activity log.",
+    "restoreDescriptionNone": "New cases will be processed with version {version}. The operation is recorded in the activity log.",
+    "restoreConfirm": "Put back in force",
+    "restored": "Version {version} is in force again: new cases use it.",
+    "publishedOn": "published on {date}"
   },
   "fields": {
     "title": "Expected fields",

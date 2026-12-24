@@ -21,8 +21,8 @@ export function useCaseTypeActions({
       api.post("/api/v1/case-types/{case_type_id}/publish", {
         path: { case_type_id: id },
       }),
-    onSuccess: async () => {
-      setMessage(t("caseTypes.detail.published"));
+    onSuccess: async (item) => {
+      setMessage(t("caseTypes.detail.published", { version: item.version }));
       await refresh();
     },
   });
