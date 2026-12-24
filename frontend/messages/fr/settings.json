@@ -136,5 +136,32 @@
     "saved": "Enregistré. Le bouton de connexion est maintenant proposé dans Boîtes e-mail.",
     "removed": "Application retirée.",
     "confirmRemove": "Retirer l’application {label} ? Les boîtes déjà connectées par ce moyen devront être reconnectées."
+  },
+  "sender": {
+    "title": "Compte d’envoi de l’application",
+    "description": "Le compte e-mail propre à MailPilot, distinct des boîtes e-mail connectées : il sert aux invitations, aux liens de mot de passe et aux alertes adressées aux administrateurs. Sans ce réglage, ces fonctions ne sont pas proposées.",
+    "badgeNotSet": "À préparer",
+    "fields": {
+      "from_address": "Adresse d’expédition",
+      "from_name": "Nom affiché",
+      "host": "Serveur d’envoi (SMTP)",
+      "port": "Port",
+      "username": "Identifiant",
+      "password": "Mot de passe"
+    },
+    "passwordKept": "Enregistré — vide pour le conserver",
+    "saved": "Compte d’envoi enregistré. Envoyez un e-mail d’essai pour le vérifier.",
+    "removed": "Compte d’envoi retiré.",
+    "confirmRemove": "Les invitations et les liens de mot de passe ne seront plus proposés, et les alertes aux administrateurs repartiront d’une boîte e-mail connectée.",
+    "trial": "Envoyer un e-mail d’essai",
+    "trialSent": "E-mail d’essai envoyé à {recipient}. Vérifiez qu’il est bien arrivé.",
+    "saveBeforeTrial": "Enregistrez vos changements : l’essai porte sur le réglage enregistré.",
+    "badgeToVerify": "À vérifier",
+    "badgeVerified": "Vérifié",
+    "removeTitle": "Retirer le compte d’envoi ?",
+    "removeConfirm": "Retirer le compte",
+    "requiredHelp": "Les champs marqués * sont obligatoires. Si vous changez de serveur ou d’identifiant, saisissez à nouveau le mot de passe.",
+    "plainHelp": "Sans TLS ni authentification, aucun identifiant n’est envoyé : à réserver à un serveur local.",
+    "trialHelp": "L’e-mail d’essai part vers votre propre adresse : c’est lui qui fait passer le compte à « Vérifié »."
   }
 }

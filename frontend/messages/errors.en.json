@@ -139,5 +139,14 @@
   "unknown_role": "This role doesn’t exist",
   "user_email_already_exists": "This email address is already in use",
   "validation_error": "Some of the values entered aren’t valid.",
-  "case_type_version_not_published": "Only a published version can be put back in force."
+  "case_type_version_not_published": "Only a published version can be put back in force.",
+  "sender_not_configured": "Save the application’s sending address first.",
+  "sender_authentication_refused": "The sending server refused the username or the password.",
+  "sender_recipient_refused": "The sending server refuses the recipient’s address.",
+  "sender_address_refused": "The sending server refuses the sender’s address.",
+  "sender_security_mismatch": "The connection security doesn’t match the port of the sending server.",
+  "sender_timeout": "The sending server doesn’t answer: check its name, its port and your network.",
+  "sender_sign_in_unsupported": "The sending server doesn’t accept this way of signing in.",
+  "sender_unreachable": "Can’t connect to the sending server: check its name and its port.",
+  "sender_host_refused": "This server is not an allowed sending destination."
 }

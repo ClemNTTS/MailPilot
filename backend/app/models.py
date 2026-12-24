@@ -49,6 +49,16 @@ class OrganizationSettings(Timestamped, Base):
     ai_api_key_encrypted: Mapped[str | None] = mapped_column(Text)
     # Analyses started per minute with a hosted engine, to stay under its quota; 0 = no limit.
     ai_max_cases_per_minute: Mapped[int] = mapped_column(Integer, default=5, server_default="5")
+    # The account the application itself writes from (app/sender.py); empty until set.
+    sender_host: Mapped[str | None] = mapped_column(String(253))
+    sender_port: Mapped[int | None] = mapped_column(Integer)
+    sender_security: Mapped[str | None] = mapped_column(String(20))
+    sender_username: Mapped[str | None] = mapped_column(String(320))
+    sender_password_encrypted: Mapped[str | None] = mapped_column(Text)
+    sender_from_address: Mapped[str | None] = mapped_column(String(320))
+    sender_from_name: Mapped[str | None] = mapped_column(String(120))
+    # When a trial message last left with the account as it is saved; empty: not proven.
+    sender_verified_at: Mapped[datetime | None] = mapped_column(DateTime)
 
 
 class User(Timestamped, Base):

@@ -1,5 +1,15 @@
 name: CI
-on: [push, pull_request]
+# Once per pull request, and once on main after a merge: a branch pushed with its pull
+# request open is not played twice.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# A new push to a pull request stops the run of the push before it.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   backend:

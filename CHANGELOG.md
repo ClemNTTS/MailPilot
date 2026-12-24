@@ -5,6 +5,40 @@ Les versions antérieures à la 0.9.0 sont décrites sur la page
 
 ## À venir
 
+### Paramètres
+
+- **Compte d'envoi de l'application** : une carte de Paramètres règle le compte SMTP propre
+  à MailPilot, distinct des boîtes e-mail connectées. Il servira aux invitations et aux
+  liens de mot de passe ; il porte déjà les alertes de nouvelle version adressées aux
+  administrateurs, avec repli sur une boîte connectée s'il est absent ou en panne. Sans
+  ce réglage, rien n'échoue : ce qui en dépend n'est pas proposé.
+- **E-mail d'essai** : un bouton envoie un message d'essai à l'adresse du compte qui le
+  demande, et à personne d'autre. Le compte passe de « À vérifier » à « Vérifié » quand
+  l'essai est parti, et y revient dès qu'il est modifié ou qu'un essai échoue. L'échec dit
+  pourquoi (identifiant refusé, serveur injoignable, sécurité inadaptée au port, délai
+  dépassé) sans reprendre les mots du serveur ; il est inscrit au journal.
+- **Secret protégé** : le mot de passe est chiffré comme ceux des boîtes, compté par la
+  vérification des sauvegardes, et n'est renvoyé par aucune réponse de l'API ni inscrit au
+  journal. Il ne suit pas le compte vers un autre serveur ou un autre identifiant : il
+  faut alors le saisir à nouveau. Les services de l'installation elle-même et la plage
+  des métadonnées sont refusés comme serveur d'envoi ; un envoi est borné à 30 secondes.
+- **API** : `GET`, `PUT`, `DELETE /api/v1/settings/sender` et
+  `POST /api/v1/settings/sender/test` (5 essais par minute), réservés au droit
+  « gérer les paramètres ». Migration `0049`, réversible.
+
+### Sécurité
+
+- **Une erreur de validation ne renvoie plus la valeur saisie** : la réponse 422 dit quel
+  champ est refusé et pourquoi, sans recopier ce qui a été tapé — qui pouvait être un
+  mot de passe. Changement d'API : `detail[].input` n'existe plus. Une règle de saisie
+  qui refuse une valeur répond désormais 422 au lieu de 500.
+
+### Intégration continue
+
+- La CI se joue une fois par pull request et une fois sur `main` après fusion : une
+  branche poussée avec sa pull request ouverte n'est plus jouée deux fois, et un nouveau
+  push arrête le passage précédent.
+
 ### Utilisateurs
 
 - **Chaque rôle est expliqué** : à la création d'un compte, sous le choix du rôle, et dans
