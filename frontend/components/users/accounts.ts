@@ -1,6 +1,7 @@
 import type { components } from "@/lib/api-schema";
 
 export type Account = components["schemas"]["UserOut"];
+export type Permission = components["schemas"]["PermissionOut"];
 
 export type AccountFilter = {
   /** Words looked for in the name and the address. */
@@ -34,4 +35,34 @@ export function filterAccounts(
     const text = plain(`${account.full_name} ${account.email}`);
     return words.every((word) => text.includes(word));
   });
+}
+
+export type Ability = {
+  group: string;
+  granted: Permission[];
+  denied: Permission[];
+};
+
+/**
+ * What a role may and may not do, group by group, in the order of the catalogue. Read from
+ * the permissions the role really carries: nothing here is written by hand for a role.
+ */
+export function roleAbilities(
+  role: { permissions: string[] },
+  catalogue: Permission[],
+): Ability[] {
+  const held = new Set(role.permissions);
+  const groups = new Map<string, Ability>();
+  for (const permission of catalogue) {
+    const ability = groups.get(permission.group) ?? {
+      group: permission.group,
+      granted: [],
+      denied: [],
+    };
+    (held.has(permission.key) ? ability.granted : ability.denied).push(
+      permission,
+    );
+    groups.set(permission.group, ability);
+  }
+  return [...groups.values()];
 }

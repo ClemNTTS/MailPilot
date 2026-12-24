@@ -2,7 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, Search, Shield, UserCheck, UserX } from "lucide-react";
+import { Info, Plus, Search, UserCheck, UserX } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslations } from "use-intl";
@@ -30,6 +30,11 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { NativeSelect } from "@/components/ui/select-native";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -46,6 +51,7 @@ import {
   filterAccounts,
   noFilter,
 } from "@/components/users/accounts";
+import { RoleAbilities, RoleIcon } from "@/components/users/role-abilities";
 import { roleName, rolesKey } from "@/components/users/roles";
 import { RolesPanel, type RoleEditor } from "@/components/users/roles-panel";
 import type { components } from "@/lib/api-schema";
@@ -88,10 +94,14 @@ export default function UsersPage() {
   const shown = filterAccounts(accounts, filter);
   const filtered =
     filter.query.trim() !== "" || filter.role !== "" || filter.state !== "all";
+
   const roles = useQuery({
     queryKey: rolesKey,
     queryFn: () => api.get("/api/v1/roles"),
   });
+  const roleOf = (key: string) =>
+    roles.data?.items.find((item) => item.key === key);
+  const pickedRole = roleOf(form.watch("role"));
   const grantable = useMemo(
     () => new Set(roles.data?.grantable ?? []),
     [roles.data?.grantable],
@@ -286,6 +296,10 @@ export default function UsersPage() {
                     <TableBody>
                       {shown.map((user) => {
                         const editable = reachable(user.role);
+                        const role = roleOf(user.role);
+                        const shownRoleName =
+                          roleName(t, user.role, user.role_name ?? "") ||
+                          t("users.list.unknownRole");
                         const known = roles.data?.items.some(
                           (item) => item.key === user.role,
                         );
@@ -293,8 +307,14 @@ export default function UsersPage() {
                           <TableRow key={user.id}>
                             <TableCell>
                               <div className="flex items-center gap-3">
-                                <div className="flex size-9 items-center justify-center rounded-full bg-primary/10 text-primary">
-                                  <Shield />
+                                <div
+                                  className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary"
+                                  title={shownRoleName}
+                                >
+                                  <RoleIcon
+                                    roleKey={user.role}
+                                    className="size-4"
+                                  />
                                 </div>
                                 <div>
                                   <p className="font-medium">
@@ -307,52 +327,83 @@ export default function UsersPage() {
                               </div>
                             </TableCell>
                             <TableCell>
-                              {editable ? (
-                                <NativeSelect
-                                  aria-label={t("users.list.roleOf", {
-                                    name: user.full_name,
-                                  })}
-                                  value={user.role}
-                                  disabled={update.isPending}
-                                  onChange={(event) =>
-                                    update.mutate({
-                                      id: user.id,
-                                      changes: { role: event.target.value },
-                                    })
-                                  }
-                                >
-                                  {!known && (
-                                    <option value={user.role}>
-                                      {user.role_name ||
-                                        t("users.list.unknownRole")}
-                                    </option>
-                                  )}
-                                  {roles.data?.items.map((role) => (
-                                    <option
-                                      key={role.key}
-                                      value={role.key}
-                                      disabled={
-                                        role.key !== user.role &&
-                                        !withinReach(
-                                          role.permissions,
-                                          grantable,
-                                        )
-                                      }
+                              <div className="flex min-w-44 items-center gap-1.5">
+                                {editable ? (
+                                  <NativeSelect
+                                    aria-label={t("users.list.roleOf", {
+                                      name: user.full_name,
+                                    })}
+                                    value={user.role}
+                                    disabled={update.isPending}
+                                    onChange={(event) =>
+                                      update.mutate({
+                                        id: user.id,
+                                        changes: { role: event.target.value },
+                                      })
+                                    }
+                                  >
+                                    {!known && (
+                                      <option value={user.role}>
+                                        {user.role_name ||
+                                          t("users.list.unknownRole")}
+                                      </option>
+                                    )}
+                                    {roles.data?.items.map((role) => (
+                                      <option
+                                        key={role.key}
+                                        value={role.key}
+                                        disabled={
+                                          role.key !== user.role &&
+                                          !withinReach(
+                                            role.permissions,
+                                            grantable,
+                                          )
+                                        }
+                                      >
+                                        {roleName(t, role.key, role.name)}
+                                      </option>
+                                    ))}
+                                  </NativeSelect>
+                                ) : (
+                                  // Still loading, or an account placed above the reader.
+                                  <span>{shownRoleName}</span>
+                                )}
+                                {role && roles.data && (
+                                  <Popover>
+                                    <PopoverTrigger asChild>
+                                      <Button
+                                        variant="ghost"
+                                        size="icon-sm"
+                                        aria-label={t("users.abilities.of", {
+                                          name: shownRoleName,
+                                        })}
+                                      >
+                                        <Info />
+                                      </Button>
+                                    </PopoverTrigger>
+                                    <PopoverContent
+                                      align="start"
+                                      collisionPadding={8}
+                                      aria-label={t("users.abilities.of", {
+                                        name: shownRoleName,
+                                      })}
+                                      className="max-h-96 w-[min(20rem,calc(100vw-1rem))] overflow-y-auto"
                                     >
-                                      {roleName(t, role.key, role.name)}
-                                    </option>
-                                  ))}
-                                </NativeSelect>
-                              ) : (
-                                // Still loading, or an account placed above the reader.
-                                <span>
-                                  {roleName(
-                                    t,
-                                    user.role,
-                                    user.role_name ?? "",
-                                  ) || "—"}
-                                </span>
-                              )}
+                                      <p className="mb-2 flex items-center gap-2 font-medium">
+                                        <RoleIcon
+                                          roleKey={role.key}
+                                          className="size-4"
+                                        />
+                                        {shownRoleName}
+                                      </p>
+                                      <RoleAbilities
+                                        role={role}
+                                        catalogue={roles.data.permissions}
+                                      />
+                                    </PopoverContent>
+                                  </Popover>
+                                )}
+                              </div>
                             </TableCell>
                             <TableCell>
                               <Badge
@@ -406,7 +457,7 @@ export default function UsersPage() {
         </TabsContent>
       </Tabs>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg">
           <form
             onSubmit={form.handleSubmit((values) => create.mutate(values))}
             className="flex flex-col gap-4"
@@ -460,6 +511,27 @@ export default function UsersPage() {
                 <p className="text-sm text-destructive">
                   {form.formState.errors.role.message}
                 </p>
+              )}
+              {pickedRole && roles.data && (
+                <div
+                  role="region"
+                  aria-live="polite"
+                  aria-label={t("users.abilities.title", {
+                    name: roleName(t, pickedRole.key, pickedRole.name),
+                  })}
+                  className="rounded-lg border bg-muted/30 p-3"
+                >
+                  <p className="mb-2 flex items-center gap-2 text-sm font-medium">
+                    <RoleIcon roleKey={pickedRole.key} className="size-4" />
+                    {t("users.abilities.title", {
+                      name: roleName(t, pickedRole.key, pickedRole.name),
+                    })}
+                  </p>
+                  <RoleAbilities
+                    role={pickedRole}
+                    catalogue={roles.data.permissions}
+                  />
+                </div>
               )}
             </div>
             <DialogFooter>
