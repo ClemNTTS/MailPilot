@@ -12,8 +12,9 @@ from sqlalchemy import (
     UniqueConstraint,
     event,
     false,
+    select,
 )
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, object_session
 from uuid import uuid4
 from sqlalchemy.types import JSON
 from pgvector.sqlalchemy import Vector
@@ -160,6 +161,30 @@ class CaseType(Timestamped, Base):
     is_active: Mapped[bool] = mapped_column(Boolean, default=False)
     catalog_key: Mapped[str | None] = mapped_column(String(80), index=True)
     catalog_version: Mapped[int | None] = mapped_column(Integer)
+
+    @property
+    def in_force(self) -> "CaseType | None":
+        """The version of this family that new cases use: this one, another, or none yet."""
+        if self.is_active:
+            return self
+        session = object_session(self)
+        if session is None:
+            return None
+        return session.scalar(
+            select(CaseType).where(
+                CaseType.family_id == self.family_id, CaseType.is_active.is_(True)
+            )
+        )
+
+    @property
+    def active_version(self) -> int | None:
+        current = self.in_force
+        return current.version if current else None
+
+    @property
+    def active_version_id(self) -> str | None:
+        current = self.in_force
+        return current.id if current else None
 
 
 @event.listens_for(CaseType, "before_insert")

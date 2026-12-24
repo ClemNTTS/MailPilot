@@ -109,9 +109,8 @@ def clone_as_draft(db: Session, source: models.CaseType) -> models.CaseType:
     return draft
 
 
-def publish_version(db: Session, item: models.CaseType) -> models.CaseType:
-    if item.status == "published":
-        return item
+def put_in_force(db: Session, item: models.CaseType) -> int:
+    """Make this version the one new cases use; says how many mailboxes followed."""
     family_id = item.family_id or item.id
     db.execute(
         update(models.CaseType)
@@ -125,15 +124,22 @@ def publish_version(db: Session, item: models.CaseType) -> models.CaseType:
             )
         ).all()
     )
+    moved = 0
     if previous_ids:
-        db.execute(
-            update(models.Mailbox)
-            .where(models.Mailbox.case_type_id.in_(previous_ids))
-            .values(case_type_id=item.id)
-        )
+        attached = models.Mailbox.case_type_id.in_(previous_ids)
+        moved = db.scalar(select(func.count()).select_from(models.Mailbox).where(attached)) or 0
+        db.execute(update(models.Mailbox).where(attached).values(case_type_id=item.id))
     item.family_id = family_id
-    item.status = "published"
     item.is_active = True
+    db.flush()
+    return moved
+
+
+def publish_version(db: Session, item: models.CaseType) -> models.CaseType:
+    if item.status == "published":
+        return item
+    put_in_force(db, item)
+    item.status = "published"
     item.published_at = utcnow()
     db.flush()
     return item

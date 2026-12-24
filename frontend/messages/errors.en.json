@@ -138,5 +138,6 @@
   "unknown_permission": "Unknown permission",
   "unknown_role": "This role doesn’t exist",
   "user_email_already_exists": "This email address is already in use",
-  "validation_error": "Some of the values entered aren’t valid."
+  "validation_error": "Some of the values entered aren’t valid.",
+  "case_type_version_not_published": "Only a published version can be put back in force."
 }

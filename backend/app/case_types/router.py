@@ -11,7 +11,12 @@ from ..api.dependencies import require, error, paginate, paginated, tenant_item
 from ..case_type_config import configuration_errors, evaluate_configuration
 from ..ai import AIEngineMissing
 from ..case_type_preview import preview_email
-from ..case_type_versions import clone_as_draft, duplicate_as_new_type, publish_version
+from ..case_type_versions import (
+    clone_as_draft,
+    duplicate_as_new_type,
+    publish_version,
+    put_in_force,
+)
 from ..database import get_db
 from ..llm import structured_chat
 from ..services import audit
@@ -36,10 +41,14 @@ def list_types(
     ).all()
     if include_history:
         return paginated(list(items), page, page_size)
-    latest: dict[str, models.CaseType] = {}
+    # One card per type: its draft in progress, else the version in force, else the latest.
+    shown: dict[str, models.CaseType] = {}
     for item in items:
-        latest.setdefault(item.family_id or item.id, item)
-    return paginated(list(latest.values()), page, page_size)
+        family = item.family_id or item.id
+        current = shown.get(family)
+        if current is None or (current.status != "draft" and item.is_active):
+            shown[family] = item
+    return paginated(list(shown.values()), page, page_size)
 
 
 @router.get("/api/v1/case-types/{case_type_id}", response_model=schemas.CaseTypeOut)
@@ -234,6 +243,43 @@ def publish(
         "Version publiée",
         user_id=user.id,
         after={"version": item.version, "mailboxes_migrated": True},
+    )
+    db.commit()
+    return item
+
+
+@router.post(
+    "/api/v1/case-types/{case_type_id}/activate",
+    response_model=schemas.CaseTypeOut,
+)
+def activate(
+    case_type_id: str,
+    user: models.User = Depends(require("case_types.manage")),
+    db: Session = Depends(get_db),
+) -> models.CaseType:
+    """Put an earlier published version back in force: new cases use it from now on."""
+    item = tenant_item(db, models.CaseType, case_type_id, user)
+    if item.status != "published":
+        error(
+            "case_type_version_not_published",
+            "Seule une version publiée peut être remise en vigueur.",
+            409,
+        )
+    replaced = item.in_force
+    if replaced is item:
+        return item
+    before = {"version": replaced.version, "id": replaced.id} if replaced else None
+    moved = put_in_force(db, item)
+    audit(
+        db,
+        user.organization_id,
+        "case_type_version_restored",
+        "case_type",
+        item.id,
+        f"Version {item.version} remise en vigueur",
+        user_id=user.id,
+        before=before,
+        after={"version": item.version, "mailboxes_migrated": moved},
     )
     db.commit()
     return item

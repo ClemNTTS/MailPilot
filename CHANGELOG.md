@@ -5,6 +5,16 @@ Les versions antérieures à la 0.9.0 sont décrites sur la page
 
 ## À venir
 
+### Types de dossier
+
+- **API** : `active_version` et `active_version_id` sur les types de dossier disent quelle
+  version les nouveaux dossiers utilisent ; `POST /api/v1/case-types/{id}/activate` remet
+  une version publiée en vigueur (409 `case_type_version_not_published` sur un brouillon),
+  les boîtes e-mail du type suivent et le journal d'activité note qui l'a fait, depuis
+  quelle version et vers laquelle. La liste des types montre, pour chaque type, son
+  brouillon en cours, sinon la version en vigueur — plus la dernière version publiée, qui
+  peut avoir été remplacée. Aucune migration.
+
 ## 0.10.0
 
 Ce que la 0.9.0 annonçait est maintenant vrai dans le code : des exemples qu'on retire,
