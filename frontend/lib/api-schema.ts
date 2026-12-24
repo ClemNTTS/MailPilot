@@ -2727,6 +2727,7 @@ export interface components {
             /** Audit */
             audit: components["schemas"]["AuditEventOut"][];
             case: components["schemas"]["CaseDetailCase"];
+            case_type?: components["schemas"]["CaseTypeApplied"] | null;
             /** Documents */
             documents: components["schemas"]["GeneratedDocument"][];
             /** Emails */
@@ -2918,6 +2919,22 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+        };
+        /**
+         * CaseTypeApplied
+         * @description The type a case was handled with: a case keeps its version when the type moves on.
+         */
+        CaseTypeApplied: {
+            /** Active Version */
+            active_version?: number | null;
+            /** Id */
+            id: string;
+            /** Is Active */
+            is_active: boolean;
+            /** Name */
+            name: string;
+            /** Version */
+            version: number;
         };
         /** CaseTypeDuplicate */
         CaseTypeDuplicate: {

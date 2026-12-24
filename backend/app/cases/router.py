@@ -362,6 +362,7 @@ def case_detail(
     ).all()
     return {
         "case": case,
+        "case_type": db.get(models.CaseType, case.case_type_id),
         "emails": emails,
         "attachments": [
             {

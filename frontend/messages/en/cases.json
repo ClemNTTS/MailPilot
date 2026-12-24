@@ -113,7 +113,11 @@
       "fields": "Fields",
       "fieldCounts": "<n>{missing}</n> missing · <n>{uncertain}</n> to check",
       "checks": "Checks",
-      "checkCounts": "<n>{failed}</n> flagged out of {total}"
+      "checkCounts": "<n>{failed}</n> flagged out of {total}",
+      "type": "Case type",
+      "typeVersion": "Version {version}",
+      "typeVersionReplaced": "Version {version} · Replaced by version {current}",
+      "typeVersionInForce": "Version {version} · In force"
     },
     "exchange": {
       "title": "Exchanges with the sender",

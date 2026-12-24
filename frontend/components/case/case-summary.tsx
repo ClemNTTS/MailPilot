@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Mail } from "lucide-react";
 import { useTranslations } from "use-intl";
 
@@ -19,6 +20,7 @@ export function CaseSummary({
   failedChecks,
   exchange,
   received,
+  openType,
 }: {
   data: Detail;
   risk: ReturnType<typeof riskLabel>;
@@ -27,8 +29,11 @@ export function CaseSummary({
   failedChecks: Detail["validations"];
   exchange: ExchangeState;
   received: CaseEmail[];
+  /** The account may read the configuration: the name of the type leads to it. */
+  openType: boolean;
 }) {
   const t = useTranslations();
+  const type = data.case_type;
   const figure = (chunks: React.ReactNode) => (
     <span className="font-medium tabular-nums">{chunks}</span>
   );
@@ -36,6 +41,40 @@ export function CaseSummary({
     <>
       <Card className="mb-4">
         <CardContent className="grid gap-x-8 gap-y-4 sm:grid-cols-2 xl:grid-cols-4">
+          {type && (
+            // A line of its own: a long name stays whole at every width.
+            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 sm:col-span-2 xl:col-span-4">
+              <p className="text-xs text-muted-foreground">
+                {t("cases.detail.summary.type")}
+              </p>
+              <p className="text-sm font-medium break-words">
+                {openType ? (
+                  <Link
+                    href={`/case-types/${type.id}`}
+                    className="rounded-sm text-primary underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    {type.name}
+                  </Link>
+                ) : (
+                  type.name
+                )}
+              </p>
+              <p className="text-sm text-muted-foreground">
+                {type.is_active
+                  ? t("cases.detail.summary.typeVersionInForce", {
+                      version: type.version,
+                    })
+                  : type.active_version != null
+                    ? t("cases.detail.summary.typeVersionReplaced", {
+                        version: type.version,
+                        current: type.active_version,
+                      })
+                    : t("cases.detail.summary.typeVersion", {
+                        version: type.version,
+                      })}
+              </p>
+            </div>
+          )}
           <div>
             <p className="text-xs text-muted-foreground">
               {t("cases.detail.summary.state")}

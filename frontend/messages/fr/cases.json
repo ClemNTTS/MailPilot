@@ -113,7 +113,11 @@
       "fields": "Champs",
       "fieldCounts": "<n>{missing}</n> manquant(s) · <n>{uncertain}</n> à vérifier",
       "checks": "Contrôles",
-      "checkCounts": "<n>{failed}</n> en alerte sur {total}"
+      "checkCounts": "<n>{failed}</n> en alerte sur {total}",
+      "type": "Type de dossier",
+      "typeVersion": "Version {version}",
+      "typeVersionReplaced": "Version {version} · Remplacée par la version {current}",
+      "typeVersionInForce": "Version {version} · En vigueur"
     },
     "exchange": {
       "title": "Échanges avec le correspondant",
