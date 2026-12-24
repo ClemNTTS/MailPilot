@@ -2093,6 +2093,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/settings/sender": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Sender */
+        get: operations["get_sender_api_v1_settings_sender_get"];
+        /** Save Sender */
+        put: operations["save_sender_api_v1_settings_sender_put"];
+        post?: never;
+        /** Remove Sender */
+        delete: operations["remove_sender_api_v1_settings_sender_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/sender/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test Sender
+         * @description Send a trial message from the stored account to the account that asks for it.
+         *
+         *     To nobody else: the trial proves the account works, it is not a way to write to
+         *     anyone from the organization's address.
+         */
+        post: operations["test_sender_api_v1_settings_sender_test_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/setup": {
         parameters: {
             query?: never;
@@ -6071,6 +6113,70 @@ export interface components {
             requested: boolean;
             /** State */
             state: string;
+        };
+        /** SenderIn */
+        SenderIn: {
+            /** From Address */
+            from_address: string;
+            /**
+             * From Name
+             * @default
+             */
+            from_name?: string;
+            /** Host */
+            host: string;
+            /** Password */
+            password?: string | null;
+            /** Port */
+            port: number;
+            /**
+             * Security
+             * @default auto
+             * @enum {string}
+             */
+            security?: "auto" | "ssl" | "starttls" | "plain";
+            /**
+             * Username
+             * @default
+             */
+            username?: string;
+        };
+        /**
+         * SenderOut
+         * @description What the screens receive. There is no place here for the password.
+         */
+        SenderOut: {
+            /** Configured */
+            configured: boolean;
+            /** From Address */
+            from_address: string;
+            /** From Name */
+            from_name: string;
+            /** Has Password */
+            has_password: boolean;
+            /** Host */
+            host: string;
+            /** Port */
+            port: number;
+            /**
+             * Security
+             * @enum {string}
+             */
+            security: "auto" | "ssl" | "starttls" | "plain";
+            /** Username */
+            username: string;
+            /** Verified */
+            verified: boolean;
+        };
+        /** SenderTestOut */
+        SenderTestOut: {
+            /** Recipient */
+            recipient: string;
+            /**
+             * Status
+             * @constant
+             */
+            status: "sent";
         };
         /**
          * SessionUser
@@ -11557,6 +11663,142 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OAuthAppTestOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_sender_api_v1_settings_sender_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SenderOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_sender_api_v1_settings_sender_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SenderIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SenderOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_sender_api_v1_settings_sender_delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SenderOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    test_sender_api_v1_settings_sender_test_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SenderTestOut"];
                 };
             };
             /** @description Validation Error */

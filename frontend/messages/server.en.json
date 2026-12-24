@@ -455,5 +455,9 @@
   "Envoi interrompu : le message est peut-être parti, il n’a pas été renvoyé.": "Sending interrupted: the message may have left, it was not sent again.",
   "Envoi interrompu, non renvoyé": "Sending interrupted, not sent again",
   "Traitement interrompu {0} fois à cette étape : l’exécution s’arrête. Relancez-la depuis la fiche du dossier.": "Processing interrupted {0} times at this step: the run stops. Start it again from the case.",
-  "Version {0} remise en vigueur": "Version {0} back in force"
+  "Version {0} remise en vigueur": "Version {0} back in force",
+  "Adresse d’envoi de l’application enregistrée": "Sending address of the application saved",
+  "Adresse d’envoi de l’application retirée": "Sending address of the application removed",
+  "E-mail d’essai envoyé depuis l’adresse de l’application": "Trial e-mail sent from the application’s address",
+  "E-mail d’essai non envoyé depuis l’adresse de l’application": "Trial e-mail not sent from the application’s address"
 }

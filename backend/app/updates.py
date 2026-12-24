@@ -167,6 +167,8 @@ def notify_administrators(
     The audit trail is the memory: an organization already told about a version is not
     told again, and one whose mailbox failed is retried at the next check.
     """
+    from . import sender as application_sender
+
     if not release or not is_newer(release["version"], current):
         return []
     subject, body = notice(release, current, self_update)
@@ -197,12 +199,24 @@ def notify_administrators(
             .order_by((models.Mailbox.status == "connected").desc(), models.Mailbox.created_at)
         )
         outcome = {"organization": organization.slug, "recipients": len(recipients)}
-        if not recipients or not mailbox:
+        # The application's own address when it has one; else it borrows a mailbox.
+        own_address = application_sender.is_configured(db, organization.id)
+        if not recipients or not (own_address or mailbox):
             # No way to write to them: the banner in the application remains.
             results.append({**outcome, "status": "skipped"})
             continue
         try:
-            send(db, mailbox, recipients, subject, body)
+            try:
+                if not own_address:
+                    raise LookupError("no address of its own")
+                application_sender.send_application_mail(
+                    db, organization.id, recipients, subject, body
+                )
+            except Exception:
+                # Its own address is missing or broken: the notice still has to arrive.
+                if not mailbox:
+                    raise
+                send(db, mailbox, recipients, subject, body)
         except Exception as exc:
             results.append({**outcome, "status": "failed", "error": type(exc).__name__})
             continue

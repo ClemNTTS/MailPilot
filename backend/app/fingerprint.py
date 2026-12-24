@@ -42,6 +42,7 @@ COUNTED = (
 ENCRYPTED = (
     models.Mailbox.encrypted_password,
     models.OrganizationSettings.ai_api_key_encrypted,
+    models.OrganizationSettings.sender_password_encrypted,
 )
 
 

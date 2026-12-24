@@ -136,5 +136,32 @@
     "saved": "Saved. The sign-in button is now available in Mailboxes.",
     "removed": "Application removed.",
     "confirmRemove": "Remove the {label} application? Mailboxes already connected this way will have to be reconnected."
+  },
+  "sender": {
+    "title": "Sending account of the application",
+    "description": "MailPilot’s own e-mail account, apart from the connected mailboxes: it serves invitations, password links and alerts to administrators. Without this setting, these features are not offered.",
+    "badgeNotSet": "To prepare",
+    "fields": {
+      "from_address": "Sender address",
+      "from_name": "Displayed name",
+      "host": "Sending server (SMTP)",
+      "port": "Port",
+      "username": "Username",
+      "password": "Password"
+    },
+    "passwordKept": "Saved — leave empty to keep it",
+    "saved": "Sending account saved. Send a trial e-mail to verify it.",
+    "removed": "Sending account removed.",
+    "confirmRemove": "Invitations and password links will no longer be offered, and alerts to administrators will leave from a connected mailbox again.",
+    "trial": "Send a trial e-mail",
+    "trialSent": "Trial e-mail sent to {recipient}. Check that it arrived.",
+    "saveBeforeTrial": "Save your changes: the trial uses the saved setting.",
+    "badgeToVerify": "To verify",
+    "badgeVerified": "Verified",
+    "removeTitle": "Remove the sending account?",
+    "removeConfirm": "Remove the account",
+    "requiredHelp": "Fields marked * are required. If you change the server or the username, type the password again.",
+    "plainHelp": "Without TLS or authentication, no username is sent: only for a local server.",
+    "trialHelp": "The trial e-mail goes to your own address: it is what turns the account to “Verified”."
   }
 }
