@@ -2,8 +2,8 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, Shield, UserCheck, UserX } from "lucide-react";
-import { useMemo, useState } from "react";
+import { Plus, Search, Shield, UserCheck, UserX } from "lucide-react";
+import { useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslations } from "use-intl";
 import { z } from "zod";
@@ -41,6 +41,11 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  type AccountFilter,
+  filterAccounts,
+  noFilter,
+} from "@/components/users/accounts";
 import { roleName, rolesKey } from "@/components/users/roles";
 import { RolesPanel, type RoleEditor } from "@/components/users/roles-panel";
 import type { components } from "@/lib/api-schema";
@@ -68,10 +73,21 @@ export default function UsersPage() {
     resolver: zodResolver(schema),
     defaultValues: { full_name: "", email: "", password: "", role: "operator" },
   });
+  const [filter, setFilter] = useState<AccountFilter>(noFilter);
+  const search = useRef<HTMLInputElement>(null);
+  // The link that clears the filters goes away with them: the keyboard returns to the search.
+  const clearFilters = () => {
+    setFilter(noFilter);
+    search.current?.focus();
+  };
   const users = useQuery({
     queryKey: ["users"],
-    queryFn: () => api.get("/api/v1/users").then((page) => page.items),
+    queryFn: () => api.get("/api/v1/users", { query: { page_size: 100 } }),
   });
+  const accounts = users.data?.items ?? [];
+  const shown = filterAccounts(accounts, filter);
+  const filtered =
+    filter.query.trim() !== "" || filter.role !== "" || filter.state !== "all";
   const roles = useQuery({
     queryKey: rolesKey,
     queryFn: () => api.get("/api/v1/roles"),
@@ -165,8 +181,95 @@ export default function UsersPage() {
               <CardDescription>{t("users.list.description")}</CardDescription>
             </CardHeader>
             <CardContent>
+              <div className="mb-4 flex flex-col gap-3">
+                <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
+                  <div className="relative lg:min-w-56 lg:flex-1">
+                    <Search
+                      aria-hidden
+                      className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
+                    />
+                    <Input
+                      ref={search}
+                      type="search"
+                      className="pl-8"
+                      aria-label={t("users.filters.search")}
+                      placeholder={t("users.filters.searchPlaceholder")}
+                      value={filter.query}
+                      onChange={(event) =>
+                        setFilter({ ...filter, query: event.target.value })
+                      }
+                    />
+                  </div>
+                  <NativeSelect
+                    className="h-8"
+                    aria-label={t("users.filters.role")}
+                    value={filter.role}
+                    onChange={(event) =>
+                      setFilter({ ...filter, role: event.target.value })
+                    }
+                  >
+                    <option value="">{t("users.filters.allRoles")}</option>
+                    {roles.data?.items.map((role) => (
+                      <option key={role.key} value={role.key}>
+                        {roleName(t, role.key, role.name)}
+                      </option>
+                    ))}
+                  </NativeSelect>
+                  <NativeSelect
+                    className="h-8"
+                    aria-label={t("users.filters.state")}
+                    value={filter.state}
+                    onChange={(event) =>
+                      setFilter({
+                        ...filter,
+                        state: event.target.value as AccountFilter["state"],
+                      })
+                    }
+                  >
+                    <option value="all">{t("users.filters.allStates")}</option>
+                    <option value="active">{t("users.filters.active")}</option>
+                    <option value="disabled">
+                      {t("users.filters.disabled")}
+                    </option>
+                  </NativeSelect>
+                </div>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+                  <p role="status">
+                    {users.data &&
+                      t("users.filters.count", {
+                        shown: shown.length,
+                        total: accounts.length,
+                      })}
+                  </p>
+                  {filtered && (
+                    <Button
+                      variant="link"
+                      size="sm"
+                      className="h-auto p-0"
+                      onClick={clearFilters}
+                    >
+                      {t("users.filters.reset")}
+                    </Button>
+                  )}
+                </div>
+                {users.data && users.data.total > accounts.length && (
+                  <p className="text-sm text-muted-foreground">
+                    {t("users.filters.truncated", {
+                      loaded: accounts.length,
+                      total: users.data.total,
+                    })}
+                  </p>
+                )}
+              </div>
               {users.isPending ? (
                 <Skeleton className="h-64 rounded-xl" />
+              ) : shown.length === 0 && filtered ? (
+                <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">
+                  <p>{t("users.filters.empty")}</p>
+                  <Button variant="outline" size="sm" onClick={clearFilters}>
+                    {t("users.filters.reset")}
+                  </Button>
+                </div>
               ) : (
                 <div className="overflow-x-auto">
                   <Table>
@@ -181,7 +284,7 @@ export default function UsersPage() {
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {users.data?.map((user) => {
+                      {shown.map((user) => {
                         const editable = reachable(user.role);
                         const known = roles.data?.items.some(
                           (item) => item.key === user.role,

@@ -30,5 +30,19 @@
     "role": "Role",
     "roleRequired": "Choose a role.",
     "submit": "Create the account"
+  },
+  "filters": {
+    "search": "Search an account",
+    "searchPlaceholder": "Name or e-mail address",
+    "role": "Filter by role",
+    "allRoles": "Every role",
+    "state": "Filter by state",
+    "allStates": "Active and disabled",
+    "active": "Active",
+    "disabled": "Disabled",
+    "reset": "Clear the filters",
+    "count": "{shown, plural, =0 {No account} one {# account} other {# accounts}} out of {total}",
+    "empty": "No account matches these criteria.",
+    "truncated": "Only the first {loaded} accounts out of {total} are loaded: the search only covers them."
   }
 }
