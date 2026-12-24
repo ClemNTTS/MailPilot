@@ -108,8 +108,27 @@ def test_a_request_already_open_keeps_its_own_reason(db: Session, outbox: Outbox
     db.add(models.HumanReview(case_id=case.id, reason="Une valeur est à vérifier."))
     db.commit()
     treat(db, case)
+    # Read again, the hand-over is written once in the journal, not at each pass.
+    message_from(db, case=case)
+    treat(db, case)
     (review,) = reviews(db, case)
     assert case.status == "human_review" and review.reason == "Une valeur est à vérifier."
+    handed = db.scalars(
+        select(models.AuditEvent).where(models.AuditEvent.event_type == "case_handed_over")
+    ).all()
+    assert len(handed) == 1
+
+
+def test_a_request_somebody_took_is_taken_back_too(db: Session, outbox: Outbox) -> None:
+    case = conversation(db, 5)
+    treat(db, case)
+    reader = person(db)
+    (review,) = reviews(db, case)
+    review.locked_by = reader.id
+    review.status = "in_progress"
+    acts(db, case, reader, "manual_correction")
+    treat(db, case)
+    assert (review.status, review.decision) == ("resolved", "withdrawn")
 
 
 def test_a_blocked_case_stays_blocked(db: Session, outbox: Outbox) -> None:

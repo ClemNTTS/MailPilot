@@ -313,3 +313,31 @@ def test_a_person_can_say_the_message_is_a_real_request(db: Session, outbox: Out
     # A case like any other from now on: what is missing is asked for.
     assert case.status == "incomplete"
     assert "Informations complémentaires requises" in outbox.sent[-1]["Subject"]
+
+
+def test_a_notice_that_failed_does_not_silence_the_day(db: Session, outbox: Outbox) -> None:
+    treat(db, message_from(db))
+    # The server refused the first one: nothing was told.
+    for sent in db.scalars(
+        select(models.EmailMessage).where(models.EmailMessage.direction == "outbound")
+    ):
+        sent.send_status = "failed"
+    for event in db.scalars(
+        select(models.AuditEvent).where(models.AuditEvent.event_type == off_topic.NOTICE_SENT)
+    ):
+        db.delete(event)
+    db.commit()
+    answer = treat(db, message_from(db))
+    assert answer["status"] == "sent" and len(outbox.sent) == 2
+    # One more try a day, not one per message.
+    for event in db.scalars(
+        select(models.AuditEvent).where(models.AuditEvent.event_type == off_topic.NOTICE_SENT)
+    ):
+        db.delete(event)
+    for sent in db.scalars(
+        select(models.EmailMessage).where(models.EmailMessage.direction == "outbound")
+    ):
+        sent.send_status = "failed"
+    db.commit()
+    treat(db, message_from(db))
+    assert len(outbox.sent) == 2

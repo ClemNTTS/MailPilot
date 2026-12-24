@@ -920,6 +920,8 @@ def choose_case_type(
         case.completeness_score = 0
     case.case_type_id = chosen.id
     case.type_choice = "human"
+    # A person vouched for the request by naming its type: it is not judged off topic.
+    case.relevance = "confirmed"
     case.status = "processing"
     routing.withdraw_request(db, case, f"Type choisi : {chosen.name}")
     execution = create_execution(

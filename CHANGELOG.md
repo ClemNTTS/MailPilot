@@ -5,12 +5,32 @@ Les versions antérieures à la 0.9.0 sont décrites sur la page
 
 ## À venir
 
+## 0.11.0
+
+Les défauts relevés en essayant la 0.10.0 à la main : versions d'un type de dossier,
+comptes et mots de passe, adresse d'envoi de l'application, premier e-mail hors sujet,
+relecture humaine après cinq e-mails, plusieurs types de dossier par boîte. Migrations
+`0049` à `0052`, toutes réversibles.
+
+### Corrections après relecture
+
+- **Corrigé** : un dossier dont une personne a choisi le type n'est plus classé « Hors
+  sujet » à la relecture (et son correspondant ne reçoit plus la réponse type).
+- **Corrigé** : la demande « Cinq e-mails reçus sans intervention » est retirée après une
+  décision même si quelqu'un l'avait prise ; le passage en relecture n'est inscrit qu'une
+  fois au journal quand une autre demande était déjà ouverte.
+- **Corrigé** : une notice « hors sujet » dont l'envoi a échoué n'empêche plus de prévenir
+  ce correspondant le même jour (un nouvel essai par jour).
+- Plusieurs phrases de ce journal disaient plus que le code : elles sont rectifiées
+  (liens de mot de passe, dossiers décidés, appels d'IA, serveur d'envoi).
+
 ### Plusieurs types de dossier par boîte
 
 - **Une boîte peut ouvrir plusieurs types de dossier** : en plus de son type principal,
   on coche d'autres types dans le formulaire de la boîte. Un avertissement dit ce que
-  cela coûte : un appel au moteur d'IA par nouvelle conversation, et un choix laissé à une
-  personne quand cet appel n'est pas assez sûr.
+  cela coûte : un appel au moteur d'IA à la première lecture de chaque conversation,
+  refait à chaque nouvel e-mail ou relance tant que le type n'est pas choisi, et un choix
+  laissé à une personne quand cet appel n'est pas assez sûr.
 - **Aiguillage** : à la première lecture, le moteur d'IA choisit le type et donne sa
   certitude. Au-dessus du seuil de la boîte (70 % par défaut, réglable), le dossier prend
   ce type, et le choix est inscrit au journal. En dessous, sans moteur d'IA, ou si la
@@ -33,8 +53,11 @@ Les versions antérieures à la 0.9.0 sont décrites sur la page
   il passe dans « À traiter » avec le motif « Cinq e-mails reçus sans intervention », et
   MailPilot n'envoie plus aucune réponse automatique. Ouvrir le dossier ou prendre la
   décision pour soi ne compte pas, ni ce qu'écrit un connecteur avec une clé d'API ; une
-  décision remet le compte à zéro et retire la demande. Un dossier bloqué reste bloqué,
-  un dossier terminé n'est pas rouvert (mais ne reçoit plus de réponse automatique).
+  décision remet le compte à zéro ; la demande est retirée au traitement suivant du
+  dossier, même si quelqu'un l'avait prise. Un dossier bloqué reste bloqué, et un dossier
+  que le traitement trouve complet n'est pas remis en relecture (mais ne reçoit plus de
+  réponse automatique). Un dossier approuvé ou rejeté qui reçoit un nouvel e-mail est,
+  comme avant, réévalué : il peut donc revenir en relecture au cinquième.
 - **À savoir à la mise à jour** : un dossier qui compte déjà cinq e-mails sans décision
   passe dans « À traiter » à son prochain e-mail ou à sa prochaine relance.
 
@@ -67,7 +90,8 @@ Les versions antérieures à la 0.9.0 sont décrites sur la page
   invitations en attente et permet de les renvoyer.
 - **Mot de passe provisoire** : sans compte d'envoi, ou au choix, l'administrateur donne un
   mot de passe provisoire. À la première connexion, la personne doit le remplacer avant
-  tout autre écran et toute autre route de l'API (refus `password_change_required`).
+  tout autre écran et toute autre route de l'API (refus `password_change_required`),
+  hors renouvellement de session et déconnexion.
   Le mot de passe écrit par `python -m app.reset_password` est provisoire lui aussi.
 - **Mot de passe oublié** : l'écran de connexion propose un lien « Mot de passe oublié ? »
   quand un message peut être envoyé. La réponse est la même que l'adresse ait un compte
@@ -84,8 +108,10 @@ Les versions antérieures à la 0.9.0 sont décrites sur la page
   d'accès encore en main est refusé aussitôt, sans attendre sa fin (15 minutes
   auparavant).
 - **Connexion** : le temps de réponse est le même qu'un compte existe ou non.
-- **Liens à usage unique** : un lien ne sert qu'une fois, dans son délai ; un lien plus
-  récent remplace le précédent ; seule son empreinte est conservée. Le secret est placé
+- **Liens à usage unique** : un lien ne sert qu'une fois, dans son délai ; un lien
+  envoyé par un administrateur remplace les précédents, alors que ceux de « Mot de passe
+  oublié » (trois par heure au plus) restent valables côte à côte, pour qu'un tiers ne
+  puisse pas annuler le lien d'autrui ; seule l'empreinte d'un lien est conservée. Le secret est placé
   après le « # » de l'adresse et la quitte dès l'ouverture de la page. Choisir un mot de
   passe ferme toutes les sessions du compte et s'inscrit au journal.
 - **Règle** : 12 caractères au moins, pas le nom ni l'adresse de la personne (provisoire
@@ -111,8 +137,9 @@ Les versions antérieures à la 0.9.0 sont décrites sur la page
 - **Secret protégé** : le mot de passe est chiffré comme ceux des boîtes, compté par la
   vérification des sauvegardes, et n'est renvoyé par aucune réponse de l'API ni inscrit au
   journal. Il ne suit pas le compte vers un autre serveur ou un autre identifiant : il
-  faut alors le saisir à nouveau. Les services de l'installation elle-même et la plage
-  des métadonnées sont refusés comme serveur d'envoi ; un envoi est borné à 30 secondes.
+  faut alors le saisir à nouveau. Les services de l'installation elle-même, désignés
+  par leur nom, et la plage des métadonnées sont refusés comme serveur d'envoi (une
+  adresse IP privée reste acceptée, pour un relais interne) ; un envoi est borné à 30 secondes.
 - **API** : `GET`, `PUT`, `DELETE /api/v1/settings/sender` et
   `POST /api/v1/settings/sender/test` (5 essais par minute), réservés au droit
   « gérer les paramètres ». Migration `0049`, réversible.
