@@ -743,6 +743,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cases/{case_id}/requalify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Requalify Case
+         * @description Say that a message filed as off topic is a real request: it becomes a case like any
+         *     other, judged on what it holds and what it lacks. The automatic judgement no longer
+         *     applies to it.
+         */
+        post: operations["requalify_case_api_v1_cases__case_id__requalify_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cases/{case_id}/request-information": {
         parameters: {
             query?: never;
@@ -8451,6 +8473,41 @@ export interface operations {
             query?: {
                 step?: string | null;
             };
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                case_id: string;
+            };
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PipelineQueuedOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    requalify_case_api_v1_cases__case_id__requalify_post: {
+        parameters: {
+            query?: never;
             header?: {
                 authorization?: string | null;
             };

@@ -217,6 +217,13 @@
       "value": "Value",
       "justification": "Justification",
       "save": "Save and recalculate"
+    },
+    "offTopic": {
+      "title": "Message filed as off topic",
+      "text": "This first e-mail held too little of the information expected for this case type: no case is waiting and no document was asked for.",
+      "requalify": "Open as a case",
+      "requalifyHelp": "If it is a real request, open it as a case: it becomes a case like any other, and an e-mail asking for what is missing may be sent to {email}.",
+      "done": "Message requalified: the case is being processed."
     }
   }
 }

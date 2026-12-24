@@ -30,7 +30,7 @@
     },
     "finished": {
       "label": "Dossiers terminés",
-      "detail": "{share} % des dossiers · {complete, plural, one {# complet} other {# complets}}, {decided, plural, one {# approuvé ou rejeté} other {# approuvés ou rejetés}}"
+      "detail": "{share} % des dossiers · {complete, plural, one {# complet} other {# complets}}, {decided, plural, one {# approuvé ou rejeté} other {# approuvés ou rejetés}}{offTopic, plural, =0 {} other {, # hors sujet}}"
     }
   },
   "activity": {

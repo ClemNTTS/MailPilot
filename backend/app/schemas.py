@@ -163,7 +163,7 @@ class CaseTypeIn(BaseModel):
     ) -> dict[str, ResponseTemplate]:
         import re
 
-        allowed_kinds = {"acknowledgement", "incomplete", "complete", "warning"}
+        allowed_kinds = {"acknowledgement", "incomplete", "complete", "warning", "off_topic"}
         unknown_kinds = set(value) - allowed_kinds
         if unknown_kinds:
             raise ValueError(f"Types de réponse inconnus : {', '.join(sorted(unknown_kinds))}")
@@ -194,6 +194,8 @@ class CaseTypeIn(BaseModel):
             "warning_risk",
             "review_risk",
             "blocked_risk",
+            "off_topic_threshold",
+            "off_topic_reply",
         }
         unknown = set(value) - allowed
         if unknown:
@@ -201,6 +203,11 @@ class CaseTypeIn(BaseModel):
         minimum = value.get("minimum_completeness", 100)
         if not isinstance(minimum, (int, float)) or not 0 <= minimum <= 100:
             raise ValueError("minimum_completeness doit être compris entre 0 et 100")
+        share = value.get("off_topic_threshold", 40)
+        if isinstance(share, bool) or not isinstance(share, (int, float)) or not 0 <= share <= 100:
+            raise ValueError("off_topic_threshold doit être compris entre 0 et 100")
+        if not isinstance(value.get("off_topic_reply", True), bool):
+            raise ValueError("off_topic_reply doit valoir vrai ou faux")
         outcomes = value.get("rule_outcomes", {})
         protected = sorted(key for key in outcomes if is_security_rule(key))
         if isinstance(outcomes, dict) and protected:

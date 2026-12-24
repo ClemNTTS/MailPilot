@@ -10,7 +10,8 @@
     "rejected": "Rejeté",
     "completed": "Terminé",
     "failed": "Échec",
-    "warning_sent": "Relance envoyée"
+    "warning_sent": "Relance envoyée",
+    "off_topic": "Hors sujet"
   },
   "caseGroup": {
     "to_review": "À valider ou bloqués",

@@ -93,8 +93,9 @@ FINISHED_STATUSES = {"approved", "rejected", "completed", "closed"}
 # A warning is put to a person once the case is otherwise ready, not while it is still
 # being completed or while a harder check already asks for a review.
 DECISION_STATUSES = {"ready", "complete"}
-# Nothing is late on a case that is ready, decided or over.
-SLA_EXEMPT_STATUSES = FINISHED_STATUSES | DECISION_STATUSES
+# Nothing is late on a case that is ready, decided or over, nor on a message that opened
+# no case to follow.
+SLA_EXEMPT_STATUSES = FINISHED_STATUSES | DECISION_STATUSES | {"off_topic"}
 
 WARNING_REVIEW_REASON = (
     "Un contrôle a émis un avertissement : confirmez que le dossier peut être traité."

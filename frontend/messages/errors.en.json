@@ -155,5 +155,6 @@
   "password_link_unavailable": "Set the application’s sending account in Settings first.",
   "password_required": "Without a sending account for the application, give a provisional password.",
   "password_too_obvious": "This password repeats your name or your address: choose another one.",
-  "own_password_elsewhere": "Change your own password from Settings."
+  "own_password_elsewhere": "Change your own password from Settings.",
+  "case_not_off_topic": "This case is not filed as off topic."
 }

@@ -92,13 +92,31 @@ def _bytes_payload(part: email.message.Message) -> bytes:
     return b""
 
 
-def _header(value: str | None, fallback: str = "") -> str:
+def _header(value: object, fallback: str = "") -> str:
+    """A header as text, whatever wrote it.
+
+    Old software writes accents as raw bytes, with no encoding declared: such a header is
+    read as UTF-8 when it is valid UTF-8, as Windows-1252 otherwise, so « Création » stays
+    readable instead of stopping the message at the door.
+    """
     if not value:
         return fallback
     try:
-        return str(make_header(decode_header(value)))
+        decoded = decode_header(value)  # type: ignore[arg-type]
+        if not any(charset == "unknown-8bit" for _, charset in decoded):
+            return str(make_header(decoded))
+        parts = []
+        for chunk, _ in decoded:
+            if isinstance(chunk, str):
+                parts.append(chunk)
+                continue
+            try:
+                parts.append(chunk.decode("utf-8"))
+            except UnicodeDecodeError:
+                parts.append(chunk.decode("cp1252", errors="replace"))
+        return "".join(parts)
     except (LookupError, UnicodeDecodeError):
-        return value
+        return str(value)
 
 
 def _automatic(message: email.message.Message, mailbox: models.Mailbox) -> bool:
@@ -206,6 +224,14 @@ DEFAULT_RESPONSE_TEMPLATES = {
         "body": (
             "Bonjour,\n\nVotre dossier {{reference}} est complet et passe à l’étape "
             "d’analyse.\n\nCordialement,"
+        ),
+    },
+    "off_topic": {
+        "subject": "Votre message n’a pas été traité",
+        "body": (
+            "Bonjour,\n\nVotre message n’a pas été traité : nous n’y avons pas trouvé les "
+            "informations attendues pour ouvrir un dossier.\n\nPour ouvrir un dossier, "
+            "répondez à ce message avec : {{missing_fields}}.\n\nCordialement,"
         ),
     },
     "rejected": {
@@ -499,7 +525,7 @@ def ingest_raw_message(
         body_text=_text(msg),
         body_html=_html(msg),
         direction="inbound",
-        raw_headers=dict(msg.items()),
+        raw_headers={name: _header(value) for name, value in msg.items()},
         processing_status="received",
     )
     db.add(incoming)
@@ -752,8 +778,11 @@ def send_missing_information(
     comment: str | None = None,
     notification_type: str = "incomplete",
     resumed: bool = False,
+    key: str | None = None,
 ) -> dict:
     """Write to the correspondent, once at most for a given content.
+
+    ``key`` replaces the usual one where "once" is counted otherwise than per case.
 
     ``resumed`` is said by the treatment that takes a step up again after its worker
     died: a message it finds written down and never confirmed is then its own, cut short.
@@ -764,7 +793,7 @@ def send_missing_information(
         return {"status": "skipped", "reason": "nothing_missing"}
     if notification_type not in DEFAULT_RESPONSE_TEMPLATES:
         return {"status": "skipped", "reason": "unknown_notification_type"}
-    key = auto_reply_key(case.id, missing, notification_type)
+    key = key or auto_reply_key(case.id, missing, notification_type)
     existing = db.scalar(
         select(models.EmailMessage).where(models.EmailMessage.idempotency_key == key)
     )
@@ -882,7 +911,9 @@ def send_missing_information(
         outbound.processing_status = "sent"
         outbound.send_error = None
         outbound.sent_at = utcnow()
-        if not closing:
+        # The off-topic notice has a stricter limit of its own (once per sender and per
+        # day); it does not use up the reminders of a case a person later says is real.
+        if not closing and notification_type != "off_topic":
             case.auto_reply_count += 1
         case.last_auto_reply_at = outbound.sent_at
         event_type = {
@@ -890,6 +921,7 @@ def send_missing_information(
             "complete": "completion_notice_sent",
             "rejected": "rejection_notice_sent",
             "acknowledgement": "acknowledgement_sent",
+            "off_topic": "off_topic_notice_sent",
         }.get(notification_type, "information_request_sent")
         audit(
             db,

@@ -6,7 +6,7 @@ import time
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import ai_config, models
+from . import ai_config, models, off_topic
 from .ai import extraction_provider
 from .coherence import bank_field as find_bank_field
 from .coherence import holder_threshold, identity_field, name_similarity
@@ -584,6 +584,12 @@ def _decision(db: Session, case: models.Case, context: dict) -> dict:
     elif any(result == "human_review" for result in outcomes):
         case.status = "human_review"
         case.risk_level = str(rules.get("review_risk", "high"))
+    elif off_topic.judge(db, case):
+        # Nothing of what the case type asks for: no case to follow, nothing to ask. A
+        # check that wants a person comes first: an unreadable scan holds no field either,
+        # and is no reason to turn its sender away.
+        case.status = off_topic.STATUS
+        case.risk_level = "low"
     elif case.completeness_score >= float(rules.get("minimum_completeness", 100)) and to_decide:
         case.status = "human_review"
         case.risk_level = str(rules.get("warning_risk", "medium"))
@@ -602,7 +608,7 @@ def _decision(db: Session, case: models.Case, context: dict) -> dict:
 def _automatic_response(db: Session, case: models.Case, context: dict) -> dict:
     decided = (case.status, case.risk_level)
     missing = validate_case(db, case)
-    if decided[0] in {"human_review", "blocked"}:
+    if decided[0] in {"human_review", "blocked", off_topic.STATUS}:
         # The decision step has the last word: recounting what is missing must not turn a
         # case that waits for a person back into a complete one.
         case.status, case.risk_level = decided
@@ -623,6 +629,8 @@ def _automatic_response(db: Session, case: models.Case, context: dict) -> dict:
     mailbox = db.get(models.Mailbox, case.mailbox_id)
     if not mailbox or not mailbox.auto_reply_enabled:
         return {"_status": "skipped", "reason": "Réponses automatiques désactivées"}
+    if case.status == off_topic.STATUS:
+        return off_topic.tell(db, mailbox, case, resumed=bool(context.get("_resumed")))
     if not missing and case.status in {"human_review", "blocked"}:
         # Every document is there, but a check failed and someone has yet to decide:
         # telling the correspondent the case is complete would promise an outcome.

@@ -848,6 +848,55 @@ def decide_case(
     }
 
 
+@router.post("/api/v1/cases/{case_id}/requalify", response_model=responses.PipelineQueuedOut)
+def requalify_case(
+    case_id: str,
+    request: Request,
+    user: models.User = Depends(require("decisions.decide")),
+    db: Session = Depends(get_db),
+):
+    """Say that a message filed as off topic is a real request: it becomes a case like any
+    other, judged on what it holds and what it lacks. The automatic judgement no longer
+    applies to it."""
+    from .. import off_topic
+    from ..pipeline import create_execution
+
+    case = tenant_item(db, models.Case, case_id, user)
+    if case.status != off_topic.STATUS:
+        error("case_not_off_topic", "Ce dossier n’est pas classé hors sujet", 409)
+    case.relevance = "confirmed"
+    case.status = "processing"
+    execution = create_execution(
+        db,
+        case,
+        trigger="manual",
+        requested_by=user.id,
+        steps=["completeness", "decision", "automatic_response"],
+        correlation_id=getattr(request.state, "correlation_id", None),
+    )
+    audit(
+        db,
+        user.organization_id,
+        "case_requalified",
+        "case",
+        case.id,
+        "Message hors sujet requalifié en dossier",
+        case_id=case.id,
+        user_id=user.id,
+        before={"status": off_topic.STATUS},
+        after={"relevance": "confirmed"},
+    )
+    # Written before the work is handed over: the worker must read the person's word.
+    db.commit()
+    task = run_pipeline.delay(case.id, execution.id)
+    return {
+        "task_id": task.id,
+        "execution_id": execution.id,
+        "status": "queued",
+        "steps": execution.requested_steps,
+    }
+
+
 @router.post("/api/v1/cases/{case_id}/approve", response_model=responses.CaseDecisionOut)
 def approve_case(
     case_id: str,

@@ -280,6 +280,9 @@ class Case(Timestamped, Base):
     auto_reply_count: Mapped[int] = mapped_column(Integer, default=0)
     last_auto_reply_at: Mapped[datetime | None] = mapped_column(DateTime)
     received_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    # "off_topic" while the conversation never held enough of what its case type asks
+    # for; "confirmed" once a person said it is a real request. See off_topic.py.
+    relevance: Mapped[str | None] = mapped_column(String(20))
 
 
 class EmailMessage(Timestamped, Base):
