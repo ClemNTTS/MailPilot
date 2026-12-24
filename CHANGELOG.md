@@ -7,6 +7,16 @@ Les versions antérieures à la 0.9.0 sont décrites sur la page
 
 ### Types de dossier
 
+- **Enregistrer un brouillon se voit** : le bouton « Enregistrer toute la configuration »
+  enregistrait bien, mais rien ne changeait à l'écran, et il fallait descendre plusieurs
+  écrans pour le trouver. Il s'appelle « Enregistrer le brouillon », reste visible en bas
+  de la fenêtre tant que le formulaire l'est, et une ligne à côté dit « Aucune
+  modification à enregistrer », « Modifications non enregistrées » puis « Brouillon
+  enregistré à 14:32. Pas encore en vigueur : publiez-le. »
+- **Publier n'oublie plus ce qui vient d'être tapé** : « Publier » publiait ce que le
+  serveur avait enregistré, sans les modifications encore dans le formulaire. Il attend
+  maintenant que le brouillon soit enregistré et le dit. Fermer ou recharger la page avec
+  des modifications non enregistrées demande confirmation.
 - **API** : `active_version` et `active_version_id` sur les types de dossier disent quelle
   version les nouveaux dossiers utilisent ; `POST /api/v1/case-types/{id}/activate` remet
   une version publiée en vigueur (409 `case_type_version_not_published` sur un brouillon),

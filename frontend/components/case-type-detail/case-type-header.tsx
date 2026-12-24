@@ -17,6 +17,7 @@ export function CaseTypeHeader({
   manage,
   draftVersion,
   actions,
+  unsaved,
   setDeleteDialog,
   setTestDialog,
 }: {
@@ -25,6 +26,8 @@ export function CaseTypeHeader({
   manage: boolean;
   draftVersion: boolean;
   actions: CaseTypeActions;
+  /** The form holds changes the server does not: publishing now would leave them out. */
+  unsaved: boolean;
   setDeleteDialog: Dispatch<SetStateAction<boolean>>;
   setTestDialog: Dispatch<SetStateAction<boolean>>;
 }) {
@@ -42,7 +45,15 @@ export function CaseTypeHeader({
             : t("caseTypes.detail.descriptionPublished")
       }
       actions={
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {editable && unsaved && (
+            <p
+              id="publish-blocked"
+              className="basis-full text-right text-sm text-muted-foreground"
+            >
+              {t("caseTypes.detail.publishBlocked")}
+            </p>
+          )}
           <Badge variant={draftVersion ? "secondary" : "success"}>
             {draftVersion
               ? t("caseTypes.status.draft")
@@ -76,7 +87,11 @@ export function CaseTypeHeader({
                     {t("common.test")}
                   </Button>
                   <Button
-                    disabled={publish.isPending}
+                    disabled={publish.isPending || unsaved}
+                    title={
+                      unsaved ? t("caseTypes.detail.publishBlocked") : undefined
+                    }
+                    aria-describedby={unsaved ? "publish-blocked" : undefined}
                     onClick={() => publish.mutate()}
                   >
                     <Check className="size-4" />

@@ -53,7 +53,8 @@
     "descriptionPublished": "Cette version est immuable afin de préserver les dossiers qui l’utilisent.",
     "deleteLabel": "Supprimer ce type de dossier",
     "newVersion": "Créer une nouvelle version",
-    "published": "Version publiée. Les dossiers existants conservent leur version."
+    "published": "Version publiée. Les dossiers existants conservent leur version.",
+    "publishBlocked": "Enregistrez le brouillon avant de le publier."
   },
   "versions": {
     "title": "Historique des versions",
@@ -149,7 +150,12 @@
     "description": "Expliquez clairement le processus afin de guider les opérateurs et l’extraction.",
     "nameLabel": "Nom du type",
     "descriptionLabel": "Description du type",
-    "saveAll": "Enregistrer toute la configuration"
+    "saveAll": "Enregistrer le brouillon",
+    "saving": "Enregistrement…",
+    "clean": "Aucune modification à enregistrer.",
+    "dirty": "Modifications non enregistrées.",
+    "saved": "Brouillon enregistré à {time}. Pas encore en vigueur : publiez-le.",
+    "leave": "Des modifications ne sont pas enregistrées."
   },
   "replies": {
     "title": "Réponses automatiques",

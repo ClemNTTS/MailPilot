@@ -221,9 +221,7 @@ test("case type can be created, configured and tested", async ({ page }) => {
         response.url().includes("/api/v1/case-types/") &&
         response.ok(),
     ),
-    page
-      .getByRole("button", { name: "Enregistrer toute la configuration" })
-      .click(),
+    page.getByRole("button", { name: "Enregistrer le brouillon" }).click(),
   ]);
   await page.reload();
   // The stored {{reference}} comes back as a block the user can move.
