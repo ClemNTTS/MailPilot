@@ -6,7 +6,7 @@ import time
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import ai_config, handover, models, off_topic
+from . import ai_config, handover, models, off_topic, routing
 from .ai import extraction_provider
 from .coherence import bank_field as find_bank_field
 from .coherence import holder_threshold, identity_field, name_similarity
@@ -75,6 +75,11 @@ def create_execution(
         )
     db.commit()
     return execution
+
+
+# Reading, checking or answering a message with the fields of a type nobody chose would
+# be a guess: these steps wait for the choice.
+UNCHOSEN = {"_status": "skipped", "reason": "Type de dossier à choisir par une personne"}
 
 
 def _case_text(db: Session, case: models.Case) -> str:
@@ -308,10 +313,14 @@ def _classification(db: Session, case: models.Case, context: dict) -> dict:
     return {
         "documents": {attachment.filename: attachment.document_type for attachment in attachments},
         "methods": methods,
+        # A mailbox that opens several case types: which one this conversation is.
+        **routing.route(db, case, _case_text(db, case), chat),
     }
 
 
 def _structured_extraction(db: Session, case: models.Case, context: dict) -> dict:
+    if case.type_choice == routing.TO_CHOOSE:
+        return dict(UNCHOSEN)
     text = _case_text(db, case)
     fields = db.scalars(
         select(models.FieldDefinition).where(
@@ -436,6 +445,8 @@ def _normalization(db: Session, case: models.Case, context: dict) -> dict:
 
 
 def _validation(db: Session, case: models.Case, context: dict) -> dict:
+    if case.type_choice == routing.TO_CHOOSE:
+        return dict(UNCHOSEN)
     missing = validate_case(db, case)
     fields = db.scalars(
         select(models.FieldDefinition).where(
@@ -550,6 +561,8 @@ def _validation(db: Session, case: models.Case, context: dict) -> dict:
 
 
 def _completeness(db: Session, case: models.Case, context: dict) -> dict:
+    if case.type_choice == routing.TO_CHOOSE:
+        return dict(UNCHOSEN)
     missing = validate_case(db, case)
     return {"missing": missing, "score": case.completeness_score}
 
@@ -581,6 +594,10 @@ def _decision(db: Session, case: models.Case, context: dict) -> dict:
     if any(result == "blocked" for result in outcomes):
         case.status = "blocked"
         case.risk_level = str(rules.get("blocked_risk", "high"))
+    elif case.type_choice == routing.TO_CHOOSE:
+        # Nothing is judged, asked or answered before a person has said which type it is.
+        routing.ask_a_person(db, case)
+        return {"status": case.status, "risk_level": case.risk_level, "case_type": "to_choose"}
     elif any(result == "human_review" for result in outcomes):
         case.status = "human_review"
         case.risk_level = str(rules.get("review_risk", "high"))
@@ -636,6 +653,8 @@ def _automatic_response(db: Session, case: models.Case, context: dict) -> dict:
     mailbox = db.get(models.Mailbox, case.mailbox_id)
     if not mailbox or not mailbox.auto_reply_enabled:
         return {"_status": "skipped", "reason": "Réponses automatiques désactivées"}
+    if case.type_choice == routing.TO_CHOOSE:
+        return dict(UNCHOSEN)
     if handover.due(db, case):
         # Nothing more is written until a person has read the conversation.
         return {
@@ -967,7 +986,10 @@ def _run(
     case.completed_at = utcnow() if case.status in {"ready", "approved", "completed"} else None
     from .integrations.service import queue_event
 
-    if case.status in {"ready", "complete", "completed"}:
+    if case.type_choice == routing.TO_CHOOSE:
+        # Connectors are subscribed per case type: nothing is said under a type nobody chose.
+        pass
+    elif case.status in {"ready", "complete", "completed"}:
         queue_event(db, case, "case.completed")
     elif case.status in {"human_review", "blocked"}:
         queue_event(db, case, "case.exception")

@@ -6,6 +6,7 @@ import { MailX, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 import { useTranslations } from "use-intl";
 
+import { CaseTypeChoice } from "@/components/case/case-type-choice";
 import type { Detail } from "@/components/case/types";
 import type { components } from "@/lib/api-schema";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -48,6 +49,7 @@ export function CaseBanners({
   });
   return (
     <>
+      <CaseTypeChoice data={data} mayDecide={mayDecide && staff} />
       {data.case.status === "off_topic" && (
         <Alert className="mb-4">
           <MailX />

@@ -14,7 +14,7 @@ from email.utils import getaddresses, make_msgid, parseaddr
 from typing import Any, cast
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-from . import models
+from . import models, routing
 from .database import SessionLocal, utcnow
 from .security import cipher
 from .demo import keep_examples_apart
@@ -495,6 +495,9 @@ def ingest_raw_message(
             sender_email=sender,
             sender_name=_header(sender_name) or None,
             email_thread_identifier=msg.get("X-GM-THRID"),
+            # Several case types on this mailbox: the first one stands in until the AI
+            # engine, or a person, has chosen.
+            type_choice=routing.TO_CHOOSE if routing.several(db, mailbox) else None,
         )
         db.add(case)
         db.flush()

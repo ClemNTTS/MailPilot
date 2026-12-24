@@ -156,5 +156,9 @@
   "password_required": "Without a sending account for the application, give a provisional password.",
   "password_too_obvious": "This password repeats your name or your address: choose another one.",
   "own_password_elsewhere": "Change your own password from Settings.",
-  "case_not_off_topic": "This case is not filed as off topic."
+  "case_not_off_topic": "This case is not filed as off topic.",
+  "case_already_decided": "This case is already decided.",
+  "case_type_not_offered": "This case type is not opened by the mailbox of this case.",
+  "mailbox_case_types_invalid": "The case types of this mailbox are not valid: a first type, each type once, ten at most.",
+  "case_type_to_choose": "Choose the type of this case first."
 }

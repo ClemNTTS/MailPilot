@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Uplo
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import models, schemas
+from .. import models, routing, schemas
 from ..api.dependencies import require, error, tenant_item
 from ..database import get_db
 from ..demo import keep_examples_apart
@@ -63,6 +63,9 @@ def ingest_email(
             title=body.subject,
             sender_email=str(body.sender),
             email_thread_identifier=body.provider_thread_id,
+            # Several case types on this mailbox: the first one stands in until the AI
+            # engine, or a person, has chosen.
+            type_choice=routing.TO_CHOOSE if routing.several(db, mailbox) else None,
         )
         db.add(case)
         db.flush()

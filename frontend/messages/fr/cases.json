@@ -224,6 +224,22 @@
       "requalify": "Requalifier en dossier",
       "requalifyHelp": "Si c’est une vraie demande, requalifiez-le : il devient un dossier comme les autres, et un e-mail demandant ce qui manque peut être envoyé à {email}.",
       "done": "Message requalifié : le dossier est en cours de traitement."
+    },
+    "caseType": {
+      "title": "Type de dossier à choisir",
+      "text": "La boîte de ce message ouvre plusieurs types de dossier, et le choix automatique n’était pas assez sûr. Rien n’a été lu ni répondu.",
+      "label": "Type de dossier",
+      "placeholder": "Choisir…",
+      "choose": "Choisir ce type",
+      "change": "Changer de type",
+      "help": "Le dossier sera alors traité : ses informations seront lues, et un e-mail demandant ce qui manque peut être envoyé à l’expéditeur.",
+      "waiting": "Une personne habilitée doit choisir le type.",
+      "byEngine": "Type de dossier : {name}, choisi par le moteur d’IA.",
+      "byPerson": "Type de dossier : {name}.",
+      "correct": "Corriger le type",
+      "changeHelp": "Les informations déjà relevées, corrections comprises, seront effacées et le dossier relu avec le nouveau type. Un e-mail demandant ce qui manque peut être envoyé à l’expéditeur.",
+      "done": "Type enregistré : le dossier est en cours de traitement.",
+      "confirm": "Changer le type de ce dossier ? Les informations déjà relevées, corrections comprises, seront effacées."
     }
   }
 }

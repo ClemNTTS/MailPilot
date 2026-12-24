@@ -129,6 +129,16 @@ def put_in_force(db: Session, item: models.CaseType) -> int:
         attached = models.Mailbox.case_type_id.in_(previous_ids)
         moved = db.scalar(select(func.count()).select_from(models.Mailbox).where(attached)) or 0
         db.execute(update(models.Mailbox).where(attached).values(case_type_id=item.id))
+        # The other case types of a mailbox follow the version in force too.
+        for mailbox in db.scalars(
+            select(models.Mailbox).where(models.Mailbox.organization_id == item.organization_id)
+        ):
+            others = list(mailbox.additional_case_type_ids or [])
+            if set(others) & set(previous_ids):
+                mailbox.additional_case_type_ids = [
+                    item.id if other in previous_ids else other for other in others
+                ]
+                moved += 1
     item.family_id = family_id
     item.is_active = True
     db.flush()
