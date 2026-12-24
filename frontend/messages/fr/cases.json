@@ -217,6 +217,13 @@
       "value": "Valeur",
       "justification": "Justification",
       "save": "Enregistrer et recalculer"
+    },
+    "offTopic": {
+      "title": "Message classé hors sujet",
+      "text": "Ce premier e-mail contenait trop peu des informations attendues pour ce type de dossier : aucun dossier n’est en attente et aucune pièce n’a été demandée.",
+      "requalify": "Requalifier en dossier",
+      "requalifyHelp": "Si c’est une vraie demande, requalifiez-le : il devient un dossier comme les autres, et un e-mail demandant ce qui manque peut être envoyé à {email}.",
+      "done": "Message requalifié : le dossier est en cours de traitement."
     }
   }
 }

@@ -30,7 +30,7 @@
     },
     "finished": {
       "label": "Cases finished",
-      "detail": "{share}% of cases · {complete, number} complete, {decided, number} approved or rejected"
+      "detail": "{share}% of cases · {complete, number} complete, {decided, number} approved or rejected{offTopic, plural, =0 {} other {, # off topic}}"
     }
   },
   "activity": {

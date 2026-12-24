@@ -185,7 +185,8 @@
       "acknowledgement": "Accusé de réception",
       "incomplete": "Dossier incomplet",
       "complete": "Dossier complet",
-      "warning": "Avertissement"
+      "warning": "Avertissement",
+      "off_topic": "Message hors sujet"
     },
     "defaults": {
       "acknowledgementSubject": "['{{reference}}'] Accusé de réception",
@@ -195,7 +196,9 @@
       "completeSubject": "['{{reference}}'] Dossier complet",
       "completeBody": "Bonjour,\n\nVotre dossier '{{reference}}' est complet et passe à l’étape d’analyse.\n\nCordialement,",
       "warningSubject": "['{{reference}}'] Vérification complémentaire requise",
-      "warningBody": "Bonjour,\n\nUne vérification complémentaire est nécessaire : '{{missing_fields}}.{{comment}}'\n\nCordialement,"
+      "warningBody": "Bonjour,\n\nUne vérification complémentaire est nécessaire : '{{missing_fields}}.{{comment}}'\n\nCordialement,",
+      "off_topicSubject": "Votre message n’a pas été traité",
+      "off_topicBody": "Bonjour,\n\nVotre message n’a pas été traité : nous n’y avons pas trouvé les informations attendues pour ouvrir un dossier.\n\nPour ouvrir un dossier, répondez à ce message avec : '{{missing_fields}}'.\n\nCordialement,"
     }
   },
   "decision": {
@@ -227,7 +230,15 @@
     "helpOutcomes": "Il ne sert qu’à une chose sans bouton : changer la conséquence d’un contrôle précis, avec « rule_outcomes ». À gauche le nom du contrôle, à droite sa nouvelle conséquence : « pass » (ne plus en tenir compte), « warning » (signaler), « human_review » (faire vérifier) ou « blocked » (bloquer). Les noms de contrôle : « format:<em>identifiant du champ</em> » pour le format d’un champ, « required_fields » pour les informations indispensables manquantes, « rib_holder_company_match » pour le titulaire du RIB. Les contrôles de sécurité (fichier infecté, tentative de manipulation) ne peuvent pas être assouplis.",
     "example": "Exemple : un format incorrect de « {label} » est seulement signalé.",
     "insertExample": "Insérer l’exemple de conséquence d’un contrôle",
-    "insert": "Insérer"
+    "insert": "Insérer",
+    "offTopicQuestion": "Que faire d’un premier e-mail sans rapport avec ce type de dossier ?",
+    "offTopicSentence": "Le classer « hors sujet » quand moins de <input></input> % des informations attendues y sont trouvées.",
+    "offTopicLabel": "Part des informations attendues sous laquelle un premier e-mail est hors sujet",
+    "offTopicHelp": "Exemple : avec 5 informations indispensables et 40 %, un premier e-mail où moins de 2 sont trouvées est hors sujet. Aucune pièce n’est alors demandée ; le message reste visible et un gestionnaire peut le requalifier.",
+    "offTopicReply": "Répondre à l’expéditeur avec le message « Message hors sujet »",
+    "offTopicReplyHelp": "Une seule fois par expéditeur et par boîte sur 24 heures, jamais à un message automatique, et seulement si les réponses automatiques sont activées.",
+    "offTopicOff": "À 0 %, aucun message n’est classé hors sujet.",
+    "offTopicAll": "À 100 %, tout premier e-mail incomplet est classé hors sujet."
   },
   "form": {
     "labelQuestion": "Quelle information voulez-vous ?",

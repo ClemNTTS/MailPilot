@@ -31,7 +31,8 @@ class CaseFilters:
 
 # Statuses after which nothing is left to do on a case: complete without a decision, or
 # decided by a person.
-FINISHED_STATUSES = ("complete", "completed", "ready", "approved", "rejected")
+# "off_topic": a message that opened no case to follow; nothing is expected of anyone.
+FINISHED_STATUSES = ("complete", "completed", "ready", "approved", "rejected", "off_topic")
 
 
 def case_query(organization_id: str, filters: CaseFilters) -> Select:

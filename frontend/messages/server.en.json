@@ -462,5 +462,10 @@
   "E-mail d’essai non envoyé depuis l’adresse de l’application": "Trial e-mail not sent from the application’s address",
   "Lien de nouveau mot de passe demandé depuis l’écran de connexion": "New password link asked for from the sign-in screen",
   "Mot de passe choisi depuis un lien reçu par e-mail": "Password chosen from a link received by e-mail",
-  "Lien de choix du mot de passe envoyé": "Link to choose the password sent"
+  "Lien de choix du mot de passe envoyé": "Link to choose the password sent",
+  "Message hors sujet requalifié en dossier": "Off-topic message requalified as a case",
+  "Réponse type désactivée pour ce type de dossier": "Standard reply turned off for this case type",
+  "Message automatique : aucune réponse": "Automatic message: no reply",
+  "Expéditeur déjà prévenu depuis moins de 24 h": "Sender already told in the last 24 hours",
+  "Trop de messages hors sujet dans l’heure": "Too many off-topic messages in the hour"
 }

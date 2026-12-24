@@ -5,6 +5,27 @@ Les versions antérieures à la 0.9.0 sont décrites sur la page
 
 ## À venir
 
+### Messages hors sujet
+
+- **Premier e-mail sans rapport avec le type de dossier** : quand moins de 40 % des
+  informations attendues y sont trouvées (les informations indispensables, ou toutes s'il
+  n'y en a aucune), le message est classé « Hors sujet ». Aucune pièce n'est demandée et
+  aucun dossier ne reste en attente ; le message reste visible dans la liste, avec son
+  statut et son filtre. Seul le premier e-mail d'une conversation est jugé, et une
+  vérification qui demande une personne (pièce illisible, contrôle à valider) passe avant.
+- **Réponse type** : l'expéditeur reçoit « Votre message n'a pas été traité », avec la
+  liste de ce qu'il faut envoyer pour ouvrir un dossier. Elle part une seule fois par
+  expéditeur et par boîte sur 24 heures, 20 fois par heure et par boîte au plus, jamais à
+  un message automatique (`Auto-Submitted`, `Precedence`, `List-Id`, `no-reply`,
+  `mailer-daemon`…), et seulement si les réponses automatiques sont activées.
+- **Réglable par type de dossier** : le seuil (0 % désactive le classement), l'envoi de la
+  réponse et son texte, dans les règles de décision et les réponses automatiques.
+- **Requalification** : sur la fiche, « Requalifier en dossier » fait du message un
+  dossier comme les autres (`POST /api/v1/cases/{id}/requalify`, droit de décision) ;
+  l'action est inscrite au journal. Migration `0051` (réversible) : `cases.relevance`.
+- **Corrigé** : un e-mail dont l'objet contient des accents écrits en octets bruts, sans
+  encodage déclaré, arrêtait la réception (erreur 500) ; il est maintenant lu.
+
 ### Comptes et mots de passe
 
 - **Invitation** : quand le compte d'envoi de l'application est réglé, un nouveau compte

@@ -185,7 +185,8 @@
       "acknowledgement": "Acknowledgement of receipt",
       "incomplete": "Incomplete case",
       "complete": "Complete case",
-      "warning": "Warning"
+      "warning": "Warning",
+      "off_topic": "Off-topic message"
     },
     "defaults": {
       "acknowledgementSubject": "['{{reference}}'] Accusé de réception",
@@ -195,7 +196,9 @@
       "completeSubject": "['{{reference}}'] Dossier complet",
       "completeBody": "Bonjour,\n\nVotre dossier '{{reference}}' est complet et passe à l’étape d’analyse.\n\nCordialement,",
       "warningSubject": "['{{reference}}'] Vérification complémentaire requise",
-      "warningBody": "Bonjour,\n\nUne vérification complémentaire est nécessaire : '{{missing_fields}}.{{comment}}'\n\nCordialement,"
+      "warningBody": "Bonjour,\n\nUne vérification complémentaire est nécessaire : '{{missing_fields}}.{{comment}}'\n\nCordialement,",
+      "off_topicSubject": "Votre message n’a pas été traité",
+      "off_topicBody": "Bonjour,\n\nVotre message n’a pas été traité : nous n’y avons pas trouvé les informations attendues pour ouvrir un dossier.\n\nPour ouvrir un dossier, répondez à ce message avec : '{{missing_fields}}'.\n\nCordialement,"
     }
   },
   "decision": {
@@ -227,7 +230,15 @@
     "helpOutcomes": "It is only needed for one thing that has no button: changing the consequence of a specific check, with “rule_outcomes”. On the left the name of the check, on the right its new consequence: “pass” (ignore it), “warning” (flag it), “human_review” (have it checked) or “blocked” (block). The check names: “format:<em>field identifier</em>” for the format of a field, “required_fields” for missing essential information, “rib_holder_company_match” for the bank account holder. Security checks (infected file, manipulation attempt) cannot be relaxed.",
     "example": "Example: an incorrect format for “{label}” is only flagged.",
     "insertExample": "Insert the example of a check consequence",
-    "insert": "Insert"
+    "insert": "Insert",
+    "offTopicQuestion": "What to do with a first e-mail unrelated to this case type?",
+    "offTopicSentence": "File it as “off topic” when fewer than <input></input> % of the expected information is found in it.",
+    "offTopicLabel": "Share of the expected information under which a first e-mail is off topic",
+    "offTopicHelp": "Example: with 5 required pieces of information and 40%, a first e-mail in which fewer than 2 are found is off topic. No document is then asked for; the message stays visible and a case handler can open it as a case.",
+    "offTopicReply": "Answer the sender with the “Off-topic message” reply",
+    "offTopicReplyHelp": "Once per sender and per mailbox in 24 hours, never to an automatic message, and only when automatic replies are on.",
+    "offTopicOff": "At 0%, no message is filed as off topic.",
+    "offTopicAll": "At 100%, every incomplete first e-mail is filed as off topic."
   },
   "form": {
     "labelQuestion": "What information do you want?",

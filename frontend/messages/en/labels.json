@@ -10,7 +10,8 @@
     "rejected": "Rejected",
     "completed": "Finished",
     "failed": "Failed",
-    "warning_sent": "Reminder sent"
+    "warning_sent": "Reminder sent",
+    "off_topic": "Off topic"
   },
   "caseGroup": {
     "to_review": "To review or blocked",
