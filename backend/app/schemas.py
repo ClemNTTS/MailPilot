@@ -232,6 +232,9 @@ class CaseTypeOut(BaseModel):
     status: str
     published_at: datetime | None = None
     is_active: bool
+    # The version of this type that new cases use; none before the first publication.
+    active_version: int | None = None
+    active_version_id: str | None = None
     catalog_key: str | None = None
     catalog_version: int | None = None
     created_at: datetime

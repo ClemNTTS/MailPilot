@@ -311,6 +311,26 @@ export interface paths {
         patch: operations["update_type_api_v1_case_types__case_type_id__patch"];
         trace?: never;
     };
+    "/api/v1/case-types/{case_type_id}/activate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Activate
+         * @description Put an earlier published version back in force: new cases use it from now on.
+         */
+        post: operations["activate_api_v1_case_types__case_type_id__activate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/case-types/{case_type_id}/duplicate": {
         parameters: {
             query?: never;
@@ -2937,6 +2957,10 @@ export interface components {
         };
         /** CaseTypeOut */
         CaseTypeOut: {
+            /** Active Version */
+            active_version?: number | null;
+            /** Active Version Id */
+            active_version_id?: string | null;
             /** Catalog Key */
             catalog_key?: string | null;
             /** Catalog Version */
@@ -7073,6 +7097,41 @@ export interface operations {
                 "application/json": components["schemas"]["CaseTypeIn"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaseTypeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    activate_api_v1_case_types__case_type_id__activate_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                case_type_id: string;
+            };
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {

@@ -454,5 +454,6 @@
   "à valider par une personne": "to be reviewed by a person",
   "Envoi interrompu : le message est peut-être parti, il n’a pas été renvoyé.": "Sending interrupted: the message may have left, it was not sent again.",
   "Envoi interrompu, non renvoyé": "Sending interrupted, not sent again",
-  "Traitement interrompu {0} fois à cette étape : l’exécution s’arrête. Relancez-la depuis la fiche du dossier.": "Processing interrupted {0} times at this step: the run stops. Start it again from the case."
+  "Traitement interrompu {0} fois à cette étape : l’exécution s’arrête. Relancez-la depuis la fiche du dossier.": "Processing interrupted {0} times at this step: the run stops. Start it again from the case.",
+  "Version {0} remise en vigueur": "Version {0} back in force"
 }

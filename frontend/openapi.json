@@ -1807,6 +1807,28 @@
       },
       "CaseTypeOut": {
         "properties": {
+          "active_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Version"
+          },
+          "active_version_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Version Id"
+          },
           "catalog_key": {
             "anyOf": [
               {
@@ -13051,6 +13073,81 @@
           }
         },
         "summary": "Update Type",
+        "tags": [
+          "case-types"
+        ]
+      }
+    },
+    "/api/v1/case-types/{case_type_id}/activate": {
+      "post": {
+        "description": "Put an earlier published version back in force: new cases use it from now on.",
+        "operationId": "activate_api_v1_case_types__case_type_id__activate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "case_type_id",
+            "required": true,
+            "schema": {
+              "title": "Case Type Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "access_token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaseTypeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Activate",
         "tags": [
           "case-types"
         ]
