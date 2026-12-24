@@ -7,6 +7,14 @@ Les versions antérieures à la 0.9.0 sont décrites sur la page
 
 ### Utilisateurs
 
+- **Chaque rôle est expliqué** : à la création d'un compte, sous le choix du rôle, et dans
+  la liste par le bouton « i » à côté du rôle de chaque compte : sa description, le nombre
+  de droits, puis, groupe par groupe, combien il en accorde ; chaque groupe se déplie pour
+  lister les droits accordés et ceux qui ne le sont pas. Ce texte est construit à partir des
+  permissions que le rôle porte réellement — celles que le serveur vérifie —, y compris
+  pour les rôles créés par l'organisation.
+- **Une icône par rôle** : administrateur, relecteur, opérateur et lecteur ont chacun la
+  leur à côté du nom du compte ; les rôles de l'organisation en partagent une cinquième.
 - **Recherche et filtres** : par nom ou adresse (sans tenir compte des majuscules ni des
   accents), par rôle et par état (actifs, désactivés), avec le nombre de comptes affichés.
   La liste charge désormais jusqu'à 100 comptes au lieu de 25 ; au-delà, l'écran dit que

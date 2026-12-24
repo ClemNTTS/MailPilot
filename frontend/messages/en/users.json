@@ -31,6 +31,15 @@
     "roleRequired": "Choose a role.",
     "submit": "Create the account"
   },
+  "abilities": {
+    "count": "{granted, plural, =0 {No right} one {# right} other {# rights}} out of {total}",
+    "none": "no right",
+    "of": "What the role {name} may do",
+    "title": "What the role {name} allows",
+    "all": "every right",
+    "some": "{granted} out of {total}",
+    "denied": "Not granted:"
+  },
   "filters": {
     "search": "Search an account",
     "searchPlaceholder": "Name or e-mail address",
