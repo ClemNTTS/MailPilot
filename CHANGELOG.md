@@ -5,6 +5,18 @@ Les versions antérieures à la 0.9.0 sont décrites sur la page
 
 ## À venir
 
+### Relecture humaine après cinq e-mails
+
+- **Une conversation qui s'éternise est confiée à une personne** : quand un dossier a reçu
+  cinq e-mails sans décision humaine (valider, rejeter, corriger une valeur, répondre),
+  il passe dans « À traiter » avec le motif « Cinq e-mails reçus sans intervention », et
+  MailPilot n'envoie plus aucune réponse automatique. Ouvrir le dossier ou prendre la
+  décision pour soi ne compte pas, ni ce qu'écrit un connecteur avec une clé d'API ; une
+  décision remet le compte à zéro et retire la demande. Un dossier bloqué reste bloqué,
+  un dossier terminé n'est pas rouvert (mais ne reçoit plus de réponse automatique).
+- **À savoir à la mise à jour** : un dossier qui compte déjà cinq e-mails sans décision
+  passe dans « À traiter » à son prochain e-mail ou à sa prochaine relance.
+
 ### Messages hors sujet
 
 - **Premier e-mail sans rapport avec le type de dossier** : quand moins de 40 % des
