@@ -53,7 +53,8 @@
     "descriptionPublished": "This version cannot be changed, to protect the cases that use it.",
     "deleteLabel": "Delete this case type",
     "newVersion": "Create a new version",
-    "published": "Version published. Existing cases keep their version."
+    "published": "Version published. Existing cases keep their version.",
+    "publishBlocked": "Save the draft before publishing it."
   },
   "versions": {
     "title": "Version history",
@@ -149,7 +150,12 @@
     "description": "Explain the process clearly to guide operators and extraction.",
     "nameLabel": "Type name",
     "descriptionLabel": "Type description",
-    "saveAll": "Save the whole configuration"
+    "saveAll": "Save the draft",
+    "saving": "Saving…",
+    "clean": "Nothing to save.",
+    "dirty": "Unsaved changes.",
+    "saved": "Draft saved at {time}. Not in force yet: publish it.",
+    "leave": "Some changes are not saved."
   },
   "replies": {
     "title": "Automatic replies",

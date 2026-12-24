@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Save } from "lucide-react";
 
-import { useTranslations } from "use-intl";
+import { useFormatter, useTranslations } from "use-intl";
 import { api } from "@/app/api";
 import { TemplateEditor } from "@/components/template-editor";
 import {
@@ -32,13 +32,16 @@ export function GeneralInformation({
   editable,
   fields,
   onSaved,
+  onUnsavedChange,
 }: {
   current: CaseType;
   editable: boolean;
   fields: Array<{ key: string; label: string }>;
   onSaved: () => Promise<void>;
+  onUnsavedChange?: (unsaved: boolean) => void;
 }) {
   const t = useTranslations();
+  const format = useFormatter();
   const [name, setName] = useState(current.name);
   const [description, setDescription] = useState(current.description);
   const [responseTemplates, setResponseTemplates] = useState<
@@ -50,8 +53,28 @@ export function GeneralInformation({
   const [decisionRules, setDecisionRules] = useState<DecisionRulesValue>(
     current.decision_rules || {},
   );
+  // What the server holds: the button and the line beside it compare the form to it.
+  const draft = JSON.stringify([
+    name,
+    description,
+    responseTemplates,
+    decisionRules,
+  ]);
+  const [saved, setSaved] = useState<{ at?: Date; snapshot: string }>({
+    snapshot: draft,
+  });
+  const dirty = editable && draft !== saved.snapshot;
+  useEffect(() => {
+    onUnsavedChange?.(dirty);
+    if (!dirty) return;
+    // Closing or reloading the page with changes typed in asks first.
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty, onUnsavedChange]);
   const save = useMutation({
-    mutationFn: () =>
+    // The form as sent: what was typed while the request ran is still to save.
+    mutationFn: (_sent: string) =>
       api.patch("/api/v1/case-types/{case_type_id}", {
         path: { case_type_id: current.id },
         body: {
@@ -61,8 +84,16 @@ export function GeneralInformation({
           decision_rules: decisionRules,
         },
       }),
-    onSuccess: onSaved,
+    onSuccess: async (_item, sent) => {
+      setSaved({ at: new Date(), snapshot: sent });
+      await onSaved();
+    },
   });
+  const blocked =
+    !dirty ||
+    save.isPending ||
+    name.trim().length < 3 ||
+    description.trim().length < 10;
   const updateTemplate = (
     kind: string,
     key: keyof ResponseTemplate,
@@ -149,17 +180,32 @@ export function GeneralInformation({
         </Alert>
       )}
       {editable && (
-        <Button
-          disabled={
-            save.isPending ||
-            name.trim().length < 3 ||
-            description.trim().length < 10
-          }
-          onClick={() => save.mutate()}
-        >
-          <Save className="size-4" />
-          {t("caseTypes.general.saveAll")}
-        </Button>
+        // Stays in view while the form is: what is typed above is saved from here.
+        <div className="sticky bottom-4 z-10 flex flex-wrap items-center gap-3 rounded-xl border bg-background/95 p-3 shadow-md backdrop-blur">
+          {/* Never « disabled »: the keyboard focus would be lost once saved. */}
+          <Button
+            aria-disabled={blocked}
+            className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+            onClick={() => !blocked && save.mutate(draft)}
+          >
+            <Save className="size-4" />
+            {t("caseTypes.general.saveAll")}
+          </Button>
+          <p role="status" className="text-sm text-muted-foreground">
+            {save.isPending
+              ? t("caseTypes.general.saving")
+              : dirty
+                ? t("caseTypes.general.dirty")
+                : saved.at
+                  ? t("caseTypes.general.saved", {
+                      time: format.dateTime(saved.at, {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      }),
+                    })
+                  : t("caseTypes.general.clean")}
+          </p>
+        </div>
       )}
     </div>
   );

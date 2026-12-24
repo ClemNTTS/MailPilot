@@ -36,6 +36,7 @@ export default function CaseTypeDetailPage({
   const [deleteDialog, setDeleteDialog] = useState(false);
   const [testDialog, setTestDialog] = useState(false);
   const [message, setMessage] = useState<string>();
+  const [unsaved, setUnsaved] = useState(false);
 
   const caseType = useQuery({
     queryKey: ["case-type", id],
@@ -113,6 +114,7 @@ export default function CaseTypeDetailPage({
         manage={manage}
         draftVersion={draftVersion}
         actions={actions}
+        unsaved={unsaved}
         setDeleteDialog={setDeleteDialog}
         setTestDialog={setTestDialog}
       />
@@ -135,6 +137,7 @@ export default function CaseTypeDetailPage({
           label: item.label,
         }))}
         onSaved={refresh}
+        onUnsavedChange={setUnsaved}
       />
 
       <FieldsCard
