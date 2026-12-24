@@ -2,7 +2,8 @@
   "eyebrow": "Configuration métier",
   "status": {
     "draft": "Brouillon",
-    "published": "Publié"
+    "inForce": "En vigueur",
+    "replaced": "Remplacée"
   },
   "fieldType": {
     "text": "Texte",
@@ -26,8 +27,7 @@
     "description": "Définissez les données attendues, les règles de contrôle et les versions utilisées par vos dossiers.",
     "descriptionReadOnly": "Les données attendues et les règles de contrôle utilisées par vos dossiers.",
     "create": "Créer un type",
-    "versionPublished": "v{version} · Publié",
-    "versionDraft": "v{version} · Brouillon",
+    "versionDraft": "Version {version} · Brouillon",
     "openConfiguration": "Ouvrir la configuration",
     "view": "Consulter",
     "emptyTitle": "Aucun type de dossier",
@@ -42,25 +42,46 @@
       "submit": "Créer et configurer",
       "nameTooShort": "Saisissez un nom d’au moins 3 caractères.",
       "descriptionTooShort": "Décrivez brièvement le processus métier."
-    }
+    },
+    "inForce": "Version {version} · En vigueur",
+    "notInForce": "Aucune version en vigueur",
+    "openDraft": "Ouvrir le brouillon (version {version})",
+    "openLabel": "{action} : {name}"
   },
   "detail": {
     "notFound": "Type de dossier introuvable.",
     "back": "Retour aux types",
     "eyebrow": "Configuration métier · version {version}",
-    "descriptionDraft": "Cette version est un brouillon : configurez-la, testez-la puis publiez-la.",
+    "descriptionDraft": "Cette version est un brouillon : elle ne s’applique à aucun dossier tant qu’elle n’est pas publiée.",
     "descriptionReadOnly": "Vous consultez cette configuration : votre accès ne permet pas de la modifier.",
-    "descriptionPublished": "Cette version est immuable afin de préserver les dossiers qui l’utilisent.",
+    "descriptionPublished": "Cette version est en vigueur : les nouveaux dossiers l’utilisent. Elle est immuable afin de préserver les dossiers qui l’utilisent.",
     "deleteLabel": "Supprimer ce type de dossier",
     "newVersion": "Créer une nouvelle version",
-    "published": "Version publiée. Les dossiers existants conservent leur version.",
+    "published": "Version {version} publiée : elle est maintenant en vigueur. Les dossiers existants conservent leur version.",
+    "descriptionReplaced": "Cette version n’est plus en vigueur : les nouveaux dossiers utilisent la version {version}. Vous pouvez la remettre en vigueur depuis l’historique des versions.",
+    "descriptionNeverInForce": "Cette version publiée n’est pas en vigueur.",
+    "descriptionDraftBeside": "Cette version est un brouillon : les nouveaux dossiers utilisent la version {version} tant que ce brouillon n’est pas publié.",
+    "versionState": "Version {version} · {state}",
     "publishBlocked": "Enregistrez le brouillon avant de le publier."
   },
   "versions": {
     "title": "Historique des versions",
-    "description": "Chaque dossier reste lié à la configuration qui a servi à son traitement.",
-    "published": "v{version} · publiée",
-    "draft": "v{version} · brouillon"
+    "description": "Une seule version est en vigueur : celle qu’utilisent les nouveaux dossiers. Chaque dossier reste lié à la version qui a servi à son traitement.",
+    "name": "Version {version}",
+    "state": {
+      "inForce": "En vigueur",
+      "draft": "Brouillon",
+      "replaced": "Remplacée"
+    },
+    "shown": "affichée ci-dessous",
+    "restore": "Remettre en vigueur",
+    "restoreLabel": "Remettre en vigueur la version {version}",
+    "restoreTitle": "Remettre la version {version} en vigueur ?",
+    "restoreDescription": "Les nouveaux dossiers seront traités avec la version {version} au lieu de la version {current}. Les boîtes e-mail rattachées à ce type utiliseront aussi la version {version}. Les dossiers déjà ouverts gardent leur version. L’opération est notée au journal d’activité.",
+    "restoreDescriptionNone": "Les nouveaux dossiers seront traités avec la version {version}. L’opération est notée au journal d’activité.",
+    "restoreConfirm": "Remettre en vigueur",
+    "restored": "La version {version} est de nouveau en vigueur : les nouveaux dossiers l’utilisent.",
+    "publishedOn": "publiée le {date}"
   },
   "fields": {
     "title": "Champs attendus",

@@ -60,6 +60,7 @@ export default function CaseTypeDetailPage({
       (
         await api.get("/api/v1/case-types/{case_type_id}/versions", {
           path: { case_type_id: id },
+          query: { page_size: 100 },
         })
       ).items,
   });
@@ -112,7 +113,6 @@ export default function CaseTypeDetailPage({
         current={current}
         editable={editable}
         manage={manage}
-        draftVersion={draftVersion}
         actions={actions}
         unsaved={unsaved}
         setDeleteDialog={setDeleteDialog}
@@ -127,7 +127,12 @@ export default function CaseTypeDetailPage({
         </Alert>
       )}
 
-      <VersionsCard id={id} versions={versions} />
+      <VersionsCard
+        id={id}
+        versions={versions}
+        manage={manage}
+        onChanged={refresh}
+      />
 
       <GeneralInformation
         current={current}

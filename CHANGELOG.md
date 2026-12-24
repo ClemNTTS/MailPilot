@@ -17,6 +17,17 @@ Les versions antérieures à la 0.9.0 sont décrites sur la page
   serveur avait enregistré, sans les modifications encore dans le formulaire. Il attend
   maintenant que le brouillon soit enregistré et le dit. Fermer ou recharger la page avec
   des modifications non enregistrées demande confirmation.
+- **La version en vigueur est nommée** : sur la liste (« Version 2 · En vigueur », avec
+  « Version 3 · Brouillon » à côté si un brouillon est en cours), dans l'en-tête de la
+  fiche (« Version 2 · En vigueur ») et dans l'historique, où chaque version est « En
+  vigueur », « Remplacée » ou « Brouillon », avec sa date de publication. Auparavant
+  toutes les versions publiées portaient le même mot « Publié », et l'en-tête ne disait
+  pas quelle version était à l'écran.
+- **Revenir à une version précédente** : « Remettre en vigueur » sur une version
+  remplacée, après confirmation. Les nouveaux dossiers l'utilisent, les boîtes e-mail du
+  type suivent, les dossiers ouverts gardent leur version.
+- **Boîtes e-mail** : le type d'une boîte s'affiche même quand un brouillon plus récent
+  existe (la colonne restait vide) ; la liste de choix propose la version en vigueur.
 - **API** : `active_version` et `active_version_id` sur les types de dossier disent quelle
   version les nouveaux dossiers utilisent ; `POST /api/v1/case-types/{id}/activate` remet
   une version publiée en vigueur (409 `case_type_version_not_published` sur un brouillon),
