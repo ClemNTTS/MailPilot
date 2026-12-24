@@ -215,6 +215,8 @@ def test_a_person_chooses_or_corrects_the_case_type(
     with factory() as db:
         case = db.get(models.Case, case_id)
         assert (case.case_type_id, case.type_choice) == (types["invoice"], "human")
+        # A type a person chose is a request a person vouched for: never « hors sujet ».
+        assert case.relevance == "confirmed"
         # What was read with the fields of the other type is gone.
         assert db.scalars(select(models.ExtractedFieldValue)).all() == []
         review = db.scalars(

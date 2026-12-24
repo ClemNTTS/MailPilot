@@ -87,8 +87,9 @@ def settle(db: Session, case: models.Case) -> bool:
     """
     asked = _request(db, case)
     if not due(db, case):
-        if asked is not None and not asked.locked_by:
-            # They answered or corrected a value instead of approving: that was the reading.
+        if asked is not None:
+            # They answered or corrected a value instead of approving: that was the reading,
+            # whether or not somebody had taken the request.
             asked.status = "resolved"
             asked.decision = "withdrawn"
             asked.comment = SETTLED
@@ -98,16 +99,25 @@ def settle(db: Session, case: models.Case) -> bool:
         return False
     case.status = "human_review"
     if asked is None:
-        others = db.scalar(
-            select(models.HumanReview.id).where(
+        other = db.scalar(
+            select(models.HumanReview).where(
                 models.HumanReview.case_id == case.id,
                 models.HumanReview.status.in_(["open", "in_progress"]),
             )
         )
         # A request already open for another reason is the same reading: not doubled, and
         # its own reason is left as other parts of the application read it.
-        if others is None:
+        if other is None:
             db.add(models.HumanReview(case_id=case.id, reason=REASON, priority="normal"))
+        elif db.scalar(
+            select(models.AuditEvent.id).where(
+                models.AuditEvent.case_id == case.id,
+                models.AuditEvent.event_type == "case_handed_over",
+                models.AuditEvent.created_at >= other.created_at,
+            )
+        ):
+            # Said once in the journal for that reading, not at each new e-mail.
+            return True
         audit(
             db,
             case.organization_id,

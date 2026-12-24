@@ -188,6 +188,19 @@ def notice_key(case: models.Case) -> str:
     ).hexdigest()
 
 
+def key_to_write(db: Session, case: models.Case) -> str:
+    """The key of the day, or a second one when the notice written under it never left:
+    a refused sending does not keep the sender untold until tomorrow. One more try a day."""
+    key = notice_key(case)
+    failed = db.scalar(
+        select(models.EmailMessage.id).where(
+            models.EmailMessage.idempotency_key == key,
+            models.EmailMessage.send_status == "failed",
+        )
+    )
+    return hashlib.sha256(f"{key}|again".encode()).hexdigest() if failed else key
+
+
 def tell(db: Session, mailbox: models.Mailbox, case: models.Case, resumed: bool = False) -> dict:
     """Tell the correspondent their message opened no case, and what to send to open one.
 
@@ -219,7 +232,7 @@ def tell(db: Session, mailbox: models.Mailbox, case: models.Case, resumed: bool 
             expected,
             notification_type=STATUS,
             resumed=resumed,
-            key=notice_key(case),
+            key=key_to_write(db, case),
         )
     except IntegrityError:
         # Another worker wrote the same notice at the same instant.
