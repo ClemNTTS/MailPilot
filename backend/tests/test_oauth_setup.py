@@ -5,11 +5,10 @@ from cryptography.fernet import Fernet
 import pytest
 from fastapi import HTTPException
 from pydantic import ValidationError
-from sqlalchemy import create_engine, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import models
-from app.database import Base
 from app.mailboxes.providers import detect_provider, list_provider_presets
 from app.oauth import credentials, providers
 from app.oauth.credentials import AppCredentials, configured_providers, credentials_for, probe
@@ -19,9 +18,7 @@ from app.oauth.setup_router import test_app as check_app
 
 
 @pytest.fixture
-def db(monkeypatch):
-    engine = create_engine("sqlite://")
-    Base.metadata.create_all(engine)
+def db(monkeypatch, database_engine):
     for name in ("google_oauth_client_id", "google_oauth_client_secret"):
         monkeypatch.setattr(credentials.settings, name, "")
     for name in ("microsoft_oauth_client_id", "microsoft_oauth_client_secret"):
@@ -30,7 +27,7 @@ def db(monkeypatch):
         credentials.settings, "frontend_origin", "https://mailpilot.cabinet.example"
     )
     monkeypatch.setattr(credentials.settings, "fernet_key", Fernet.generate_key().decode())
-    with Session(engine) as session:
+    with Session(database_engine) as session:
         yield session
 
 

@@ -3,16 +3,32 @@ import secrets
 from datetime import timedelta
 
 from fastapi import APIRouter, Cookie, Depends, Response
+from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import models, schemas
+from .. import models, passwords, schemas
 from ..api.dependencies import current_user, error
 from ..database import get_db, settings, utcnow
-from ..security import claims, hash_password, token, verify_password
+from ..security import claims, token, verify_absent_password, verify_password
 from ..services import audit
 
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
+
+
+class OkOut(BaseModel):
+    ok: bool
+
+
+class PasswordChangedOut(OkOut):
+    reauthentication_required: bool
+
+
+class PreferencesOut(BaseModel):
+    theme: str
+    theme_light: str
+    theme_dark: str
+    language: str | None
 
 
 def issue_tokens(
@@ -67,13 +83,15 @@ def login(
     db: Session = Depends(get_db),
 ) -> models.User:
     user = db.scalar(select(models.User).where(models.User.email == body.email))
-    if (
-        not user
-        or not user.is_active
-        # The identity behind an API key never signs in, whatever its password became.
-        or user.is_service
-        or not verify_password(body.password, user.password_hash)
-    ):
+    # An account that may sign in and has a password: active, not the identity behind an
+    # API key, not waiting for a link to choose one.
+    usable = bool(
+        user and user.is_active and not user.is_service and not user.password_hash.startswith("!")
+    )
+    if not usable:
+        # The same work as a real check: the delay says nothing about the account.
+        verify_absent_password(body.password)
+    if not user or not usable or not verify_password(body.password, user.password_hash):
         error("invalid_credentials", "Identifiants incorrects", 401)
     issue_tokens(response, user, db)
     audit(
@@ -89,7 +107,7 @@ def login(
     return user
 
 
-@router.post("/refresh")
+@router.post("/refresh", response_model=OkOut)
 def refresh(
     response: Response,
     refresh_token: str | None = Cookie(None),
@@ -120,7 +138,7 @@ def refresh(
     return {"ok": True}
 
 
-@router.post("/logout")
+@router.post("/logout", response_model=OkOut)
 def logout(
     response: Response,
     refresh_token: str | None = Cookie(None),
@@ -158,6 +176,7 @@ def me(user: models.User = Depends(current_user)) -> dict:
         "role": user.role,
         "role_name": user.role_name,
         "is_active": user.is_active,
+        "must_change_password": user.must_change_password,
         "permissions": [key for key in PERMISSIONS if key in granted],
         **_preferences(user),
     }
@@ -172,7 +191,7 @@ def _preferences(user: models.User) -> dict[str, str | None]:
     }
 
 
-@router.patch("/preferences")
+@router.patch("/preferences", response_model=PreferencesOut)
 def set_preferences(
     body: schemas.PreferencesIn,
     user: models.User = Depends(current_user),
@@ -185,7 +204,7 @@ def set_preferences(
     return _preferences(user)
 
 
-@router.post("/password")
+@router.post("/password", response_model=PasswordChangedOut)
 def change_password(
     body: schemas.PasswordChange,
     user: models.User = Depends(current_user),
@@ -193,14 +212,8 @@ def change_password(
 ) -> dict[str, bool]:
     if not verify_password(body.current_password, user.password_hash):
         error("invalid_current_password", "Le mot de passe actuel est incorrect", 400)
-    if verify_password(body.new_password, user.password_hash):
-        error("password_unchanged", "Choisissez un nouveau mot de passe différent", 400)
-    user.password_hash = hash_password(body.new_password)
-    now = utcnow()
-    db.query(models.AuthSession).filter(
-        models.AuthSession.user_id == user.id,
-        models.AuthSession.revoked_at.is_(None),
-    ).update({"revoked_at": now}, synchronize_session=False)
+    passwords.refuse_obvious(body.new_password, user)
+    passwords.set_password(db, user, body.new_password, chosen_by_them=True)
     audit(
         db,
         user.organization_id,

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { CircleAlert } from "lucide-react";
-import { Fragment } from "react";
+import { Fragment, useEffect } from "react";
 import { useTranslations } from "use-intl";
 
 import { AppSidebar } from "@/components/app-sidebar";
@@ -42,6 +42,9 @@ function isStandalone(pathname: string): boolean {
     pathname === "/" ||
     pathname === "/login" ||
     pathname === "/setup" ||
+    pathname === "/forgot-password" ||
+    pathname === "/reset-password" ||
+    pathname === "/change-password" ||
     pathname.startsWith("/portal/")
   );
 }
@@ -70,6 +73,12 @@ function Workspace({
   const waiting = Boolean(needed) && session.isPending;
   const closed = Boolean(needed && session.data && !can(needed));
   const fallback = visibleNavigation(can)[0]?.items[0];
+  // A password chosen by somebody else: the person chooses their own before any screen.
+  const provisional = session.data?.must_change_password === true;
+  useEffect(() => {
+    if (provisional) window.location.replace("/change-password");
+  }, [provisional]);
+  if (provisional) return null;
 
   return (
     <SidebarProvider>

@@ -78,7 +78,8 @@ dans l’image. Un administrateur les charge depuis le tableau de bord : carte *
 route**, bouton **Charger les exemples**. Tant qu’aucun moteur d’IA n’est choisi, le
 bouton s’appelle **Voir les exemples sans IA** : des règles fixes, écrites pour ces six
 e-mails, remplacent alors le modèle. Elles ne s’appliquent qu’à la boîte de
-démonstration et ne lisent pas de vrais courriers. La carte suit le chargement, qui
+démonstration, que l’application crée et marque elle-même : son nom est réservé, et une
+vraie boîte, même homonyme, n’est jamais lue par ces règles. La carte suit le chargement, qui
 prend quelques minutes avec un modèle, quelques secondes sans.
 
 La même chose existe en ligne de commande, pour une installation automatisée :
@@ -104,8 +105,27 @@ Les réponses que MailPilot envoie arrivent dans une boîte locale, visible sur
   mot de passe donné ; le bouton ne crée aucun compte.
 - Recharger ne duplique pas les dossiers ; en ligne de commande, `--run-id <nom>` en
   crée un nouveau jeu.
-- Il n’existe pas de commande pour retirer la démonstration : elle se supprime avec
-  les données (`docker compose down -v`).
+- **Retirer les exemples** : le bouton du même nom, dans la **Mise en route** ou sur la
+  ligne de la boîte de démonstration (page **Boîtes e-mail**), supprime les dossiers
+  d’exemple, leurs e-mails et pièces jointes, la boîte de démonstration, la procédure et
+  les modèles de documents livrés avec eux. Vos dossiers, vos boîtes et vos documents ne
+  sont pas touchés ; une procédure ou un modèle d’exemple que vous avez modifié, ou dont
+  un vrai dossier se sert, est conservé. Le journal d’activité garde ses lignes et note le
+  retrait. Les comptes relecteur et opérateur créés en ligne de commande restent : ils se
+  retirent page **Utilisateurs**.
+  Tout ce qui est arrivé dans la boîte de démonstration part avec elle, y compris un
+  message qu’un administrateur y aurait importé à la main. Si un exemple est encore en
+  cours de traitement, le retrait est refusé sans rien supprimer : réessayez une minute
+  plus tard.
+- **Ne plus lancer la boîte de réception des exemples** : une fois les exemples retirés,
+  ajoutez `MAIL_CATCHER=0` (seule valeur admise) au fichier `.env` placé à côté de
+  `docker-compose.yml`, puis
+  relancez `docker compose up -d`. Le service `mailpit` est arrêté et supprimé, le port
+  8025 n’est plus ouvert, et l’installation tourne avec huit services. MailPilot le
+  constate seul : la mise en route ne propose plus de charger les exemples, et la ligne de
+  commande répond que les exemples ne sont pas disponibles. Retirer la ligne et relancer
+  la même commande remet tout en place. Ne le faites pas tant que des exemples sont
+  chargés : les réponses qu’ils envoient n’auraient plus de destinataire.
 
 ## Ce qui se passe au premier démarrage
 
@@ -324,8 +344,8 @@ docker compose up -d
 
 La première commande écrit une sauvegarde complète dans `./backups`. Les migrations
 s’appliquent au démarrage de l’API. Si `MAILPILOT_VERSION` est fixé dans `.env`, changer
-sa valeur avant `pull`. Revenir à une version antérieure après une migration impose de
-restaurer la sauvegarde.
+sa valeur avant `pull`. Pour revenir à la version d’avant, voir
+[Revenir à la version précédente](#revenir-à-la-version-précédente).
 
 Depuis l’application, par un administrateur :
 
@@ -344,6 +364,52 @@ une demande, jamais choisir la commande ni l’image. Le risque qui reste est ce
 toute mise à jour automatique : quiconque peut publier sous le nom de l’image fait
 exécuter son code. Le bouton n’apparaît pas si `MAILPILOT_VERSION` est fixé.
 
+### Revenir à la version précédente
+
+Une mise à jour peut changer le schéma de la base : l’ancienne version ne sait pas lire
+la nouvelle. Le retour se fait donc par une sauvegarde écrite **avant** la mise à jour,
+restaurée avec le fichier `docker-compose.yml` de l’ancienne version.
+
+```bash
+# 1. gardez de quoi revenir à la nouvelle version, si elle a servi
+docker compose --profile tools run --rm backup
+# 2. arrêtez tout — sans « -v », qui supprimerait les données
+docker compose --profile tools --profile self-update down
+# 3. remettez le docker-compose.yml de l’ancienne version, et dans .env :
+#      MAILPILOT_VERSION=0.11.0        (la version à retrouver)
+# 4. restaurez la sauvegarde d’avant la mise à jour
+docker compose --profile tools run --rm restore mailpilot-AAAAMMJJ-HHMMSS.tar
+docker compose up -d --remove-orphans
+```
+
+- **Quelle archive** : celle dont la date précède la mise à jour — écrite par la
+  commande `backup` avant `pull`, ou par le bouton « Mettre à jour » juste avant de
+  changer les images. Jamais une archive écrite par la nouvelle version, sauvegardes
+  planifiées `auto-mailpilot-…` comprises : une archive ne dit pas à quelle version du
+  schéma elle appartient, et l’ancienne version, restaurée sur un schéma plus récent,
+  redémarrerait en boucle (« Can't locate revision » dans `docker compose logs backend`).
+  Restaurer alors la bonne archive répare.
+- `MAILPILOT_VERSION` doit être fixé **avant** `restore` et le rester tant que vous
+  gardez l’ancienne version : sans lui, c’est la plus récente qui reviendrait. Le bouton
+  « Mettre à jour » n’apparaît pas tant qu’il est fixé.
+- **Tout ce qui a été fait depuis la sauvegarde est perdu** : dossiers reçus, décisions,
+  réglages.
+- L’ancien fichier Compose se retrouve dans la version publiée correspondante (page des
+  versions du dépôt), ou dans votre propre copie d’avant la mise à jour.
+- Avec d’autres profils (`https`, `local-ai`, `security`), ajoutez-les aux commandes
+  `down` et `up` comme vous le faites d’habitude.
+
+La CI joue ce retour à chaque modification (job `return`) : la version publiée
+précédente est installée avec des données et sauvegardée ; elle est mise à jour vers le
+commit testé, auquel une migration de plus est ajoutée pour l’essai, puis utilisée ; elle
+est ramenée en arrière par les commandes 2 à 4. L’image en service, l’empreinte (lignes,
+documents relus, secrets ouverts), les objets stockés, la révision de migration et la
+version servie doivent être ceux d’avant.
+
+Ce qui n’est pas joué : un retour de plusieurs versions ; l’archive écrite par le bouton
+« Mettre à jour » (même format, autre script) ; la sauvegarde de l’étape 1 ; les autres
+profils.
+
 ## Sauvegarde et restauration
 
 ### Sauvegarder
@@ -351,6 +417,13 @@ exécuter son code. Le bouton n’apparaît pas si `MAILPILOT_VERSION` est fixé
 ```bash
 docker compose --profile tools run --rm backup
 ```
+
+Le script lancé vient de l’image de l’application : au démarrage, le service `init` le
+dépose dans le volume `tools`, que `backup`, `restore` et `updater` lisent sans pouvoir y
+écrire. Ce fichier Compose demande donc des images 0.10 ou plus : avec une
+`MAILPILOT_VERSION` antérieure épinglée, le volume reste vide et la commande s’arrête
+sur « No such file ». Le fichier Compose d’une 0.9, qui porte ses propres scripts,
+continue de fonctionner tel quel.
 
 Une commande, une archive : `./backups/mailpilot-AAAAMMJJ-HHMMSS.tar`. Elle contient
 tout ce qu’il faut pour retrouver l’installation, ici ou sur un autre serveur :
@@ -374,8 +447,41 @@ a chiffré ; c’est pourquoi ils voyagent ensemble.
 Ne sont pas sauvegardés, parce qu’ils se reconstituent : les modèles d’un moteur local
 (retéléchargés), les certificats HTTPS (réémis), la file des tâches en cours.
 
-Rien ne supprime les anciennes archives : faites le ménage de `./backups` vous-même.
 `BACKUP_DIR` dans `.env` change ce dossier.
+
+### Sauvegarde planifiée
+
+Sans rien régler, une sauvegarde complète est écrite chaque jour dans `./backups`, sous
+le nom `auto-mailpilot-AAAAMMJJ-HHMMSS.tar`. La première est prise à la prochaine heure
+réglée, pas au démarrage : une installation neuve ou tout juste restaurée ne se sauvegarde
+pas vide. Chaque archive est relue contre son manifeste avant d’être gardée ; les plus
+anciennes sont alors retirées.
+
+| Réglage (`.env`) | Défaut | Effet |
+|---|---|---|
+| `BACKUP_AT` | `03:00` | Heure de la sauvegarde ; `off` l’arrête |
+| `BACKUP_KEEP` | `7` | Nombre d’archives planifiées gardées |
+| `TZ` | `UTC` | Fuseau dans lequel l’heure est lue, par exemple `Europe/Paris` |
+
+- Seules les archives planifiées sont retirées. Celles faites à la main ou avant une mise
+  à jour (`mailpilot-….tar`) restent : leur ménage vous revient.
+- Une sauvegarde qui échoue ne retire rien : la dernière archive valide est toujours là.
+  Elle est tentée à nouveau toutes les heures jusqu’à réussir.
+- Un réglage illisible (`BACKUP_AT=25:00`, `BACKUP_KEEP=0`) n’arrête pas les sauvegardes
+  et ne vide pas le dossier : la valeur par défaut est appliquée, et le service le dit
+  dans son journal.
+- Ce fichier Compose demande des images 0.12 ou plus : avec une version antérieure
+  épinglée, le service ne trouve pas son script et redémarre sans fin.
+- Une sauvegarde tout de suite, sans attendre l’heure :
+  `docker compose run --rm backup-schedule --once`.
+- Le service `backup-schedule` n’a pas accès à Docker. Il lit les volumes en lecture
+  seule et n’écrit que dans `./backups` et dans son volume d’état.
+- Dans MailPilot, **Paramètres → Sauvegardes** montre la dernière archive et l’état du
+  service. Un échec ou un service arrêté est aussi écrit par e-mail aux administrateurs,
+  une fois par jour tant qu’il dure. Le détail complet se lit sur le serveur :
+  `docker compose logs backup-schedule`.
+- **Ces archives restent sur le serveur.** Une sauvegarde qui disparaît avec la machine
+  n’en est pas une : copiez `./backups` ailleurs, par le moyen de votre choix.
 
 ### Restaurer
 
@@ -447,12 +553,19 @@ docker compose down -v     # supprime aussi les données et les secrets
   le même compteur ; et trente erreurs sur un compte en dix minutes, venues d’adresses
   différentes, ralentissent ce compte pour tout le monde.
 
-- **Travaux d’arrière-plan** : si le worker s’arrête en plein travail, la relève d’une
-  boîte, le chargement des exemples et l’indexation d’une procédure sont repris, au plus
-  tard une heure après (`TASK_REDELIVERY_SECONDS`). Le traitement d’un dossier et les
-  envois d’e-mails ne le sont pas, pour ne jamais écrire deux fois à un fournisseur : un
-  dossier interrompu se relance depuis sa fiche. Aucune tâche ne dure plus de trente
-  minutes (`TASK_TIME_LIMIT_SECONDS`), sauf le téléchargement d’un modèle local.
+- **Travaux d’arrière-plan** : si le worker s’arrête en plein travail, le traitement
+  d’un dossier, la relève d’une boîte, le chargement des exemples et l’indexation d’une
+  procédure sont repris, au plus tard une heure après (`TASK_REDELIVERY_SECONDS`). Le
+  traitement reprend à l’étape interrompue, sans refaire les précédentes. Sa réponse au
+  correspondant part **une fois au plus** : elle est enregistrée avant de partir, et un
+  worker tué pendant l’envoi ne la renvoie pas — le dossier indique alors « Envoi
+  interrompu », le message étant peut-être parti. Une étape qui fait tomber le worker
+  trois fois de suite met le dossier en échec au lieu de tourner sans fin. Les autres
+  envois (demande manuelle, avertissement, confirmation du portail) ne sont pas rejoués.
+  Aucune tâche ne dure plus de trente minutes (`TASK_TIME_LIMIT_SECONDS`), sauf le
+  téléchargement d’un modèle local. Un `TASK_REDELIVERY_SECONDS` réglé plus court que
+  cette durée est relevé juste au-dessus, et le worker le dit à son démarrage : sinon
+  un traitement encore en cours serait lancé une seconde fois.
 
 - une seule machine : pas de haute disponibilité ni de répartition de charge ;
 - HTTPS intégré pour un domaine public seulement, pas pour un certificat d’entreprise ;

@@ -19,3 +19,7 @@ playwright-report/
 *.tsbuildinfo
 docs/media/*.webm
 backups/
+
+# Working folders of the CI scenarios, when they are played on a workstation.
+/selfupdate/
+/return/

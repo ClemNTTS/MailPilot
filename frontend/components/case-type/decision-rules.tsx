@@ -25,6 +25,8 @@ const knownKeys = [
   "blocked_risk",
   "review_risk",
   "warning_risk",
+  "off_topic_threshold",
+  "off_topic_reply",
 ];
 const levels = ["low", "medium", "high"] as const;
 
@@ -46,6 +48,7 @@ export function DecisionRules({
   const [advanced, setAdvanced] = useState<string>();
   const [invalid, setInvalid] = useState<string>();
   const completeness = Number(value.minimum_completeness ?? 100);
+  const offTopic = Number(value.off_topic_threshold ?? 40);
   const set = (key: string, next: unknown) => {
     setAdvanced(undefined);
     setInvalid(undefined);
@@ -91,6 +94,63 @@ export function DecisionRules({
           })}
         </div>
         <p className="text-xs text-muted-foreground">{t("completenessHelp")}</p>
+      </div>
+
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor="rule-off-topic">{t("offTopicQuestion")}</Label>
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          {t.rich("offTopicSentence", {
+            input: () => (
+              <Input
+                id="rule-off-topic"
+                aria-label={t("offTopicLabel")}
+                aria-describedby="rule-off-topic-help"
+                className="w-20"
+                type="number"
+                inputMode="numeric"
+                step={1}
+                min={0}
+                max={100}
+                disabled={disabled}
+                value={String(Number.isFinite(offTopic) ? offTopic : 40)}
+                onChange={(event) =>
+                  set(
+                    "off_topic_threshold",
+                    Math.min(
+                      100,
+                      Math.max(0, Math.round(Number(event.target.value) || 0)),
+                    ),
+                  )
+                }
+              />
+            ),
+          })}
+        </div>
+        <p id="rule-off-topic-help" className="text-xs text-muted-foreground">
+          {t("offTopicHelp")}
+        </p>
+        {(offTopic <= 0 || offTopic >= 100) && (
+          <p role="status" className="text-xs font-medium text-warning">
+            {t(offTopic <= 0 ? "offTopicOff" : "offTopicAll")}
+          </p>
+        )}
+        <label className="mt-1 flex items-start gap-2 text-sm">
+          <input
+            type="checkbox"
+            className="mt-0.5 size-4 accent-primary"
+            aria-describedby="rule-off-topic-reply-help"
+            disabled={disabled}
+            checked={value.off_topic_reply !== false}
+            onChange={(event) => set("off_topic_reply", event.target.checked)}
+          />
+          {t("offTopicReply")}
+        </label>
+        <p
+          id="rule-off-topic-reply-help"
+          className="pl-6 text-xs text-muted-foreground"
+        >
+          {t("offTopicReplyHelp")}
+        </p>
       </div>
 
       <div className="flex flex-col gap-2">

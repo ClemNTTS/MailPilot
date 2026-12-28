@@ -157,11 +157,16 @@ def submit_portal(
         error("portal_submission_invalid", str(exc), 422)
     from ..workers import run_pipeline, send_portal_confirmation
 
-    run_pipeline.delay(link.case_id)
-    send_portal_confirmation.delay(submission.id)
     case = db.get(models.Case, link.case_id)
     if not case:
         error("portal_case_missing", "Le dossier associé est introuvable.", 409)
+    from ..pipeline import create_execution
+
+    # Created here: a task given back by a dead worker carries on with this execution.
+    execution = create_execution(db, case)
+    db.commit()
+    run_pipeline.delay(case.id, execution.id)
+    send_portal_confirmation.delay(submission.id)
     return {
         "submission_id": submission.id,
         "reference": case.external_reference,

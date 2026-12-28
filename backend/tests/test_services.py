@@ -1,10 +1,9 @@
 import pytest
-from sqlalchemy import create_engine
+from sqlalchemy import Engine
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import sessionmaker
 
 from app import models
-from app.database import Base
 from app.services import ensure_safe_document, normalize_iban, parse_llm
 
 
@@ -31,10 +30,8 @@ def test_llm_schema_rejects_invalid_confidence():
         parse_llm({"fields": [{"key": "iban", "found": True, "confidence": 2}]})
 
 
-def test_readable_case_references_are_unique_per_tenant() -> None:
-    engine = create_engine("sqlite:///:memory:")
-    Base.metadata.create_all(engine)
-    db = sessionmaker(engine, expire_on_commit=False)()
+def test_readable_case_references_are_unique_per_tenant(database_engine: Engine) -> None:
+    db = sessionmaker(database_engine, expire_on_commit=False)()
     first_org = models.Organization(name="Premier", slug="premier")
     second_org = models.Organization(name="Second", slug="second")
     db.add_all([first_org, second_org])

@@ -6,7 +6,7 @@ import time
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import ai_config, models
+from . import ai_config, handover, models, off_topic, routing
 from .ai import extraction_provider
 from .coherence import bank_field as find_bank_field
 from .coherence import holder_threshold, identity_field, name_similarity
@@ -75,6 +75,11 @@ def create_execution(
         )
     db.commit()
     return execution
+
+
+# Reading, checking or answering a message with the fields of a type nobody chose would
+# be a guess: these steps wait for the choice.
+UNCHOSEN = {"_status": "skipped", "reason": "Type de dossier à choisir par une personne"}
 
 
 def _case_text(db: Session, case: models.Case) -> str:
@@ -308,10 +313,14 @@ def _classification(db: Session, case: models.Case, context: dict) -> dict:
     return {
         "documents": {attachment.filename: attachment.document_type for attachment in attachments},
         "methods": methods,
+        # A mailbox that opens several case types: which one this conversation is.
+        **routing.route(db, case, _case_text(db, case), chat),
     }
 
 
 def _structured_extraction(db: Session, case: models.Case, context: dict) -> dict:
+    if case.type_choice == routing.TO_CHOOSE:
+        return dict(UNCHOSEN)
     text = _case_text(db, case)
     fields = db.scalars(
         select(models.FieldDefinition).where(
@@ -436,6 +445,8 @@ def _normalization(db: Session, case: models.Case, context: dict) -> dict:
 
 
 def _validation(db: Session, case: models.Case, context: dict) -> dict:
+    if case.type_choice == routing.TO_CHOOSE:
+        return dict(UNCHOSEN)
     missing = validate_case(db, case)
     fields = db.scalars(
         select(models.FieldDefinition).where(
@@ -550,6 +561,8 @@ def _validation(db: Session, case: models.Case, context: dict) -> dict:
 
 
 def _completeness(db: Session, case: models.Case, context: dict) -> dict:
+    if case.type_choice == routing.TO_CHOOSE:
+        return dict(UNCHOSEN)
     missing = validate_case(db, case)
     return {"missing": missing, "score": case.completeness_score}
 
@@ -581,9 +594,19 @@ def _decision(db: Session, case: models.Case, context: dict) -> dict:
     if any(result == "blocked" for result in outcomes):
         case.status = "blocked"
         case.risk_level = str(rules.get("blocked_risk", "high"))
+    elif case.type_choice == routing.TO_CHOOSE:
+        # Nothing is judged, asked or answered before a person has said which type it is.
+        routing.ask_a_person(db, case)
+        return {"status": case.status, "risk_level": case.risk_level, "case_type": "to_choose"}
     elif any(result == "human_review" for result in outcomes):
         case.status = "human_review"
         case.risk_level = str(rules.get("review_risk", "high"))
+    elif off_topic.judge(db, case):
+        # Nothing of what the case type asks for: no case to follow, nothing to ask. A
+        # check that wants a person comes first: an unreadable scan holds no field either,
+        # and is no reason to turn its sender away.
+        case.status = off_topic.STATUS
+        case.risk_level = "low"
     elif case.completeness_score >= float(rules.get("minimum_completeness", 100)) and to_decide:
         case.status = "human_review"
         case.risk_level = str(rules.get("warning_risk", "medium"))
@@ -596,13 +619,20 @@ def _decision(db: Session, case: models.Case, context: dict) -> dict:
         )
     else:
         case.status = "incomplete"
-    return {"status": case.status, "risk_level": case.risk_level, "decision_rules_applied": rules}
+    # Five e-mails and nobody looked: a person reads the conversation.
+    handed_over = handover.settle(db, case)
+    return {
+        "status": case.status,
+        "risk_level": case.risk_level,
+        "decision_rules_applied": rules,
+        "handed_over": handed_over,
+    }
 
 
 def _automatic_response(db: Session, case: models.Case, context: dict) -> dict:
     decided = (case.status, case.risk_level)
     missing = validate_case(db, case)
-    if decided[0] in {"human_review", "blocked"}:
+    if decided[0] in {"human_review", "blocked", off_topic.STATUS}:
         # The decision step has the last word: recounting what is missing must not turn a
         # case that waits for a person back into a complete one.
         case.status, case.risk_level = decided
@@ -623,6 +653,16 @@ def _automatic_response(db: Session, case: models.Case, context: dict) -> dict:
     mailbox = db.get(models.Mailbox, case.mailbox_id)
     if not mailbox or not mailbox.auto_reply_enabled:
         return {"_status": "skipped", "reason": "Réponses automatiques désactivées"}
+    if case.type_choice == routing.TO_CHOOSE:
+        return dict(UNCHOSEN)
+    if handover.due(db, case):
+        # Nothing more is written until a person has read the conversation.
+        return {
+            "_status": "skipped",
+            "reason": "Cinq e-mails reçus sans intervention : en attente d’une relecture",
+        }
+    if case.status == off_topic.STATUS:
+        return off_topic.tell(db, mailbox, case, resumed=bool(context.get("_resumed")))
     if not missing and case.status in {"human_review", "blocked"}:
         # Every document is there, but a check failed and someone has yet to decide:
         # telling the correspondent the case is complete would promise an outcome.
@@ -633,6 +673,9 @@ def _automatic_response(db: Session, case: models.Case, context: dict) -> dict:
         case,
         missing,
         notification_type="incomplete" if missing else "complete",
+        # Taken up after a dead worker, a message found written down and unconfirmed
+        # is this step's own.
+        resumed=bool(context.get("_resumed")),
     )
 
 
@@ -828,6 +871,12 @@ def _raise_incidents(db: Session, organization_id: str) -> None:
         logger.exception("Incident detection failed after the analysis")
 
 
+# A worker killed in the middle of a step gives its task back, and the step starts again.
+# One that kills its worker every time (out of memory on a huge document) must not be
+# handed round for ever: past this many starts it fails, and a person looks at it.
+MAX_INTERRUPTIONS = 3
+
+
 def run(
     db: Session, case: models.Case, execution: models.PipelineExecution
 ) -> models.PipelineExecution:
@@ -854,15 +903,38 @@ def _run(
         if step.status in {"completed", "skipped"}:
             context.update(step.metrics or {})
             continue
+        # Still marked as running when it starts: its worker died on it. Counted apart
+        # from the attempts, which also count the waits for a busy AI engine.
+        interruptions = 0
+        if step.status == "running":
+            interruptions = int((step.metrics or {}).get("interruptions", 0)) + 1
+        context["_resumed"] = interruptions > 0
+        if interruptions >= MAX_INTERRUPTIONS:
+            step.status = "failed"
+            step.error = (
+                f"Traitement interrompu {interruptions} fois à cette étape : l’exécution "
+                "s’arrête. Relancez-la depuis la fiche du dossier."
+            )
+            step.finished_at = utcnow()
+            execution.status = "failed"
+            execution.error = f"{name}: {step.error}"
+            execution.finished_at = utcnow()
+            from .integrations.service import queue_event
+
+            queue_event(db, case, "case.exception")
+            db.commit()
+            return execution
         step.status = "running"
         step.attempts += 1
         step.started_at = utcnow()
         step.error = None
+        step.metrics = {"interruptions": interruptions} if interruptions else {}
         case.current_step = name
         db.commit()
         started = time.perf_counter()
         try:
             metrics = STAGE_HANDLERS[name](db, case, context)
+            context.pop("_resumed", None)
             requested_status = metrics.pop("_status", None)
             step.status = requested_status or "completed"
             step.ai_cost = float(metrics.get("estimated_cost", 0) or 0)
@@ -914,7 +986,10 @@ def _run(
     case.completed_at = utcnow() if case.status in {"ready", "approved", "completed"} else None
     from .integrations.service import queue_event
 
-    if case.status in {"ready", "complete", "completed"}:
+    if case.type_choice == routing.TO_CHOOSE:
+        # Connectors are subscribed per case type: nothing is said under a type nobody chose.
+        pass
+    elif case.status in {"ready", "complete", "completed"}:
         queue_event(db, case, "case.completed")
     elif case.status in {"human_review", "blocked"}:
         queue_event(db, case, "case.exception")

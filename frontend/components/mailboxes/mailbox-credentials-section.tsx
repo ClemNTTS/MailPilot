@@ -33,6 +33,7 @@ export function MailboxCredentialsSection({
   setConnectionMethod: (value: "password" | "oauth") => void;
 }) {
   const t = useTranslations();
+  const setupSteps = selectedProvider.setup_steps ?? [];
 
   return (
     <>
@@ -92,15 +93,15 @@ export function MailboxCredentialsSection({
               </AlertDescription>
             </Alert>
           )}
-          {selectedProvider.setup_steps.length > 0 && !editing && (
+          {setupSteps.length > 0 && !editing && (
             <div className="rounded-xl border bg-primary/5 p-4">
               <p className="text-sm font-medium">
-                {selectedProvider.setup_steps.length > 1
+                {setupSteps.length > 1
                   ? t("mailboxes.form.beforeContinuing")
                   : t("mailboxes.form.whatYouNeed")}
               </p>
               <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
-                {selectedProvider.setup_steps.map((step) => (
+                {setupSteps.map((step) => (
                   <li key={step}>{step}</li>
                 ))}
               </ol>

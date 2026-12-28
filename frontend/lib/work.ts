@@ -1,3 +1,4 @@
+import type { components } from "@/lib/api-schema";
 import type { T } from "@/lib/i18n";
 import type { Can } from "@/lib/permissions";
 
@@ -5,10 +6,7 @@ import type { Can } from "@/lib/permissions";
 export type WorkTab = "decisions" | "problems";
 
 /** Shape of `GET /api/v1/work/summary`, already filtered for the current user. */
-export type WorkSummary = {
-  decisions: { open: number };
-  problems: { open: number };
-};
+export type WorkSummary = components["schemas"]["WorkSummary"];
 
 /** The tabs, in the order the screen shows them. */
 export const workTabs = ["decisions", "problems"] as const;

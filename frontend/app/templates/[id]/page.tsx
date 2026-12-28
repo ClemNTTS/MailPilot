@@ -7,7 +7,7 @@ import { ArrowLeft, Beaker, Check, Copy, Save } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslations } from "use-intl";
 
-import { apiJson } from "../../api";
+import { api } from "../../api";
 import { PageHeader } from "@/components/page-header";
 import { useCan } from "@/components/session";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -23,26 +23,6 @@ import {
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/select-native";
 import { Skeleton } from "@/components/ui/skeleton";
-
-type Template = {
-  id: string;
-  name: string;
-  file_type: string;
-  original_filename: string;
-  detected_variables: string[];
-  variable_mapping: Record<string, string>;
-  version: number;
-  status: "draft" | "published" | "superseded";
-};
-type AvailableField = { key: string; label: string; case_type: string };
-type Detail = {
-  template: Template;
-  versions: Template[];
-  available_fields: AvailableField[];
-};
-type CasePage = {
-  items: Array<{ id: string; external_reference: string; title: string }>;
-};
 
 export default function TemplateDetailPage({
   params,
@@ -61,14 +41,21 @@ export default function TemplateDetailPage({
   const [message, setMessage] = useState<string>();
   const detail = useQuery({
     queryKey: ["template", id],
-    queryFn: () => apiJson<Detail>(`/api/v1/templates/${id}`),
+    queryFn: () =>
+      api.get("/api/v1/templates/{template_id}", {
+        path: { template_id: id },
+      }),
   });
   const cases = useQuery({
     queryKey: ["template-test-cases"],
     queryFn: () =>
-      apiJson<CasePage>(
-        "/api/v1/cases?page_size=100&sort_by=updated_at&sort_direction=desc",
-      ),
+      api.get("/api/v1/cases", {
+        query: {
+          page_size: 100,
+          sort_by: "updated_at",
+          sort_direction: "desc",
+        },
+      }),
     enabled: mayTest,
   });
   useEffect(() => {
@@ -82,10 +69,9 @@ export default function TemplateDetailPage({
     queryClient.invalidateQueries({ queryKey: ["template", id] });
   const save = useMutation({
     mutationFn: () =>
-      apiJson(`/api/v1/templates/${id}`, {
-        method: "PATCH",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ variable_mapping: mapping }),
+      api.patch("/api/v1/templates/{template_id}", {
+        path: { template_id: id },
+        body: { variable_mapping: mapping },
       }),
     onSuccess: async () => {
       setMessage(t("templates.detail.mappingSaved"));
@@ -94,7 +80,9 @@ export default function TemplateDetailPage({
   });
   const publish = useMutation({
     mutationFn: () =>
-      apiJson(`/api/v1/templates/${id}/publish`, { method: "POST" }),
+      api.post("/api/v1/templates/{template_id}/publish", {
+        path: { template_id: id },
+      }),
     onSuccess: async () => {
       setMessage(t("templates.detail.published"));
       await refresh();
@@ -102,15 +90,16 @@ export default function TemplateDetailPage({
   });
   const createVersion = useMutation({
     mutationFn: () =>
-      apiJson<Template>(`/api/v1/templates/${id}/versions`, { method: "POST" }),
+      api.post("/api/v1/templates/{template_id}/versions", {
+        path: { template_id: id },
+      }),
     onSuccess: (item) => window.location.assign(`/templates/${item.id}`),
   });
   const test = useMutation({
     mutationFn: () =>
-      apiJson<{ filename: string }>(`/api/v1/templates/${id}/test`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ case_id: testCaseId }),
+      api.post("/api/v1/templates/{template_id}/test", {
+        path: { template_id: id },
+        body: { case_id: testCaseId },
       }),
     onSuccess: (result) =>
       setMessage(
@@ -118,10 +107,10 @@ export default function TemplateDetailPage({
       ),
   });
   const item = detail.data?.template;
+  const variables = useMemo(() => item?.detected_variables ?? [], [item]);
   const unmapped = useMemo(
-    () =>
-      item?.detected_variables.filter((variable) => !mapping[variable]) || [],
-    [item, mapping],
+    () => variables.filter((variable) => !mapping[variable]),
+    [variables, mapping],
   );
   const error =
     detail.error ||
@@ -236,7 +225,7 @@ export default function TemplateDetailPage({
               </AlertDescription>
             </Alert>
           )}
-          {item.detected_variables.map((variable) => (
+          {variables.map((variable) => (
             <div
               key={variable}
               className="grid items-center gap-3 rounded-xl border p-4 sm:grid-cols-[minmax(10rem,auto)_1fr]"
@@ -264,7 +253,7 @@ export default function TemplateDetailPage({
               </NativeSelect>
             </div>
           ))}
-          {!item.detected_variables.length && (
+          {!variables.length && (
             <p className="py-8 text-center text-sm text-muted-foreground">
               {t("templates.detail.mapping.none")}
             </p>

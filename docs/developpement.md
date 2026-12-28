@@ -73,8 +73,10 @@ uv run --extra dev mypy app
 ```
 
 Ces tests tournent sur SQLite en mémoire. Toute la suite tourne aussi sur PostgreSQL
-quand `TEST_DATABASE_URL` désigne une base jetable : la base en mémoire que demande
-chaque test est alors servie par PostgreSQL (`tests/conftest.py`). La CI le fait à chaque
+quand `TEST_DATABASE_URL` désigne une base jetable : la fixture `database_engine`, seule
+façon pour un test d’obtenir une base, donne alors PostgreSQL, au schéma construit par
+les migrations (`tests/conftest.py`). La suite se termine sur le nombre de tests qui ont
+ouvert une connexion PostgreSQL et échoue s’il en manque un. La CI le fait à chaque
 modification. C’est là qu’échoue ce que SQLite laisse passer, une référence vers une
 ligne absente par exemple. Comptez vingt minutes sous Docker Desktop :
 
@@ -100,6 +102,38 @@ npm run test:e2e
 ```
 
 Playwright attend l’application sur `http://localhost:3000`. La suite vérifie toutes les pages principales, les erreurs console, la création d’un type, l’ajout d’un champ, l’assistant mail, la recherche dossier et le RAG.
+
+## Types de l’API côté interface
+
+`frontend/openapi.json` est le contrat que déclare le serveur, `frontend/lib/api-schema.ts`
+les types TypeScript qui en sont générés (`openapi-typescript`). Les deux sont dans le
+dépôt et la CI refuse une modification qui les laisse en retard. Après un changement de
+route ou de modèle :
+
+```powershell
+uv run --directory backend python -m app.openapi_export > frontend/openapi.json
+npm --prefix frontend run api:types
+```
+
+Sous Windows PowerShell 5, la redirection `>` écrit en UTF-16 : lancez la première
+commande depuis Git Bash ou PowerShell 7.
+
+## Appels à l’API
+
+Un écran appelle le serveur par `api.get/post/put/patch/delete` (`frontend/app/api.ts`) :
+`api.get("/api/v1/cases/{case_id}", { path: { case_id } })`. La route, ses paramètres, son
+corps et sa réponse sont typés par le contrat ; un écran n’écrit donc aucun type de réponse.
+Pour nommer un type, un alias suffit : `type Detail = components["schemas"]["CaseDetail"]`.
+Si le contrat est trop vague pour l’écran, corrigez le modèle Pydantic de la route, puis
+régénérez les types (commandes ci-dessus) ; `npm run api:check` vérifie qu’ils sont à jour.
+Un champ de réponse qui a une valeur par défaut porte `model_config = ANSWER`
+(`backend/app/schemas.py`), sinon il est généré optionnel.
+
+Aucun appel ne reçoit de type écrit à la main ; cette commande doit afficher `0` :
+
+```bash
+grep -rnE "apiJson<|apiList<|api\.(get|post|put|patch|delete)<" frontend/app frontend/components frontend/lib --include=*.ts --include=*.tsx | wc -l
+```
 
 ## Mise à jour d’une installation existante
 

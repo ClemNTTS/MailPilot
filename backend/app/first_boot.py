@@ -67,6 +67,46 @@ def generate(directory: Path) -> list[str]:
     return created
 
 
+# The scripts of the image, and where the installation's own containers read them.
+TOOLS_SOURCE = Path("/opt/mailpilot/tools")
+TOOLS_VOLUME = Path("/tools")
+
+
+def install_tools(source: Path = TOOLS_SOURCE, volume: Path = TOOLS_VOLUME) -> list[str]:
+    """Put this image's backup, restore and update scripts in the volume that serves them.
+
+    Written again at every start, so they are always those of the version that runs. An
+    installation whose Compose file has no such volume (0.9 and before, which carry
+    their own scripts) is left alone.
+
+    A volume that cannot be written is said and passed over: the application does not
+    stay down for its backup scripts.
+    """
+    if not source.is_dir() or not volume.is_dir():
+        return []
+    written = []
+    for script in sorted(source.glob("*.sh")):
+        # Under another name, then renamed: a script is never read half written.
+        temporary = volume / f".{script.name}.tmp"
+        try:
+            # Left by a start cut short, and read-only: it could not be opened again.
+            if temporary.exists():
+                temporary.chmod(0o755)
+                temporary.unlink()
+            temporary.write_bytes(script.read_bytes())
+            temporary.chmod(0o555)
+            temporary.replace(volume / script.name)
+        except OSError as problem:
+            print(
+                f"Script {script.name} non déposé dans {volume} ({problem}) : la sauvegarde, "
+                "la restauration et la mise à jour gardent ceux qui s'y trouvent.",
+                file=sys.stderr,
+            )
+            continue
+        written.append(script.name)
+    return written
+
+
 def resolve(environ: Mapping[str, str], directory: Path) -> dict[str, str]:
     """Environment completed with the secret files; set variables are never replaced."""
     resolved = dict(environ)
@@ -133,6 +173,7 @@ def main(argv: list[str]) -> int:
     if command == "init":
         created = generate(directory)
         print(f"Secrets créés : {', '.join(created)}" if created else "Secrets déjà présents.")
+        install_tools()
         return 0
     if command == "credentials":
         print(credentials(os.environ, directory))

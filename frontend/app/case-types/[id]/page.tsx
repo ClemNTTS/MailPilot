@@ -6,14 +6,13 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft } from "lucide-react";
 
 import { useTranslations } from "use-intl";
-import { apiJson, apiList } from "../../api";
+import { api } from "../../api";
 import { CaseTypeHeader } from "@/components/case-type-detail/case-type-header";
 import { DeleteDialog } from "@/components/case-type-detail/delete-dialog";
 import { FieldDialog } from "@/components/case-type-detail/field-dialog";
 import { FieldsCard } from "@/components/case-type-detail/fields-card";
 import { GeneralInformation } from "@/components/case-type-detail/general-information";
 import { TestDialog } from "@/components/case-type-detail/test-dialog";
-import type { CaseType, Field } from "@/components/case-type-detail/types";
 import { useCaseTypeActions } from "@/components/case-type-detail/use-case-type-actions";
 import { useCaseTypeTests } from "@/components/case-type-detail/use-case-type-tests";
 import { useFieldEditor } from "@/components/case-type-detail/use-field-editor";
@@ -37,18 +36,33 @@ export default function CaseTypeDetailPage({
   const [deleteDialog, setDeleteDialog] = useState(false);
   const [testDialog, setTestDialog] = useState(false);
   const [message, setMessage] = useState<string>();
+  const [unsaved, setUnsaved] = useState(false);
 
   const caseType = useQuery({
     queryKey: ["case-type", id],
-    queryFn: () => apiJson<CaseType>(`/api/v1/case-types/${id}`),
+    queryFn: () =>
+      api.get("/api/v1/case-types/{case_type_id}", {
+        path: { case_type_id: id },
+      }),
   });
   const fields = useQuery({
     queryKey: ["case-type-fields", id],
-    queryFn: () => apiList<Field>(`/api/v1/case-types/${id}/fields`),
+    queryFn: async () =>
+      (
+        await api.get("/api/v1/case-types/{case_type_id}/fields", {
+          path: { case_type_id: id },
+        })
+      ).items,
   });
   const versions = useQuery({
     queryKey: ["case-type-versions", id],
-    queryFn: () => apiList<CaseType>(`/api/v1/case-types/${id}/versions`),
+    queryFn: async () =>
+      (
+        await api.get("/api/v1/case-types/{case_type_id}/versions", {
+          path: { case_type_id: id },
+          query: { page_size: 100 },
+        })
+      ).items,
   });
   const refresh = async () => {
     await Promise.all([
@@ -99,8 +113,8 @@ export default function CaseTypeDetailPage({
         current={current}
         editable={editable}
         manage={manage}
-        draftVersion={draftVersion}
         actions={actions}
+        unsaved={unsaved}
         setDeleteDialog={setDeleteDialog}
         setTestDialog={setTestDialog}
       />
@@ -113,7 +127,12 @@ export default function CaseTypeDetailPage({
         </Alert>
       )}
 
-      <VersionsCard id={id} versions={versions} />
+      <VersionsCard
+        id={id}
+        versions={versions}
+        manage={manage}
+        onChanged={refresh}
+      />
 
       <GeneralInformation
         current={current}
@@ -123,6 +142,7 @@ export default function CaseTypeDetailPage({
           label: item.label,
         }))}
         onSaved={refresh}
+        onUnsavedChange={setUnsaved}
       />
 
       <FieldsCard

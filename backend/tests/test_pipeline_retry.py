@@ -2,11 +2,10 @@
 
 import httpx
 import pytest
-from sqlalchemy import create_engine, select
+from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker
 
 from app import models, workers
-from app.database import Base
 from app.exceptions.service import refresh_organization
 from app.llm import passing_failure
 from app.pipeline import (
@@ -29,10 +28,8 @@ def refused(status: int) -> httpx.HTTPStatusError:
 
 
 @pytest.fixture
-def db():
-    engine = create_engine("sqlite:///:memory:")
-    Base.metadata.create_all(engine)
-    session = sessionmaker(engine, expire_on_commit=False)()
+def db(database_engine):
+    session = sessionmaker(database_engine, expire_on_commit=False)()
     organization = models.Organization(name="Org", slug="retry")
     session.add(organization)
     session.flush()

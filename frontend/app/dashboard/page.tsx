@@ -13,14 +13,13 @@ import {
   Sparkles,
 } from "lucide-react";
 
-import { apiJson } from "../api";
+import { api } from "../api";
 import { ActivityCard } from "@/components/dashboard/activity-card";
 import { FilesCard } from "@/components/dashboard/files-card";
 import { Kpi } from "@/components/dashboard/kpi";
 import { MailboxesCard } from "@/components/dashboard/mailboxes-card";
 import { PipelineCard } from "@/components/dashboard/pipeline-card";
 import { StatusesCard } from "@/components/dashboard/statuses-card";
-import type { Metrics } from "@/components/dashboard/types";
 import { useCan } from "@/components/session";
 import { GettingStarted } from "@/components/onboarding/getting-started";
 import { PageHeader } from "@/components/page-header";
@@ -36,7 +35,7 @@ import { canSeeWork, workTotal } from "@/lib/work";
 export default function Dashboard() {
   const query = useQuery({
     queryKey: ["metrics"],
-    queryFn: () => apiJson<Metrics>("/api/v1/metrics"),
+    queryFn: () => api.get("/api/v1/metrics"),
     refetchInterval: 30_000,
   });
   const can = useCan();
@@ -79,6 +78,8 @@ export default function Dashboard() {
     (byStatus.incomplete ?? 0) + (byStatus.warning_sent ?? 0);
   const inProgress = counts.waiting - awaitingSender;
   const decided = (byStatus.approved ?? 0) + (byStatus.rejected ?? 0);
+  // Messages that opened no case: nothing is expected, but they are not "complete".
+  const offTopic = byStatus.off_topic ?? 0;
   const activity = data?.activity ?? [];
   const receivedOverPeriod = activity.reduce(
     (sum, day) => sum + day.received,
@@ -168,8 +169,9 @@ export default function Dashboard() {
           value={number.format(counts.finished)}
           detail={t("dashboard.kpi.finished.detail", {
             share: shares.finished,
-            complete: counts.finished - decided,
+            complete: counts.finished - decided - offTopic,
             decided,
+            offTopic,
           })}
           icon={Sparkles}
           loading={loading}

@@ -323,42 +323,14 @@ def load(
                 "Créez-le dans MailPilot ou passez --case-type-id."
             )
         if args.local_mailpit:
-            mailbox = next(
-                (item for item in mailboxes["items"] if item["name"] == "Démonstration Mailpit"),
-                None,
+            mailbox = require_ok(
+                client.post(
+                    "/demo/mailbox",
+                    headers=headers,
+                    json={"case_type_id": selected_type["id"]},
+                ),
+                "Préparation de la boîte des exemples",
             )
-            payload = {
-                "name": "Démonstration Mailpit",
-                "email_address": "fournisseurs@demo.mailpilot.fr",
-                "host": "imap.invalid",
-                "port": 993,
-                "smtp_host": "mailpit",
-                "smtp_port": 1025,
-                "smtp_security": "plain",
-                "username": "demo",
-                "use_tls": True,
-                "sync_enabled": False,
-                "auto_reply_enabled": True,
-                "case_type_id": selected_type["id"],
-            }
-            if mailbox:
-                mailbox = require_ok(
-                    client.patch(
-                        f"/mailboxes/{mailbox['id']}",
-                        headers=headers,
-                        json=payload,
-                    ),
-                    "Configuration de la boîte Mailpit",
-                )
-            else:
-                mailbox = require_ok(
-                    client.post(
-                        "/mailboxes",
-                        headers=headers,
-                        json={**payload, "password": "demo-local-only"},
-                    ),
-                    "Création de la boîte Mailpit",
-                )
         if not mailbox:
             raise RuntimeError("Aucune boîte utilisable pour la démonstration")
         fields = require_ok(
