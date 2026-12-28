@@ -195,8 +195,14 @@
     "badgeVerified": "Vérifié",
     "removeTitle": "Retirer le compte d’envoi ?",
     "removeConfirm": "Retirer le compte",
-    "requiredHelp": "Les champs marqués * sont obligatoires. Si vous changez de serveur ou d’identifiant, saisissez à nouveau le mot de passe.",
+    "requiredHelp": "Les champs marqués * sont obligatoires. Si vous changez d’adresse, de serveur ou d’identifiant, saisissez à nouveau le mot de passe.",
     "plainHelp": "Sans TLS ni authentification, aucun identifiant n’est envoyé : à réserver à un serveur local.",
-    "trialHelp": "L’e-mail d’essai part vers votre propre adresse : c’est lui qui fait passer le compte à « Vérifié »."
+    "trialHelp": "L’e-mail d’essai part vers votre propre adresse : c’est lui qui fait passer le compte à « Vérifié ».",
+    "searching": "Recherche du service de cette adresse…",
+    "unknownService": "MailPilot n’a pas reconnu le service de cette adresse : renseignez son serveur d’envoi ci-dessous. Ces réglages figurent dans l’aide de votre hébergeur de messagerie.",
+    "showServer": "Régler le serveur moi-même",
+    "hideServer": "Masquer les réglages du serveur",
+    "passwordRefused": "{provider} refuse le plus souvent l’envoi par mot de passe. Si l’e-mail d’essai échoue, utilisez pour l’application une adresse d’un autre service.",
+    "passwordAgain": "L’adresse ou le serveur a changé : saisissez le mot de passe de ce compte, l’ancien n’est pas conservé."
   }
 }

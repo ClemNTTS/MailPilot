@@ -1,11 +1,19 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CircleCheck, MailCheck, Save, Send, Trash2 } from "lucide-react";
+import {
+  CircleCheck,
+  ExternalLink,
+  MailCheck,
+  Save,
+  Send,
+  Trash2,
+} from "lucide-react";
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
 
 import { api } from "@/app/api";
+import { ProviderLogo } from "@/components/provider-logo";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -36,10 +44,19 @@ import {
   bodyOf,
   changed,
   complete,
-  formOf,
+  domainOf,
+  knownBy,
+  passwordAgain,
+  restored,
+  savedView,
+  stillOf,
+  wellFormed,
   withSecurity,
+  withService,
+  type Provider,
   type Sender,
   type SenderForm,
+  type View,
 } from "./sender";
 
 type Notice = { ok: boolean; text: string };
@@ -54,14 +71,77 @@ export function SenderCard() {
     queryKey: ["settings", "sender"],
     queryFn: () => api.get("/api/v1/settings/sender"),
   });
-  const [form, setForm] = useState<SenderForm>();
+  const [view, setView] = useState<View>();
   const [notice, setNotice] = useState<Notice>();
   const [asking, setAsking] = useState(false);
   const first = useRef<HTMLInputElement>(null);
+  // The services MailPilot knows the servers of. Read with the right to manage
+  // mailboxes: without it, or without an answer, the server is typed by hand as before.
+  const providers = useQuery({
+    queryKey: ["mail-providers"],
+    queryFn: () => api.get("/api/v1/mailboxes/providers"),
+    retry: false,
+  });
+  const [detecting, setDetecting] = useState(false);
+  const shown = useRef<Sender>(undefined);
+  const form = view?.form;
+  const address = form?.from_address ?? "";
+  const known = providers.data;
+  const failed = providers.isError;
 
+  // What is saved, on arrival and after each saving. The services arriving later
+  // change nothing a person has typed.
   useEffect(() => {
-    if (sender) setForm(formOf(sender));
-  }, [sender]);
+    if (!sender) return;
+    const fresh = shown.current !== sender;
+    shown.current = sender;
+    setView((current) =>
+      !current || fresh || !changed(current.form, sender)
+        ? savedView(sender, known, failed)
+        : current,
+    );
+  }, [sender, known, failed]);
+
+  // An address typed: its service is read from it, and the server filled.
+  useEffect(() => {
+    if (!sender || !known) return;
+    if (address.trim() === sender.from_address) {
+      // Back to the saved address: back to its saved server.
+      setView((current) => current && restored(current, sender, known));
+      return;
+    }
+    const domain = domainOf(address);
+    if (!domain) {
+      // An address whose domain cannot be read here: nothing to guess, all to type.
+      if (wellFormed(address))
+        setView((current) => current && { ...current, byHand: true });
+      return;
+    }
+    const take = (found: Provider | undefined) =>
+      setView((current) => current && withService(current, found));
+    const local = knownBy(known, domain);
+    if (local) return take(local);
+    // A company address says nothing by its name: ask who hosts the domain's mail.
+    let cancelled = false;
+    setDetecting(true);
+    const timer = setTimeout(async () => {
+      try {
+        const found = await api.get("/api/v1/mailboxes/providers/detect", {
+          query: { domain },
+        });
+        if (!cancelled) take(found.confidence > 0 ? found.provider : undefined);
+      } catch {
+        if (!cancelled) take(undefined);
+      } finally {
+        if (!cancelled) setDetecting(false);
+      }
+    }, 600);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+      setDetecting(false);
+    };
+  }, [address, sender, known]);
 
   const fail = (error: Error) => setNotice({ ok: false, text: error.message });
   const refresh = () =>
@@ -106,22 +186,27 @@ export function SenderCard() {
     },
   });
 
-  if (!sender || !form) return <Skeleton className="h-64 w-full" />;
+  if (!sender || !view || !form) return <Skeleton className="h-64 w-full" />;
 
   const busy = save.isPending || trial.isPending || remove.isPending;
   const unsaved = changed(form, sender);
   const plain = form.security === "plain";
+  const { service, byHand } = view;
+  const again = passwordAgain(form, sender);
   const edit = (next: SenderForm) => {
     setNotice(undefined);
-    setForm(next);
+    setView({ ...view, form: next, service: stillOf(view.service, next) });
   };
   const text = (
     key: Exclude<keyof SenderForm, "security">,
-    props: React.ComponentProps<typeof Input> = {},
+    {
+      label,
+      ...props
+    }: React.ComponentProps<typeof Input> & { label?: string } = {},
   ) => (
     <div className="flex flex-col gap-2">
       <Label htmlFor={`sender-${key}`}>
-        {t(`settings.sender.fields.${key}`)}
+        {label ?? t(`settings.sender.fields.${key}`)}
         {REQUIRED.includes(key) && <span aria-hidden="true">{" *"}</span>}
       </Label>
       <Input
@@ -164,14 +249,29 @@ export function SenderCard() {
               placeholder: "mailpilot@exemple.fr",
             })}
             {text("from_name", { placeholder: "MailPilot" })}
-            {text("host", { placeholder: "smtp.exemple.fr" })}
-            {text("port", {
-              type: "number",
-              min: 1,
-              max: 65535,
-              inputMode: "numeric",
-            })}
-            <div className="flex flex-col gap-2 sm:col-span-2">
+            <SenderService
+              service={service}
+              byHand={byHand}
+              searching={detecting}
+              unknown={
+                known !== undefined &&
+                unsaved &&
+                !service &&
+                form.host.trim() === "" &&
+                wellFormed(address)
+              }
+              guided={!sender.configured || unsaved}
+              onToggle={() => setView({ ...view, byHand: !byHand })}
+            />
+            {byHand && text("host", { placeholder: "smtp.exemple.fr" })}
+            {byHand &&
+              text("port", {
+                type: "number",
+                min: 1,
+                max: 65535,
+                inputMode: "numeric",
+              })}
+            <div className="flex flex-col gap-2 sm:col-span-2" hidden={!byHand}>
               <Label htmlFor="sender-security">
                 {t("mailboxes.form.smtpSecurity")}
               </Label>
@@ -195,13 +295,16 @@ export function SenderCard() {
               </NativeSelect>
             </div>
             {/* Without authentication, there is nobody to sign in as. */}
-            {text("username", { disabled: plain })}
+            {byHand && text("username", { disabled: plain })}
             {text("password", {
+              label: service?.requires_app_password
+                ? t("mailboxes.form.appPassword")
+                : undefined,
               type: "password",
               autoComplete: "new-password",
               disabled: plain,
               placeholder:
-                sender.has_password && !plain
+                sender.has_password && !plain && !again
                   ? t("settings.sender.passwordKept")
                   : undefined,
             })}
@@ -209,13 +312,21 @@ export function SenderCard() {
           <p id="sender-save-help" className="text-sm text-muted-foreground">
             {plain
               ? t("settings.sender.plainHelp")
-              : t("settings.sender.requiredHelp")}
+              : again
+                ? t("settings.sender.passwordAgain")
+                : t("settings.sender.requiredHelp")}
           </p>
           <div className="flex flex-wrap items-center gap-2">
             <Button
               type="submit"
               aria-describedby="sender-save-help"
-              disabled={busy || !complete(form) || !unsaved}
+              disabled={
+                busy ||
+                detecting ||
+                !complete(form) ||
+                !unsaved ||
+                (again && !form.password)
+              }
             >
               {save.isPending ? (
                 <Spinner data-icon="inline-start" />
@@ -314,6 +425,109 @@ export function SenderCard() {
         </AlertDialogContent>
       </AlertDialog>
     </Card>
+  );
+}
+
+/** The service read from the address, what it asks for, and the way to the server fields. */
+export function SenderService({
+  service,
+  byHand,
+  searching,
+  unknown,
+  guided,
+  onToggle,
+}: {
+  service: Provider | undefined;
+  byHand: boolean;
+  searching: boolean;
+  unknown: boolean;
+  guided: boolean;
+  onToggle: () => void;
+}) {
+  const t = useTranslations();
+  const steps = service?.setup_steps ?? [];
+  return (
+    <div className="flex flex-col gap-3 has-[>:only-child:empty]:hidden sm:col-span-2">
+      {/* One region that stays: what it says changes, and is announced once. */}
+      <div
+        role="status"
+        className={
+          service && !searching
+            ? "flex flex-wrap items-center gap-2 rounded-xl border bg-muted/30 px-3 py-2 text-sm"
+            : "flex items-center gap-2 text-sm text-muted-foreground empty:hidden"
+        }
+      >
+        {searching ? (
+          <>
+            <Spinner />
+            {t("settings.sender.searching")}
+          </>
+        ) : service ? (
+          <>
+            <CircleCheck className="size-4 text-success" />
+            {t.rich("mailboxes.form.service", {
+              provider: () => (
+                <>
+                  <ProviderLogo
+                    provider={service.id}
+                    label={service.label}
+                    className="size-6"
+                  />
+                  <strong>{service.label}</strong>
+                </>
+              ),
+            })}
+          </>
+        ) : (
+          unknown && t("settings.sender.unknownService")
+        )}
+      </div>
+      {service && !searching && (
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          className="self-start"
+          aria-expanded={byHand}
+          onClick={onToggle}
+        >
+          {byHand
+            ? t("settings.sender.hideServer")
+            : t("settings.sender.showServer")}
+        </Button>
+      )}
+      {service && !service.password_supported && (
+        <Alert role="note">
+          <AlertDescription>
+            {t("settings.sender.passwordRefused", { provider: service.label })}
+          </AlertDescription>
+        </Alert>
+      )}
+      {service && guided && steps.length > 0 && (
+        <div className="rounded-xl border bg-primary/5 p-4">
+          <p className="text-sm font-medium">
+            {steps.length > 1
+              ? t("mailboxes.form.beforeContinuing")
+              : t("mailboxes.form.whatYouNeed")}
+          </p>
+          <ol className="mt-2 flex list-decimal flex-col gap-1 pl-5 text-sm text-muted-foreground">
+            {steps.map((step) => (
+              <li key={step}>{step}</li>
+            ))}
+          </ol>
+          {service.setup_url && (
+            <Button asChild size="sm" variant="outline" className="mt-3">
+              <a href={service.setup_url} target="_blank" rel="noreferrer">
+                {service.requires_app_password
+                  ? t("mailboxes.form.createAppPassword")
+                  : t("mailboxes.form.openProviderPage")}
+                <ExternalLink />
+              </a>
+            </Button>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
 
