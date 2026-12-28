@@ -18,7 +18,7 @@ Les versions antérieures à la 0.9.0 sont décrites sur la page
 - **Vérifiée, puis rotation** : l'archive est relue contre son manifeste ; ensuite
   seulement, les archives planifiées les plus anciennes sont retirées (`BACKUP_KEEP`, 7
   par défaut). Une sauvegarde qui échoue ne retire rien et est retentée toutes les
-  heures. Les archives faites à la main ou avant une mise à jour ne sont jamais retirées.
+  heures (la nouvelle tentative est dans le script, aucun test ne la joue). Les archives faites à la main ou avant une mise à jour ne sont jamais retirées.
 - **Corrigé** : le script de sauvegarde ne retirait pas son dossier de travail. Sans
   effet pour une sauvegarde lancée à la main, dont le conteneur disparaît.
 - **Réglages** : `BACKUP_AT` (heure, `03:00` par défaut, `off` pour l'arrêter),
@@ -31,6 +31,8 @@ Les versions antérieures à la 0.9.0 sont décrites sur la page
   e-mail depuis le compte d'envoi de l'application (à défaut, une boîte connectée), une
   fois par jour tant que le problème dure. Ce que `tar` écrit n'est ni affiché ni
   envoyé : ces lignes peuvent nommer les documents d'une organisation.
+  L'envoi a été constaté à la main sur une installation d'essai (un e-mail pour deux
+  passages) ; la CI ne joue pas la tâche horaire qui le déclenche.
 - **À savoir à la mise à jour** : le service vient avec le nouveau `docker-compose.yml`.
   Une installation qui garde son ancien fichier continue de fonctionner, sans sauvegarde
   planifiée. Le nouveau fichier demande des images 0.12 ou plus. Une installation compte un service de plus (huit sans la boîte des exemples).
@@ -49,7 +51,8 @@ Les versions antérieures à la 0.9.0 sont décrites sur la page
 ### Travaux d'arrière-plan
 
 - **Reprise prouvée avec un vrai broker** : la CI lance un vrai worker Celery sur un vrai
-  Redis, lui donne un dossier à traiter et le tue en cours d'étape. Deux cas : le
+  Redis, lui donne un dossier à traiter (étapes vidées, sauf l'envoi de la réponse) et le tue
+  en cours d'étape. Deux cas : le
   processus qui exécute la tâche est tué (le worker la reprend aussitôt) ; le worker
   entier est tué (Redis redonne la tâche à un second worker une fois le délai de
   redistribution écoulé). Dans les deux, le dossier est terminé, l'étape interrompue a
@@ -83,7 +86,8 @@ Les versions antérieures à la 0.9.0 sont décrites sur la page
   valeurs et erreurs d'un document généré, entrée d'un essai, corps d'exemple d'un
   connecteur, lignes de l'export JSON, cible d'un mapping. Le contrat nomme leurs clés ;
   **le serveur renvoie la valeur stockée sans y toucher**, à l'octet près : ni clé
-  ajoutée, retirée ou déplacée, ni valeur convertie — un test le vérifie, y compris sur
+  ajoutée, retirée ou déplacée, ni valeur convertie — un test le vérifie sur les types de ces champs (aucune réponse
+  HTTP n'est comparée), y compris sur
   des valeurs qu'une validation aurait modifiées ou refusées. Le contrat décrit donc
   ces champs, il ne les impose pas : une ligne écrite hors de l'API avec une autre forme
   est renvoyée telle quelle, comme avant.
@@ -118,7 +122,8 @@ Les versions antérieures à la 0.9.0 sont décrites sur la page
 - **Prouvée jusqu'au bout** : la CI installe la version publiée précédente avec des
   données, sert les images du commit testé depuis un registre propre au job, presse
   « Mettre à jour » par l'API et juge l'installation à l'arrivée — images téléchargées
-  et en service, migrations en tête, mêmes données et mêmes documents qu'avant,
+  et en service, migrations en tête (aucune ne sépare la 0.11.0 de cette version :
+  l'application d'une migration par cette voie n'est pas exercée), mêmes données et mêmes documents qu'avant,
   sauvegarde complète vérifiée, scripts de l'installation remplacés, trois étapes
   affichées « faites ». Puis la même mise à jour avec une image introuvable : échec à
   l'étape des images pour cette raison, sauvegarde écrite, aucun conteneur redémarré.
