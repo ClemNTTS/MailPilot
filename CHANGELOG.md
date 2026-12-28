@@ -9,6 +9,24 @@ Les versions antérieures à la 0.9.0 sont décrites sur la page
 
 - `docs/feuille-de-route.md` : les sept critères d'une 1.0.0, l'état de chacun et le test
   qui le prouve, ou « non prouvé ». Cette version et les suivantes portent sur eux.
+### Sauvegarde planifiée
+
+- **Une sauvegarde complète par jour, sans rien régler** : un service `backup-schedule`,
+  lancé avec l'installation, écrit chaque jour une archive `auto-mailpilot-….tar` dans
+  `./backups`, la première à la prochaine heure réglée. Il n'a pas accès à Docker : il lit les mêmes
+  volumes que la sauvegarde manuelle, en lecture seule, et lance le même script.
+- **Vérifiée, puis rotation** : l'archive est relue contre son manifeste ; ensuite
+  seulement, les archives planifiées les plus anciennes sont retirées (`BACKUP_KEEP`, 7
+  par défaut). Une sauvegarde qui échoue ne retire rien et est retentée toutes les
+  heures. Les archives faites à la main ou avant une mise à jour ne sont jamais retirées.
+- **Corrigé** : le script de sauvegarde ne retirait pas son dossier de travail. Sans
+  effet pour une sauvegarde lancée à la main, dont le conteneur disparaît.
+- **Réglages** : `BACKUP_AT` (heure, `03:00` par défaut, `off` pour l'arrêter),
+  `BACKUP_KEEP`, `TZ`. Une sauvegarde tout de suite :
+  `docker compose run --rm backup-schedule --once`.
+- **À savoir à la mise à jour** : le service vient avec le nouveau `docker-compose.yml`.
+  Une installation qui garde son ancien fichier continue de fonctionner, sans sauvegarde
+  planifiée. Le nouveau fichier demande des images 0.12 ou plus. Une installation compte un service de plus (huit sans la boîte des exemples).
 
 ## 0.11.0
 

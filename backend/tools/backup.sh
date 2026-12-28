@@ -5,8 +5,12 @@
 set -euo pipefail
 umask 077
 stamp="$(date +%Y%m%d-%H%M%S)"
-file="/backups/mailpilot-$stamp.tar"
+# The scheduled backups give another name, to tell theirs from those made by hand.
+file="/backups/${MAILPILOT_BACKUP_NAME:-mailpilot}-$stamp.tar"
 work="$(mktemp -d)"
+# Taken away whatever happens: the scheduled backups run in a container that stays, and
+# a copy of the database and of the secrets left at each round would fill its disk.
+trap 'cd / && rm -rf "$work"' EXIT
 cd "$work"
 
 echo "1/3 Base de données"

@@ -233,6 +233,62 @@ jobs:
           docker compose up -d --wait
           # The account of the wiped installation signs in on the restored one.
           test "$(login)" = 200
+      - name: Scheduled backups — two rounds, two checked archives; the oldest goes, the last one restores
+        working-directory: install
+        run: |
+          # Each check on its own line: under « bash -e », a failing « a && b » does not stop.
+          # Started with the installation, without any access to Docker, its loop alive.
+          docker compose ps --format '{{.Service}} {{.Health}}' | grep -x 'backup-schedule healthy'
+          docker compose exec -T backup-schedule bash /tools/schedule.sh --healthy
+          if docker inspect "$(docker compose ps -q backup-schedule)" --format '{{json .Mounts}}' | grep -q docker.sock; then exit 1; fi
+          auto() { ls backups | grep -E '^auto-mailpilot-.*\.tar$' || true; }
+          once() { docker compose run --rm "$@" backup-schedule --once > round.log 2>&1; }
+          written() { grep -o 'auto-mailpilot-[0-9]*-[0-9]*\.tar' round.log | tail -1; }
+          manifest() { mkdir "$1.d"; sudo tar -xf "backups/$1" -C "$1.d"; (cd "$1.d" && sudo sha256sum -c MANIFEST.sha256); }
+          by_hand="$(ls backups | grep -E '^mailpilot-.*\.tar$' | sort)"
+          test -n "$by_hand"
+          export BACKUP_KEEP=2
+
+          # Two rounds: two archives, each the one its manifest names.
+          once; first="$(written)"; sleep 1
+          manifest "$first"
+          docker compose stop scheduler worker frontend
+          docker compose exec -T backend python -m app.fingerprint > scheduled-before.json
+          once; second="$(written)"; sleep 1
+          manifest "$second"
+          test "$first" != "$second"
+          test "$(auto | wc -l)" = 2
+
+          # A third one: the oldest goes, the archives made by hand stay.
+          once; third="$(written)"
+          test "$(auto | wc -l)" = 2
+          if auto | grep -qx "$first"; then exit 1; fi
+          auto | grep -qx "$second"
+          auto | grep -qx "$third"
+          test "$(ls backups | grep -E '^mailpilot-.*\.tar$' | sort)" = "$by_hand"
+          # What the application will show: the last one, and no failure.
+          docker compose exec -T backup-schedule cat /state/last > last
+          grep -qx "file=$third" last
+          if docker compose exec -T backup-schedule test -e /state/failure; then exit 1; fi
+          # The work folder of each round is gone: the container that stays does not fill up.
+          if docker compose exec -T backup-schedule sh -c 'ls -d /tmp/tmp.* 2> /dev/null' | grep -q .; then exit 1; fi
+
+          # A round that cannot reach the database says so, and removes nothing.
+          docker compose stop backend postgres
+          if once --no-deps; then exit 1; fi
+          test "$(auto | wc -l)" = 2
+          docker compose run --rm --no-deps --entrypoint cat backup-schedule /state/failure > failure
+          grep -q '^at=' failure
+
+          # The one written with the fingerprint is restored on a wiped installation.
+          docker compose down -v
+          docker compose --profile tools run --rm restore "$second"
+          docker compose up -d --wait postgres redis minio backend
+          docker compose exec -T backend python -m app.fingerprint > scheduled-after.json
+          diff scheduled-before.json scheduled-after.json
+          docker compose up -d --wait
+          # A restored installation does not back itself up at once over the archives kept.
+          test "$(auto | wc -l)" = 2
       - name: Break the restore at each step, find the installation as it was
         working-directory: install
         run: |
@@ -288,12 +344,12 @@ jobs:
           docker compose up -d --wait postgres redis minio backend
           docker compose exec -T backend python -m app.fingerprint > after.json
           diff before.json after.json
-      - name: Without the examples' mail catcher, seven healthy services and no examples offered
+      - name: Without the examples' mail catcher, eight healthy services and no examples offered
         working-directory: install
         run: |
           MAIL_CATCHER=0 docker compose up -d --wait
           docker compose ps --format '{{.Service}} {{.Health}}' | sort | tee services
-          test "$(wc -l < services)" = 7
+          test "$(wc -l < services)" = 8
           if grep -qE 'mailpit|unhealthy|starting' services; then exit 1; fi
           api=http://localhost:3000/api/v1
           curl --fail -s -o /dev/null -c jar -H 'Content-Type: application/json' \
