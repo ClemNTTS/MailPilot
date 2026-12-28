@@ -221,6 +221,31 @@ def test_review_detail_follows_the_same_visibility(world: World, login: Login) -
     assert client.get(f"/api/v1/reviews/{world.other_review.id}").status_code == 403
 
 
+def test_review_detail_tells_what_happened_to_this_review_and_to_no_other(
+    world: World, login: Login
+) -> None:
+    """The history was read under a name no event is written with, so it was always empty.
+    It is the history of one review: the same case carries a colleague's review, which this
+    reviewer may not open."""
+    given = login(world.admin.id).post(
+        f"/api/v1/reviews/{world.theirs.id}/assign",
+        json={"assigned_to": world.colleague.id},
+        headers=CSRF,
+    )
+    assert given.status_code == 200, given.text
+    client = login(world.reviewer.id)
+    for step in ("claim", "release"):
+        done = client.post(f"/api/v1/reviews/{world.unassigned.id}/{step}", headers=CSRF)
+        assert done.status_code == 200, done.text
+
+    history = client.get(f"/api/v1/reviews/{world.unassigned.id}").json()["history"]
+
+    assert [event["event_type"] for event in history] == ["review_claimed", "review_released"]
+    assert {event["entity_id"] for event in history} == {world.unassigned.id}
+    assert {event["user_id"] for event in history} == {world.reviewer.id}
+    assert client.get(f"/api/v1/reviews/{world.mine.id}").json()["history"] == []
+
+
 def test_a_reviewer_claims_an_unassigned_review_but_not_a_colleagues(
     world: World, login: Login, factory: sessionmaker[Session]
 ) -> None:
