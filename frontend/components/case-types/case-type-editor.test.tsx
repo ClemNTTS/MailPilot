@@ -98,6 +98,7 @@ const suggestion = (values: Partial<FieldSuggestion>): FieldSuggestion => ({
   key: "iban",
   label: "IBAN",
   description: "",
+  ai_optimized_description: null,
   field_type: "iban",
   required: false,
   validation_rules: {},

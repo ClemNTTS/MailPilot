@@ -5,7 +5,7 @@ import { ListPlus } from "lucide-react";
 import { useState } from "react";
 import { useTranslations } from "use-intl";
 
-import { apiJson } from "@/app/api";
+import { api } from "@/app/api";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -58,9 +58,9 @@ export function FieldPicker({
   const suggestions = useQuery({
     queryKey: fieldSuggestionsKey(caseTypeId),
     queryFn: () =>
-      apiJson<{ items: FieldSuggestion[] }>(
-        `/api/v1/case-types/${caseTypeId}/field-suggestions`,
-      ),
+      api.get("/api/v1/case-types/{case_type_id}/field-suggestions", {
+        path: { case_type_id: caseTypeId },
+      }),
     enabled: open,
   });
   const items = suggestions.data?.items ?? [];
@@ -150,7 +150,7 @@ export function FieldPicker({
                                 .join(" · ")}
                             </span>
                             <span className="text-xs text-muted-foreground">
-                              {item.origins
+                              {(item.origins ?? [])
                                 .map((origin) => originLabel(t, origin))
                                 .join(" · ")}
                             </span>

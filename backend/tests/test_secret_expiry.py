@@ -8,13 +8,12 @@ from types import SimpleNamespace
 import pytest
 from cryptography.fernet import Fernet
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, select
+from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session, sessionmaker
-from sqlalchemy.pool import StaticPool
 
 from app import mail, models
 from app.api.dependencies import current_user
-from app.database import Base, get_db
+from app.database import get_db
 from app.exceptions import service
 from app.exceptions.router import TYPE_LABELS
 from app.exceptions.service import SECRET_RENEWED, SECRET_WARNING_DAYS, refresh_organization
@@ -49,10 +48,8 @@ def clock(monkeypatch: pytest.MonkeyPatch) -> Clock:
 
 
 @pytest.fixture
-def db(clock: Clock) -> Iterator[Session]:
-    engine = create_engine("sqlite://")
-    Base.metadata.create_all(engine)
-    with Session(engine) as session:
+def db(clock: Clock, database_engine: Engine) -> Iterator[Session]:
+    with Session(database_engine) as session:
         yield session
 
 
@@ -466,7 +463,9 @@ def test_renewing_in_one_organization_leaves_the_incident_of_another_open(db: Se
 
 
 @pytest.fixture
-def factory(clock: Clock, monkeypatch: pytest.MonkeyPatch) -> sessionmaker[Session]:
+def factory(
+    clock: Clock, monkeypatch: pytest.MonkeyPatch, database_engine: Engine
+) -> sessionmaker[Session]:
     for name in (
         "google_oauth_client_id",
         "google_oauth_client_secret",
@@ -476,11 +475,7 @@ def factory(clock: Clock, monkeypatch: pytest.MonkeyPatch) -> sessionmaker[Sessi
         monkeypatch.setattr(credentials.settings, name, "")
     monkeypatch.setattr(credentials.settings, "frontend_origin", "https://mailpilot.example")
     monkeypatch.setattr(credentials.settings, "fernet_key", Fernet.generate_key().decode())
-    engine = create_engine(
-        "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
-    )
-    Base.metadata.create_all(engine)
-    return sessionmaker(engine, expire_on_commit=False)
+    return sessionmaker(database_engine, expire_on_commit=False)
 
 
 @pytest.fixture

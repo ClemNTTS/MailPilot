@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { useLocale, useTranslations } from "use-intl";
 
-import { apiJson } from "../../api";
+import { api } from "../../api";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -26,38 +26,15 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { MailPilotMark } from "@/components/mailpilot-mark";
+import type { components } from "@/lib/api-schema";
 import { intlLocale } from "@/lib/i18n";
 
-type PortalField = {
-  key: string;
-  label: string;
-  description: string;
-  field_type: string;
-  required: boolean;
-  value?: string;
-};
-type PortalContext = {
-  available: boolean;
-  reference?: string;
-  title?: string;
-  expires_at?: string;
-  remaining_uses: number;
-  fields: PortalField[];
-  requested_documents: string[];
-  constraints: {
-    max_file_size_mb: number;
-    accepted_formats: string[];
-  };
-};
-type Upload = {
-  filename: string;
-  mime_type: string;
-  content_base64: string;
-};
+type Upload = components["schemas"]["PublicPortalAttachmentIn"];
 type SubmissionPayload = {
   values: Record<string, string>;
   files: File[];
-  confirmed: boolean;
+  /** Nothing is sent before the person has ticked the box. */
+  confirmed: true;
 };
 
 async function encodeFile(file: File, readError: string): Promise<Upload> {
@@ -88,9 +65,7 @@ export default function PublicPortalPage({
   const context = useQuery({
     queryKey: ["public-portal", token],
     queryFn: () =>
-      apiJson<PortalContext>(
-        `/api/v1/public/portal/${encodeURIComponent(token)}`,
-      ),
+      api.get("/api/v1/public/portal/{token}", { path: { token } }),
     retry: false,
   });
   const submission = useMutation({
@@ -98,18 +73,14 @@ export default function PublicPortalPage({
       const attachments = await Promise.all(
         payload.files.map((file) => encodeFile(file, t("portal.readError"))),
       );
-      return apiJson<{ reference: string; message: string }>(
-        `/api/v1/public/portal/${encodeURIComponent(token)}/submit`,
-        {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({
-            fields: payload.values,
-            attachments,
-            confirmed: payload.confirmed,
-          }),
+      return api.post("/api/v1/public/portal/{token}/submit", {
+        path: { token },
+        body: {
+          fields: payload.values,
+          attachments,
+          confirmed: payload.confirmed,
         },
-      );
+      });
     },
   });
 
@@ -190,7 +161,7 @@ export default function PublicPortalPage({
               </CardDescription>
             </CardHeader>
             <CardContent className="grid gap-5 sm:grid-cols-2">
-              {context.data.fields.map((field) => (
+              {(context.data.fields ?? []).map((field) => (
                 <div className="space-y-2" key={field.key}>
                   <Label htmlFor={`field-${field.key}`}>
                     {field.label}
@@ -213,7 +184,7 @@ export default function PublicPortalPage({
                   </p>
                 </div>
               ))}
-              {!context.data.fields.length && (
+              {!context.data.fields?.length && (
                 <p className="text-sm text-muted-foreground sm:col-span-2">
                   {t("portal.fields.none")}
                 </p>
@@ -221,12 +192,12 @@ export default function PublicPortalPage({
             </CardContent>
           </Card>
 
-          {context.data.requested_documents.length > 0 && (
+          {(context.data.requested_documents?.length ?? 0) > 0 && (
             <Card>
               <CardHeader>
                 <CardTitle>{t("portal.documents.title")}</CardTitle>
                 <CardDescription>
-                  {context.data.requested_documents.join(", ")}
+                  {context.data.requested_documents?.join(", ")}
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-3">
@@ -238,13 +209,15 @@ export default function PublicPortalPage({
                   <span className="font-medium">
                     {t("portal.documents.select")}
                   </span>
-                  <span className="text-xs text-muted-foreground">
-                    {t("portal.documents.constraints", {
-                      formats:
-                        context.data.constraints.accepted_formats.join(", "),
-                      size: context.data.constraints.max_file_size_mb,
-                    })}
-                  </span>
+                  {context.data.constraints && (
+                    <span className="text-xs text-muted-foreground">
+                      {t("portal.documents.constraints", {
+                        formats:
+                          context.data.constraints.accepted_formats.join(", "),
+                        size: context.data.constraints.max_file_size_mb,
+                      })}
+                    </span>
+                  )}
                 </Label>
                 <Input
                   id="portal-files"
@@ -288,7 +261,10 @@ export default function PublicPortalPage({
                 className="w-full"
                 size="lg"
                 disabled={!confirmed || submission.isPending}
-                onClick={() => submission.mutate({ values, files, confirmed })}
+                // The button is off until the box is ticked: `confirmed` is true here.
+                onClick={() =>
+                  submission.mutate({ values, files, confirmed: true })
+                }
               >
                 <Send className="size-4" />
                 {submission.isPending

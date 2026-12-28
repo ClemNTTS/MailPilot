@@ -11,13 +11,12 @@ import pytest
 from cryptography.fernet import Fernet
 from docx import Document
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, select, update
+from sqlalchemy import Engine, select, update
 from sqlalchemy.orm import Session, sessionmaker
-from sqlalchemy.pool import StaticPool
 
 from app import models
 from app.api.dependencies import current_user
-from app.database import Base, get_db, settings, utcnow
+from app.database import get_db, settings, utcnow
 from app.integrations import service
 from app.main import app
 
@@ -183,13 +182,9 @@ class World:
 
 
 @pytest.fixture
-def world(monkeypatch: pytest.MonkeyPatch):
+def world(monkeypatch: pytest.MonkeyPatch, database_engine: Engine):
     monkeypatch.setattr(settings, "fernet_key", Fernet.generate_key().decode())
-    engine = create_engine(
-        "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
-    )
-    Base.metadata.create_all(engine)
-    factory = sessionmaker(engine, expire_on_commit=False)
+    factory = sessionmaker(database_engine, expire_on_commit=False)
     files: dict[str, bytes] = {}
     item = World(factory, files)
 

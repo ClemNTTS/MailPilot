@@ -14,6 +14,16 @@ from ..api.dependencies import require, error, tenant_item
 from ..case_search import CaseFilters, case_query
 from ..database import get_db, utcnow
 from ..services import audit
+from .responses import (
+    CaseExportOut,
+    CasePayloadOut,
+    ConnectorExampleOut,
+    ConnectorOptionsOut,
+    ConnectorOut,
+    DeliveryOut,
+    DeliveryResultOut,
+    MappingOut,
+)
 from .security import DestinationRefused, check_destination
 from .service import (
     CONTENT_TYPES,
@@ -156,11 +166,11 @@ def encrypted(secret: str) -> str:
     return cipher().encrypt(secret.encode()).decode()
 
 
-@router.get("/api/v1/integrations/mappings")
+@router.get("/api/v1/integrations/mappings", response_model=list[MappingOut])
 def list_mappings(user: models.User = Depends(require("cases.export")), db: Session = Depends(get_db)):
     return [serialize_mapping(item) for item in db.scalars(select(models.IntegrationMapping).where(models.IntegrationMapping.organization_id == user.organization_id).order_by(models.IntegrationMapping.created_at.desc())).all()]
 
-@router.post("/api/v1/integrations/mappings")
+@router.post("/api/v1/integrations/mappings", response_model=MappingOut)
 def create_mapping(body: MappingIn, user: models.User = Depends(require("integrations.manage")), db: Session = Depends(get_db)):
     if body.case_type_id: tenant_item(db, models.CaseType, body.case_type_id, user)
     family_id = str(uuid4())
@@ -170,7 +180,7 @@ def create_mapping(body: MappingIn, user: models.User = Depends(require("integra
     audit(db, user.organization_id, "integration_mapping_created", "integration_mapping", item.id, "Mapping d’intégration créé", user_id=user.id); db.commit()
     return serialize_mapping(item)
 
-@router.post("/api/v1/integrations/mappings/{mapping_id}/versions")
+@router.post("/api/v1/integrations/mappings/{mapping_id}/versions", response_model=MappingOut)
 def version_mapping(mapping_id: str, body: MappingIn, user: models.User = Depends(require("integrations.manage")), db: Session = Depends(get_db)):
     source = tenant_item(db, models.IntegrationMapping, mapping_id, user)
     version = (db.scalar(select(func.max(models.IntegrationMapping.version)).where(models.IntegrationMapping.family_id == source.family_id)) or 0) + 1
@@ -178,14 +188,14 @@ def version_mapping(mapping_id: str, body: MappingIn, user: models.User = Depend
         name=body.name, target_system=body.target_system, field_mapping=body.field_mapping, case_type_id=body.case_type_id, version=version)
     db.add(item); db.commit(); return serialize_mapping(item)
 
-@router.post("/api/v1/integrations/mappings/{mapping_id}/publish")
+@router.post("/api/v1/integrations/mappings/{mapping_id}/publish", response_model=MappingOut)
 def publish_mapping(mapping_id: str, user: models.User = Depends(require("integrations.manage")), db: Session = Depends(get_db)):
     item = tenant_item(db, models.IntegrationMapping, mapping_id, user)
     if not item.field_mapping: error("mapping_empty", "Ajoutez au moins un champ au mapping", 409)
     db.query(models.IntegrationMapping).filter(models.IntegrationMapping.family_id == item.family_id, models.IntegrationMapping.id != item.id, models.IntegrationMapping.status == "published").update({"status": "archived"})
     item.status = "published"; item.published_at = utcnow(); db.commit(); return serialize_mapping(item)
 
-@router.get("/api/v1/integrations/options")
+@router.get("/api/v1/integrations/options", response_model=ConnectorOptionsOut)
 def connector_options(user: models.User = Depends(require("integrations.manage")), db: Session = Depends(get_db)):
     """What the creation form offers: published templates and current case types."""
     templates = db.scalars(select(models.DocumentTemplate).where(
@@ -199,12 +209,12 @@ def connector_options(user: models.User = Depends(require("integrations.manage")
             "max_document_bytes": MAX_DOCUMENT_BYTES}
 
 
-@router.get("/api/v1/integrations/connectors")
+@router.get("/api/v1/integrations/connectors", response_model=list[ConnectorOut])
 def list_connectors(user: models.User = Depends(require("integrations.manage")), db: Session = Depends(get_db)):
     return [serialize_connector(db, item) for item in db.scalars(select(models.IntegrationConnector).where(models.IntegrationConnector.organization_id == user.organization_id).order_by(models.IntegrationConnector.created_at.desc())).all()]
 
 
-@router.post("/api/v1/integrations/connectors")
+@router.post("/api/v1/integrations/connectors", response_model=ConnectorOut)
 def create_connector(body: ConnectorIn, user: models.User = Depends(require("integrations.manage")), db: Session = Depends(get_db)):
     if body.connector_type not in CONNECTOR_TYPES: error("connector_type_invalid", "Type de connecteur invalide", 422)
     events = checked_events(body.event_types)
@@ -224,7 +234,7 @@ def create_connector(body: ConnectorIn, user: models.User = Depends(require("int
     db.commit(); return serialize_connector(db, item)
 
 
-@router.patch("/api/v1/integrations/connectors/{connector_id}")
+@router.patch("/api/v1/integrations/connectors/{connector_id}", response_model=ConnectorOut)
 def update_connector(connector_id: str, body: ConnectorUpdate, user: models.User = Depends(require("integrations.manage")), db: Session = Depends(get_db)):
     item = tenant_item(db, models.IntegrationConnector, connector_id, user)
     sent = body.model_fields_set
@@ -271,7 +281,7 @@ def delivery_result(delivery: models.IntegrationDelivery) -> dict:
             "response_excerpt": (delivery.response_body or "")[:300] or None, "error": delivery.error}
 
 
-@router.post("/api/v1/integrations/connectors/{connector_id}/test")
+@router.post("/api/v1/integrations/connectors/{connector_id}/test", response_model=DeliveryResultOut)
 def test_connector(connector_id: str, user: models.User = Depends(require("integrations.manage")), db: Session = Depends(get_db)):
     """Send a fictitious case, flagged as a test, and answer with what the receiver said."""
     item = tenant_item(db, models.IntegrationConnector, connector_id, user)
@@ -283,7 +293,7 @@ def test_connector(connector_id: str, user: models.User = Depends(require("integ
     db.commit(); return delivery_result(delivery)
 
 
-@router.get("/api/v1/integrations/connectors/{connector_id}/example")
+@router.get("/api/v1/integrations/connectors/{connector_id}/example", response_model=ConnectorExampleOut)
 def connector_example(connector_id: str, user: models.User = Depends(require("integrations.manage")), db: Session = Depends(get_db)):
     """What the receiver gets, without sending anything: headers and body of a delivery."""
     item = tenant_item(db, models.IntegrationConnector, connector_id, user)
@@ -305,7 +315,7 @@ def connector_example(connector_id: str, user: models.User = Depends(require("in
     return {"headers": headers, "body": body, "signed": bool(item.encrypted_secret), "max_document_bytes": MAX_DOCUMENT_BYTES}
 
 
-@router.get("/api/v1/integrations/connectors/{connector_id}/deliveries")
+@router.get("/api/v1/integrations/connectors/{connector_id}/deliveries", response_model=list[DeliveryOut])
 def list_deliveries(connector_id: str, user: models.User = Depends(require("integrations.manage")), db: Session = Depends(get_db)):
     item = tenant_item(db, models.IntegrationConnector, connector_id, user)
     rows = db.scalars(select(models.IntegrationDelivery).where(models.IntegrationDelivery.connector_id == item.id)
@@ -313,7 +323,7 @@ def list_deliveries(connector_id: str, user: models.User = Depends(require("inte
     return [serialize_delivery(row) for row in rows]
 
 
-@router.post("/api/v1/integrations/deliveries/{delivery_id}/retry")
+@router.post("/api/v1/integrations/deliveries/{delivery_id}/retry", response_model=DeliveryOut)
 def retry_delivery(delivery_id: str, user: models.User = Depends(require("integrations.manage")), db: Session = Depends(get_db)):
     """Send again, now, a delivery that failed or was cancelled."""
     delivery = tenant_item(db, models.IntegrationDelivery, delivery_id, user)
@@ -342,7 +352,15 @@ def export_rows(db: Session, user: models.User, filters: CaseFilters):
         row.update({key: payload["values"].get(key, {}).get("value", "") for key in keys}); rows.append(row)
     return rows, keys
 
-@router.get("/api/v1/integrations/export")
+# JSON when ``format=json``; otherwise a file to download (CSV by default, or XLSX).
+@router.get(
+    "/api/v1/integrations/export",
+    response_model=CaseExportOut,
+    responses={200: {"content": {
+        "text/csv": {"schema": {"type": "string"}},
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {"schema": {"type": "string", "format": "binary"}},
+    }}},
+)
 def export_data(format: str = "csv", q: str | None = None, status: str | None = None, case_type_id: str | None = None, scope: str | None = None, user: models.User = Depends(require("cases.export")), db: Session = Depends(get_db)):
     if format not in {"csv", "xlsx", "json"}: error("export_format_invalid", "Format d’export invalide", 422)
     rows, keys = export_rows(db, user, CaseFilters(q=q, status=status, case_type_id=case_type_id, scope=scope))
@@ -358,7 +376,8 @@ def export_data(format: str = "csv", q: str | None = None, status: str | None = 
     audit(db, user.organization_id, "integration_exported", "case", "bulk", "Export enrichi des dossiers", user_id=user.id, after={"count": len(rows), "format": format}); db.commit()
     return Response(content=content, media_type=media_type, headers={"Content-Disposition": f'attachment; filename="{filename}"'})
 
-@router.get("/api/v1/integrations/cases/{case_id}")
+# Keys that were not built are left out, as before: no ``mapping`` without a mapping.
+@router.get("/api/v1/integrations/cases/{case_id}", response_model=CasePayloadOut, response_model_exclude_unset=True)
 def export_case_json(case_id: str, mapping_id: str | None = None, user: models.User = Depends(require("cases.export")), db: Session = Depends(get_db)):
     case = tenant_item(db, models.Case, case_id, user); mapping = tenant_item(db, models.IntegrationMapping, mapping_id, user) if mapping_id else None
     if mapping and mapping.status != "published": error("mapping_not_published", "Le mapping doit être publié", 409)

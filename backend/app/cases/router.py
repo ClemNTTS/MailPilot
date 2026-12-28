@@ -12,9 +12,11 @@ from ..api.dependencies import error, paginate, require, tenant_item
 from ..case_search import FINISHED_STATUSES, CaseFilters, case_query
 from ..database import get_db, utcnow
 from ..permissions import can
+from ..schemas import is_security_rule
 from ..services import audit, validate_case
 from ..storage import signed_url
 from ..workers import request_missing_information, run_pipeline
+from . import responses
 
 router = APIRouter(tags=["cases"])
 
@@ -43,7 +45,7 @@ def case_filters(
     )
 
 
-@router.get("/api/v1/cases")
+@router.get("/api/v1/cases", response_model=responses.CaseListOut)
 def list_cases(
     page: int = 1,
     page_size: int = 25,
@@ -112,7 +114,7 @@ def list_cases(
     }
 
 
-@router.get("/api/v1/cases/export")
+@router.get("/api/v1/cases/export", response_class=responses.CsvResponse)
 def export_cases(
     q: str | None = None,
     status: str | None = None,
@@ -174,14 +176,13 @@ def export_cases(
         after={"count": len(items), "filters": filters.__dict__},
     )
     db.commit()
-    return Response(
+    return responses.CsvResponse(
         content="\ufeff" + output.getvalue(),
-        media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": 'attachment; filename="dossiers-mailpilot.csv"'},
     )
 
 
-@router.get("/api/v1/cases/views")
+@router.get("/api/v1/cases/views", response_model=responses.SavedViewListOut)
 def saved_views(
     user: models.User = Depends(require("cases.view")),
     db: Session = Depends(get_db),
@@ -202,7 +203,7 @@ def saved_views(
     }
 
 
-@router.post("/api/v1/cases/views")
+@router.post("/api/v1/cases/views", response_model=responses.SavedViewOut)
 def create_saved_view(
     body: schemas.SavedViewIn,
     user: models.User = Depends(require("cases.view")),
@@ -362,6 +363,7 @@ def case_detail(
     ).all()
     return {
         "case": case,
+        "case_type": db.get(models.CaseType, case.case_type_id),
         "emails": emails,
         "attachments": [
             {
@@ -419,7 +421,7 @@ def case_detail(
     }
 
 
-@router.patch("/api/v1/extracted-values/{value_id}")
+@router.patch("/api/v1/extracted-values/{value_id}", response_model=responses.ExtractedValueOut)
 def correct_value(
     value_id: str,
     body: schemas.ValueCorrection,
@@ -457,7 +459,7 @@ def correct_value(
     return item
 
 
-@router.put("/api/v1/cases/{case_id}/values/{field_id}")
+@router.put("/api/v1/cases/{case_id}/values/{field_id}", response_model=responses.ExtractedValueOut)
 def upsert_case_value(
     case_id: str,
     field_id: str,
@@ -521,7 +523,7 @@ def upsert_case_value(
     return item
 
 
-@router.get("/api/v1/cases/{case_id}/attachments")
+@router.get("/api/v1/cases/{case_id}/attachments", response_model=list[responses.CaseAttachmentOut])
 def case_attachments(
     case_id: str,
     user: models.User = Depends(require("cases.view")),
@@ -550,7 +552,7 @@ def attachment_pages(item: models.Attachment) -> list[str]:
     return [item.extracted_text] if item.extracted_text else []
 
 
-@router.get("/api/v1/attachments/{attachment_id}/text")
+@router.get("/api/v1/attachments/{attachment_id}/text", response_model=responses.AttachmentTextOut)
 def attachment_text(
     attachment_id: str,
     user: models.User = Depends(require("cases.view")),
@@ -570,7 +572,7 @@ def attachment_text(
     return {"id": item.id, "filename": item.filename, "pages": attachment_pages(item)}
 
 
-@router.get("/api/v1/attachments/{attachment_id}/download")
+@router.get("/api/v1/attachments/{attachment_id}/download", response_class=RedirectResponse)
 def download_attachment(
     attachment_id: str,
     user: models.User = Depends(require("cases.download")),
@@ -609,8 +611,8 @@ def download_attachment(
     )
 
 
-@router.post("/api/v1/cases/{case_id}/pipeline")
-@router.post("/api/v1/cases/{case_id}/reprocess")
+@router.post("/api/v1/cases/{case_id}/pipeline", response_model=responses.PipelineQueuedOut)
+@router.post("/api/v1/cases/{case_id}/reprocess", response_model=responses.PipelineQueuedOut)
 def retry_pipeline(
     case_id: str,
     request: Request,
@@ -652,7 +654,10 @@ def retry_pipeline(
     }
 
 
-@router.post("/api/v1/cases/{case_id}/request-information")
+@router.post(
+    "/api/v1/cases/{case_id}/request-information",
+    response_model=responses.InformationRequestQueuedOut,
+)
 def request_information(
     case_id: str,
     body: schemas.InformationRequest,
@@ -665,6 +670,9 @@ def request_information(
             "mailbox_missing",
             "Ce dossier n'est associé à aucune boîte e-mail",
         )
+    from .. import routing
+
+    routing.refuse_unchosen(case)
     fields = body.fields
     if not fields:
         definitions = db.scalars(
@@ -705,7 +713,10 @@ def request_information(
     return {"task_id": task.id, "status": "queued", "fields": fields}
 
 
-@router.post("/api/v1/cases/{case_id}/send-warning")
+@router.post(
+    "/api/v1/cases/{case_id}/send-warning",
+    response_model=responses.InformationRequestQueuedOut,
+)
 def send_warning(
     case_id: str,
     body: schemas.InformationRequest,
@@ -750,8 +761,11 @@ def decide_case(
     comment: str,
     notify_sender: bool = False,
 ):
+    from .. import routing
     from ..exceptions.router import person
     from ..reviews.router import already_announced
+
+    routing.refuse_unchosen(case)
 
     reviews = list(
         db.scalars(
@@ -841,7 +855,155 @@ def decide_case(
     }
 
 
-@router.post("/api/v1/cases/{case_id}/approve")
+@router.get(
+    "/api/v1/cases/{case_id}/case-type-options", response_model=list[schemas.CaseTypeOption]
+)
+def case_type_options(
+    case_id: str,
+    user: models.User = Depends(require("cases.view")),
+    db: Session = Depends(get_db),
+) -> list[dict]:
+    """The case types this case may be: those its mailbox opens."""
+    from .. import routing
+
+    case = tenant_item(db, models.Case, case_id, user)
+    mailbox = db.get(models.Mailbox, case.mailbox_id) if case.mailbox_id else None
+    current = db.get(models.CaseType, case.case_type_id)
+    family = current.family_id if current else None
+    return [
+        {
+            "id": item.id,
+            "name": item.name,
+            "description": item.description or "",
+            "current": item.family_id == family,
+        }
+        for item in (routing.candidates(db, mailbox) if mailbox else [])
+    ]
+
+
+@router.put("/api/v1/cases/{case_id}/case-type", response_model=responses.PipelineQueuedOut)
+def choose_case_type(
+    case_id: str,
+    body: schemas.CaseTypeChoice,
+    request: Request,
+    user: models.User = Depends(require("decisions.decide")),
+    db: Session = Depends(get_db),
+):
+    """Say which case type a case is: chosen where the AI engine was not sure, or corrected
+    where it was wrong. What was read with the fields of the other type is dropped, and the
+    case is treated again from its e-mails and documents."""
+    from .. import routing
+    from ..pipeline import create_execution
+
+    case = tenant_item(db, models.Case, case_id, user)
+    mailbox = db.get(models.Mailbox, case.mailbox_id) if case.mailbox_id else None
+    allowed = {item.id: item for item in (routing.candidates(db, mailbox) if mailbox else [])}
+    chosen = allowed.get(body.case_type_id)
+    if chosen is None:
+        error(
+            "case_type_not_offered",
+            "Ce type de dossier n’est pas ouvert par la boîte de ce dossier",
+            422,
+        )
+    if case.status in {"approved", "rejected", "completed"}:
+        error("case_already_decided", "Ce dossier est déjà décidé", 409)
+    before = {"case_type_id": case.case_type_id, "type_choice": case.type_choice}
+    if chosen.id != case.case_type_id:
+        # What was read and checked with the fields of the other type goes; what the
+        # security checks found about the documents stays.
+        db.query(models.ExtractedFieldValue).filter_by(case_id=case.id).delete()
+        for result in db.scalars(
+            select(models.ValidationResult).where(models.ValidationResult.case_id == case.id)
+        ):
+            if not is_security_rule(result.rule_key):
+                db.delete(result)
+        case.completeness_score = 0
+    case.case_type_id = chosen.id
+    case.type_choice = "human"
+    # A person vouched for the request by naming its type: it is not judged off topic.
+    case.relevance = "confirmed"
+    case.status = "processing"
+    routing.withdraw_request(db, case, f"Type choisi : {chosen.name}")
+    execution = create_execution(
+        db,
+        case,
+        trigger="manual",
+        requested_by=user.id,
+        correlation_id=getattr(request.state, "correlation_id", None),
+    )
+    audit(
+        db,
+        user.organization_id,
+        "case_type_changed",
+        "case",
+        case.id,
+        "Type de dossier choisi par une personne",
+        case_id=case.id,
+        user_id=user.id,
+        before=before,
+        after={"case_type_id": chosen.id, "type_choice": "human"},
+    )
+    # Written before the work is handed over: the worker must read the person's choice.
+    db.commit()
+    task = run_pipeline.delay(case.id, execution.id)
+    return {
+        "task_id": task.id,
+        "execution_id": execution.id,
+        "status": "queued",
+        "steps": execution.requested_steps,
+    }
+
+
+@router.post("/api/v1/cases/{case_id}/requalify", response_model=responses.PipelineQueuedOut)
+def requalify_case(
+    case_id: str,
+    request: Request,
+    user: models.User = Depends(require("decisions.decide")),
+    db: Session = Depends(get_db),
+):
+    """Say that a message filed as off topic is a real request: it becomes a case like any
+    other, judged on what it holds and what it lacks. The automatic judgement no longer
+    applies to it."""
+    from .. import off_topic
+    from ..pipeline import create_execution
+
+    case = tenant_item(db, models.Case, case_id, user)
+    if case.status != off_topic.STATUS:
+        error("case_not_off_topic", "Ce dossier n’est pas classé hors sujet", 409)
+    case.relevance = "confirmed"
+    case.status = "processing"
+    execution = create_execution(
+        db,
+        case,
+        trigger="manual",
+        requested_by=user.id,
+        steps=["completeness", "decision", "automatic_response"],
+        correlation_id=getattr(request.state, "correlation_id", None),
+    )
+    audit(
+        db,
+        user.organization_id,
+        "case_requalified",
+        "case",
+        case.id,
+        "Message hors sujet requalifié en dossier",
+        case_id=case.id,
+        user_id=user.id,
+        before={"status": off_topic.STATUS},
+        after={"relevance": "confirmed"},
+    )
+    # Written before the work is handed over: the worker must read the person's word.
+    db.commit()
+    task = run_pipeline.delay(case.id, execution.id)
+    return {
+        "task_id": task.id,
+        "execution_id": execution.id,
+        "status": "queued",
+        "steps": execution.requested_steps,
+    }
+
+
+@router.post("/api/v1/cases/{case_id}/approve", response_model=responses.CaseDecisionOut)
 def approve_case(
     case_id: str,
     body: schemas.DecisionComment,
@@ -852,7 +1014,7 @@ def approve_case(
     return decide_case(db, case, user, "approved", body.comment, body.notify_sender)
 
 
-@router.post("/api/v1/cases/{case_id}/reject")
+@router.post("/api/v1/cases/{case_id}/reject", response_model=responses.CaseDecisionOut)
 def reject_case(
     case_id: str,
     body: schemas.DecisionComment,

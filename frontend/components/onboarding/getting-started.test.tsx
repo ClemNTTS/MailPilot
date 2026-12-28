@@ -5,6 +5,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { IntlProvider } from "use-intl";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -21,6 +22,7 @@ const NEW: Checklist = {
   mailbox: false,
   cases: 0,
   demo: { state: "idle", detail: null },
+  examples_available: true,
 };
 
 function json(body: unknown, status = 200) {
@@ -43,6 +45,13 @@ function server(
       if (url.endsWith("/auth/me")) return json(session);
       if (init?.method === "POST") {
         posts.push(url);
+        if (url.endsWith("/demo/remove")) {
+          checklist = {
+            ...checklist,
+            demo: { state: "removed", detail: null },
+          };
+          return json({ state: "removed", removed: { cases: 5 } });
+        }
         return json({ state: "running", detail: null }, 202);
       }
       return json(checklist);
@@ -76,6 +85,12 @@ describe("getting started", () => {
     open();
     expect(await screen.findByText("Mise en route")).toBeTruthy();
     expect(screen.getByText("0 sur 2")).toBeTruthy();
+    // « Two steps », counted out of two, numbered one and two: the examples are a
+    // detour and carry no number.
+    const numbers = screen
+      .getAllByRole("listitem")
+      .map((step) => step.firstElementChild?.textContent);
+    expect(numbers).toEqual(["1", "", "2"]);
     expect(
       screen
         .getByRole("link", { name: /Choisir le moteur d’IA/ })
@@ -110,6 +125,62 @@ describe("getting started", () => {
       ).getAttribute("href"),
     ).toBe("/cases");
     expect(screen.getByText("1 sur 2")).toBeTruthy();
+  });
+
+  it("removes the examples after saying what goes with them", async () => {
+    const posts = server({
+      ...NEW,
+      ai_engine: true,
+      demo: { state: "done", detail: null },
+    });
+    open();
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Retirer les exemples" }),
+    );
+    // Nothing is removed before the question is answered.
+    expect(posts).toEqual([]);
+    const dialog = await screen.findByRole("alertdialog");
+    expect(dialog.textContent).toContain("Le retrait est définitif");
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "Retirer les exemples" }),
+    );
+    await waitFor(() => expect(posts).toEqual(["/api/v1/demo/remove"]));
+    // The step goes with them; what is left is numbered without a gap.
+    await waitFor(() =>
+      expect(screen.queryByText("Voir MailPilot sur des exemples")).toBeNull(),
+    );
+    expect(
+      screen.queryByRole("button", { name: "Charger les exemples" }),
+    ).toBeNull();
+    expect(screen.queryByText(/essai facultatif/)).toBeNull();
+    const steps = screen.getAllByRole("listitem");
+    expect(steps).toHaveLength(2);
+    expect(steps[1].textContent).toMatch(/^2Connecter votre boîte e-mail/);
+  });
+
+  it("does not offer the examples to an installation without their mail catcher", async () => {
+    server({ ...NEW, examples_available: false });
+    open();
+    expect(
+      await screen.findByRole("link", { name: /Choisir le moteur d’IA/ }),
+    ).toBeTruthy();
+    expect(screen.queryByText("Voir MailPilot sur des exemples")).toBeNull();
+    expect(screen.queryByText(/essai facultatif/)).toBeNull();
+    expect(screen.getAllByRole("listitem")[1].textContent).toMatch(
+      /^2Connecter votre boîte e-mail/,
+    );
+  });
+
+  it("still lets remove examples loaded before the mail catcher was left out", async () => {
+    server({
+      ...NEW,
+      examples_available: false,
+      demo: { state: "done", detail: null },
+    });
+    open();
+    expect(
+      await screen.findByRole("button", { name: "Retirer les exemples" }),
+    ).toBeTruthy();
   });
 
   it("says why the loading failed and offers to try again", async () => {

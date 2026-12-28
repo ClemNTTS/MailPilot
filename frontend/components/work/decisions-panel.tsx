@@ -14,7 +14,7 @@ import {
 import { useState } from "react";
 
 import { useLocale, useTranslations } from "use-intl";
-import { apiJson, apiList } from "@/app/api";
+import { api } from "@/app/api";
 import { useCan } from "@/components/session";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -55,6 +55,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import {
+  isWorkPriority,
+  type WorkPriority,
   workPriorities,
   workPriorityChoice,
   workPriorityName,
@@ -65,6 +67,7 @@ import {
   reviewStatusLabel,
   validationLabel,
 } from "@/lib/case-labels";
+import type { components } from "@/lib/api-schema";
 import { intlLocale } from "@/lib/i18n";
 import {
   canAssignDecisions,
@@ -74,31 +77,7 @@ import {
   workSummaryKey,
 } from "@/lib/work";
 
-type Evidence = {
-  id: string;
-  title: string;
-  explanation: string;
-  result: string;
-  confidence: number;
-};
-type Review = {
-  id: string;
-  case_id: string;
-  case_reference: string;
-  case_title: string;
-  reason: string;
-  priority: string;
-  status: string;
-  assigned_to?: string;
-  assigned_name?: string;
-  locked_by?: string;
-  due_at?: string;
-  decision?: string;
-  comment?: string;
-  can_decide?: boolean;
-  can_claim?: boolean;
-  evidence: Evidence[];
-};
+type Review = components["schemas"]["ReviewListItemOut"];
 
 /** Every decision still to take, whoever holds it: the server's own filter. */
 const TODO = "todo";
@@ -132,7 +111,7 @@ export function DecisionsPanel({
 
   const reviews = useQuery({
     queryKey: ["reviews", status, priority, search.trim()],
-    queryFn: () => apiList<Review>(`/api/v1/reviews?${query}`),
+    queryFn: async () => (await api.get("/api/v1/reviews", { query })).items,
   });
   // Only people who may decide, and only asked for by someone who hands decisions out.
   const users = useAssignableUsers("decisions", canAssign);
@@ -145,15 +124,14 @@ export function DecisionsPanel({
   };
   const assign = useMutation({
     mutationFn: ({ reviewId, userId }: { reviewId: string; userId: string }) =>
-      apiJson(`/api/v1/reviews/${reviewId}/assign`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
+      api.post("/api/v1/reviews/{review_id}/assign", {
+        path: { review_id: reviewId },
+        body: {
           assigned_to: userId,
           due_at: dueDates[reviewId]
             ? new Date(`${dueDates[reviewId]}T17:00:00`).toISOString()
             : null,
-        }),
+        },
       }),
     onSuccess: async () => {
       setMessage(t("workQueue.decisions.notice.assigned"));
@@ -162,7 +140,9 @@ export function DecisionsPanel({
   });
   const claim = useMutation({
     mutationFn: (id: string) =>
-      apiJson(`/api/v1/reviews/${id}/claim`, { method: "POST" }),
+      api.post("/api/v1/reviews/{review_id}/claim", {
+        path: { review_id: id },
+      }),
     onSuccess: async () => {
       setMessage(t("workQueue.decisions.notice.claimed"));
       await refresh();
@@ -170,18 +150,19 @@ export function DecisionsPanel({
   });
   const release = useMutation({
     mutationFn: (id: string) =>
-      apiJson(`/api/v1/reviews/${id}/release`, { method: "POST" }),
+      api.post("/api/v1/reviews/{review_id}/release", {
+        path: { review_id: id },
+      }),
     onSuccess: async () => {
       setMessage(t("workQueue.decisions.notice.released"));
       await refresh();
     },
   });
   const changePriority = useMutation({
-    mutationFn: ({ id, value }: { id: string; value: string }) =>
-      apiJson(`/api/v1/reviews/${id}/priority`, {
-        method: "PATCH",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ priority: value }),
+    mutationFn: ({ id, value }: { id: string; value: WorkPriority }) =>
+      api.patch("/api/v1/reviews/{review_id}/priority", {
+        path: { review_id: id },
+        body: { priority: value },
       }),
     onSuccess: async () => {
       setMessage(t("workQueue.decisions.notice.priorityChanged"));
@@ -190,10 +171,10 @@ export function DecisionsPanel({
   });
   const resolve = useMutation({
     mutationFn: () =>
-      apiJson(`/api/v1/reviews/${deciding?.id}/resolve`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
+      api.post("/api/v1/reviews/{review_id}/resolve", {
+        // The dialog that sends this only opens on a decision.
+        path: { review_id: deciding?.id ?? "" },
+        body: {
           decision,
           comment,
           notify_sender:
@@ -202,7 +183,7 @@ export function DecisionsPanel({
             decision === "rejected" && notifyRejection
               ? senderMessage.trim()
               : undefined,
-        }),
+        },
       }),
     onSuccess: async () => {
       setMessage(t("workQueue.decisions.notice.resolved"));
@@ -428,12 +409,11 @@ export function DecisionsPanel({
                           })}
                           value={item.priority}
                           disabled={changePriority.isPending}
-                          onChange={(event) =>
-                            changePriority.mutate({
-                              id: item.id,
-                              value: event.target.value,
-                            })
-                          }
+                          onChange={(event) => {
+                            const value = event.target.value;
+                            if (isWorkPriority(value))
+                              changePriority.mutate({ id: item.id, value });
+                          }}
                         >
                           {workPriorities.map((value) => (
                             <option key={value} value={value}>

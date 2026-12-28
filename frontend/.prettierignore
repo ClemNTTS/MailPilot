@@ -5,3 +5,5 @@ test-results
 coverage
 next-env.d.ts
 tsconfig.tsbuildinfo
+openapi.json
+lib/api-schema.ts

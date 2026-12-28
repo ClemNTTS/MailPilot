@@ -33,7 +33,7 @@ type Props = {
   history: Connector | undefined;
   setHistory: (value: Connector | undefined) => void;
   deliveries: UseQueryResult<Delivery[]>;
-  retry: UseMutationResult<SendResult, Error, Delivery>;
+  retry: UseMutationResult<Delivery, Error, Delivery>;
 };
 
 export function ConnectorHistoryDialog({

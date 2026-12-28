@@ -5,12 +5,14 @@ import { Building2, KeyRound, Save } from "lucide-react";
 import { FormEvent, useEffect, useState } from "react";
 import { useTranslations } from "use-intl";
 
-import { apiJson } from "../api";
+import { api } from "../api";
 import { PageHeader } from "@/components/page-header";
 import { useCan } from "@/components/session";
 import { AIEngineCard } from "@/components/settings/ai-engine-card";
 import { ApiKeysCard } from "@/components/settings/api-keys-card";
 import { OAuthAppsCard } from "@/components/settings/oauth-apps-card";
+import { BackupsCard } from "@/components/settings/backups-card";
+import { SenderCard } from "@/components/settings/sender-card";
 import { VersionCard } from "@/components/settings/version-card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -24,21 +26,9 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
+import type { components } from "@/lib/api-schema";
 
-type OperationalSettings = {
-  high_confidence_threshold: number;
-  human_review_threshold: number;
-  max_auto_replies_per_case: number;
-  ai_max_cases_per_minute: number;
-  attachment_max_size_mb: number;
-  automatic_responses_enabled: boolean;
-  ocr_enabled: boolean;
-  ocr_languages: string;
-  retention_days: number;
-  rag_min_score: number;
-};
-type SettingsResponse = { settings: OperationalSettings };
-type Organization = { id: string; name: string; slug: string };
+type OperationalSettings = components["schemas"]["OrganizationSettingsOut"];
 const defaults: OperationalSettings = {
   high_confidence_threshold: 0.9,
   human_review_threshold: 0.7,
@@ -65,8 +55,8 @@ export default function SettingsPage() {
     enabled: manages,
     queryFn: async () => {
       const [body, organization] = await Promise.all([
-        apiJson<SettingsResponse>("/api/v1/settings"),
-        apiJson<Organization>("/api/v1/organization"),
+        api.get("/api/v1/settings"),
+        api.get("/api/v1/organization"),
       ]);
       return { ...body, organization };
     },
@@ -78,12 +68,7 @@ export default function SettingsPage() {
     }
   }, [remote.data]);
   const saveSettings = useMutation({
-    mutationFn: () =>
-      apiJson<OperationalSettings>("/api/v1/settings", {
-        method: "PATCH",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(settings),
-      }),
+    mutationFn: () => api.patch("/api/v1/settings", { body: settings }),
     onSuccess: async (body) => {
       setSettings(body);
       setMessage(t("settings.saved"));
@@ -92,25 +77,22 @@ export default function SettingsPage() {
   });
   const saveOrganization = useMutation({
     mutationFn: () =>
-      apiJson<Organization>("/api/v1/organization", {
-        method: "PATCH",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ name: organizationName }),
-      }),
+      api.patch("/api/v1/organization", { body: { name: organizationName } }),
     onSuccess: async () => {
       setMessage(t("settings.organization.updated"));
       await queryClient.invalidateQueries({ queryKey: ["settings"] });
     },
   });
   const password = useMutation({
-    mutationFn: (data: Record<string, FormDataEntryValue>) =>
-      apiJson("/api/v1/auth/password", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(data),
+    mutationFn: (data: FormData) =>
+      api.post("/api/v1/auth/password", {
+        body: {
+          current_password: String(data.get("current_password") ?? ""),
+          new_password: String(data.get("new_password") ?? ""),
+        },
       }),
     onSuccess: async () => {
-      await apiJson("/api/v1/auth/logout", { method: "POST" });
+      await api.post("/api/v1/auth/logout");
       window.location.assign("/login");
     },
   });
@@ -140,6 +122,7 @@ export default function SettingsPage() {
         </Alert>
       )}
       {can("system.update") && <VersionCard />}
+      {can("system.update") && <BackupsCard />}
       <div className="grid gap-4 lg:grid-cols-2">
         {manages && (
           <Card>
@@ -193,9 +176,7 @@ export default function SettingsPage() {
               className="space-y-4"
               onSubmit={(event: FormEvent<HTMLFormElement>) => {
                 event.preventDefault();
-                password.mutate(
-                  Object.fromEntries(new FormData(event.currentTarget)),
-                );
+                password.mutate(new FormData(event.currentTarget));
               }}
             >
               <div className="space-y-2">
@@ -224,6 +205,7 @@ export default function SettingsPage() {
         </Card>
       </div>
       {manages && <AIEngineCard />}
+      {manages && <SenderCard />}
       {manages && <OAuthAppsCard />}
       {can("api_keys.manage") && <ApiKeysCard />}
       {manages && (

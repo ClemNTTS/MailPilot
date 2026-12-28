@@ -3,12 +3,11 @@ from email.message import EmailMessage
 from typing import Any
 
 import pytest
-from sqlalchemy import create_engine, select
+from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session
 
 from app import models
 from app.case_type_preview import preview_email
-from app.database import Base
 from app.schemas import LLMExtraction, LLMField
 from app.services import validate_case
 from app.validators import ValidationOutcome, validate_value
@@ -253,12 +252,9 @@ def test_missing_or_empty_regex_uses_the_key_check(rules: dict[str, Any] | None)
 
 
 @pytest.fixture
-def db() -> Iterator[Session]:
-    engine = create_engine("sqlite:///:memory:")
-    Base.metadata.create_all(engine)
-    with Session(engine) as session:
+def db(database_engine: Engine) -> Iterator[Session]:
+    with Session(database_engine) as session:
         yield session
-    engine.dispose()
 
 
 def run_case(

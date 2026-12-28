@@ -117,18 +117,16 @@ def test_starttls_smtp_authenticates_after_tls(monkeypatch) -> None:
     assert events == ["connect", "ehlo", "starttls", "ehlo", "login:mailbox@example.com"]
 
 
-def test_the_closing_notice_goes_out_once_whatever_the_reminder_limit(monkeypatch) -> None:
+def test_the_closing_notice_goes_out_once_whatever_the_reminder_limit(
+    monkeypatch, database_engine
+) -> None:
     from contextlib import contextmanager
 
-    from sqlalchemy import create_engine
     from sqlalchemy.orm import sessionmaker
 
     from app import mail, models
-    from app.database import Base
 
-    engine = create_engine("sqlite:///:memory:")
-    Base.metadata.create_all(engine)
-    db = sessionmaker(engine, expire_on_commit=False)()
+    db = sessionmaker(database_engine, expire_on_commit=False)()
     organization = models.Organization(name="Org", slug="closing-notice")
     db.add(organization)
     db.flush()

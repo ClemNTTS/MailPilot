@@ -16,9 +16,17 @@ export const caseGroups: Record<CaseGroup, { statuses: string[] }> = {
   waiting: {
     statuses: ["incomplete", "warning_sent", "received", "processing"],
   },
-  // Nothing left to do. Same list as FINISHED_STATUSES in backend/app/cases/router.py.
+  // Nothing left to do. Same list as FINISHED_STATUSES in backend/app/case_search.py.
+  // "off_topic": a message that opened no case to follow.
   finished: {
-    statuses: ["complete", "completed", "ready", "approved", "rejected"],
+    statuses: [
+      "complete",
+      "completed",
+      "ready",
+      "approved",
+      "rejected",
+      "off_topic",
+    ],
   },
 };
 
