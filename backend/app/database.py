@@ -23,6 +23,7 @@ class Settings(BaseSettings):
     update_check_enabled: bool = True
     connector_allow_private_networks: bool = False
     self_update_directory: str = "/run/mailpilot-update"
+    backup_state_directory: str = "/run/mailpilot-backups"
     mailpilot_image_tag: str = "latest"
     update_repository: str = "ClemNTTS/MailPilot"
     embedding_dimensions: int = 1024

@@ -2316,6 +2316,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/system/backups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Backups */
+        get: operations["backups_api_v1_system_backups_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/system/update": {
         parameters: {
             query?: never;
@@ -2876,6 +2893,39 @@ export interface components {
             page_size: number;
             /** Total */
             total: number;
+        };
+        /** BackupDone */
+        BackupDone: {
+            /** At */
+            at: string;
+            /** File */
+            file: string;
+            /** Size */
+            size: number;
+        };
+        /** BackupFailure */
+        BackupFailure: {
+            /** At */
+            at: string;
+            /** Detail */
+            detail: string[];
+        };
+        /** BackupsOut */
+        BackupsOut: {
+            /** Alive */
+            alive: boolean;
+            /** At */
+            at: string | null;
+            /** Enabled */
+            enabled: boolean;
+            failure: components["schemas"]["BackupFailure"] | null;
+            /** Installed */
+            installed: boolean;
+            /** Keep */
+            keep: number | null;
+            last: components["schemas"]["BackupDone"] | null;
+            /** Problem */
+            problem: string;
         };
         /** Body_import_email_file_api_v1_emails_import_post */
         Body_import_email_file_api_v1_emails_import_post: {
@@ -12417,6 +12467,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChecklistOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    backups_api_v1_system_backups_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupsOut"];
                 };
             };
             /** @description Validation Error */

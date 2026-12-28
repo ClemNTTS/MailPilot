@@ -956,6 +956,124 @@
         "title": "AuditLogPage",
         "type": "object"
       },
+      "BackupDone": {
+        "properties": {
+          "at": {
+            "title": "At",
+            "type": "string"
+          },
+          "file": {
+            "title": "File",
+            "type": "string"
+          },
+          "size": {
+            "title": "Size",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "at",
+          "file",
+          "size"
+        ],
+        "title": "BackupDone",
+        "type": "object"
+      },
+      "BackupFailure": {
+        "properties": {
+          "at": {
+            "title": "At",
+            "type": "string"
+          },
+          "detail": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "required": [
+          "at",
+          "detail"
+        ],
+        "title": "BackupFailure",
+        "type": "object"
+      },
+      "BackupsOut": {
+        "properties": {
+          "alive": {
+            "title": "Alive",
+            "type": "boolean"
+          },
+          "at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "failure": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BackupFailure"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "installed": {
+            "title": "Installed",
+            "type": "boolean"
+          },
+          "keep": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Keep"
+          },
+          "last": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BackupDone"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "problem": {
+            "title": "Problem",
+            "type": "string"
+          }
+        },
+        "required": [
+          "installed",
+          "alive",
+          "enabled",
+          "at",
+          "keep",
+          "problem",
+          "last",
+          "failure"
+        ],
+        "title": "BackupsOut",
+        "type": "object"
+      },
       "Body_import_email_file_api_v1_emails_import_post": {
         "properties": {
           "file": {
@@ -24116,6 +24234,71 @@
         "summary": "Checklist",
         "tags": [
           "setup"
+        ]
+      }
+    },
+    "/api/v1/system/backups": {
+      "get": {
+        "operationId": "backups_api_v1_system_backups_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "access_token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Backups",
+        "tags": [
+          "system"
         ]
       }
     },

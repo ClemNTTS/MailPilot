@@ -183,18 +183,43 @@ def notify_administrators(
     The audit trail is the memory: an organization already told about a version is not
     told again, and one whose mailbox failed is retried at the next check.
     """
-    from . import sender as application_sender
-
     if not release or not is_newer(release["version"], current):
         return []
     subject, body = notice(release, current, self_update)
+    return tell_administrators(
+        db,
+        NOTIFIED_EVENT,
+        release["version"],
+        subject,
+        body,
+        f"Administrateurs prévenus par e-mail de la version {release['version']}",
+        send,
+    )
+
+
+def tell_administrators(
+    db: Session,
+    event_type: str,
+    entity_id: str,
+    subject: str,
+    body: str,
+    summary: str,
+    send: Callable[..., None],
+) -> list[dict[str, Any]]:
+    """E-mail each organization's administrators once about one thing.
+
+    The audit trail is the memory: an organization already told (same event, same
+    entity) is not told again, and one whose mailbox failed is retried the next time.
+    """
+    from . import sender as application_sender
+
     results = []
     for organization in db.scalars(select(models.Organization)).all():
         if db.scalar(
             select(models.AuditEvent.id).where(
                 models.AuditEvent.organization_id == organization.id,
-                models.AuditEvent.event_type == NOTIFIED_EVENT,
-                models.AuditEvent.entity_id == release["version"],
+                models.AuditEvent.event_type == event_type,
+                models.AuditEvent.entity_id == entity_id,
             )
         ):
             continue
@@ -236,14 +261,7 @@ def notify_administrators(
         except Exception as exc:
             results.append({**outcome, "status": "failed", "error": type(exc).__name__})
             continue
-        audit(
-            db,
-            organization.id,
-            NOTIFIED_EVENT,
-            "system",
-            release["version"],
-            f"Administrateurs prévenus par e-mail de la version {release['version']}",
-        )
+        audit(db, organization.id, event_type, "system", entity_id, summary)
         db.commit()
         results.append({**outcome, "status": "sent"})
     return results

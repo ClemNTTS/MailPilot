@@ -46,7 +46,7 @@ x-app: &app
     MAILPILOT_IMAGE_TAG: ${MAILPILOT_VERSION:-latest}
     CLAMAV_ENABLED: ${CLAMAV_ENABLED:-false}
     CLAMAV_HOST: clamav
-  volumes: ["secrets:/run/mailpilot:ro", "updates:/run/mailpilot-update"]
+  volumes: ["secrets:/run/mailpilot:ro", "updates:/run/mailpilot-update", "backup-state:/run/mailpilot-backups:ro"]
 
 services:
   init:
