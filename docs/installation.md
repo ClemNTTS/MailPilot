@@ -367,36 +367,48 @@ exécuter son code. Le bouton n’apparaît pas si `MAILPILOT_VERSION` est fixé
 ### Revenir à la version précédente
 
 Une mise à jour peut changer le schéma de la base : l’ancienne version ne sait pas lire
-la nouvelle. Le retour se fait donc par la sauvegarde écrite **avant** la mise à jour
-(celle de la première commande ci-dessus, ou celle que le bouton « Mettre à jour » écrit
-de lui-même), avec le fichier `docker-compose.yml` de l’ancienne version.
+la nouvelle. Le retour se fait donc par une sauvegarde écrite **avant** la mise à jour,
+restaurée avec le fichier `docker-compose.yml` de l’ancienne version.
 
 ```bash
+# 1. gardez de quoi revenir à la nouvelle version, si elle a servi
+docker compose --profile tools run --rm backup
+# 2. arrêtez tout — sans « -v », qui supprimerait les données
 docker compose --profile tools --profile self-update down
-# remettez le docker-compose.yml de l’ancienne version, et dans .env :
-#   MAILPILOT_VERSION=0.11.0        (la version à retrouver)
+# 3. remettez le docker-compose.yml de l’ancienne version, et dans .env :
+#      MAILPILOT_VERSION=0.11.0        (la version à retrouver)
+# 4. restaurez la sauvegarde d’avant la mise à jour
 docker compose --profile tools run --rm restore mailpilot-AAAAMMJJ-HHMMSS.tar
-docker compose up -d
+docker compose up -d --remove-orphans
 ```
 
-- `down` sans `-v` : les conteneurs partent, les volumes restent. Avec `-v`, les
-  données partiraient aussi.
-- `MAILPILOT_VERSION` doit rester fixé tant que vous restez sur l’ancienne version :
-  sans lui, le prochain `pull` reprend la plus récente. Le bouton « Mettre à jour »
-  n’apparaît pas tant qu’il est fixé.
+- **Quelle archive** : celle dont la date précède la mise à jour — écrite par la
+  commande `backup` avant `pull`, ou par le bouton « Mettre à jour » juste avant de
+  changer les images. Jamais une archive écrite par la nouvelle version, sauvegardes
+  planifiées `auto-mailpilot-…` comprises : une archive ne dit pas à quelle version du
+  schéma elle appartient, et l’ancienne version, restaurée sur un schéma plus récent,
+  redémarrerait en boucle (« Can't locate revision » dans `docker compose logs backend`).
+  Restaurer alors la bonne archive répare.
+- `MAILPILOT_VERSION` doit être fixé **avant** `restore` et le rester tant que vous
+  gardez l’ancienne version : sans lui, c’est la plus récente qui reviendrait. Le bouton
+  « Mettre à jour » n’apparaît pas tant qu’il est fixé.
 - **Tout ce qui a été fait depuis la sauvegarde est perdu** : dossiers reçus, décisions,
-  réglages. Si la nouvelle version a tourné, écrivez d’abord une sauvegarde d’elle
-  (`docker compose --profile tools run --rm backup`) pour pouvoir y revenir.
-- L’ancien fichier Compose se retrouve dans la version publiée correspondante
-  (page des versions du dépôt), ou dans votre propre copie d’avant la mise à jour.
+  réglages.
+- L’ancien fichier Compose se retrouve dans la version publiée correspondante (page des
+  versions du dépôt), ou dans votre propre copie d’avant la mise à jour.
+- Avec d’autres profils (`https`, `local-ai`, `security`), ajoutez-les aux commandes
+  `down` et `up` comme vous le faites d’habitude.
 
-La CI joue ce retour à chaque modification : la version publiée précédente est installée
-avec des données et sauvegardée, mise à jour, utilisée, puis ramenée en arrière ; son
-empreinte (lignes, documents relus, secrets ouverts), sa révision de migration et la
-version servie doivent être celles d’avant. Chaque migration écrite depuis la 0.9.0 est
-aussi descendue puis remontée une à une, à partir du schéma que la 0.9.0 construisait.
+La CI joue ce retour à chaque modification (job `return`) : la version publiée
+précédente est installée avec des données et sauvegardée ; elle est mise à jour vers le
+commit testé, auquel une migration de plus est ajoutée pour l’essai, puis utilisée ; elle
+est ramenée en arrière par les commandes 2 à 4. L’image en service, l’empreinte (lignes,
+documents relus, secrets ouverts), les objets stockés, la révision de migration et la
+version servie doivent être ceux d’avant.
 
-Limite : le retour n’est prouvé que d’une version à la précédente.
+Ce qui n’est pas joué : un retour de plusieurs versions ; l’archive écrite par le bouton
+« Mettre à jour » (même format, autre script) ; la sauvegarde de l’étape 1 ; les autres
+profils.
 
 ## Sauvegarde et restauration
 

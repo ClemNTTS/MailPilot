@@ -147,29 +147,73 @@ def since_0_9_0() -> list[str]:
 
 
 def described(engine: Engine) -> dict[str, object]:
-    """Tables, columns, indexes and constraints: what a migration may change."""
+    """What a migration may change, and leave behind when it is undone: tables, columns,
+    keys, indexes with what they index, constraints with what they say, and the types
+    and sequences that belong to no column. The rows are not looked at: the base is
+    empty, this judges the schema."""
     found = inspect(engine)
-    return {
-        table: {
-            "columns": sorted(
-                (column["name"], str(column["type"]), column["nullable"], str(column["default"]))
-                for column in found.get_columns(table)
+    with engine.connect() as connection:
+        apart = {
+            "enums": sorted(
+                tuple(row)
+                for row in connection.execute(
+                    text(
+                        "SELECT t.typname, e.enumlabel FROM pg_type t "
+                        "JOIN pg_enum e ON e.enumtypid = t.oid ORDER BY 1, e.enumsortorder"
+                    )
+                )
             ),
+            "sequences": sorted(
+                row[0]
+                for row in connection.execute(
+                    text("SELECT sequencename FROM pg_sequences WHERE schemaname = 'public'")
+                )
+            ),
+            # With its method, its expressions and its condition, as PostgreSQL writes them.
             "indexes": sorted(
-                (index["name"], tuple(index["column_names"]), index["unique"])
-                for index in found.get_indexes(table)
+                tuple(row)
+                for row in connection.execute(
+                    text(
+                        "SELECT indexname, indexdef FROM pg_indexes "
+                        "WHERE schemaname = 'public' AND tablename <> 'alembic_version'"
+                    )
+                )
             ),
-            "unique": sorted(
-                (rule["name"], tuple(rule["column_names"]))
-                for rule in found.get_unique_constraints(table)
-            ),
-            "foreign": sorted(
-                (tuple(key["constrained_columns"]), key["referred_table"])
-                for key in found.get_foreign_keys(table)
-            ),
-            "checks": sorted(rule["name"] for rule in found.get_check_constraints(table)),
         }
-        for table in sorted(tables(engine))
+    return {
+        "apart": apart,
+        **{
+            table: {
+                "columns": sorted(
+                    (
+                        column["name"],
+                        str(column["type"]),
+                        column["nullable"],
+                        str(column["default"]),
+                    )
+                    for column in found.get_columns(table)
+                ),
+                "primary": tuple(found.get_pk_constraint(table)["constrained_columns"]),
+                "unique": sorted(
+                    (rule["name"], tuple(rule["column_names"]))
+                    for rule in found.get_unique_constraints(table)
+                ),
+                "foreign": sorted(
+                    (
+                        key["name"],
+                        tuple(key["constrained_columns"]),
+                        key["referred_table"],
+                        tuple(key["referred_columns"]),
+                        str(sorted(key.get("options", {}).items())),
+                    )
+                    for key in found.get_foreign_keys(table)
+                ),
+                "checks": sorted(
+                    (rule["name"], rule["sqltext"]) for rule in found.get_check_constraints(table)
+                ),
+            }
+            for table in sorted(tables(engine))
+        },
     }
 
 
@@ -198,12 +242,21 @@ def test_each_migration_since_the_0_9_0_goes_down_then_up_again(
 
 
 def test_a_migration_that_leaves_something_behind_is_seen(empty: Engine) -> None:
-    """The check itself: a column left by a descent must change the description."""
+    """The check itself: each of these, left by a descent, must change the description."""
     alembic("upgrade", RELEASED_0_9_0)
-    before = described(empty)
-    with empty.begin() as connection:
-        connection.execute(text("ALTER TABLE organizations ADD COLUMN left_behind integer"))
-    assert described(empty) != before
+    left_behind = [
+        "ALTER TABLE organizations ADD COLUMN left_behind integer",
+        "CREATE TYPE left_behind AS ENUM ('a', 'b')",
+        "CREATE SEQUENCE left_behind_seq",
+        "CREATE INDEX left_behind_index ON organizations (name) WHERE name <> ''",
+        "ALTER TABLE organizations ADD CONSTRAINT left_behind_check CHECK (name <> 'x')",
+        "ALTER TABLE users ALTER COLUMN email SET DEFAULT 'left@behind'",
+    ]
+    for statement in left_behind:
+        before = described(empty)
+        with empty.begin() as connection:
+            connection.execute(text(statement))
+        assert described(empty) != before, statement
 
 
 # --- vector search -------------------------------------------------------------------------
