@@ -18,7 +18,7 @@ jobs:
       - uses: actions/checkout@v7
         # With the tags: the contract is compared with the one of the last release.
         with: {fetch-depth: 0}
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@v7
         with: {enable-cache: true}
       - run: uv sync --directory backend --all-extras --dev
       - run: uv run --directory backend ruff check app tests
@@ -69,7 +69,7 @@ jobs:
         # With the tags: the migrations are undone from the schema the 0.9.0 built, and the
         # contract is compared with the one of the last release.
         with: {fetch-depth: 0}
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@v7
         with: {enable-cache: true}
       - run: uv sync --directory backend --all-extras --dev
       # The whole suite, not a chosen part of it: what SQLite lets through (a reference
@@ -109,7 +109,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with: {node-version: 22, cache: npm, cache-dependency-path: frontend/package-lock.json}
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@v7
         with: {enable-cache: true}
       - run: npm ci
       - run: npm run format:check
@@ -496,7 +496,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with: {node-version: 22, cache: npm, cache-dependency-path: frontend/package-lock.json}
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@v7
         with: {enable-cache: true}
       - run: cp .env.example .env
       - name: Generate local encryption key
