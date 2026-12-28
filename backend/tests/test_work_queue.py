@@ -1309,3 +1309,24 @@ def test_the_journal_is_paged_past_its_first_thousand_lines(
     last = client.get(f"/api/v1/audit?page_size=100&page={first['total'] // 100 + 1}").json()
     assert len(last["items"]) == first["total"] % 100
     assert "Ailleurs" not in {item["message"] for item in first["items"] + last["items"]}
+
+
+def test_a_decision_taken_from_the_case_is_in_the_history_of_its_review(
+    world: World, login: Login, factory: sessionmaker[Session], effects: dict
+) -> None:
+    case_id, review_id = lone_case(factory, world)
+    client = login(world.reviewer.id)
+    response = client.post(f"/api/v1/cases/{case_id}/reject", json=DECISION, headers=CSRF)
+    assert response.status_code == 200, response.text
+
+    (event,) = client.get(f"/api/v1/reviews/{review_id}").json()["history"]
+
+    assert event["event_type"] == "review_decided"
+    assert event["message"] == "Décision prise depuis le dossier"
+    assert event["user_id"] == world.reviewer.id and event["case_id"] == case_id
+    assert event["previous_value"] == {"status": "open"}
+    assert event["new_value"] == {
+        "status": "resolved",
+        "decision": "rejected",
+        "comment": DECISION["comment"],
+    }

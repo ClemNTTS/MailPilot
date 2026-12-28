@@ -807,6 +807,19 @@ def decide_case(
     case.completed_at = (case.completed_at if quiet else None) or utcnow()
     case.current_step = "human_decision"
     for review in reviews:
+        # Said on the review too: its history is read by review, not by case.
+        audit(
+            db,
+            user.organization_id,
+            "review_decided",
+            "review",
+            review.id,
+            "Décision prise depuis le dossier",
+            case_id=case.id,
+            user_id=user.id,
+            before={"status": review.status},
+            after={"status": "resolved", "decision": decision, "comment": comment},
+        )
         review.status = "resolved"
         review.decision = decision
         review.comment = comment
