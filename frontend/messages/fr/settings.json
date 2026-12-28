@@ -70,8 +70,23 @@
     "confirm": "Confirmer la mise à jour",
     "updateTo": "Mettre à jour vers {version}",
     "pinned": "La version est fixée par MAILPILOT_VERSION : changez-la dans .env sur le serveur, puis lancez :",
-    "notEnabled": "La mise à jour depuis l’application n’est pas activée (profil « self-update »). Sur le serveur :",
-    "releaseNotes": "Notes de version"
+    "releaseNotes": "Notes de version",
+    "enable": "Pour avoir ici un bouton « Mettre à jour », lancez une fois cette commande sur le serveur, puis rechargez la page :",
+    "enableNote": "Elle ajoute un conteneur qui détient l’accès à Docker, soit les droits root sur le serveur : c’est pourquoi il n’est pas lancé d’office.",
+    "manual": "Ou mettez à jour à la main :",
+    "stepsLabel": "Étapes de la mise à jour",
+    "stepOf": "Étape {index} sur {total} : {step}",
+    "steps": {
+      "backup": "Sauvegarde complète",
+      "images": "Téléchargement des images",
+      "restart": "Redémarrage de l’application"
+    },
+    "stepStatus": {
+      "pending": "À venir",
+      "running": "En cours",
+      "done": "Terminé",
+      "failed": "Échec"
+    }
   },
   "backups": {
     "title": "Sauvegardes",
