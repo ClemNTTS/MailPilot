@@ -88,6 +88,26 @@
       "failed": "Échec"
     }
   },
+  "backups": {
+    "title": "Sauvegardes",
+    "status": {
+      "active": "Active",
+      "failed": "En échec",
+      "off": "Désactivée",
+      "stopped": "Arrêtée",
+      "absent": "Non installée"
+    },
+    "schedule": "Chaque jour à {at} (heure du serveur, qui peut différer de la vôtre), {keep, plural, one {# archive gardée} other {# archives gardées}}.",
+    "absent": "La sauvegarde planifiée n’est pas installée ici : elle demande le fichier d’installation (docker-compose.yml) de la version 0.12. La sauvegarde lancée sur le serveur reste disponible.",
+    "off": "La sauvegarde planifiée est désactivée dans la configuration du serveur (BACKUP_AT=off dans .env). La sauvegarde lancée sur le serveur reste disponible.",
+    "stopped": "Le service des sauvegardes ne répond plus : aucune sauvegarde n’est faite. Transmettez cette commande à la personne qui gère le serveur :",
+    "failed": "La sauvegarde du {date} a échoué. Aucune archive n’a été retirée ; un nouvel essai est fait toutes les heures. Si l’échec dure, transmettez les lignes ci-dessous à la personne qui gère le serveur.",
+    "last": "Dernière sauvegarde : {date} · {size}",
+    "none": "Aucune sauvegarde planifiée pour l’instant : la première sera prise à {at}.",
+    "problem": "Un réglage est illisible, la valeur par défaut est appliquée :",
+    "reminder": "Les archives sont écrites dans ./backups, sur le serveur. Copiez ce dossier ailleurs : une sauvegarde qui disparaît avec la machine n’en est pas une.",
+    "scheduleStopped": "Planifiée chaque jour à {at}, mais le service est arrêté."
+  },
   "ai": {
     "title": "Moteur d’IA",
     "description": "Le moteur d’IA lit vos e-mails et leurs pièces jointes. Choisissez un service, collez sa clé d’accès, puis enregistrez. La clé est chiffrée et n’est jamais renvoyée au navigateur.",
