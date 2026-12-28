@@ -192,6 +192,37 @@ services:
       - tools:/tools:ro
     entrypoint: ["bash", "/tools/backup.sh"]
 
+  # Sauvegarde planifiée : une archive complète par jour dans ./backups, vérifiée, les
+  # plus anciennes retirées. Lancé par défaut ; BACKUP_AT=off l'arrête. Sans accès à
+  # Docker : il lit les mêmes volumes que « backup » et lance le même script.
+  #   docker compose run --rm backup-schedule --once     (une sauvegarde tout de suite)
+  # Après une mise à jour, il reprend seul le script de la nouvelle image.
+  backup-schedule:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    depends_on:
+      init: {condition: service_completed_successfully}
+      postgres: {condition: service_healthy}
+      # Après l'API : la première sauvegarde ne se prend pas sur une base encore vide.
+      backend: {condition: service_healthy}
+    environment:
+      BACKUP_AT: ${BACKUP_AT:-03:00}
+      BACKUP_KEEP: ${BACKUP_KEEP:-7}
+      TZ: ${TZ:-UTC}
+    volumes:
+      - secrets:/run/mailpilot:ro
+      - minio-data:/documents:ro
+      - ${BACKUP_DIR:-./backups}:/backups
+      - .:/project:ro
+      - tools:/tools:ro
+      - backup-state:/state
+    entrypoint: ["bash", "/tools/schedule.sh"]
+    healthcheck:
+      test: ["CMD", "bash", "/tools/schedule.sh", "--healthy"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+
   # Restauration d'une archive, sur ce serveur ou sur un serveur neuf, application arrêtée :
   #   docker compose stop
   #   docker compose --profile tools run --rm restore mailpilot-AAAAMMJJ-HHMMSS.tar
@@ -255,7 +286,7 @@ services:
       timeout: 5s
       retries: 20
 
-volumes: {secrets: {}, postgres-data: {}, minio-data: {}, ollama-data: {}, caddy-data: {}, caddy-config: {}, updates: {}, tools: {}}
+volumes: {secrets: {}, postgres-data: {}, minio-data: {}, ollama-data: {}, caddy-data: {}, caddy-config: {}, updates: {}, tools: {}, backup-state: {}}
 
 configs:
   caddyfile:

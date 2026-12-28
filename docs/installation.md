@@ -121,7 +121,7 @@ Les réponses que MailPilot envoie arrivent dans une boîte locale, visible sur
   ajoutez `MAIL_CATCHER=0` (seule valeur admise) au fichier `.env` placé à côté de
   `docker-compose.yml`, puis
   relancez `docker compose up -d`. Le service `mailpit` est arrêté et supprimé, le port
-  8025 n’est plus ouvert, et l’installation tourne avec sept services. MailPilot le
+  8025 n’est plus ouvert, et l’installation tourne avec huit services. MailPilot le
   constate seul : la mise en route ne propose plus de charger les exemples, et la ligne de
   commande répond que les exemples ne sont pas disponibles. Retirer la ligne et relancer
   la même commande remet tout en place. Ne le faites pas tant que des exemples sont
@@ -401,8 +401,37 @@ a chiffré ; c’est pourquoi ils voyagent ensemble.
 Ne sont pas sauvegardés, parce qu’ils se reconstituent : les modèles d’un moteur local
 (retéléchargés), les certificats HTTPS (réémis), la file des tâches en cours.
 
-Rien ne supprime les anciennes archives : faites le ménage de `./backups` vous-même.
 `BACKUP_DIR` dans `.env` change ce dossier.
+
+### Sauvegarde planifiée
+
+Sans rien régler, une sauvegarde complète est écrite chaque jour dans `./backups`, sous
+le nom `auto-mailpilot-AAAAMMJJ-HHMMSS.tar`. La première est prise à la prochaine heure
+réglée, pas au démarrage : une installation neuve ou tout juste restaurée ne se sauvegarde
+pas vide. Chaque archive est relue contre son manifeste avant d’être gardée ; les plus
+anciennes sont alors retirées.
+
+| Réglage (`.env`) | Défaut | Effet |
+|---|---|---|
+| `BACKUP_AT` | `03:00` | Heure de la sauvegarde ; `off` l’arrête |
+| `BACKUP_KEEP` | `7` | Nombre d’archives planifiées gardées |
+| `TZ` | `UTC` | Fuseau dans lequel l’heure est lue, par exemple `Europe/Paris` |
+
+- Seules les archives planifiées sont retirées. Celles faites à la main ou avant une mise
+  à jour (`mailpilot-….tar`) restent : leur ménage vous revient.
+- Une sauvegarde qui échoue ne retire rien : la dernière archive valide est toujours là.
+  Elle est tentée à nouveau toutes les heures jusqu’à réussir.
+- Un réglage illisible (`BACKUP_AT=25:00`, `BACKUP_KEEP=0`) n’arrête pas les sauvegardes
+  et ne vide pas le dossier : la valeur par défaut est appliquée, et le service le dit
+  dans son journal.
+- Ce fichier Compose demande des images 0.12 ou plus : avec une version antérieure
+  épinglée, le service ne trouve pas son script et redémarre sans fin.
+- Une sauvegarde tout de suite, sans attendre l’heure :
+  `docker compose run --rm backup-schedule --once`.
+- Le service `backup-schedule` n’a pas accès à Docker. Il lit les volumes en lecture
+  seule et n’écrit que dans `./backups`.
+- **Ces archives restent sur le serveur.** Une sauvegarde qui disparaît avec la machine
+  n’en est pas une : copiez `./backups` ailleurs, par le moyen de votre choix.
 
 ### Restaurer
 

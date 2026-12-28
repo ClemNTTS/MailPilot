@@ -12,7 +12,7 @@ promise.
 
 | # | Critère | État | Ce qui le prouve aujourd'hui |
 |---|---|---|---|
-| 1 | **Sauvegarde automatique** : planifiée, avec rotation, la dernière sauvegarde valide jamais supprimée | Non fait | La sauvegarde est manuelle (`docker compose --profile tools run --rm backup`) |
+| 1 | **Sauvegarde automatique** : planifiée, avec rotation, la dernière sauvegarde valide jamais supprimée | En partie | Planification, vérification et rotation : étape « Scheduled backups » du job `package` de la CI (deux tours, deux archives vérifiées par leur manifeste ; la plus ancienne part ; l'avant-dernière est restaurée, empreinte identique). **Non fait** : état et échec visibles dans Paramètres, alerte aux administrateurs |
 | 2 | **Mise à jour depuis l'application prouvée jusqu'au bout** : version servie, migrations, données | Non prouvé | La CI la juge jusqu'à sa sauvegarde seulement (job `package`, « Update from the application… ») |
 | 3 | **Reprise après la mort d'un worker**, avec un vrai broker | Non prouvé | `backend/tests/test_worker_death.py` tue un vrai processus, mais sans Redis ni worker Celery |
 | 4 | **Contrat d'API stable** : aucun champ retiré, renommé ou retypé sans que la CI le refuse | Non fait | `backend/tests/test_response_schemas.py` impose un schéma à chaque route ; rien ne compare au contrat publié |
