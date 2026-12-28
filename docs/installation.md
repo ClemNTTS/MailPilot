@@ -344,8 +344,8 @@ docker compose up -d
 
 La première commande écrit une sauvegarde complète dans `./backups`. Les migrations
 s’appliquent au démarrage de l’API. Si `MAILPILOT_VERSION` est fixé dans `.env`, changer
-sa valeur avant `pull`. Revenir à une version antérieure après une migration impose de
-restaurer la sauvegarde.
+sa valeur avant `pull`. Pour revenir à la version d’avant, voir
+[Revenir à la version précédente](#revenir-à-la-version-précédente).
 
 Depuis l’application, par un administrateur :
 
@@ -363,6 +363,52 @@ aux droits root sur le serveur. Il est isolé de l’application, qui ne peut qu
 une demande, jamais choisir la commande ni l’image. Le risque qui reste est celui de
 toute mise à jour automatique : quiconque peut publier sous le nom de l’image fait
 exécuter son code. Le bouton n’apparaît pas si `MAILPILOT_VERSION` est fixé.
+
+### Revenir à la version précédente
+
+Une mise à jour peut changer le schéma de la base : l’ancienne version ne sait pas lire
+la nouvelle. Le retour se fait donc par une sauvegarde écrite **avant** la mise à jour,
+restaurée avec le fichier `docker-compose.yml` de l’ancienne version.
+
+```bash
+# 1. gardez de quoi revenir à la nouvelle version, si elle a servi
+docker compose --profile tools run --rm backup
+# 2. arrêtez tout — sans « -v », qui supprimerait les données
+docker compose --profile tools --profile self-update down
+# 3. remettez le docker-compose.yml de l’ancienne version, et dans .env :
+#      MAILPILOT_VERSION=0.11.0        (la version à retrouver)
+# 4. restaurez la sauvegarde d’avant la mise à jour
+docker compose --profile tools run --rm restore mailpilot-AAAAMMJJ-HHMMSS.tar
+docker compose up -d --remove-orphans
+```
+
+- **Quelle archive** : celle dont la date précède la mise à jour — écrite par la
+  commande `backup` avant `pull`, ou par le bouton « Mettre à jour » juste avant de
+  changer les images. Jamais une archive écrite par la nouvelle version, sauvegardes
+  planifiées `auto-mailpilot-…` comprises : une archive ne dit pas à quelle version du
+  schéma elle appartient, et l’ancienne version, restaurée sur un schéma plus récent,
+  redémarrerait en boucle (« Can't locate revision » dans `docker compose logs backend`).
+  Restaurer alors la bonne archive répare.
+- `MAILPILOT_VERSION` doit être fixé **avant** `restore` et le rester tant que vous
+  gardez l’ancienne version : sans lui, c’est la plus récente qui reviendrait. Le bouton
+  « Mettre à jour » n’apparaît pas tant qu’il est fixé.
+- **Tout ce qui a été fait depuis la sauvegarde est perdu** : dossiers reçus, décisions,
+  réglages.
+- L’ancien fichier Compose se retrouve dans la version publiée correspondante (page des
+  versions du dépôt), ou dans votre propre copie d’avant la mise à jour.
+- Avec d’autres profils (`https`, `local-ai`, `security`), ajoutez-les aux commandes
+  `down` et `up` comme vous le faites d’habitude.
+
+La CI joue ce retour à chaque modification (job `return`) : la version publiée
+précédente est installée avec des données et sauvegardée ; elle est mise à jour vers le
+commit testé, auquel une migration de plus est ajoutée pour l’essai, puis utilisée ; elle
+est ramenée en arrière par les commandes 2 à 4. L’image en service, l’empreinte (lignes,
+documents relus, secrets ouverts), les objets stockés, la révision de migration et la
+version servie doivent être ceux d’avant.
+
+Ce qui n’est pas joué : un retour de plusieurs versions ; l’archive écrite par le bouton
+« Mettre à jour » (même format, autre script) ; la sauvegarde de l’étape 1 ; les autres
+profils.
 
 ## Sauvegarde et restauration
 

@@ -46,6 +46,35 @@ Les versions antérieures à la 0.9.0 sont décrites sur la page
 - **Corrigé** : après un changement d'adresse ou de serveur, le formulaire promettait de
   conserver le mot de passe alors que le serveur l'oublie. Il le redemande désormais.
 - Aucun changement d'API ni de données.
+### Travaux d'arrière-plan
+
+- **Reprise prouvée avec un vrai broker** : la CI lance un vrai worker Celery sur un vrai
+  Redis, lui donne un dossier à traiter et le tue en cours d'étape. Deux cas : le
+  processus qui exécute la tâche est tué (le worker la reprend aussitôt) ; le worker
+  entier est tué (Redis redonne la tâche à un second worker une fois le délai de
+  redistribution écoulé). Dans les deux, le dossier est terminé, l'étape interrompue a
+  tourné deux fois, et un seul e-mail arrive au serveur de messagerie
+  (`backend/tests/test_worker_death_with_broker.py`, job `postgres`). Aucun changement
+  dans l'application.
+### Retour à la version précédente
+
+- **Procédure écrite** : `docs/installation.md` dit comment revenir d'une version à la
+  précédente — par la sauvegarde d'avant la mise à jour, restaurée sous l'ancien fichier
+  Compose —, quelle archive choisir et ce qui est perdu en le faisant.
+- **Jouée par la CI** (job `return`) : la version publiée précédente, avec des données,
+  est sauvegardée, mise à jour vers le commit testé avec une migration de plus (ajoutée
+  pour l'essai : c'est elle qui rend le retour nécessaire), utilisée, puis ramenée en
+  arrière. Image en service, empreinte, objets stockés, révision de migration et
+  version servie doivent être ceux d'avant la mise à jour.
+- **Migrations** : chacune de celles écrites depuis la 0.9.0 est descendue puis remontée
+  une à une, à partir du schéma que le code de la 0.9.0 construisait ; le schéma doit
+  être le même avant et après (job `postgres`). Ce test juge le schéma sur une base
+  vide, pas les données ; et descendre une migration n'est pas le chemin du retour, qui
+  passe par la restauration.
+- Non joué : l'archive écrite par le bouton « Mettre à jour », un retour de plusieurs
+  versions. Une archive ne porte pas la révision de son schéma : restaurer sous une
+  ancienne version une archive écrite par une plus récente n'est pas refusé.
+- Aucun changement dans l'application.
 
 ### API
 
@@ -454,9 +483,9 @@ un traitement qui survit à la mort de son worker. Aucune nouvelle fonction mét
 
 ### À savoir
 
-- La reprise après la mort d'un worker est prouvée en tuant un vrai processus, mais sans
-  broker : la redistribution par Celery et Redis n'est vérifiée que sur les options des
-  tâches. Un message interrompu en plein envoi n'est pas renvoyé : le dossier le signale.
+- La reprise après la mort d'un worker est prouvée en tuant un vrai processus ; la
+  redistribution de la tâche par Redis et Celery l'est depuis la 0.12.0. Un message
+  interrompu en plein envoi n'est pas renvoyé : le dossier le signale.
 - La mise à jour depuis l'application n'est jugée en CI que jusqu'à sa sauvegarde ; la
   suite télécharge des images publiées.
 - 31 champs des réponses de l'API restent des dictionnaires libres.
