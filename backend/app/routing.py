@@ -15,9 +15,8 @@ from sqlalchemy.orm import Session
 
 from . import models
 from .classification import UNGROUNDED_CONFIDENCE
-from .database import utcnow
 from .llm import StructuredChat, is_quoted_from
-from .services import audit
+from .services import audit, open_review, withdraw_review
 
 logger = logging.getLogger("mailpilot.routing")
 
@@ -199,7 +198,7 @@ def route(db: Session, case: models.Case, text: str, chat: StructuredChat | None
     }
 
 
-def withdraw_request(db: Session, case: models.Case, why: str) -> None:
+def withdraw_request(db: Session, case: models.Case, why: str, user_id: str | None = None) -> None:
     """Take back the request to choose, once the choice is made."""
     for review in db.scalars(
         select(models.HumanReview).where(
@@ -208,10 +207,7 @@ def withdraw_request(db: Session, case: models.Case, why: str) -> None:
             models.HumanReview.reason == REASON,
         )
     ):
-        review.status = "resolved"
-        review.decision = "withdrawn"
-        review.comment = why
-        review.resolved_at = utcnow()
+        withdraw_review(db, case, review, why, user_id)
 
 
 def refuse_unchosen(case: models.Case) -> None:
@@ -238,7 +234,7 @@ def ask_a_person(db: Session, case: models.Case) -> None:
         )
     )
     if waiting is None:
-        db.add(models.HumanReview(case_id=case.id, reason=REASON, priority="normal"))
+        open_review(db, case, REASON, "normal", "case_type_choice")
 
 
 def validated(db: Session, organization_id: str, first: str | None, others: list[str]) -> list[str]:

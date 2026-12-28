@@ -479,5 +479,9 @@
   "Type de dossier choisi par le moteur d’IA": "Case type chosen by the AI engine",
   "La boîte n’ouvre plus qu’un type de dossier.": "The mailbox now opens one case type only.",
   "Type choisi par le moteur d’IA : {0}": "Type chosen by the AI engine: {0}",
-  "Type choisi : {0}": "Type chosen: {0}"
+  "Type choisi : {0}": "Type chosen: {0}",
+  "Décision demandée. {0}": "Decision requested. {0}",
+  "Décision retirée. {0}": "Decision removed. {0}",
+  "Décision close par l’approbation du dossier": "Decision closed by the approval of the case",
+  "Décision close par le rejet du dossier": "Decision closed by the rejection of the case"
 }

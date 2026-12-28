@@ -110,13 +110,20 @@ Les versions antérieures à la 0.9.0 sont décrites sur la page
   (`human_review`) que celui sous lequel ils sont écrits (`review`). La réponse porte
   maintenant les événements journalisés sur cette décision, et sur elle seule : pas ceux
   des autres décisions du même dossier, qu'un relecteur n'a pas toujours le droit
-  d'ouvrir. Sont journalisés : affectation, prise en charge, remise, changement de
-  priorité, décision prise depuis « À traiter » (avec son commentaire et le message
-  écrit au correspondant), ouverture et retrait d'une décision née d'un avertissement.
-  **Ne le sont pas**, donc absents de l'historique : l'ouverture d'une décision par le
-  traitement, le routage ou la reprise en main, la décision prise depuis la fiche du
-  dossier (journalisée sur le dossier), et le retrait par le routage ou la reprise en
-  main. La forme de la réponse ne change pas. Aucun écran ne lit encore ce champ.
+  d'ouvrir. La décision prise depuis « À traiter » y figure avec son commentaire et le
+  message écrit au correspondant. La forme de la réponse ne change pas. Aucun écran ne
+  lit encore ce champ.
+- **Chaque ouverture et chaque clôture d'une décision est journalisée sur la décision** :
+  sept endroits ouvraient ou fermaient une décision sans rien écrire sur elle, d'où un
+  historique à trous. Sont maintenant écrits : « Décision demandée. », suivi de sa
+  raison, quand un contrôle, l'étape de revue, le choix du type de dossier ou la reprise
+  en main après cinq e-mails en ouvre une ; « Décision retirée. », suivi de sa raison,
+  quand le type est choisi (par une personne, dont le nom est gardé, ou par le moteur
+  d'IA), que la boîte n'ouvre plus qu'un type, ou qu'une personne est intervenue ;
+  « Décision close par l'approbation (ou le rejet) du dossier » quand on tranche depuis
+  la fiche du dossier. Ces lignes apparaissent aussi dans le journal du dossier
+  et dans le journal d'audit. **Seulement à partir de cette version** : les décisions
+  ouvertes ou closes avant gardent leur trou, rien n'est reconstruit.
 
 ### Mise à jour depuis l'application
 

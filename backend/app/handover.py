@@ -10,8 +10,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from . import models
-from .database import utcnow
-from .services import audit
+from .services import audit, open_review, withdraw_review
 
 MAILS_WITHOUT_A_PERSON = 5
 REASON = (
@@ -90,10 +89,7 @@ def settle(db: Session, case: models.Case) -> bool:
         if asked is not None:
             # They answered or corrected a value instead of approving: that was the reading,
             # whether or not somebody had taken the request.
-            asked.status = "resolved"
-            asked.decision = "withdrawn"
-            asked.comment = SETTLED
-            asked.resolved_at = utcnow()
+            withdraw_review(db, case, asked, SETTLED)
         return False
     if case.status in OVER:
         return False
@@ -108,7 +104,7 @@ def settle(db: Session, case: models.Case) -> bool:
         # A request already open for another reason is the same reading: not doubled, and
         # its own reason is left as other parts of the application read it.
         if other is None:
-            db.add(models.HumanReview(case_id=case.id, reason=REASON, priority="normal"))
+            open_review(db, case, REASON, "normal", "handover")
         elif db.scalar(
             select(models.AuditEvent.id).where(
                 models.AuditEvent.case_id == case.id,

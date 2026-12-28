@@ -1309,3 +1309,40 @@ def test_the_journal_is_paged_past_its_first_thousand_lines(
     last = client.get(f"/api/v1/audit?page_size=100&page={first['total'] // 100 + 1}").json()
     assert len(last["items"]) == first["total"] % 100
     assert "Ailleurs" not in {item["message"] for item in first["items"] + last["items"]}
+
+
+@pytest.mark.parametrize(
+    ("action", "decision", "sentence"),
+    [
+        ("approve", "approved", "Décision close par l’approbation du dossier"),
+        ("reject", "rejected", "Décision close par le rejet du dossier"),
+    ],
+)
+def test_a_decision_taken_from_the_case_is_in_the_history_of_its_review(
+    world: World,
+    login: Login,
+    factory: sessionmaker[Session],
+    effects: dict,
+    action: str,
+    decision: str,
+    sentence: str,
+) -> None:
+    case_id, review_id = lone_case(factory, world)
+    client = login(world.reviewer.id)
+    response = client.post(f"/api/v1/cases/{case_id}/{action}", json=DECISION, headers=CSRF)
+    assert response.status_code == 200, response.text
+    # The same line is in the journal of the case, beside « Dossier approuvé / rejeté ».
+    told = [event["message"] for event in client.get(f"/api/v1/cases/{case_id}").json()["audit"]]
+    assert sentence in told
+
+    (event,) = client.get(f"/api/v1/reviews/{review_id}").json()["history"]
+
+    assert event["event_type"] == "review_decided"
+    assert event["message"] == sentence
+    assert event["user_id"] == world.reviewer.id and event["case_id"] == case_id
+    assert event["previous_value"] == {"status": "open"}
+    assert event["new_value"] == {
+        "status": "resolved",
+        "decision": decision,
+        "comment": DECISION["comment"],
+    }

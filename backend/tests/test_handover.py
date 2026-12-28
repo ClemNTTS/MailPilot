@@ -150,3 +150,39 @@ def test_a_blocked_case_stays_blocked(db: Session, outbox: Outbox) -> None:
     assert case.status == "blocked"
     assert pipeline._automatic_response(db, case, {})["_status"] == "skipped"
     assert outbox.sent == []
+
+
+def journal(db: Session, review: models.HumanReview) -> list[tuple[str, str]]:
+    """What the journal says of this review: event and sentence, in order."""
+    db.flush()
+    events = db.scalars(
+        select(models.AuditEvent)
+        .where(
+            models.AuditEvent.entity_type == "review",
+            models.AuditEvent.entity_id == review.id,
+        )
+        .order_by(models.AuditEvent.created_at, models.AuditEvent.id)
+    )
+    return [(event.event_type, event.message) for event in events]
+
+
+def test_the_request_and_its_withdrawal_are_written_on_the_request(
+    db: Session, outbox: Outbox
+) -> None:
+    case = conversation(db, 5)
+    treat(db, case)
+    (review,) = reviews(db, case)
+    assert journal(db, review) == [("review_created", f"Décision demandée. {handover.REASON}")]
+
+    # A sixth mail asks nothing more, and writes nothing more.
+    message_from(db, case=case)
+    treat(db, case)
+    assert len(journal(db, review)) == 1
+
+    acts(db, case, person(db), "manual_correction")
+    treat(db, case)
+    # `acts` moves every event already written one minute ahead: the order is not judged.
+    assert sorted(journal(db, review)) == [
+        ("review_created", f"Décision demandée. {handover.REASON}"),
+        ("review_withdrawn", f"Décision retirée. {handover.SETTLED}"),
+    ]

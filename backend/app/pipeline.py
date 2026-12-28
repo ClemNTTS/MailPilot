@@ -18,7 +18,13 @@ from .llm import structured_chat
 from .procedure_conclusions import conclude
 from .rag import hybrid_search
 from .schemas import LLMExtraction, is_security_rule, settled_result
-from .services import audit, ensure_safe_document, normalize_iban, validate_case
+from .services import (
+    audit,
+    ensure_safe_document,
+    normalize_iban,
+    open_review,
+    validate_case,
+)
 from .storage import get
 
 logger = logging.getLogger(__name__)
@@ -764,13 +770,13 @@ def _review(db: Session, case: models.Case, context: dict) -> dict:
         )
     )
     if not existing:
-        existing = models.HumanReview(
-            case_id=case.id,
-            reason="Une ou plusieurs validations nécessitent une décision humaine.",
-            priority="high" if case.risk_level == "high" else "normal",
+        existing = open_review(
+            db,
+            case,
+            "Une ou plusieurs validations nécessitent une décision humaine.",
+            "high" if case.risk_level == "high" else "normal",
+            "pipeline",
         )
-        db.add(existing)
-        db.flush()
     return {"review_id": existing.id, "priority": existing.priority}
 
 
