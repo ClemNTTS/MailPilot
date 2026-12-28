@@ -51,6 +51,15 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 12
+      # For the one test that needs a real broker and a real mail server.
+      redis:
+        image: redis:7-alpine
+        # Not on 6379: the rest of the suite would find it at its default address, and
+        # its rate limiter would keep its counts from one test to the next.
+        ports: ["6390:6379"]
+      mailpit:
+        image: axllent/mailpit@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
+        ports: ["1025:1025", "8025:8025"]
     env:
       TEST_DATABASE_URL: postgresql+psycopg://postgres:test@localhost:5432/mailpilot_test
     steps:
@@ -71,6 +80,20 @@ jobs:
           uv run --directory backend pytest -q | tee suite.log
       - name: The count is in the summary of the run
         run: grep "tests opened a PostgreSQL connection" suite.log >> "$GITHUB_STEP_SUMMARY"
+      # Skipped in the suite above, which has no broker: a Celery worker on Redis is
+      # killed while it treats a case — the process running the task, then the whole
+      # worker — and the task must come back from the broker. Two tests, both counted:
+      # a skipped test would leave this step green otherwise.
+      - name: A worker killed for real, with Redis and Celery — the case ends, one e-mail arrives
+        shell: bash
+        env:
+          BROKER_TEST_REDIS_URL: redis://localhost:6390/5
+          BROKER_TEST_SMTP: localhost:1025
+          BROKER_TEST_MAILPIT: http://localhost:8025
+        run: |
+          set -o pipefail
+          uv run --directory backend pytest -q tests/test_worker_death_with_broker.py | tee broker.log
+          grep -q "^2 passed" broker.log
 
   frontend:
     runs-on: ubuntu-latest
