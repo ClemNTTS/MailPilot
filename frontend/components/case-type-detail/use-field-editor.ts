@@ -4,7 +4,7 @@ import { type Dispatch, type SetStateAction, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 
 import { useTranslations } from "use-intl";
-import { apiJson } from "@/app/api";
+import { api } from "@/app/api";
 import {
   type FieldSuggestion,
   fieldFromSuggestion,
@@ -65,16 +65,16 @@ export function useFieldEditor({
             : t("caseTypes.fieldDialog.labelMissing"),
         );
       }
-      return apiJson(
-        editingId
-          ? `/api/v1/fields/${editingId}`
-          : `/api/v1/case-types/${id}/fields`,
-        {
-          method: editingId ? "PATCH" : "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ ...draft, validation_rules: rules }),
-        },
-      );
+      const body = { ...draft, validation_rules: rules };
+      return editingId
+        ? api.patch("/api/v1/fields/{field_id}", {
+            path: { field_id: editingId },
+            body,
+          })
+        : api.post("/api/v1/case-types/{case_type_id}/fields", {
+            path: { case_type_id: id },
+            body,
+          });
     },
     onSuccess: async () => {
       setFieldDialog(false);
@@ -92,10 +92,9 @@ export function useFieldEditor({
         suggestion,
         (fields.data ?? []).map((item) => item.key),
       );
-      await apiJson(`/api/v1/case-types/${id}/fields`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(field),
+      await api.post("/api/v1/case-types/{case_type_id}/fields", {
+        path: { case_type_id: id },
+        body: field,
       });
       return { suggestion, droppedChecks };
     },
@@ -119,18 +118,13 @@ export function useFieldEditor({
   });
   const optimize = useMutation({
     mutationFn: () =>
-      apiJson<{ proposal?: string; engine?: string }>(
-        "/api/v1/fields/optimize-description",
-        {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({
-            description: draft.description,
-            label: draft.label,
-            field_type: draft.field_type,
-          }),
+      api.post("/api/v1/fields/optimize-description", {
+        body: {
+          description: draft.description,
+          label: draft.label,
+          field_type: draft.field_type,
         },
-      ),
+      }),
     onSuccess: (result) =>
       setDraft((current) => ({
         ...current,
@@ -174,15 +168,15 @@ export function useFieldEditor({
             ai_optimized_description: field.ai_optimized_description || "",
             field_type: field.field_type,
             required: field.required,
-            validation_rules: field.validation_rules || {},
-            accepted_sources: field.accepted_sources || [],
-            allowed_document_types: field.allowed_document_types || [],
-            is_active: field.is_active ?? true,
+            validation_rules: field.validation_rules,
+            accepted_sources: field.accepted_sources,
+            allowed_document_types: field.allowed_document_types,
+            is_active: field.is_active,
             order_index: field.order_index,
           }
         : { ...emptyField, order_index: fields.data?.length || 0 },
     );
-    setRulesText(JSON.stringify(field?.validation_rules || {}, null, 2));
+    setRulesText(JSON.stringify(field?.validation_rules ?? {}, null, 2));
     saveField.reset();
     optimize.reset();
     setFieldDialog(true);
@@ -191,7 +185,9 @@ export function useFieldEditor({
   async function remove(field: Field) {
     if (!confirm(t("caseTypes.fields.confirmDelete", { label: field.label })))
       return;
-    await apiJson(`/api/v1/fields/${field.id}`, { method: "DELETE" });
+    await api.delete("/api/v1/fields/{field_id}", {
+      path: { field_id: field.id },
+    });
     setMessage(t("caseTypes.fields.deleted"));
     await refresh();
   }
@@ -200,26 +196,17 @@ export function useFieldEditor({
     const all = fields.data || [];
     const target = index + direction;
     if (target < 0 || target >= all.length) return;
-    const first = all[index];
-    const second = all[target];
+    // The field goes back as it came, its place aside; its id is in the address.
+    const { id: firstId, ...first } = all[index];
+    const { id: secondId, ...second } = all[target];
     await Promise.all([
-      apiJson(`/api/v1/fields/${first.id}`, {
-        method: "PATCH",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          ...first,
-          id: undefined,
-          order_index: second.order_index,
-        }),
+      api.patch("/api/v1/fields/{field_id}", {
+        path: { field_id: firstId },
+        body: { ...first, order_index: second.order_index },
       }),
-      apiJson(`/api/v1/fields/${second.id}`, {
-        method: "PATCH",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          ...second,
-          id: undefined,
-          order_index: first.order_index,
-        }),
+      api.patch("/api/v1/fields/{field_id}", {
+        path: { field_id: secondId },
+        body: { ...second, order_index: first.order_index },
       }),
     ]);
     await refresh();

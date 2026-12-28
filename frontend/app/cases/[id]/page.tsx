@@ -239,6 +239,7 @@ export default function CaseDetailPage({
         failedChecks={failedChecks}
         exchange={exchange}
         received={received}
+        openType={can("case_types.view")}
       />
 
       <Tabs defaultValue="data">

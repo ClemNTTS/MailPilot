@@ -6,12 +6,15 @@ import { useEffect, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { useTranslations } from "use-intl";
 
-import { apiJson } from "@/app/api";
+import { api } from "@/app/api";
 import { type SessionUser, useSession } from "@/components/session";
+import type { components } from "@/lib/api-schema";
 import {
   colourClasses,
+  darkThemes,
   isSideTheme,
   isThemeMode,
+  lightThemes,
   type ThemeColour,
   type ThemeMode,
   type ThemeSide,
@@ -19,6 +22,12 @@ import {
 } from "@/lib/themes";
 
 const changed = "mailpilot-theme";
+
+type Preferences = components["schemas"]["PreferencesIn"];
+/** What a choice changes: the mode or the colour of one side, as the account keeps them. */
+type Change = {
+  [K in "theme" | "theme_light" | "theme_dark"]?: NonNullable<Preferences[K]>;
+};
 
 function stored(side: ThemeSide): ThemeColour {
   try {
@@ -79,17 +88,11 @@ export function useThemeChoice() {
   const client = useQueryClient();
   const t = useTranslations("theme");
 
-  function save(
-    change: Partial<Pick<SessionUser, "theme" | "theme_light" | "theme_dark">>,
-  ) {
+  function save(change: Change) {
     client.setQueryData<SessionUser>(["session"], (current) =>
       current ? { ...current, ...change } : current,
     );
-    apiJson("/api/v1/auth/preferences", {
-      method: "PATCH",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(change),
-    }).catch(() => {
+    api.patch("/api/v1/auth/preferences", { body: change }).catch(() => {
       toast.error(t("notSaved"));
     });
   }
@@ -104,9 +107,17 @@ export function useThemeChoice() {
     },
     /** Sets the colour worn on one side; the mode stays as it is. */
     chooseColour(side: ThemeSide, value: string) {
-      if (!isSideTheme(side, value)) return;
-      store(side, value);
-      save(side === "light" ? { theme_light: value } : { theme_dark: value });
+      if (side === "light") {
+        const colour = lightThemes.find((key) => key === value);
+        if (!colour) return;
+        store(side, colour);
+        save({ theme_light: colour });
+      } else {
+        const colour = darkThemes.find((key) => key === value);
+        if (!colour) return;
+        store(side, colour);
+        save({ theme_dark: colour });
+      }
     },
   };
 }

@@ -2,23 +2,35 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Uplo
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import models, schemas
+from .. import models, routing, schemas
 from ..api.dependencies import require, error, tenant_item
 from ..database import get_db
+from ..demo import keep_examples_apart
 from ..mail import ingest_raw_message
+from ..permissions import can
 from ..services import audit, create_reference, find_case_for_email, validate_case
 from ..workers import run_pipeline
+from . import responses
+
+
+def examples_are_loaded_by_an_administrator(mailbox: models.Mailbox, user: models.User) -> None:
+    """What enters the examples' inbox is read by fixed rules when there is no AI engine:
+    only who loads the examples puts a message there, not whoever may import one."""
+    if mailbox.is_example and not can(user, "settings.manage"):
+        error("unauthorized_action", "Permission insuffisante", 403)
+
 
 router = APIRouter(prefix="/api/v1/emails", tags=["emails"])
 
 
-@router.post("/ingest")
+@router.post("/ingest", response_model=responses.EmailIngestedOut)
 def ingest_email(
     body: schemas.EmailIn,
     user: models.User = Depends(require("emails.import")),
     db: Session = Depends(get_db),
 ):
     mailbox = tenant_item(db, models.Mailbox, body.mailbox_id, user)
+    examples_are_loaded_by_an_administrator(mailbox, user)
     duplicate = db.scalar(
         select(models.EmailMessage).where(
             models.EmailMessage.mailbox_id == mailbox.id,
@@ -36,6 +48,7 @@ def ingest_email(
         str(body.sender),
         body.subject,
     )
+    case = keep_examples_apart(db, case, mailbox)
     if not case:
         if not mailbox.case_type_id:
             error(
@@ -50,6 +63,9 @@ def ingest_email(
             title=body.subject,
             sender_email=str(body.sender),
             email_thread_identifier=body.provider_thread_id,
+            # Several case types on this mailbox: the first one stands in until the AI
+            # engine, or a person, has chosen.
+            type_choice=routing.TO_CHOOSE if routing.several(db, mailbox) else None,
         )
         db.add(case)
         db.flush()
@@ -66,7 +82,7 @@ def ingest_email(
     message = models.EmailMessage(
         case_id=case.id,
         mailbox_id=mailbox.id,
-        **body.model_dump(),
+        **body.model_dump(exclude={"mailbox_id"}),
         direction="inbound",
     )
     db.add(message)
@@ -90,7 +106,9 @@ def ingest_email(
     }
 
 
-@router.post("/import")
+@router.post(
+    "/import", response_model=responses.EmailImportedOut, response_model_exclude_unset=True
+)
 async def import_email_file(
     request: Request,
     mailbox_id: str = Form(...),
@@ -100,6 +118,7 @@ async def import_email_file(
 ):
     """Import an RFC 822 file through the production ingestion path."""
     mailbox = tenant_item(db, models.Mailbox, mailbox_id, user)
+    examples_are_loaded_by_an_administrator(mailbox, user)
     raw = await file.read()
     if len(raw) > 25 * 1024 * 1024:
         error("email_too_large", "L’e-mail dépasse la limite de 25 Mo", 413)

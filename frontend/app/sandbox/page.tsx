@@ -7,7 +7,7 @@ import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslations } from "use-intl";
 
-import { apiJson, apiList } from "../api";
+import { api } from "../api";
 import { PageHeader } from "@/components/page-header";
 import { SandboxDebuggerCard } from "@/components/sandbox/sandbox-debugger-card";
 import { SandboxFormCard } from "@/components/sandbox/sandbox-form-card";
@@ -17,9 +17,7 @@ import {
   sampleBody,
   sampleSender,
   type AttachmentInput,
-  type CaseType,
   type FormValues,
-  type SandboxComparison,
   type SandboxRun,
 } from "@/components/sandbox/sandbox-model";
 import { useCan } from "@/components/session";
@@ -49,23 +47,23 @@ export default function SandboxPage() {
   });
   const caseTypes = useQuery({
     queryKey: ["case-types", "sandbox"],
-    queryFn: () =>
-      apiList<CaseType>(
-        "/api/v1/case-types?include_history=true&page_size=100",
-      ),
+    queryFn: async () =>
+      (
+        await api.get("/api/v1/case-types", {
+          query: { include_history: true, page_size: 100 },
+        })
+      ).items,
     enabled: run && can("case_types.view"),
   });
   const runs = useQuery({
     queryKey: ["sandbox-runs"],
-    queryFn: () => apiList<SandboxRun>("/api/v1/sandbox/runs?page_size=50"),
+    queryFn: async () =>
+      (await api.get("/api/v1/sandbox/runs", { query: { page_size: 50 } }))
+        .items,
   });
   const create = useMutation({
     mutationFn: (values: FormValues) =>
-      apiJson<SandboxRun>("/api/v1/sandbox/runs", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ ...values, attachments }),
-      }),
+      api.post("/api/v1/sandbox/runs", { body: { ...values, attachments } }),
     onSuccess: async (run) => {
       setSelected(run);
       await queryClient.invalidateQueries({ queryKey: ["sandbox-runs"] });
@@ -73,7 +71,7 @@ export default function SandboxPage() {
   });
   const remove = useMutation({
     mutationFn: (id: string) =>
-      apiJson<void>(`/api/v1/sandbox/runs/${id}`, { method: "DELETE" }),
+      api.delete("/api/v1/sandbox/runs/{run_id}", { path: { run_id: id } }),
     onSuccess: async (_, id) => {
       if (selected?.id === id) setSelected(undefined);
       setCompareIds((items) => items.filter((item) => item !== id));
@@ -83,9 +81,9 @@ export default function SandboxPage() {
   const comparison = useQuery({
     queryKey: ["sandbox-comparison", ...compareIds],
     queryFn: () =>
-      apiJson<SandboxComparison>(
-        `/api/v1/sandbox/compare/${compareIds[0]}/${compareIds[1]}`,
-      ),
+      api.get("/api/v1/sandbox/compare/{left_id}/{right_id}", {
+        path: { left_id: compareIds[0], right_id: compareIds[1] },
+      }),
     enabled: compareIds.length === 2,
   });
 

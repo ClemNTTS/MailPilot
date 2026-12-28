@@ -1,9 +1,9 @@
 from cryptography.fernet import Fernet
-from sqlalchemy import create_engine, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import models
-from app.database import Base, settings, utcnow
+from app.database import settings, utcnow
 from app.oauth.providers import DeterministicProvider
 from app.oauth.service import (
     access_token,
@@ -43,11 +43,11 @@ def fixtures(db: Session) -> tuple[models.Organization, models.User, models.Mail
     return organization, user, mailbox
 
 
-def test_state_is_expiring_single_use_and_tokens_are_encrypted(monkeypatch) -> None:
+def test_state_is_expiring_single_use_and_tokens_are_encrypted(
+    monkeypatch, database_engine
+) -> None:
     monkeypatch.setattr(settings, "fernet_key", Fernet.generate_key().decode())
-    engine = create_engine("sqlite://")
-    Base.metadata.create_all(engine)
-    with Session(engine) as db:
+    with Session(database_engine) as db:
         organization, user, mailbox = fixtures(db)
         _, state, _ = create_authorization(db, mailbox, user, "gmail")
         state_row = consume_state(db, state)
@@ -68,11 +68,9 @@ def test_state_is_expiring_single_use_and_tokens_are_encrypted(monkeypatch) -> N
             raise AssertionError("OAuth state was reusable")
 
 
-def test_rotation_and_revocation_are_audited(monkeypatch) -> None:
+def test_rotation_and_revocation_are_audited(monkeypatch, database_engine) -> None:
     monkeypatch.setattr(settings, "fernet_key", Fernet.generate_key().decode())
-    engine = create_engine("sqlite://")
-    Base.metadata.create_all(engine)
-    with Session(engine) as db:
+    with Session(database_engine) as db:
         _, user, mailbox = fixtures(db)
         _, state, _ = create_authorization(db, mailbox, user, "microsoft")
         state_row = consume_state(db, state)

@@ -5,12 +5,10 @@ from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
 
 from app import main, models
-from app.database import Base, get_db, settings
+from app.database import get_db, settings
 from app.rate_limit import FixedWindowRateLimiter
 from app.security import hash_password
 
@@ -46,13 +44,9 @@ class MemoryCounter:
 
 
 @pytest.fixture
-def visit(monkeypatch):
+def visit(monkeypatch, database_engine):
     """Returns a function that opens a client as seen from a given address."""
-    engine = create_engine(
-        "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
-    )
-    Base.metadata.create_all(engine)
-    factory = sessionmaker(engine, expire_on_commit=False)
+    factory = sessionmaker(database_engine, expire_on_commit=False)
     with factory() as db:
         organization = models.Organization(name="acme", slug="acme")
         db.add(organization)

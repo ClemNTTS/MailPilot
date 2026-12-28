@@ -16,6 +16,7 @@ export const statusKeys = [
   "completed",
   "failed",
   "warning_sent",
+  "off_topic",
 ] as const;
 type Status = (typeof statusKeys)[number];
 

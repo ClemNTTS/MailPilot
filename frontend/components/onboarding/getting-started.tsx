@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useTranslations } from "use-intl";
 
-import { apiJson } from "@/app/api";
+import { api } from "@/app/api";
 import { useCan, useSession } from "@/components/session";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -19,17 +19,12 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
+import { RemoveExamples } from "./remove-examples";
 import { Spinner } from "@/components/ui/spinner";
+import type { components } from "@/lib/api-schema";
+import { cn } from "@/lib/utils";
 
-export type Checklist = {
-  ai_engine: boolean;
-  mailbox: boolean;
-  cases: number;
-  demo: {
-    state: "idle" | "running" | "done" | "failed";
-    detail: string | null;
-  };
-};
+export type Checklist = components["schemas"]["ChecklistOut"];
 
 const CHECKLIST_KEY = ["setup", "checklist"];
 /** Kept per account in the browser: "hidden" folds the guide, "started" remembers that
@@ -40,13 +35,17 @@ const key = (name: string, userId: string) =>
 function Step({
   index,
   done,
+  hidden,
   title,
   badge,
   action,
   children,
 }: {
-  index: number;
+  /** Its number among the steps that count; none for a detour. */
+  index?: number;
   done: boolean;
+  /** A step that no longer applies: it leaves the list. */
+  hidden?: boolean;
   title: string;
   badge?: React.ReactNode;
   /** What to do next for this step; nothing once it is done. */
@@ -54,15 +53,20 @@ function Step({
   children: React.ReactNode;
 }) {
   const t = useTranslations();
+  if (hidden) return null;
   return (
     <li className="flex gap-3 rounded-lg border bg-background/60 p-4">
       <span
         aria-hidden
-        className={
-          done
-            ? "flex size-7 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground"
-            : "flex size-7 shrink-0 items-center justify-center rounded-full border text-sm font-medium text-muted-foreground"
-        }
+        className={cn(
+          "flex size-7 shrink-0 items-center justify-center rounded-full text-sm font-medium",
+          // A detour is drawn apart, done or not: it is not one of the steps counted.
+          index === undefined
+            ? "border border-dashed text-muted-foreground"
+            : done
+              ? "bg-primary text-primary-foreground"
+              : "border text-muted-foreground",
+        )}
       >
         {done ? <Check className="size-4" /> : index}
       </span>
@@ -106,7 +110,7 @@ export function GettingStarted() {
 
   const checklist = useQuery({
     queryKey: CHECKLIST_KEY,
-    queryFn: () => apiJson<Checklist>("/api/v1/setup/checklist"),
+    queryFn: () => api.get("/api/v1/setup/checklist"),
     enabled: allowed && restored,
     retry: false,
     // While the examples load, follow them; cases appear on the dashboard as they come.
@@ -128,8 +132,7 @@ export function GettingStarted() {
   }, [userId, data, complete, started]);
 
   const load = useMutation({
-    mutationFn: () =>
-      apiJson<Checklist["demo"]>("/api/v1/demo/load", { method: "POST" }),
+    mutationFn: () => api.post("/api/v1/demo/load"),
     onSuccess: (demo) => {
       queryClient.setQueryData<Checklist>(CHECKLIST_KEY, (current) =>
         current ? { ...current, demo } : current,
@@ -202,10 +205,16 @@ export function GettingStarted() {
 
   const demoDone = data.demo.state === "done";
   const running = data.demo.state === "running";
+  // Taken away on purpose: the examples are not offered again.
+  const removed = data.demo.state === "removed";
+  // Nowhere for their replies to go: not offered, rather than left to fail. Examples
+  // already loaded stay shown, so that they can still be removed.
+  const withoutExamples =
+    removed || (!data.examples_available && !demoDone && !running);
   // One filled button at a time: the next thing to do.
   const next = !data.ai_engine
     ? "engine"
-    : !demoDone && !running
+    : !demoDone && !running && !withoutExamples
       ? "demo"
       : "mailbox";
 
@@ -216,7 +225,13 @@ export function GettingStarted() {
           <CardTitle role="heading" aria-level={2}>
             {t("gettingStarted.title")}
           </CardTitle>
-          <CardDescription>{t("gettingStarted.description")}</CardDescription>
+          <CardDescription>
+            {t(
+              withoutExamples
+                ? "gettingStarted.descriptionWithoutDemo"
+                : "gettingStarted.description",
+            )}
+          </CardDescription>
         </div>
         <div className="flex shrink-0 items-center gap-3">
           <span className="text-sm text-muted-foreground">{progress}</span>
@@ -261,15 +276,11 @@ export function GettingStarted() {
             </p>
           </Step>
           <Step
-            index={2}
             done={demoDone}
+            hidden={withoutExamples}
             title={t("gettingStarted.demo.title")}
             badge={
-              !demoDone && (
-                <Badge variant="secondary">
-                  {t("gettingStarted.optional")}
-                </Badge>
-              )
+              <Badge variant="secondary">{t("gettingStarted.optional")}</Badge>
             }
             action={
               running ? (
@@ -281,12 +292,15 @@ export function GettingStarted() {
                   {t("gettingStarted.demo.running")}
                 </p>
               ) : demoDone ? (
-                <Button asChild variant="outline">
-                  <Link href="/cases">
-                    {t("gettingStarted.demo.open")}
-                    <ArrowRight data-icon="inline-end" />
-                  </Link>
-                </Button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <RemoveExamples />
+                  <Button asChild variant="outline">
+                    <Link href="/cases">
+                      {t("gettingStarted.demo.open")}
+                      <ArrowRight data-icon="inline-end" />
+                    </Link>
+                  </Button>
+                </div>
               ) : (
                 <Button
                   variant={next === "demo" ? "default" : "outline"}
@@ -355,7 +369,7 @@ export function GettingStarted() {
             )}
           </Step>
           <Step
-            index={3}
+            index={2}
             done={data.mailbox}
             title={t("gettingStarted.mailbox.title")}
             action={
