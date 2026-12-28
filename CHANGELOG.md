@@ -5,6 +5,11 @@ Les versions antérieures à la 0.9.0 sont décrites sur la page
 
 ## À venir
 
+### Feuille de route
+
+- `docs/feuille-de-route.md` : les sept critères d'une 1.0.0, l'état de chacun et le test
+  qui le prouve, ou « non prouvé ». Cette version et les suivantes portent sur eux.
+
 ## 0.11.0
 
 Les défauts relevés en essayant la 0.10.0 à la main : versions d'un type de dossier,
