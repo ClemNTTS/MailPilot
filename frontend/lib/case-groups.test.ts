@@ -57,7 +57,7 @@ describe("case groups", () => {
   it("links a group to the case list filtered on its statuses", () => {
     expect(groupFilter("to_review")).toBe("human_review,blocked,failed");
     expect(groupHref("finished")).toBe(
-      "/cases?status=complete,completed,ready,approved,rejected",
+      "/cases?status=complete,completed,ready,approved,rejected,off_topic",
     );
   });
 });

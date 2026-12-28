@@ -8,13 +8,12 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, select
+from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session, sessionmaker
-from sqlalchemy.pool import StaticPool
 
 from app import ai_config, models, pacing, workers
 from app.api.dependencies import current_user
-from app.database import Base, get_db, settings
+from app.database import get_db, settings
 from app.main import app
 from app.pipeline import PIPELINE_STEPS, STAGE_HANDLERS, create_execution
 
@@ -56,10 +55,8 @@ class BrokenRedis:
 
 
 @pytest.fixture
-def db() -> Iterator[Session]:
-    engine = create_engine("sqlite:///:memory:")
-    Base.metadata.create_all(engine)
-    session = sessionmaker(engine, expire_on_commit=False)()
+def db(database_engine: Engine) -> Iterator[Session]:
+    session = sessionmaker(database_engine, expire_on_commit=False)()
     organization = models.Organization(name="Org", slug="pacing")
     session.add(organization)
     session.flush()
@@ -481,12 +478,8 @@ def test_a_case_put_off_and_replaced_is_not_paced(
 
 
 @pytest.fixture
-def api() -> Iterator[TestClient]:
-    engine = create_engine(
-        "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
-    )
-    Base.metadata.create_all(engine)
-    session_factory = sessionmaker(engine, expire_on_commit=False)
+def api(database_engine: Engine) -> Iterator[TestClient]:
+    session_factory = sessionmaker(database_engine, expire_on_commit=False)
     with session_factory() as session:
         organization = models.Organization(name="Org", slug="pacing-api")
         session.add(organization)

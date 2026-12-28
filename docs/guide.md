@@ -329,10 +329,6 @@ En production, activez HTTPS (profil `https`), remplacez tous les secrets de dé
 - logs JSON avec `correlation_id` ;
 - `SENTRY_DSN` et `OTEL_EXPORTER_OTLP_ENDPOINT` optionnels.
 
-## Déploiement Azure
-
-Le dossier [infrastructure/azure](../infrastructure/azure) contient une base Bicep pour Azure Container Apps. Elle prépare l’environnement, Log Analytics et les quatre applications `frontend`, `backend`, `worker` et `scheduler`. PostgreSQL, Redis, stockage objet, registre et secrets doivent être fournis comme services managés ou paramètres sécurisés.
-
 ## Dépannage
 
 - **Authentification nécessaire alors que l’interface affiche l’utilisateur** : rechargez la page ; le client tente automatiquement une rotation du refresh token. Vérifiez aussi que les cookies ne sont pas bloqués.
@@ -349,7 +345,6 @@ Le dossier [infrastructure/azure](../infrastructure/azure) contient une base Bic
 - seuls les placeholders Office simples sont pris en charge ;
 - à partir des sources, le bootstrap crée un compte de démonstration au mot de passe
   connu ; l’installation par images en génère un ;
-- la préparation Azure ne crée pas automatiquement les services managés coûteux ;
 - l’OCR dépend de Tesseract et de ses packs de langues.
 
 ## Roadmap

@@ -3,21 +3,18 @@
 from datetime import datetime
 
 import pytest
-from sqlalchemy import create_engine, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import mail, models
-from app.database import Base
 from app.mail import first_sync_criteria, ingest_raw_message, received_before
 from app.services import find_case_for_email
 
 
 @pytest.fixture
-def db(monkeypatch):
-    engine = create_engine("sqlite://")
-    Base.metadata.create_all(engine)
+def db(monkeypatch, database_engine):
     monkeypatch.setattr(mail, "put", lambda *args, **kwargs: None)
-    with Session(engine) as session:
+    with Session(database_engine) as session:
         yield session
 
 
@@ -230,3 +227,18 @@ def test_a_mailbox_without_a_case_type_is_not_read(db, monkeypatch) -> None:
     # Nothing was skipped: the messages wait until a type is chosen.
     assert mailbox.last_uid_processed in (None, 0)
     assert "Aucun type de dossier" in mailbox.last_sync_error
+
+
+def test_a_subject_typed_in_raw_accents_is_kept(db) -> None:
+    # Old software writes « é » as one byte in the header, with no encoding declared.
+    mailbox = setup(db)
+    letter = (
+        b"From: lea@fournisseur.example\r\nSubject: Cr\xe9ation de compte\r\n"
+        b"X-Note: re\xe7u\r\n\r\nBonjour"
+    )
+    case, created = ingest_raw_message(db, mailbox, letter)
+    db.commit()
+    assert created and case is not None
+    kept = db.scalars(select(models.EmailMessage)).one()
+    assert kept.subject.startswith("Cr") and kept.subject.endswith("ation de compte")
+    assert all(isinstance(value, str) for value in kept.raw_headers.values())

@@ -4,13 +4,15 @@ variables its document templates expect. Everything is read within one organizat
 import json
 import re
 import unicodedata
-from typing import Literal
+from typing import Literal, cast
 
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .. import models
+from ..answer_shapes import ValidationRulesOut
+from ..schemas import ANSWER, FieldType
 
 
 class FieldSuggestionOrigin(BaseModel):
@@ -22,13 +24,14 @@ class FieldSuggestionOrigin(BaseModel):
 
 
 class FieldSuggestion(BaseModel):
+    model_config = ANSWER
     key: str
     label: str
     description: str = ""
     ai_optimized_description: str | None = None
-    field_type: str = "text"
+    field_type: FieldType = "text"
     required: bool = False
-    validation_rules: dict = Field(default_factory=dict)
+    validation_rules: ValidationRulesOut = Field(default_factory=dict)
     accepted_sources: list[str] = Field(default_factory=list)
     allowed_document_types: list[str] = Field(default_factory=list)
     origins: list[FieldSuggestionOrigin] = Field(default_factory=list)
@@ -151,7 +154,8 @@ def field_suggestions(db: Session, case_type: models.CaseType) -> list[FieldSugg
                     label=field.label,
                     description=field.description or "",
                     ai_optimized_description=field.ai_optimized_description,
-                    field_type=field.field_type,
+                    # Stored through FieldIn, which only takes these: the same list.
+                    field_type=cast(FieldType, field.field_type),
                     required=field.required,
                     validation_rules=rules,
                     accepted_sources=list(field.accepted_sources or []),

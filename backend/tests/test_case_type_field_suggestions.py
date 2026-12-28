@@ -1,23 +1,20 @@
 import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
+from sqlalchemy import Engine
 from sqlalchemy.orm import Session, sessionmaker
-from sqlalchemy.pool import StaticPool
 
 from app import models
 from app.api.dependencies import current_user
 from app.case_types import router
 from app.case_types.suggestions import variable_key, variable_label
-from app.database import Base, get_db
+from app.database import get_db
 from app.main import app
 
 
 @pytest.fixture
-def db():
-    engine = create_engine("sqlite://")
-    Base.metadata.create_all(engine)
-    with Session(engine) as session:
+def db(database_engine):
+    with Session(database_engine) as session:
         yield session
 
 
@@ -256,12 +253,8 @@ def test_variable_names_become_keys_and_labels() -> None:
     assert variable_label("IBAN_fournisseur") == "IBAN fournisseur"
 
 
-def test_only_administrators_can_read_suggestions() -> None:
-    engine = create_engine(
-        "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
-    )
-    Base.metadata.create_all(engine)
-    session_factory = sessionmaker(engine, expire_on_commit=False)
+def test_only_administrators_can_read_suggestions(database_engine: Engine) -> None:
+    session_factory = sessionmaker(database_engine, expire_on_commit=False)
     with session_factory() as db:
         operator = member(db, "acme", role="operator")
         admin = models.User(

@@ -12,7 +12,9 @@ import {
 } from "lucide-react";
 import { useLocale, useTranslations } from "use-intl";
 
+import { RemoveExamples } from "@/components/onboarding/remove-examples";
 import { ProviderLogo } from "@/components/provider-logo";
+import { useCan } from "@/components/session";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -61,6 +63,7 @@ export function MailboxListCard({
 }) {
   const t = useTranslations();
   const locale = intlLocale(useLocale());
+  const canRemoveExamples = useCan()("settings.manage");
 
   return (
     <Card>
@@ -128,6 +131,13 @@ export function MailboxListCard({
                       {caseTypes.data?.find(
                         (item) => item.id === mailbox.case_type_id,
                       )?.name || t("mailboxes.list.noCaseType")}
+                      {(mailbox.additional_case_type_ids?.length ?? 0) > 0 && (
+                        <span className="block text-xs text-muted-foreground">
+                          {t("mailboxes.list.otherTypes", {
+                            count: mailbox.additional_case_type_ids.length,
+                          })}
+                        </span>
+                      )}
                     </TableCell>
                     <TableCell>
                       <div className="space-y-1.5">
@@ -191,7 +201,8 @@ export function MailboxListCard({
                             {t("counts.mailboxes.messages", {
                               count: mailbox.last_sync_message_count ?? 0,
                             })}{" "}
-                            · {Math.round(mailbox.last_sync_duration_ms)} ms
+                            · {Math.round(mailbox.last_sync_duration_ms ?? 0)}{" "}
+                            ms
                           </p>
                         )}
                         {mailbox.last_sync_error && (
@@ -228,17 +239,22 @@ export function MailboxListCard({
                               <Link2Off className="size-4" />
                             </Button>
                           )}
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          aria-label={t("mailboxes.list.editMailbox", {
-                            name: mailbox.name,
-                          })}
-                          onClick={() => openEdit(mailbox)}
-                          title={t("common.edit")}
-                        >
-                          <Pencil className="size-4" />
-                        </Button>
+                        {mailbox.is_example && canRemoveExamples && (
+                          <RemoveExamples compact />
+                        )}
+                        {!mailbox.is_example && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            aria-label={t("mailboxes.list.editMailbox", {
+                              name: mailbox.name,
+                            })}
+                            onClick={() => openEdit(mailbox)}
+                            title={t("common.edit")}
+                          >
+                            <Pencil className="size-4" />
+                          </Button>
+                        )}
                         <Button
                           size="sm"
                           variant="outline"
@@ -248,7 +264,7 @@ export function MailboxListCard({
                           <ShieldCheck className="size-4" />
                           {t("common.test")}
                         </Button>
-                        {!isSendOnly(mailbox) && (
+                        {!isSendOnly(mailbox) && !mailbox.is_example && (
                           <Button
                             size="sm"
                             disabled={sync.isPending}

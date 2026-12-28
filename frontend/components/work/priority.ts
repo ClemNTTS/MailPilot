@@ -4,7 +4,7 @@ import type { T } from "@/lib/i18n";
 export const workPriorities = ["urgent", "high", "normal", "low"] as const;
 export type WorkPriority = (typeof workPriorities)[number];
 
-function isWorkPriority(value: string): value is WorkPriority {
+export function isWorkPriority(value: string): value is WorkPriority {
   return (workPriorities as readonly string[]).includes(value);
 }
 

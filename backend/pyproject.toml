@@ -1,9 +1,9 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=84.2.1"]
 build-backend = "setuptools.build_meta"
 [project]
 name = "mailpilot-api"
-version = "0.8.0"
+version = "0.11.0"
 requires-python = ">=3.12"
 dependencies = [
     "fastapi>=0.115",
@@ -16,7 +16,7 @@ dependencies = [
     "pyjwt>=2.9",
     "argon2-cffi>=23.1",
     "cryptography>=43",
-    "celery[redis]>=5.4",
+    "celery[redis]>=5.7.0",
     "redis>=5",
     "email-validator>=2",
     "python-multipart>=0.0.9",
@@ -48,6 +48,7 @@ pythonpath = ["."]
 markers = [
     "postgres: written for PostgreSQL; the whole suite runs on it when TEST_DATABASE_URL is set",
     "postgres_only: needs PostgreSQL and pgvector; skipped without TEST_DATABASE_URL",
+    "sqlite_only: about SQLite itself; may open it while the suite runs on PostgreSQL",
 ]
 
 [tool.mypy]

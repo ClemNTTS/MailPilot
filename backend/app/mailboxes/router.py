@@ -1,10 +1,12 @@
 from fastapi import APIRouter, Depends
+from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import models, schemas
+from .. import models, routing, schemas
 from ..api.dependencies import require, error, paginate, tenant_item
 from ..database import get_db
+from ..demo import is_reserved_name, keep_the_examples_inbox_as_it_is
 from ..mail import diagnose_connections
 from ..security import cipher
 from ..services import audit
@@ -89,12 +91,23 @@ def list_ignored_emails(
     ]
 
 
+def refuse_reserved_name(name: str | None) -> None:
+    """The examples' inbox is made by the application: nobody else takes its name."""
+    if name is not None and is_reserved_name(name):
+        error(
+            "mailbox_name_reserved",
+            "Ce nom est réservé à la boîte des exemples.",
+            422,
+        )
+
+
 @router.post("", response_model=schemas.MailboxOut)
 def create_mailbox(
     body: schemas.MailboxIn,
     user: models.User = Depends(require("mailboxes.manage")),
     db: Session = Depends(get_db),
 ) -> schemas.MailboxOut:
+    refuse_reserved_name(body.name)
     oauth_capable = body.provider in {
         "gmail",
         "google_workspace",
@@ -116,6 +129,9 @@ def create_mailbox(
     except RuntimeError:
         error("configuration_error", "FERNET_KEY doit être configurée", 503)
     data = body.model_dump(exclude={"password"})
+    data["additional_case_type_ids"] = routing.validated(
+        db, user.organization_id, body.case_type_id, body.additional_case_type_ids
+    )
     item = models.Mailbox(
         organization_id=user.organization_id,
         encrypted_password=encrypted,
@@ -153,11 +169,17 @@ def update_mailbox(
     db: Session = Depends(get_db),
 ) -> models.Mailbox:
     item = tenant_item(db, models.Mailbox, mailbox_id, user)
+    keep_the_examples_inbox_as_it_is(item)
     changes = body.model_dump(exclude_unset=True)
+    refuse_reserved_name(changes.get("name"))
     if "password" in changes:
         item.encrypted_password = cipher().encrypt(changes.pop("password").encode()).decode()
     for key, value in changes.items():
         setattr(item, key, value)
+    if {"case_type_id", "additional_case_type_ids"} & set(changes):
+        item.additional_case_type_ids = routing.validated(
+            db, user.organization_id, item.case_type_id, item.additional_case_type_ids or []
+        )
     item.status = "pending"
     audit(
         db,
@@ -172,7 +194,26 @@ def update_mailbox(
     return item
 
 
-@router.post("/{mailbox_id}/test")
+class ConnectionCheckOut(BaseModel):
+    service: str
+    ok: bool
+    message: str
+    suggestion: str | None = None  # only on a failed check
+
+
+class MailboxTestOut(BaseModel):
+    ok: bool
+    message: str
+    checks: list[ConnectionCheckOut]
+
+
+class MailboxSyncOut(BaseModel):
+    task_id: str
+    status: str
+
+
+# exclude_unset: a check that passed has no « suggestion » key, and keeps none.
+@router.post("/{mailbox_id}/test", response_model=MailboxTestOut, response_model_exclude_unset=True)
 def test_mailbox(
     mailbox_id: str,
     user: models.User = Depends(require("mailboxes.manage")),
@@ -236,13 +277,14 @@ def test_mailbox(
     return result
 
 
-@router.post("/{mailbox_id}/sync")
+@router.post("/{mailbox_id}/sync", response_model=MailboxSyncOut)
 def sync_mailbox_now(
     mailbox_id: str,
     user: models.User = Depends(require("mailboxes.manage")),
     db: Session = Depends(get_db),
 ) -> dict[str, str]:
     item = tenant_item(db, models.Mailbox, mailbox_id, user)
+    keep_the_examples_inbox_as_it_is(item)
     if item.status not in {"connected", "connected_simulated"}:
         error(
             "mailbox_not_connected",

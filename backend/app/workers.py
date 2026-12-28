@@ -1,3 +1,5 @@
+import sys
+
 from celery import Celery
 from .database import settings
 
@@ -10,11 +12,21 @@ celery_app.conf.update(
     worker_prefetch_multiplier=1,
     # A task acknowledged only once done (REPLAYED below) and lost with its worker is
     # handed out again after this long.
-    broker_transport_options={"visibility_timeout": settings.task_redelivery_seconds},
+    broker_transport_options={"visibility_timeout": settings.task_redelivery_after_seconds},
 )
+if settings.task_redelivery_after_seconds != settings.task_redelivery_seconds:
+    print(
+        f"TASK_REDELIVERY_SECONDS={settings.task_redelivery_seconds} est plus court qu'une "
+        f"tâche ne peut durer (TASK_TIME_LIMIT_SECONDS={settings.task_time_limit_seconds}) : "
+        f"{settings.task_redelivery_after_seconds} secondes sont appliquées, pour qu'un "
+        "travail encore en cours ne soit pas lancé une seconde fois.",
+        file=sys.stderr,
+    )
 # For the tasks that find what they already did and go on: acknowledged once done, so a
-# worker that dies gives them back. The others can send an e-mail or call somebody
-# else's system; they are acknowledged on receipt and run once at most.
+# worker that dies gives them back. The treatment of a case is one of them: its steps are
+# recorded, and the answer it sends is written down before it leaves, so it leaves once
+# at most. The others can send an e-mail or call somebody else's system with nothing to
+# tell them it was done; they are acknowledged on receipt and run once at most.
 REPLAYED = {"acks_late": True, "reject_on_worker_lost": True}
 celery_app.conf.beat_schedule = {
     "sync-mailboxes": {"task": "app.workers.sync_mailboxes", "schedule": 300.0},
@@ -24,6 +36,7 @@ celery_app.conf.beat_schedule = {
     },
     "apply-retention": {"task": "app.workers.apply_retention_policy", "schedule": 86400.0},
     "announce-new-version": {"task": "app.workers.announce_new_version", "schedule": 21600.0},
+    "report-backup-failure": {"task": "app.workers.report_backup_failure", "schedule": 3600.0},
     "deliver-integration-events": {
         "task": "app.workers.deliver_pending_integration_events",
         "schedule": 60.0,
@@ -49,6 +62,30 @@ def announce_new_version():
                 send_system_message,
                 self_update=updates._self_update()["available"],
             )
+        }
+    finally:
+        db.close()
+
+
+@celery_app.task
+def report_backup_failure():
+    import time
+    from pathlib import Path
+
+    from . import backups
+    from .database import SessionLocal, settings
+    from .mail import send_system_message
+
+    state = backups.backup_state(Path(settings.backup_state_directory), time.time())
+    stopped = state["installed"] and state["enabled"] and not state["alive"]
+    if not state["failure"] and not stopped:
+        return {"status": "nothing"}
+    db = SessionLocal()
+    try:
+        today = time.strftime("%Y-%m-%d", time.gmtime())
+        return {
+            "notified": backups.notify_failure(db, state, send_system_message)
+            + backups.notify_stopped(db, state, today, send_system_message)
         }
     finally:
         db.close()
@@ -276,7 +313,7 @@ def apply_retention_policy():
         db.close()
 
 
-@celery_app.task(name="app.workers.run_pipeline")
+@celery_app.task(name="app.workers.run_pipeline", **REPLAYED)
 def run_pipeline(case_id: str, execution_id: str | None = None, paced: bool = False):
     from .database import SessionLocal
     from .models import Case, PipelineExecution
@@ -294,6 +331,10 @@ def run_pipeline(case_id: str, execution_id: str | None = None, paced: bool = Fa
         if not execution:
             return {"status": "missing_execution"}
         if execution.status == "waiting" and superseded(db, execution):
+            return {"status": execution.status, "execution_id": execution.id}
+        if execution.status in {"completed", "failed", "skipped"}:
+            # Given back by a worker that died after its last write: nothing is left to
+            # do, and doing it again would announce the case a second time.
             return {"status": execution.status, "execution_id": execution.id}
         if not paced:
             # One start every few seconds per organization: a burst of e-mails must not

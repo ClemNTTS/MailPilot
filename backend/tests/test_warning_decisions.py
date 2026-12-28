@@ -4,11 +4,11 @@ from collections.abc import Iterator
 from datetime import timedelta
 
 import pytest
-from sqlalchemy import create_engine, select
+from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session
 
 from app import models
-from app.database import Base, utcnow
+from app.database import utcnow
 from app.exceptions.evidence import evidence_lines
 from app.exceptions.service import (
     CASE_FINISHED,
@@ -24,10 +24,8 @@ from app.exceptions.service import (
 
 
 @pytest.fixture
-def db() -> Iterator[Session]:
-    engine = create_engine("sqlite://")
-    Base.metadata.create_all(engine)
-    with Session(engine) as session:
+def db(database_engine: Engine) -> Iterator[Session]:
+    with Session(database_engine) as session:
         yield session
 
 
