@@ -46,12 +46,16 @@ Les versions antérieures à la 0.9.0 sont décrites sur la page
   aux lecteurs d'écran.
 - **Prouvée jusqu'au bout** : la CI installe la version publiée précédente avec des
   données, sert les images du commit testé depuis un registre propre au job, presse
-  « Mettre à jour » par l'API et juge l'installation à l'arrivée — images en service,
-  migrations en tête, mêmes données et mêmes documents qu'avant, sauvegarde complète
-  écrite d'abord, trois étapes affichées « faites ». Puis la même mise à jour avec une
-  image introuvable : échec à l'étape des images, sauvegarde écrite, application toujours
-  en service sur le même conteneur (job `self-update`, aucune image publiée pour la
-  version testée).
+  « Mettre à jour » par l'API et juge l'installation à l'arrivée — images téléchargées
+  et en service, migrations en tête, mêmes données et mêmes documents qu'avant,
+  sauvegarde complète vérifiée, scripts de l'installation remplacés, trois étapes
+  affichées « faites ». Puis la même mise à jour avec une image introuvable : échec à
+  l'étape des images pour cette raison, sauvegarde écrite, aucun conteneur redémarré.
+  Enfin l'image revenue : la mise à jour va au bout avec le script de la version testée
+  (job `self-update`, aucune image publiée pour la version testée).
+- **Corrigé** : l'outil de mise à jour prenait la demande avant de dire qu'il
+  travaillait ; pendant un instant, l'application pouvait afficher la fin de la mise à
+  jour précédente. Il dit « en cours » d'abord.
 - **Corrigé dans la CI** : le job `upgrade` affichait la révision de migration sans
   jamais la lire (la commande ne regardait aucune base). Elle est lue, et doit être en
   tête.

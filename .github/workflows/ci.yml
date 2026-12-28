@@ -426,13 +426,16 @@ jobs:
     # précédente est installée, les images de ce commit sont servies par un registre propre
     # au job, le bouton est pressé par l'API, puis l'installation est jugée. Ensuite la
     # même mise à jour avec une image introuvable : échec à l'étape des images,
-    # application toujours en service.
+    # application toujours en service ; enfin l'image revenue, la mise à jour va au bout.
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with: {fetch-depth: 0}
       - run: docker build -t mailpilot-api:ci backend
       - run: docker build -t mailpilot-web:ci frontend
+      - name: Which image store this runner has
+        run: docker info --format '{{.Driver}} {{.DriverStatus}}'
       - name: Install the previous release, update from the application, judge; then a missing image
         env:
           GH_TOKEN: ${{ github.token }}
