@@ -65,6 +65,13 @@ Les versions antérieures à la 0.9.0 sont décrites sur la page
   validation qu'un administrateur saisit à la main. Total listé : 38, chacun avec sa
   raison dans `backend/tests/answers_open_by_nature.json` ; un champ libre sans raison
   écrite fait échouer la CI.
+- **Compatibilité contrôlée** : la CI compare le contrat à celui de la dernière version
+  publiée. Dans une réponse : route, code de succès, type de contenu ou champ qui
+  disparaît, type ou format qui change, valeur nouvelle dans une liste fermée, champ
+  toujours présent qui peut maintenant manquer — échec, sauf si le changement est écrit,
+  avec sa raison, dans `backend/tests/accepted_api_changes.json`. Ce fichier est vide :
+  rien n'a été retiré depuis la 0.11.0. Hors contrôle : ce qu'une requête doit envoyer,
+  et le corps des erreurs.
 
 ### Mise à jour depuis l'application
 
