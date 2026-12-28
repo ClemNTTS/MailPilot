@@ -39,8 +39,10 @@ backup() {
 while true; do
   date +%s > /state/heartbeat
   if [ -f /state/request ]; then
-    mv /state/request /state/handled
+    # Said before the request is taken: nobody may read « taken » beside the ending of
+    # the update before this one.
     echo running > /state/status
+    mv /state/request /state/handled
     if {
       echo "Sauvegarde complète" &&
       backup &&
