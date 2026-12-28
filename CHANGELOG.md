@@ -56,6 +56,25 @@ Les versions antérieures à la 0.9.0 sont décrites sur la page
   tourné deux fois, et un seul e-mail arrive au serveur de messagerie
   (`backend/tests/test_worker_death_with_broker.py`, job `postgres`). Aucun changement
   dans l'application.
+### Retour à la version précédente
+
+- **Procédure écrite** : `docs/installation.md` dit comment revenir d'une version à la
+  précédente — par la sauvegarde d'avant la mise à jour, restaurée sous l'ancien fichier
+  Compose —, quelle archive choisir et ce qui est perdu en le faisant.
+- **Jouée par la CI** (job `return`) : la version publiée précédente, avec des données,
+  est sauvegardée, mise à jour vers le commit testé avec une migration de plus (ajoutée
+  pour l'essai : c'est elle qui rend le retour nécessaire), utilisée, puis ramenée en
+  arrière. Image en service, empreinte, objets stockés, révision de migration et
+  version servie doivent être ceux d'avant la mise à jour.
+- **Migrations** : chacune de celles écrites depuis la 0.9.0 est descendue puis remontée
+  une à une, à partir du schéma que le code de la 0.9.0 construisait ; le schéma doit
+  être le même avant et après (job `postgres`). Ce test juge le schéma sur une base
+  vide, pas les données ; et descendre une migration n'est pas le chemin du retour, qui
+  passe par la restauration.
+- Non joué : l'archive écrite par le bouton « Mettre à jour », un retour de plusieurs
+  versions. Une archive ne porte pas la révision de son schéma : restaurer sous une
+  ancienne version une archive écrite par une plus récente n'est pas refusé.
+- Aucun changement dans l'application.
 
 ### Mise à jour depuis l'application
 
