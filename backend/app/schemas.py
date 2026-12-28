@@ -3,6 +3,14 @@ import re
 from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
+from .answer_shapes import (
+    DecisionRulesOut,
+    DocumentErrorsOut,
+    TextsOut,
+    TrialInputOut,
+    ValidationRulesOut,
+)
+
 # An answer always carries its fields, the defaulted ones too: its contract lists them as
 # required, so the screens do not read as « maybe absent » what the server always sends.
 # Not for a route that answers with response_model_exclude_unset.
@@ -240,7 +248,7 @@ class CaseTypeOut(BaseModel):
     name: str
     description: str
     response_templates: dict[str, ResponseTemplateOut] = Field(default_factory=dict)
-    decision_rules: dict = Field(default_factory=dict)
+    decision_rules: DecisionRulesOut = Field(default_factory=dict)
     version: int
     status: str
     published_at: datetime | None = None
@@ -271,7 +279,7 @@ class CatalogFieldOut(BaseModel):
     accepted_sources: list[str]
     allowed_document_types: list[str]
     # Rules by name, each with its own kind of value: the field form reads them.
-    validation_rules: dict[str, Any]
+    validation_rules: ValidationRulesOut
 
 
 class CatalogTemplateOut(BaseModel):
@@ -448,6 +456,8 @@ class FieldIn(BaseModel):
 
 class FieldOut(FieldIn):
     id: str
+    # The same rules as on the way in, now with their names: see answer_shapes.
+    validation_rules: ValidationRulesOut = Field(default_factory=dict)
     case_type_id: str
     created_at: datetime
     updated_at: datetime
@@ -876,7 +886,7 @@ class DocumentInputSnapshot(BaseModel):
     template_version: int | None = None
     # Template variable → field it is filled from, then → the value written.
     mapping: dict[str, str] | None = None
-    values: dict[str, Any] | None = None
+    values: TextsOut | None = None
 
 
 class GeneratedDocument(BaseModel):
@@ -886,7 +896,7 @@ class GeneratedDocument(BaseModel):
     filename: str
     generation_status: str
     input_snapshot: DocumentInputSnapshot = Field(default_factory=DocumentInputSnapshot)
-    errors: dict = Field(default_factory=dict)
+    errors: DocumentErrorsOut = Field(default_factory=dict)
     status: str | None = None
     download_url: str | None = None
     created_at: datetime
@@ -1094,7 +1104,7 @@ class SandboxRunOut(BaseModel):
     name: str
     service_mode: str
     status: str
-    input_snapshot: dict
+    input_snapshot: TrialInputOut
     result_snapshot: SandboxResult
     created_at: datetime
     model_config = {"from_attributes": True}

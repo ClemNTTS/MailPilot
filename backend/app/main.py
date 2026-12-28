@@ -29,6 +29,7 @@ from .catalog.router import router as catalog_router
 from .cases.router import router as cases_router
 from .config.ai_router import router as ai_settings_router
 from .oauth.setup_router import router as oauth_setup_router
+from .backups import router as backups_router
 from .updates import router as updates_router
 from .config.router import router as config_router
 from .config.sender_router import router as sender_router
@@ -171,6 +172,7 @@ for router in (
     ai_settings_router,
     api_keys_router,
     updates_router,
+    backups_router,
     reviews_router,
     work_router,
     audit_router,

@@ -5,6 +5,139 @@ Les versions antérieures à la 0.9.0 sont décrites sur la page
 
 ## À venir
 
+### Feuille de route
+
+- `docs/feuille-de-route.md` : les sept critères d'une 1.0.0, l'état de chacun et le test
+  qui le prouve, ou « non prouvé ». Cette version et les suivantes portent sur eux.
+### Sauvegarde planifiée
+
+- **Une sauvegarde complète par jour, sans rien régler** : un service `backup-schedule`,
+  lancé avec l'installation, écrit chaque jour une archive `auto-mailpilot-….tar` dans
+  `./backups`, la première à la prochaine heure réglée. Il n'a pas accès à Docker : il lit les mêmes
+  volumes que la sauvegarde manuelle, en lecture seule, et lance le même script.
+- **Vérifiée, puis rotation** : l'archive est relue contre son manifeste ; ensuite
+  seulement, les archives planifiées les plus anciennes sont retirées (`BACKUP_KEEP`, 7
+  par défaut). Une sauvegarde qui échoue ne retire rien et est retentée toutes les
+  heures (la nouvelle tentative est dans le script, aucun test ne la joue). Les archives faites à la main ou avant une mise à jour ne sont jamais retirées.
+- **Corrigé** : le script de sauvegarde ne retirait pas son dossier de travail. Sans
+  effet pour une sauvegarde lancée à la main, dont le conteneur disparaît.
+- **Réglages** : `BACKUP_AT` (heure, `03:00` par défaut, `off` pour l'arrêter),
+  `BACKUP_KEEP`, `TZ`. Une sauvegarde tout de suite :
+  `docker compose run --rm backup-schedule --once`.
+- **Visible dans Paramètres** : une carte « Sauvegardes » donne la date, la taille et le
+  nom de la dernière archive, l'heure réglée, et dit en clair si la sauvegarde a échoué,
+  si le service s'est arrêté, s'il est désactivé ou absent de l'installation.
+- **Administrateurs prévenus** : un échec, ou un service arrêté, leur est écrit par
+  e-mail depuis le compte d'envoi de l'application (à défaut, une boîte connectée), une
+  fois par jour tant que le problème dure. Ce que `tar` écrit n'est ni affiché ni
+  envoyé : ces lignes peuvent nommer les documents d'une organisation.
+  L'envoi a été constaté à la main sur une installation d'essai (un e-mail pour deux
+  passages) ; la CI ne joue pas la tâche horaire qui le déclenche.
+- **À savoir à la mise à jour** : le service vient avec le nouveau `docker-compose.yml`.
+  Une installation qui garde son ancien fichier continue de fonctionner, sans sauvegarde
+  planifiée. Le nouveau fichier demande des images 0.12 ou plus. Une installation compte un service de plus (huit sans la boîte des exemples).
+### Compte d'envoi de l'application
+
+- **L'adresse suffit** : dans Paramètres, le compte d'envoi se règle comme une boîte
+  e-mail. On saisit l'adresse ; le service (Gmail, OVH, Infomaniak…) est reconnu, son
+  serveur d'envoi est rempli, ses étapes et le lien vers le mot de passe d'application
+  sont affichés. Serveur, port, sécurité et identifiant restent à un bouton
+  (« Régler le serveur moi-même ») et s'ouvrent seuls quand le service n'est pas reconnu.
+- Un serveur saisi à la main n'est jamais remplacé ni masqué ; revenir à l'adresse
+  enregistrée rétablit le serveur enregistré.
+- **Corrigé** : après un changement d'adresse ou de serveur, le formulaire promettait de
+  conserver le mot de passe alors que le serveur l'oublie. Il le redemande désormais.
+- Aucun changement d'API ni de données.
+### Travaux d'arrière-plan
+
+- **Reprise prouvée avec un vrai broker** : la CI lance un vrai worker Celery sur un vrai
+  Redis, lui donne un dossier à traiter (étapes vidées, sauf l'envoi de la réponse) et le tue
+  en cours d'étape. Deux cas : le
+  processus qui exécute la tâche est tué (le worker la reprend aussitôt) ; le worker
+  entier est tué (Redis redonne la tâche à un second worker une fois le délai de
+  redistribution écoulé). Dans les deux, le dossier est terminé, l'étape interrompue a
+  tourné deux fois, et un seul e-mail arrive au serveur de messagerie
+  (`backend/tests/test_worker_death_with_broker.py`, job `postgres`). Aucun changement
+  dans l'application.
+### Retour à la version précédente
+
+- **Procédure écrite** : `docs/installation.md` dit comment revenir d'une version à la
+  précédente — par la sauvegarde d'avant la mise à jour, restaurée sous l'ancien fichier
+  Compose —, quelle archive choisir et ce qui est perdu en le faisant.
+- **Jouée par la CI** (job `return`) : la version publiée précédente, avec des données,
+  est sauvegardée, mise à jour vers le commit testé avec une migration de plus (ajoutée
+  pour l'essai : c'est elle qui rend le retour nécessaire), utilisée, puis ramenée en
+  arrière. Image en service, empreinte, objets stockés, révision de migration et
+  version servie doivent être ceux d'avant la mise à jour.
+- **Migrations** : chacune de celles écrites depuis la 0.9.0 est descendue puis remontée
+  une à une, à partir du schéma que le code de la 0.9.0 construisait ; le schéma doit
+  être le même avant et après (job `postgres`). Ce test juge le schéma sur une base
+  vide, pas les données ; et descendre une migration n'est pas le chemin du retour, qui
+  passe par la restauration.
+- Non joué : l'archive écrite par le bouton « Mettre à jour », un retour de plusieurs
+  versions. Une archive ne porte pas la révision de son schéma : restaurer sous une
+  ancienne version une archive écrite par une plus récente n'est pas refusé.
+- Aucun changement dans l'application.
+
+### API
+
+- **Dix réponses décrites dans le contrat** au lieu d'un dictionnaire sans forme : règles
+  de décision d'un type de dossier, règles de validation d'un champ (trois réponses),
+  valeurs et erreurs d'un document généré, entrée d'un essai, corps d'exemple d'un
+  connecteur, lignes de l'export JSON, cible d'un mapping. Le contrat nomme leurs clés ;
+  **le serveur renvoie la valeur stockée sans y toucher**, à l'octet près : ni clé
+  ajoutée, retirée ou déplacée, ni valeur convertie — un test le vérifie sur les types de ces champs (aucune réponse
+  HTTP n'est comparée), y compris sur
+  des valeurs qu'une validation aurait modifiées ou refusées. Le contrat décrit donc
+  ces champs, il ne les impose pas : une ligne écrite hors de l'API avec une autre forme
+  est renvoyée telle quelle, comme avant.
+- **Champs sans forme : 35 dictionnaires opaques avant, 25 après**
+  (`python -m app.openapi_export --free-fields`). Le compteur suit désormais les modèles
+  nommés ; l'ancien en manquait quatre, d'où le « 31 » annoncé en 0.10.0. Il compte aussi
+  les clés libres à l'intérieur des formes nouvelles : 13, surtout les règles de
+  validation qu'un administrateur saisit à la main. Total listé : 38, chacun avec sa
+  raison dans `backend/tests/answers_open_by_nature.json` ; un champ libre sans raison
+  écrite fait échouer la CI.
+- **Compatibilité contrôlée** : la CI compare le contrat à celui de la dernière version
+  publiée. Dans une réponse : route, code de succès, type de contenu ou champ qui
+  disparaît, type ou format qui change, valeur nouvelle dans une liste fermée, champ
+  toujours présent qui peut maintenant manquer — échec, sauf si le changement est écrit,
+  avec sa raison, dans `backend/tests/accepted_api_changes.json`. Ce fichier est vide :
+  rien n'a été retiré depuis la 0.11.0. Hors contrôle : ce qu'une requête doit envoyer,
+  et le corps des erreurs.
+
+### Mise à jour depuis l'application
+
+- **On voit où en est une mise à jour** : pendant qu'elle tourne, la carte de version de
+  Paramètres montre ses trois étapes (sauvegarde complète, téléchargement des images,
+  redémarrage de l'application), celle en cours, et une barre qui avance d'étape en
+  étape. Après un échec, elle dit à quelle étape il s'est produit. L'état est lu dans le
+  journal que l'outil de mise à jour écrit déjà : rien ne change dans ce qu'il fait.
+- **Comment obtenir le bouton** : sans le conteneur de mise à jour, la carte montrait
+  trois commandes à taper. Elle dit maintenant la commande à lancer une fois pour avoir
+  le bouton « Mettre à jour », pourquoi elle n'est pas lancée d'office (ce conteneur
+  détient l'accès à Docker), puis la mise à jour à la main.
+- **Corrigé** : les barres de progression de l'interface n'annonçaient pas leur valeur
+  aux lecteurs d'écran.
+- **Prouvée jusqu'au bout** : la CI installe la version publiée précédente avec des
+  données, sert les images du commit testé depuis un registre propre au job, presse
+  « Mettre à jour » par l'API et juge l'installation à l'arrivée — images téléchargées
+  et en service, migrations en tête (aucune ne sépare la 0.11.0 de cette version :
+  l'application d'une migration par cette voie n'est pas exercée), mêmes données et mêmes documents qu'avant,
+  sauvegarde complète vérifiée, scripts de l'installation remplacés, trois étapes
+  affichées « faites ». Puis la même mise à jour avec une image introuvable : échec à
+  l'étape des images pour cette raison, sauvegarde écrite, aucun conteneur redémarré.
+  Enfin l'image revenue : la mise à jour va au bout avec le script de la version testée
+  (job `self-update`, aucune image publiée pour la version testée).
+- **Corrigé** : l'outil de mise à jour prenait la demande avant de dire qu'il
+  travaillait ; pendant un instant, l'application pouvait afficher la fin de la mise à
+  jour précédente. Il dit « en cours » d'abord.
+- **Corrigé dans la CI** : le job `upgrade` affichait la révision de migration sans
+  jamais la lire (la commande ne regardait aucune base). Elle est lue, et doit être en
+  tête.
+- **API** : `self_update.steps` dans `GET /api/v1/system/version` (`key` : `backup`,
+  `images`, `restart` ; `status` : `pending`, `running`, `done`, `failed`).
+
 ## 0.11.0
 
 Les défauts relevés en essayant la 0.10.0 à la main : versions d'un type de dossier,
@@ -362,9 +495,9 @@ un traitement qui survit à la mort de son worker. Aucune nouvelle fonction mét
 
 ### À savoir
 
-- La reprise après la mort d'un worker est prouvée en tuant un vrai processus, mais sans
-  broker : la redistribution par Celery et Redis n'est vérifiée que sur les options des
-  tâches. Un message interrompu en plein envoi n'est pas renvoyé : le dossier le signale.
+- La reprise après la mort d'un worker est prouvée en tuant un vrai processus ; la
+  redistribution de la tâche par Redis et Celery l'est depuis la 0.12.0. Un message
+  interrompu en plein envoi n'est pas renvoyé : le dossier le signale.
 - La mise à jour depuis l'application n'est jugée en CI que jusqu'à sa sauvegarde ; la
   suite télécharge des images publiées.
 - 31 champs des réponses de l'API restent des dictionnaires libres.

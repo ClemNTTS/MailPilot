@@ -2316,6 +2316,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/system/backups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Backups */
+        get: operations["backups_api_v1_system_backups_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/system/update": {
         parameters: {
             query?: never;
@@ -2877,6 +2894,39 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** BackupDone */
+        BackupDone: {
+            /** At */
+            at: string;
+            /** File */
+            file: string;
+            /** Size */
+            size: number;
+        };
+        /** BackupFailure */
+        BackupFailure: {
+            /** At */
+            at: string;
+            /** Detail */
+            detail: string[];
+        };
+        /** BackupsOut */
+        BackupsOut: {
+            /** Alive */
+            alive: boolean;
+            /** At */
+            at: string | null;
+            /** Enabled */
+            enabled: boolean;
+            failure: components["schemas"]["BackupFailure"] | null;
+            /** Installed */
+            installed: boolean;
+            /** Keep */
+            keep: number | null;
+            last: components["schemas"]["BackupDone"] | null;
+            /** Problem */
+            problem: string;
+        };
         /** Body_import_email_file_api_v1_emails_import_post */
         Body_import_email_file_api_v1_emails_import_post: {
             /** File */
@@ -3038,7 +3088,7 @@ export interface components {
         CaseExportOut: {
             /** Items */
             items: {
-                [key: string]: unknown;
+                [key: string]: string | number | null;
             }[];
             /** Schema Version */
             schema_version: string;
@@ -3084,10 +3134,7 @@ export interface components {
             mapping?: components["schemas"]["PayloadMappingOut"] | null;
             /** Schema Version */
             schema_version: string;
-            /** Target */
-            target?: {
-                [key: string]: unknown;
-            } | null;
+            target?: components["schemas"]["MappingTarget"] | null;
             /** Values */
             values: {
                 [key: string]: components["schemas"]["PayloadValueOut"];
@@ -3228,8 +3275,28 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
-            /** Decision Rules */
+            /**
+             * DecisionRules
+             * @description Checked on the way in by ``CaseTypeIn.valid_decision_rules``.
+             */
             decision_rules?: {
+                /** Blocked Risk */
+                blocked_risk?: string;
+                /** Minimum Completeness */
+                minimum_completeness?: number;
+                /** Off Topic Reply */
+                off_topic_reply?: boolean;
+                /** Off Topic Threshold */
+                off_topic_threshold?: number;
+                /** Review Risk */
+                review_risk?: string;
+                /** Rule Outcomes */
+                rule_outcomes?: {
+                    [key: string]: string;
+                };
+                /** Warning Risk */
+                warning_risk?: string;
+            } & {
                 [key: string]: unknown;
             };
             /** Description */
@@ -3313,10 +3380,7 @@ export interface components {
             label: string;
             /** Required */
             required: boolean;
-            /** Validation Rules */
-            validation_rules: {
-                [key: string]: unknown;
-            };
+            validation_rules: components["schemas"]["ValidationRules"];
         };
         /** CatalogPage */
         CatalogPage: {
@@ -3438,10 +3502,7 @@ export interface components {
         };
         /** ConnectorExampleOut */
         ConnectorExampleOut: {
-            /** Body */
-            body: {
-                [key: string]: unknown;
-            };
+            body: components["schemas"]["DeliveryBody"];
             /** Headers */
             headers: {
                 [key: string]: string;
@@ -3583,6 +3644,18 @@ export interface components {
             /** Template Id */
             template_id?: string | null;
         };
+        /** CrossCheck */
+        CrossCheck: {
+            /** On Failure */
+            on_failure?: string;
+            /** Operator */
+            operator?: string;
+            title?: components["schemas"]["JsonValue"];
+            /** With */
+            with?: string;
+        } & {
+            [key: string]: unknown;
+        };
         /** DailyActivityOut */
         DailyActivityOut: {
             /** Date */
@@ -3601,6 +3674,26 @@ export interface components {
              * @default true
              */
             notify_sender?: boolean;
+        };
+        /**
+         * DeliveryBody
+         * @description What a connector receives. ``document`` is only there for a document connector.
+         */
+        DeliveryBody: {
+            /** Data */
+            data?: {
+                [key: string]: components["schemas"]["JsonValue"];
+            };
+            /** Document */
+            document?: {
+                [key: string]: components["schemas"]["JsonValue"];
+            };
+            /** Event */
+            event?: string;
+            /** Test */
+            test?: boolean;
+        } & {
+            [key: string]: unknown;
         };
         /** DeliveryOut */
         DeliveryOut: {
@@ -3677,9 +3770,8 @@ export interface components {
             } | null;
             /** Template Version */
             template_version?: number | null;
-            /** Values */
             values?: {
-                [key: string]: unknown;
+                [key: string]: string | null;
             } | null;
         };
         /** EmailImportedOut */
@@ -4174,10 +4266,7 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
-            /** Validation Rules */
-            validation_rules: {
-                [key: string]: unknown;
-            };
+            validation_rules: components["schemas"]["ValidationRules"];
         };
         /** FieldPage */
         FieldPage: {
@@ -4252,10 +4341,7 @@ export interface components {
              * @default false
              */
             required: boolean;
-            /** Validation Rules */
-            validation_rules: {
-                [key: string]: unknown;
-            };
+            validation_rules: components["schemas"]["ValidationRules"];
         };
         /** FieldSuggestionList */
         FieldSuggestionList: {
@@ -4351,8 +4437,16 @@ export interface components {
             created_at: string;
             /** Download Url */
             download_url?: string | null;
-            /** Errors */
+            /**
+             * DocumentErrors
+             * @description Why a document was not generated, and when the retention removed its file.
+             */
             errors?: {
+                /** Message */
+                message?: string;
+                /** Retention Deleted At */
+                retention_deleted_at?: string;
+            } & {
                 [key: string]: unknown;
             };
             /** Filename */
@@ -4470,6 +4564,7 @@ export interface components {
             /** Task Id */
             task_id: string;
         };
+        JsonValue: unknown;
         /** LinkIn */
         LinkIn: {
             /** Token */
@@ -4875,6 +4970,9 @@ export interface components {
             updated_at: string;
             /** Version */
             version: number;
+        };
+        MappingTarget: {
+            [key: string]: string | components["schemas"]["MappingTarget"] | null;
         };
         /** MetricsOut */
         MetricsOut: {
@@ -6226,8 +6324,28 @@ export interface components {
             created_at: string;
             /** Id */
             id: string;
-            /** Input Snapshot */
+            /**
+             * TrialInput
+             * @description What a trial was run on: the request, as it was sent.
+             */
             input_snapshot: {
+                /** Attachments */
+                attachments?: components["schemas"]["TrialAttachment"][];
+                /** Body */
+                body?: string;
+                /** Case Type Id */
+                case_type_id?: string;
+                /** Name */
+                name?: string;
+                /** Raw Eml */
+                raw_eml?: string | null;
+                /** Sender */
+                sender?: string;
+                /** Service Mode */
+                service_mode?: string;
+                /** Subject */
+                subject?: string;
+            } & {
                 [key: string]: unknown;
             };
             /** Name */
@@ -6382,6 +6500,8 @@ export interface components {
             requested: boolean;
             /** State */
             state: string;
+            /** Steps */
+            steps: components["schemas"]["UpdateStepOut"][];
         };
         /** SenderIn */
         SenderIn: {
@@ -6537,6 +6657,9 @@ export interface components {
             /** Token Required */
             token_required: boolean;
         };
+        Stored: {
+            [key: string]: unknown;
+        };
         /** TemplateDetailOut */
         TemplateDetailOut: {
             /** Available Fields */
@@ -6621,9 +6744,33 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** TrialAttachment */
+        TrialAttachment: {
+            /** Extracted Text */
+            extracted_text?: string;
+            /** Filename */
+            filename?: string;
+            /** Mime Type */
+            mime_type?: string;
+        } & {
+            [key: string]: unknown;
+        };
         /** UpdateRequestedOut */
         UpdateRequestedOut: {
             self_update: components["schemas"]["SelfUpdateOut"];
+        };
+        /** UpdateStepOut */
+        UpdateStepOut: {
+            /**
+             * Key
+             * @enum {string}
+             */
+            key: "backup" | "images" | "restart";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "running" | "done" | "failed";
         };
         /** UserIn */
         UserIn: {
@@ -6732,6 +6879,28 @@ export interface components {
             title: string;
             /** Validation Type */
             validation_type: string;
+        };
+        /**
+         * ValidationRules
+         * @description The rules of a field. ``FieldIn.valid_rules`` checks the first three; the others
+         *     are read by the validators but typed by hand in the field form, and kept as typed.
+         */
+        ValidationRules: {
+            /** Allowed Values */
+            allowed_values?: components["schemas"]["JsonValue"][];
+            country?: components["schemas"]["JsonValue"];
+            /** Cross Checks */
+            cross_checks?: components["schemas"]["CrossCheck"][];
+            holder_match_threshold?: components["schemas"]["JsonValue"];
+            max_age_days?: components["schemas"]["JsonValue"];
+            max_length?: components["schemas"]["JsonValue"];
+            min_length?: components["schemas"]["JsonValue"];
+            must_be_future?: components["schemas"]["JsonValue"];
+            must_be_past?: components["schemas"]["JsonValue"];
+            on_failure?: components["schemas"]["JsonValue"];
+            regex?: components["schemas"]["JsonValue"];
+        } & {
+            [key: string]: unknown;
         };
         /** ValueCorrection */
         ValueCorrection: {
@@ -12402,6 +12571,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChecklistOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    backups_api_v1_system_backups_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupsOut"];
                 };
             };
             /** @description Validation Error */

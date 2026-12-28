@@ -99,7 +99,7 @@ IMAP / SMTP / OAuth ────┘      │
 
 ## Qualité
 
-- 1 291 tests du serveur, lancés sur SQLite puis en entier sur PostgreSQL ; 233 tests
+- 1 350 tests du serveur, lancés sur SQLite puis en entier sur PostgreSQL ; 260 tests
   unitaires de l’interface ; 21 scénarios Playwright, dont le premier lancement sur une
   installation neuve. Ces chiffres se retrouvent ainsi :
 
@@ -134,6 +134,7 @@ Commandes et conventions : [docs/developpement.md](docs/developpement.md).
 | Document | Contenu |
 |---|---|
 | [docs/installation.md](docs/installation.md) | Installer, régler, mettre à jour, sauvegarder |
+| [docs/feuille-de-route.md](docs/feuille-de-route.md) | Ce qui sépare cette version d’une 1.0.0, critère par critère |
 | [docs/guide.md](docs/guide.md) | Chaque fonction : boîtes, OAuth, portail, bac à sable, catalogue, sécurité |
 | [docs/architecture.md](docs/architecture.md) | Modèle de données, pipeline, ingestion, recherche dans les procédures |
 | [docs/evaluation.md](docs/evaluation.md) | Mesure de l’extraction, jeux de cas, résultats par modèle |
