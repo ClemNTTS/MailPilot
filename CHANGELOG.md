@@ -34,6 +34,20 @@ Les versions antérieures à la 0.9.0 sont décrites sur la page
 - **À savoir à la mise à jour** : le service vient avec le nouveau `docker-compose.yml`.
   Une installation qui garde son ancien fichier continue de fonctionner, sans sauvegarde
   planifiée. Le nouveau fichier demande des images 0.12 ou plus. Une installation compte un service de plus (huit sans la boîte des exemples).
+### Retour à la version précédente
+
+- **Procédure écrite** : `docs/installation.md` dit comment revenir d'une version à la
+  précédente — par la sauvegarde d'avant la mise à jour, restaurée sous l'ancien fichier
+  Compose — et ce qui est perdu en le faisant.
+- **Jouée par la CI** (job `return`) : la version publiée précédente, avec des données,
+  est sauvegardée, mise à jour vers le commit testé, utilisée (les exemples sont
+  retirés), puis ramenée en arrière. Empreinte, révision de migration et version servie
+  doivent être celles d'avant la mise à jour.
+- **Migrations** : chacune de celles écrites depuis la 0.9.0 est descendue puis remontée
+  une à une, à partir du schéma que le code de la 0.9.0 construisait ; le schéma doit
+  être le même avant et après (job `postgres`).
+- Aucun changement dans l'application.
+
 ### Mise à jour depuis l'application
 
 - **On voit où en est une mise à jour** : pendant qu'elle tourne, la carte de version de

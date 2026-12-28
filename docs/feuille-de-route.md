@@ -17,7 +17,7 @@ promise.
 | 3 | **Reprise après la mort d'un worker**, avec un vrai broker | Non prouvé | `backend/tests/test_worker_death.py` tue un vrai processus, mais sans Redis ni worker Celery |
 | 4 | **Contrat d'API stable** : aucun champ retiré, renommé ou retypé sans que la CI le refuse | Non fait | `backend/tests/test_response_schemas.py` impose un schéma à chaque route ; rien ne compare au contrat publié |
 | 5 | **Réponses entièrement typées** : plus de dictionnaire libre | Non fait | Des champs de réponse sont encore des dictionnaires libres |
-| 6 | **Retour à la version précédente** documenté et joué | Non prouvé | La restauration d'une sauvegarde est prouvée (job `package`, « Back up everything, wipe… ») ; le retour d'une version N à N-1 ne l'est pas |
+| 6 | **Retour à la version précédente** documenté et joué | Prouvé, d'une version à la précédente | Procédure dans `docs/installation.md` (« Revenir à la version précédente »), jouée par le job `return` de la CI (`.github/scripts/return-to-previous-release.sh`) : sauvegarde, mise à jour, usage, retour par restauration sous l'ancien fichier Compose ; empreinte, migration et version servie identiques à l'avant. Chaque migration depuis la 0.9.0 est descendue puis remontée (`backend/tests/test_postgres.py`). Non couvert : un retour de plusieurs versions ; un retour sans sauvegarde |
 | 7 | **Un mois d'usage sans défaut bloquant** | Non atteint | Constaté à la main, pas par un test : huit défauts relevés sur la 0.10.0 en un essai |
 
 « Non prouvé » veut dire que la chose fonctionne peut-être, mais qu'aucun test ne le

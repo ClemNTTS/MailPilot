@@ -4,9 +4,11 @@ Skipped without ``TEST_DATABASE_URL``; CI runs it against pgvector/pgvector:pg16
 image the Compose file ships.
 """
 
+import io
 import os
 import subprocess
 import sys
+import tarfile
 from pathlib import Path
 
 import pytest
@@ -94,6 +96,114 @@ def test_the_last_migration_keeps_the_data_and_adds_its_indexes(empty: Engine) -
     alembic("downgrade", "0046")
     names = {index["name"] for index in inspect(empty).get_indexes("audit_events")}
     assert "ix_audit_events_entity" not in names
+
+
+# The oldest release an installation is brought back to, and the head of its migrations:
+# every migration written since must be undone one by one.
+RELEASE_0_9_0 = "v0.9.0"
+RELEASED_0_9_0 = "0047"
+
+
+def schema_of_the_0_9_0(folder: Path) -> None:
+    """Build the schema as the 0.9.0 built it: with its own code, taken from its tag.
+
+    Today's first migration creates the tables from today's models: climbing to 0047
+    from an empty base gives tables no 0.9.0 ever had, and nothing to go back to.
+    """
+    archive = subprocess.run(
+        ["git", "archive", RELEASE_0_9_0, "backend/app", "backend/alembic", "backend/alembic.ini"],
+        cwd=BACKEND.parent,
+        capture_output=True,
+        check=False,
+    )
+    assert archive.returncode == 0, (
+        f"The tag {RELEASE_0_9_0} is needed (git fetch --tags): {archive.stderr.decode()[-300:]}"
+    )
+    with tarfile.open(fileobj=io.BytesIO(archive.stdout)) as files:
+        files.extractall(folder, filter="data")
+    result = subprocess.run(
+        [sys.executable, "-m", "alembic", "upgrade", "head"],
+        cwd=folder / "backend",
+        env={
+            **os.environ,
+            "DATABASE_URL": TEST_DATABASE_URL,
+            "PYTHONPATH": str(folder / "backend"),
+        },
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr[-2000:]
+
+
+def since_0_9_0() -> list[str]:
+    scripts = ScriptDirectory.from_config(Config(str(BACKEND / "alembic.ini")))
+    later = [
+        script.revision
+        for script in scripts.walk_revisions(base=RELEASED_0_9_0, head="heads")
+        if script.revision != RELEASED_0_9_0
+    ]
+    return later[::-1]
+
+
+def described(engine: Engine) -> dict[str, object]:
+    """Tables, columns, indexes and constraints: what a migration may change."""
+    found = inspect(engine)
+    return {
+        table: {
+            "columns": sorted(
+                (column["name"], str(column["type"]), column["nullable"], str(column["default"]))
+                for column in found.get_columns(table)
+            ),
+            "indexes": sorted(
+                (index["name"], tuple(index["column_names"]), index["unique"])
+                for index in found.get_indexes(table)
+            ),
+            "unique": sorted(
+                (rule["name"], tuple(rule["column_names"]))
+                for rule in found.get_unique_constraints(table)
+            ),
+            "foreign": sorted(
+                (tuple(key["constrained_columns"]), key["referred_table"])
+                for key in found.get_foreign_keys(table)
+            ),
+            "checks": sorted(rule["name"] for rule in found.get_check_constraints(table)),
+        }
+        for table in sorted(tables(engine))
+    }
+
+
+def test_each_migration_since_the_0_9_0_goes_down_then_up_again(
+    empty: Engine, tmp_path: Path
+) -> None:
+    later = since_0_9_0()
+    assert later and later[-1] == HEAD, later
+    schema_of_the_0_9_0(tmp_path)
+    with empty.connect() as connection:
+        released = connection.scalar(text("SELECT version_num FROM alembic_version"))
+    assert released == RELEASED_0_9_0
+    for revision in later:
+        before = described(empty)
+        alembic("upgrade", revision)
+        after = described(empty)
+        # Going down leaves exactly the schema of the step before, nothing of this one.
+        alembic("downgrade", "-1")
+        assert described(empty) == before, f"{revision} does not undo all it does"
+        # And it can be applied again on what it left.
+        alembic("upgrade", revision)
+        assert described(empty) == after, f"{revision} does not build the same schema twice"
+    # At the end of the climb, the schema is the one the code expects.
+    with empty.connect() as connection:
+        assert compare_metadata(MigrationContext.configure(connection), Base.metadata) == []
+
+
+def test_a_migration_that_leaves_something_behind_is_seen(empty: Engine) -> None:
+    """The check itself: a column left by a descent must change the description."""
+    alembic("upgrade", RELEASED_0_9_0)
+    before = described(empty)
+    with empty.begin() as connection:
+        connection.execute(text("ALTER TABLE organizations ADD COLUMN left_behind integer"))
+    assert described(empty) != before
 
 
 # --- vector search -------------------------------------------------------------------------

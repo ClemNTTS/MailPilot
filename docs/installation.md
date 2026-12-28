@@ -344,8 +344,8 @@ docker compose up -d
 
 La première commande écrit une sauvegarde complète dans `./backups`. Les migrations
 s’appliquent au démarrage de l’API. Si `MAILPILOT_VERSION` est fixé dans `.env`, changer
-sa valeur avant `pull`. Revenir à une version antérieure après une migration impose de
-restaurer la sauvegarde.
+sa valeur avant `pull`. Pour revenir à la version d’avant, voir
+[Revenir à la version précédente](#revenir-à-la-version-précédente).
 
 Depuis l’application, par un administrateur :
 
@@ -363,6 +363,40 @@ aux droits root sur le serveur. Il est isolé de l’application, qui ne peut qu
 une demande, jamais choisir la commande ni l’image. Le risque qui reste est celui de
 toute mise à jour automatique : quiconque peut publier sous le nom de l’image fait
 exécuter son code. Le bouton n’apparaît pas si `MAILPILOT_VERSION` est fixé.
+
+### Revenir à la version précédente
+
+Une mise à jour peut changer le schéma de la base : l’ancienne version ne sait pas lire
+la nouvelle. Le retour se fait donc par la sauvegarde écrite **avant** la mise à jour
+(celle de la première commande ci-dessus, ou celle que le bouton « Mettre à jour » écrit
+de lui-même), avec le fichier `docker-compose.yml` de l’ancienne version.
+
+```bash
+docker compose --profile tools --profile self-update down
+# remettez le docker-compose.yml de l’ancienne version, et dans .env :
+#   MAILPILOT_VERSION=0.11.0        (la version à retrouver)
+docker compose --profile tools run --rm restore mailpilot-AAAAMMJJ-HHMMSS.tar
+docker compose up -d
+```
+
+- `down` sans `-v` : les conteneurs partent, les volumes restent. Avec `-v`, les
+  données partiraient aussi.
+- `MAILPILOT_VERSION` doit rester fixé tant que vous restez sur l’ancienne version :
+  sans lui, le prochain `pull` reprend la plus récente. Le bouton « Mettre à jour »
+  n’apparaît pas tant qu’il est fixé.
+- **Tout ce qui a été fait depuis la sauvegarde est perdu** : dossiers reçus, décisions,
+  réglages. Si la nouvelle version a tourné, écrivez d’abord une sauvegarde d’elle
+  (`docker compose --profile tools run --rm backup`) pour pouvoir y revenir.
+- L’ancien fichier Compose se retrouve dans la version publiée correspondante
+  (page des versions du dépôt), ou dans votre propre copie d’avant la mise à jour.
+
+La CI joue ce retour à chaque modification : la version publiée précédente est installée
+avec des données et sauvegardée, mise à jour, utilisée, puis ramenée en arrière ; son
+empreinte (lignes, documents relus, secrets ouverts), sa révision de migration et la
+version servie doivent être celles d’avant. Chaque migration écrite depuis la 0.9.0 est
+aussi descendue puis remontée une à une, à partir du schéma que la 0.9.0 construisait.
+
+Limite : le retour n’est prouvé que d’une version à la précédente.
 
 ## Sauvegarde et restauration
 
