@@ -1530,7 +1530,22 @@
         "properties": {
           "items": {
             "items": {
-              "additionalProperties": true,
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "type": "object"
             },
             "title": "Items",
@@ -1669,14 +1684,12 @@
           "target": {
             "anyOf": [
               {
-                "additionalProperties": true,
-                "type": "object"
+                "$ref": "#/components/schemas/MappingTarget"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Target"
+            ]
           },
           "values": {
             "additionalProperties": {
@@ -2078,7 +2091,55 @@
           },
           "decision_rules": {
             "additionalProperties": true,
-            "title": "Decision Rules",
+            "description": "Checked on the way in by ``CaseTypeIn.valid_decision_rules``.",
+            "properties": {
+              "blocked_risk": {
+                "title": "Blocked Risk",
+                "type": "string"
+              },
+              "minimum_completeness": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "title": "Minimum Completeness"
+              },
+              "off_topic_reply": {
+                "title": "Off Topic Reply",
+                "type": "boolean"
+              },
+              "off_topic_threshold": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "title": "Off Topic Threshold"
+              },
+              "review_risk": {
+                "title": "Review Risk",
+                "type": "string"
+              },
+              "rule_outcomes": {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "title": "Rule Outcomes",
+                "type": "object"
+              },
+              "warning_risk": {
+                "title": "Warning Risk",
+                "type": "string"
+              }
+            },
+            "title": "DecisionRules",
             "type": "object"
           },
           "description": {
@@ -2318,9 +2379,7 @@
             "type": "boolean"
           },
           "validation_rules": {
-            "additionalProperties": true,
-            "title": "Validation Rules",
-            "type": "object"
+            "$ref": "#/components/schemas/ValidationRules"
           }
         },
         "required": [
@@ -2684,9 +2743,7 @@
       "ConnectorExampleOut": {
         "properties": {
           "body": {
-            "additionalProperties": true,
-            "title": "Body",
-            "type": "object"
+            "$ref": "#/components/schemas/DeliveryBody"
           },
           "headers": {
             "additionalProperties": {
@@ -3145,6 +3202,28 @@
         "title": "ConnectorUpdate",
         "type": "object"
       },
+      "CrossCheck": {
+        "additionalProperties": true,
+        "properties": {
+          "on_failure": {
+            "title": "On Failure",
+            "type": "string"
+          },
+          "operator": {
+            "title": "Operator",
+            "type": "string"
+          },
+          "title": {
+            "$ref": "#/components/schemas/JsonValue"
+          },
+          "with": {
+            "title": "With",
+            "type": "string"
+          }
+        },
+        "title": "CrossCheck",
+        "type": "object"
+      },
       "DailyActivityOut": {
         "properties": {
           "date": {
@@ -3186,6 +3265,36 @@
           "comment"
         ],
         "title": "DecisionComment",
+        "type": "object"
+      },
+      "DeliveryBody": {
+        "additionalProperties": true,
+        "description": "What a connector receives. ``document`` is only there for a document connector.",
+        "properties": {
+          "data": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/JsonValue"
+            },
+            "title": "Data",
+            "type": "object"
+          },
+          "document": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/JsonValue"
+            },
+            "title": "Document",
+            "type": "object"
+          },
+          "event": {
+            "title": "Event",
+            "type": "string"
+          },
+          "test": {
+            "title": "Test",
+            "type": "boolean"
+          }
+        },
+        "title": "DeliveryBody",
         "type": "object"
       },
       "DeliveryOut": {
@@ -3452,14 +3561,22 @@
           "values": {
             "anyOf": [
               {
-                "additionalProperties": true,
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "type": "object"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Values"
+            ]
           }
         },
         "title": "DocumentInputSnapshot",
@@ -4882,9 +4999,7 @@
             "type": "string"
           },
           "validation_rules": {
-            "additionalProperties": true,
-            "title": "Validation Rules",
-            "type": "object"
+            "$ref": "#/components/schemas/ValidationRules"
           }
         },
         "required": [
@@ -5100,9 +5215,7 @@
             "type": "boolean"
           },
           "validation_rules": {
-            "additionalProperties": true,
-            "title": "Validation Rules",
-            "type": "object"
+            "$ref": "#/components/schemas/ValidationRules"
           }
         },
         "required": [
@@ -5335,7 +5448,18 @@
           },
           "errors": {
             "additionalProperties": true,
-            "title": "Errors",
+            "description": "Why a document was not generated, and when the retention removed its file.",
+            "properties": {
+              "message": {
+                "title": "Message",
+                "type": "string"
+              },
+              "retention_deleted_at": {
+                "title": "Retention Deleted At",
+                "type": "string"
+              }
+            },
+            "title": "DocumentErrors",
             "type": "object"
           },
           "filename": {
@@ -5699,6 +5823,7 @@
         "title": "InformationRequestQueuedOut",
         "type": "object"
       },
+      "JsonValue": {},
       "LinkIn": {
         "properties": {
           "token": {
@@ -6878,6 +7003,22 @@
           "updated_at"
         ],
         "title": "MappingOut",
+        "type": "object"
+      },
+      "MappingTarget": {
+        "additionalProperties": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/components/schemas/MappingTarget"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "type": "object"
       },
       "MetricsOut": {
@@ -10779,7 +10920,52 @@
           },
           "input_snapshot": {
             "additionalProperties": true,
-            "title": "Input Snapshot",
+            "description": "What a trial was run on: the request, as it was sent.",
+            "properties": {
+              "attachments": {
+                "items": {
+                  "$ref": "#/components/schemas/TrialAttachment"
+                },
+                "title": "Attachments",
+                "type": "array"
+              },
+              "body": {
+                "title": "Body",
+                "type": "string"
+              },
+              "case_type_id": {
+                "title": "Case Type Id",
+                "type": "string"
+              },
+              "name": {
+                "title": "Name",
+                "type": "string"
+              },
+              "raw_eml": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Raw Eml"
+              },
+              "sender": {
+                "title": "Sender",
+                "type": "string"
+              },
+              "service_mode": {
+                "title": "Service Mode",
+                "type": "string"
+              },
+              "subject": {
+                "title": "Subject",
+                "type": "string"
+              }
+            },
+            "title": "TrialInput",
             "type": "object"
           },
           "name": {
@@ -11455,6 +11641,10 @@
         "title": "SetupStatusOut",
         "type": "object"
       },
+      "Stored": {
+        "additionalProperties": true,
+        "type": "object"
+      },
       "TemplateDetailOut": {
         "properties": {
           "available_fields": {
@@ -11676,6 +11866,25 @@
           "updated_at"
         ],
         "title": "TemplateVersion",
+        "type": "object"
+      },
+      "TrialAttachment": {
+        "additionalProperties": true,
+        "properties": {
+          "extracted_text": {
+            "title": "Extracted Text",
+            "type": "string"
+          },
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "mime_type": {
+            "title": "Mime Type",
+            "type": "string"
+          }
+        },
+        "title": "TrialAttachment",
         "type": "object"
       },
       "UpdateRequestedOut": {
@@ -12002,6 +12211,55 @@
           "explanation"
         ],
         "title": "ValidationResult",
+        "type": "object"
+      },
+      "ValidationRules": {
+        "additionalProperties": true,
+        "description": "The rules of a field. ``FieldIn.valid_rules`` checks the first three; the others\nare read by the validators but typed by hand in the field form, and kept as typed.",
+        "properties": {
+          "allowed_values": {
+            "items": {
+              "$ref": "#/components/schemas/JsonValue"
+            },
+            "title": "Allowed Values",
+            "type": "array"
+          },
+          "country": {
+            "$ref": "#/components/schemas/JsonValue"
+          },
+          "cross_checks": {
+            "items": {
+              "$ref": "#/components/schemas/CrossCheck"
+            },
+            "title": "Cross Checks",
+            "type": "array"
+          },
+          "holder_match_threshold": {
+            "$ref": "#/components/schemas/JsonValue"
+          },
+          "max_age_days": {
+            "$ref": "#/components/schemas/JsonValue"
+          },
+          "max_length": {
+            "$ref": "#/components/schemas/JsonValue"
+          },
+          "min_length": {
+            "$ref": "#/components/schemas/JsonValue"
+          },
+          "must_be_future": {
+            "$ref": "#/components/schemas/JsonValue"
+          },
+          "must_be_past": {
+            "$ref": "#/components/schemas/JsonValue"
+          },
+          "on_failure": {
+            "$ref": "#/components/schemas/JsonValue"
+          },
+          "regex": {
+            "$ref": "#/components/schemas/JsonValue"
+          }
+        },
+        "title": "ValidationRules",
         "type": "object"
       },
       "ValueCorrection": {

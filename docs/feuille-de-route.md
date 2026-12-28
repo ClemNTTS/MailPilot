@@ -16,7 +16,7 @@ promise.
 | 2 | **Mise à jour depuis l'application prouvée jusqu'au bout** : version servie, migrations, données | Non prouvé | La CI la juge jusqu'à sa sauvegarde seulement (job `package`, « Update from the application… ») |
 | 3 | **Reprise après la mort d'un worker**, avec un vrai broker | Non prouvé | `backend/tests/test_worker_death.py` tue un vrai processus, mais sans Redis ni worker Celery |
 | 4 | **Contrat d'API stable** : aucun champ retiré, renommé ou retypé sans que la CI le refuse | Non fait | `backend/tests/test_response_schemas.py` impose un schéma à chaque route ; rien ne compare au contrat publié |
-| 5 | **Réponses entièrement typées** : plus de dictionnaire libre | Non fait | Des champs de réponse sont encore des dictionnaires libres |
+| 5 | **Réponses entièrement typées** : plus de dictionnaire libre | Partiel : 25 dictionnaires opaques, contre 35 | `python -m app.openapi_export --free-fields` les compte ; `backend/tests/test_free_fields.py` refuse tout nouveau champ libre et prouve que les dix champs décrits sont renvoyés à l'octet près. Ces dix champs sont décrits, pas validés en sortie. Restent 38 champs listés avec leur raison dans `backend/tests/answers_open_by_nature.json` : 25 dictionnaires opaques et 13 clés libres dans les formes nouvelles. Aucune base réelle n'a été inventoriée |
 | 6 | **Retour à la version précédente** documenté et joué | Non prouvé | La restauration d'une sauvegarde est prouvée (job `package`, « Back up everything, wipe… ») ; le retour d'une version N à N-1 ne l'est pas |
 | 7 | **Un mois d'usage sans défaut bloquant** | Non atteint | Constaté à la main, pas par un test : huit défauts relevés sur la 0.10.0 en un essai |
 
