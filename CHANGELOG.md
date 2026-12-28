@@ -76,6 +76,25 @@ Les versions antérieures à la 0.9.0 sont décrites sur la page
   ancienne version une archive écrite par une plus récente n'est pas refusé.
 - Aucun changement dans l'application.
 
+### API
+
+- **Dix réponses décrites dans le contrat** au lieu d'un dictionnaire sans forme : règles
+  de décision d'un type de dossier, règles de validation d'un champ (trois réponses),
+  valeurs et erreurs d'un document généré, entrée d'un essai, corps d'exemple d'un
+  connecteur, lignes de l'export JSON, cible d'un mapping. Le contrat nomme leurs clés ;
+  **le serveur renvoie la valeur stockée sans y toucher**, à l'octet près : ni clé
+  ajoutée, retirée ou déplacée, ni valeur convertie — un test le vérifie, y compris sur
+  des valeurs qu'une validation aurait modifiées ou refusées. Le contrat décrit donc
+  ces champs, il ne les impose pas : une ligne écrite hors de l'API avec une autre forme
+  est renvoyée telle quelle, comme avant.
+- **Champs sans forme : 35 dictionnaires opaques avant, 25 après**
+  (`python -m app.openapi_export --free-fields`). Le compteur suit désormais les modèles
+  nommés ; l'ancien en manquait quatre, d'où le « 31 » annoncé en 0.10.0. Il compte aussi
+  les clés libres à l'intérieur des formes nouvelles : 13, surtout les règles de
+  validation qu'un administrateur saisit à la main. Total listé : 38, chacun avec sa
+  raison dans `backend/tests/answers_open_by_nature.json` ; un champ libre sans raison
+  écrite fait échouer la CI.
+
 ### Mise à jour depuis l'application
 
 - **On voit où en est une mise à jour** : pendant qu'elle tourne, la carte de version de
