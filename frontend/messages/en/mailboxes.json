@@ -57,7 +57,8 @@
     "sync": "Synchronise",
     "emptyTitle": "No mailboxes set up",
     "emptyDescription": "The assistant guides you without needless technical jargon.",
-    "connectFirst": "Connect the first mailbox"
+    "connectFirst": "Connect the first mailbox",
+    "otherTypes": "{count, plural, one {and # other type} other {and # other types}}"
   },
   "form": {
     "editTitle": "Edit the mailbox",
@@ -113,7 +114,19 @@
     "saving": "Saving…",
     "saveAndAuthorise": "Save and authorise",
     "saveAndTest": "Save and test the connection",
-    "savedTesting": "Mailbox saved. Testing the connection…"
+    "savedTesting": "Mailbox saved. Testing the connection…",
+    "otherTypes": {
+      "legend": "Other case types opened by this mailbox",
+      "help": "Optional. Tick some only if this address really receives several kinds of requests.",
+      "warningTitle": "Several types on one mailbox",
+      "warningCall": "For each new conversation, MailPilot asks the AI once more which type it is: an extra cost and delay.",
+      "warningPerson": "When the AI is not sure enough, the message waits in the work queue for a person to choose the type. Nothing is read or replied to before that.",
+      "warningNoEngine": "With no AI set up, every new message of this mailbox waits for that choice. A type is never picked at random.",
+      "threshold": "Certainty required to choose without a person",
+      "percent": "%",
+      "thresholdHelp": "70% by default. Higher: fewer wrong types, more messages to route by hand.",
+      "thresholdInvalid": "Enter a whole number between 0 and 100."
+    }
   },
   "oauth": {
     "title": "Authorise the mailbox with OAuth",

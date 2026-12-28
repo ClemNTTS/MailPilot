@@ -13,6 +13,13 @@ from ..database import get_db, settings, utcnow
 from ..security import cipher
 from ..services import audit
 from . import ai_service
+from .responses import (
+    AICheckOut,
+    AIModelsOut,
+    AISettingsOut,
+    AISettingsSavedOut,
+    ModelPullRequestedOut,
+)
 from .router import get_or_create_settings
 
 router = APIRouter(prefix="/api/v1/settings/ai", tags=["settings"])
@@ -125,7 +132,7 @@ def _current(db: Session, user: models.User) -> dict:
     }
 
 
-@router.get("")
+@router.get("", response_model=AISettingsOut)
 def read_ai_settings(
     user: models.User = Depends(require("settings.manage")), db: Session = Depends(get_db)
 ) -> dict:
@@ -147,9 +154,12 @@ def read_ai_settings(
     }
 
 
-@router.post("/models")
+# exclude_unset: only a local engine tells the size of a model; elsewhere there is no key.
+@router.post("/models", response_model=AIModelsOut, response_model_exclude_unset=True)
 def list_ai_models(
-    body: AIProbe, user: models.User = Depends(require("settings.manage")), db: Session = Depends(get_db)
+    body: AIProbe,
+    user: models.User = Depends(require("settings.manage")),
+    db: Session = Depends(get_db),
 ) -> dict:
     config = _probe(body, get_or_create_settings(db, user.organization_id))
     try:
@@ -158,9 +168,11 @@ def list_ai_models(
         error("ai_provider_unreachable", str(exc), 502)
 
 
-@router.post("/test")
+@router.post("/test", response_model=AICheckOut)
 def test_ai_engine(
-    body: AIProbe, user: models.User = Depends(require("settings.manage")), db: Session = Depends(get_db)
+    body: AIProbe,
+    user: models.User = Depends(require("settings.manage")),
+    db: Session = Depends(get_db),
 ) -> dict:
     config = _probe(body, get_or_create_settings(db, user.organization_id))
     if not config.model:
@@ -171,9 +183,11 @@ def test_ai_engine(
         error("ai_provider_unreachable", str(exc), 502)
 
 
-@router.put("")
+@router.put("", response_model=AISettingsSavedOut)
 def save_ai_settings(
-    body: AIChoice, user: models.User = Depends(require("settings.manage")), db: Session = Depends(get_db)
+    body: AIChoice,
+    user: models.User = Depends(require("settings.manage")),
+    db: Session = Depends(get_db),
 ) -> dict:
     row = get_or_create_settings(db, user.organization_id)
     before = {"provider": row.ai_provider, "model": row.ai_model}
@@ -212,9 +226,11 @@ def save_ai_settings(
     return {"current": _current(db, user), "procedures_reindexed": reindexed}
 
 
-@router.post("/local-models")
+@router.post("/local-models", response_model=ModelPullRequestedOut)
 def download_local_model(
-    body: LocalModel, user: models.User = Depends(require("settings.manage")), db: Session = Depends(get_db)
+    body: LocalModel,
+    user: models.User = Depends(require("settings.manage")),
+    db: Session = Depends(get_db),
 ) -> dict:
     if not MODEL_NAME.match(body.model.strip()):
         error("ai_model_invalid", "Nom de modèle invalide", 422)

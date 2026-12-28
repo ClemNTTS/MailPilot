@@ -18,10 +18,24 @@ def verify_password(value: str, digest: str) -> bool:
         return False
 
 
+_absent: list[str] = []
+
+
+def verify_absent_password(value: str) -> None:
+    """Spend the time a real check takes, for an account that has no password to check:
+    how long the answer takes must not say whether the account exists."""
+    if not _absent:
+        _absent.append(passwords.hash("no account has this password"))
+    verify_password(value, _absent[0])
+
+
 def token(user_id: str, token_type: str, minutes: int, jti: str | None = None) -> str:
     payload = {
         "sub": user_id,
         "type": token_type,
+        # To the fraction of a second: a token written before the sessions of its account
+        # were closed is told from one written after.
+        "iat": datetime.now(timezone.utc).timestamp(),
         "exp": datetime.now(timezone.utc) + timedelta(minutes=minutes),
     }
     if jti:

@@ -7,10 +7,7 @@ as soon as there is a doubt.
 
 [Lire en français](README.md)
 
-![MailPilot reads an e-mail, extracts the fields with their source, then leaves the decision to a person](docs/media/mailpilot-film.gif)
-
-The full film runs 45 seconds, with French captions:
-[docs/media/mailpilot-film.mp4](docs/media/mailpilot-film.mp4).
+![On first launch, MailPilot offers two steps and an optional trial: choose the AI engine, see examples, connect a mailbox](docs/media/getting-started.png)
 
 ## What it does
 
@@ -18,18 +15,23 @@ The reference journey is supplier onboarding; fourteen journeys ship in a catalo
 (invoices, expense claims, insurance claims, job applications…).
 
 1. **Receive.** An IMAP, Gmail or Microsoft 365 mailbox is polled every five minutes.
-   A reply joins the case that is already open, never a new one.
+   A reply joins the case that is already open, never a new one. A mailbox may open
+   several case types: the AI engine chooses, and when it is not sure enough, a person
+   chooses before anything is read.
 2. **Read.** The AI engine you choose extracts the fields of the case type. Each value
    keeps where it came from: e-mail or attachment, page, excerpt, confidence.
 3. **Check.** Deterministic rules (IBAN, company number, consistency between fields)
    run before the model. A failing check stops the case in the work queue.
 4. **Exchange.** When something is missing, MailPilot asks the sender and completes
-   the case when the answer arrives.
+   the case when the answer arrives. A first e-mail unrelated to the case type is filed
+   as off topic; at the fifth e-mail received with no human decision, MailPilot stops
+   replying and hands the conversation to a person.
 5. **Deliver.** The case fills your Word, Excel and PowerPoint templates, and reaches
    your other tools through signed connectors.
 
 Everything is recorded in an activity log, and an administrator decides who sees, who
-corrects and who decides (34 permissions, custom roles).
+corrects and who decides (34 permissions, custom roles). Accounts are created by
+invitation, or with a provisional password to change at first sign-in.
 
 | Case page | Roles and permissions |
 |---|---|
@@ -96,10 +98,20 @@ IMAP / SMTP / OAuth ────┘      │
   the server's sentences are translated in the interface, without changing the API.
   Details and limits: [docs/traduction.md](docs/traduction.md).
 
+Three design decisions, with what was set aside and what each costs:
+[docs/adr/](docs/adr/README.md) (French).
+
 ## Quality
 
-- 1,049 server tests, 85 of them replayed on PostgreSQL; 186 interface unit tests;
-  14 Playwright scenarios.
+- 1,350 server tests, run on SQLite then all of them on PostgreSQL; 260 interface unit
+  tests; 21 Playwright scenarios, one of them the first launch of a fresh install. These
+  figures come from:
+
+  ```bash
+  uv run --directory backend --extra dev pytest --collect-only -q | tail -1
+  cd frontend && npm test
+  npx playwright test --list && npx playwright test --list --config playwright.first-run.config.ts
+  ```
 - CI also runs static analysis, a dependency audit, and a full install from the
   published Compose file alone: first account, examples, then backup, removal of every
   volume, and a restore compared with the original.
@@ -116,9 +128,10 @@ Commands and conventions: [docs/developpement.md](docs/developpement.md).
 - **Measured for one user, not under load.** On 50,000 cases the dashboard answers in
   0.8 s and the lists in under 0.2 s ([docs/performance.md](docs/performance.md));
   concurrent calls are not measured.
+- **The AI’s choice of type is not measured.** On a mailbox with several types it is
+  tested with a simulated engine, not evaluated on annotated cases like extraction.
 - **Only Gmail and Mailpit are verified end to end.** Microsoft 365 is implemented,
   not proven on a real tenant.
-- **The Azure deployment** (`infrastructure/azure`) is an unmaintained starting point.
 
 ## Licence
 

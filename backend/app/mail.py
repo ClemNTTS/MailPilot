@@ -14,9 +14,10 @@ from email.utils import getaddresses, make_msgid, parseaddr
 from typing import Any, cast
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-from . import models
+from . import models, routing
 from .database import SessionLocal, utcnow
 from .security import cipher
+from .demo import keep_examples_apart
 from .services import audit, create_reference, find_case_for_email, validate_case
 from .storage import put
 from .file_security import inspect_file
@@ -91,13 +92,31 @@ def _bytes_payload(part: email.message.Message) -> bytes:
     return b""
 
 
-def _header(value: str | None, fallback: str = "") -> str:
+def _header(value: object, fallback: str = "") -> str:
+    """A header as text, whatever wrote it.
+
+    Old software writes accents as raw bytes, with no encoding declared: such a header is
+    read as UTF-8 when it is valid UTF-8, as Windows-1252 otherwise, so « Création » stays
+    readable instead of stopping the message at the door.
+    """
     if not value:
         return fallback
     try:
-        return str(make_header(decode_header(value)))
+        decoded = decode_header(value)  # type: ignore[arg-type]
+        if not any(charset == "unknown-8bit" for _, charset in decoded):
+            return str(make_header(decoded))
+        parts = []
+        for chunk, _ in decoded:
+            if isinstance(chunk, str):
+                parts.append(chunk)
+                continue
+            try:
+                parts.append(chunk.decode("utf-8"))
+            except UnicodeDecodeError:
+                parts.append(chunk.decode("cp1252", errors="replace"))
+        return "".join(parts)
     except (LookupError, UnicodeDecodeError):
-        return value
+        return str(value)
 
 
 def _automatic(message: email.message.Message, mailbox: models.Mailbox) -> bool:
@@ -205,6 +224,14 @@ DEFAULT_RESPONSE_TEMPLATES = {
         "body": (
             "Bonjour,\n\nVotre dossier {{reference}} est complet et passe à l’étape "
             "d’analyse.\n\nCordialement,"
+        ),
+    },
+    "off_topic": {
+        "subject": "Votre message n’a pas été traité",
+        "body": (
+            "Bonjour,\n\nVotre message n’a pas été traité : nous n’y avons pas trouvé les "
+            "informations attendues pour ouvrir un dossier.\n\nPour ouvrir un dossier, "
+            "répondez à ce message avec : {{missing_fields}}.\n\nCordialement,"
         ),
     },
     "rejected": {
@@ -455,6 +482,7 @@ def ingest_raw_message(
         sender,
         subject,
     )
+    case = keep_examples_apart(db, case, mailbox)
     if not case:
         if not mailbox.case_type_id:
             return None, False
@@ -467,6 +495,9 @@ def ingest_raw_message(
             sender_email=sender,
             sender_name=_header(sender_name) or None,
             email_thread_identifier=msg.get("X-GM-THRID"),
+            # Several case types on this mailbox: the first one stands in until the AI
+            # engine, or a person, has chosen.
+            type_choice=routing.TO_CHOOSE if routing.several(db, mailbox) else None,
         )
         db.add(case)
         db.flush()
@@ -497,7 +528,7 @@ def ingest_raw_message(
         body_text=_text(msg),
         body_html=_html(msg),
         direction="inbound",
-        raw_headers=dict(msg.items()),
+        raw_headers={name: _header(value) for name, value in msg.items()},
         processing_status="received",
     )
     db.add(incoming)
@@ -629,7 +660,9 @@ def received_before(payload: list[Any], moment: float) -> bool:
 def sync_mailbox(mailbox_id: str) -> int:
     db = SessionLocal()
     mailbox = db.get(models.Mailbox, mailbox_id)
-    if not mailbox:
+    # The examples' inbox is never collected, whatever its status came to say.
+    if not mailbox or mailbox.is_example:
+        db.close()
         return 0
     started = time.perf_counter()
     client: imaplib.IMAP4 | None = None
@@ -708,8 +741,16 @@ def sync_mailbox(mailbox_id: str) -> int:
         db.commit()
         from .workers import run_pipeline
 
+        from .pipeline import create_execution
+
         for case_id in processed_case_ids:
-            run_pipeline.delay(case_id)
+            # The execution exists before the task: given back by a dead worker, the task
+            # carries on with this one instead of starting another from the beginning.
+            opened = db.get(models.Case, case_id)
+            if opened:
+                execution = create_execution(db, opened)
+                db.commit()
+                run_pipeline.delay(case_id, execution.id)
     except Exception as exc:
         db.rollback()
         failed_mailbox = db.get(models.Mailbox, mailbox_id)
@@ -739,17 +780,47 @@ def send_missing_information(
     requested_by: str | None = None,
     comment: str | None = None,
     notification_type: str = "incomplete",
+    resumed: bool = False,
+    key: str | None = None,
 ) -> dict:
+    """Write to the correspondent, once at most for a given content.
+
+    ``key`` replaces the usual one where "once" is counted otherwise than per case.
+
+    ``resumed`` is said by the treatment that takes a step up again after its worker
+    died: a message it finds written down and never confirmed is then its own, cut short.
+    From anyone else such a message is simply being sent by another worker.
+    """
     missing = sorted({value.strip() for value in missing if value.strip()})
     if not missing and notification_type in {"incomplete", "warning"}:
         return {"status": "skipped", "reason": "nothing_missing"}
     if notification_type not in DEFAULT_RESPONSE_TEMPLATES:
         return {"status": "skipped", "reason": "unknown_notification_type"}
-    key = auto_reply_key(case.id, missing, notification_type)
+    key = key or auto_reply_key(case.id, missing, notification_type)
     existing = db.scalar(
         select(models.EmailMessage).where(models.EmailMessage.idempotency_key == key)
     )
     if existing:
+        if existing.send_status == "queued" and resumed:
+            # Written down, never confirmed: the worker died while this message was
+            # leaving. It may have left; it is not sent again.
+            existing.send_status = "failed"
+            existing.processing_status = "failed"
+            existing.send_error = (
+                "Envoi interrompu : le message est peut-être parti, il n’a pas été renvoyé."
+            )
+            audit(
+                db,
+                case.organization_id,
+                "information_request_failed",
+                "email",
+                existing.id,
+                "Envoi interrompu, non renvoyé",
+                case_id=case.id,
+                user_id=requested_by,
+            )
+            db.commit()
+            return {"status": "skipped", "reason": "interrupted", "message_id": existing.id}
         return {"status": "skipped", "reason": "duplicate", "message_id": existing.id}
     org_settings = db.scalar(
         select(models.OrganizationSettings).where(
@@ -809,7 +880,9 @@ def send_missing_information(
         idempotency_key=key,
     )
     db.add(outbound)
-    db.flush()
+    # Kept before the message leaves: whoever comes back after a dead worker finds its key
+    # and does not write to the correspondent a second time.
+    db.commit()
     msg = SMTPMessage()
     msg["From"] = mailbox.email_address
     msg["To"] = case.sender_email
@@ -839,8 +912,11 @@ def send_missing_information(
                 client.send_message(msg)
         outbound.send_status = "sent"
         outbound.processing_status = "sent"
+        outbound.send_error = None
         outbound.sent_at = utcnow()
-        if not closing:
+        # The off-topic notice has a stricter limit of its own (once per sender and per
+        # day); it does not use up the reminders of a case a person later says is real.
+        if not closing and notification_type != "off_topic":
             case.auto_reply_count += 1
         case.last_auto_reply_at = outbound.sent_at
         event_type = {
@@ -848,6 +924,7 @@ def send_missing_information(
             "complete": "completion_notice_sent",
             "rejected": "rejection_notice_sent",
             "acknowledgement": "acknowledgement_sent",
+            "off_topic": "off_topic_notice_sent",
         }.get(notification_type, "information_request_sent")
         audit(
             db,

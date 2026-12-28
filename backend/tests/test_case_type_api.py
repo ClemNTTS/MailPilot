@@ -1,22 +1,15 @@
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
+from sqlalchemy import Engine
 from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
 
 from app import models
 from app.api.dependencies import current_user
-from app.database import Base, get_db
+from app.database import get_db
 from app.main import app
 
 
-def test_case_type_list_serializes_sqlalchemy_models() -> None:
-    engine = create_engine(
-        "sqlite://",
-        connect_args={"check_same_thread": False},
-        poolclass=StaticPool,
-    )
-    Base.metadata.create_all(engine)
-    session_factory = sessionmaker(engine, expire_on_commit=False)
+def test_case_type_list_serializes_sqlalchemy_models(database_engine: Engine) -> None:
+    session_factory = sessionmaker(database_engine, expire_on_commit=False)
     with session_factory() as db:
         organization = models.Organization(name="Org", slug="api-case-types")
         db.add(organization)

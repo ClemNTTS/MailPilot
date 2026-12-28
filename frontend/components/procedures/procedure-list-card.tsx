@@ -96,7 +96,7 @@ export function ProcedureListCard({
                         ? "destructive"
                         : "outline"
                     }
-                    title={item.security_detail}
+                    title={item.security_detail ?? undefined}
                   >
                     {t(
                       `procedures.security.${securityKey(item.security_status)}`,

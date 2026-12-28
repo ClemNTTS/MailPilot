@@ -5,7 +5,7 @@ import { Plus } from "lucide-react";
 import { useState } from "react";
 import { useTranslations } from "use-intl";
 
-import { apiJson } from "../api";
+import { api } from "../api";
 import { ConnectorFormDialog } from "@/components/integrations/connector-form-dialog";
 import { ConnectorGuideDialog } from "@/components/integrations/connector-guide-dialog";
 import { ConnectorHistoryDialog } from "@/components/integrations/connector-history-dialog";
@@ -14,16 +14,14 @@ import { ConnectorTable } from "@/components/integrations/connector-table";
 import { ConnectorTestDialog } from "@/components/integrations/connector-test-dialog";
 import {
   blank,
-  json,
   megabytes,
   sameSet,
 } from "@/components/integrations/connector-utils";
 import type {
   Connector,
+  ConnectorUpdate,
   Delivery,
-  Example,
   FormState,
-  Options,
   SendResult,
 } from "@/components/integrations/types";
 import { PageHeader } from "@/components/page-header";
@@ -45,24 +43,26 @@ export default function IntegrationsPage() {
 
   const connectors = useQuery({
     queryKey: ["connectors"],
-    queryFn: () => apiJson<Connector[]>("/api/v1/integrations/connectors"),
+    queryFn: () => api.get("/api/v1/integrations/connectors"),
   });
   const options = useQuery({
     queryKey: ["connectors", "options"],
-    queryFn: () => apiJson<Options>("/api/v1/integrations/options"),
+    queryFn: () => api.get("/api/v1/integrations/options"),
   });
   const deliveries = useQuery({
     queryKey: ["connectors", history?.id, "deliveries"],
     queryFn: () =>
-      apiJson<Delivery[]>(
-        `/api/v1/integrations/connectors/${history?.id}/deliveries`,
-      ),
+      api.get("/api/v1/integrations/connectors/{connector_id}/deliveries", {
+        path: { connector_id: history?.id ?? "" },
+      }),
     enabled: Boolean(history),
   });
   const example = useQuery({
     queryKey: ["connectors", guide?.id, "example"],
     queryFn: () =>
-      apiJson<Example>(`/api/v1/integrations/connectors/${guide?.id}/example`),
+      api.get("/api/v1/integrations/connectors/{connector_id}/example", {
+        path: { connector_id: guide?.id ?? "" },
+      }),
     enabled: Boolean(guide),
   });
   const refresh = () =>
@@ -103,9 +103,8 @@ export default function IntegrationsPage() {
       const template_id =
         form.payload_kind === "document" ? form.template_id : null;
       if (!current)
-        return apiJson<Connector>(
-          "/api/v1/integrations/connectors",
-          json("POST", {
+        return api.post("/api/v1/integrations/connectors", {
+          body: {
             name: form.name,
             endpoint_url: form.endpoint_url,
             event_types: form.event_types,
@@ -114,11 +113,11 @@ export default function IntegrationsPage() {
             case_type_id: form.case_type_id || null,
             enabled: true,
             ...(form.secret ? { secret: form.secret } : {}),
-          }),
-        );
+          },
+        });
       // Only what the administrator changed is sent: everything else stays as it is on
       // the server, including a template or a case type this form could not show.
-      const body: Record<string, unknown> = {};
+      const body: ConnectorUpdate = {};
       if (form.name !== initial.name) body.name = form.name;
       if (form.endpoint_url !== initial.endpoint_url)
         body.endpoint_url = form.endpoint_url;
@@ -135,10 +134,10 @@ export default function IntegrationsPage() {
         body.case_type_id = form.case_type_id || null;
       if (form.secret) body.secret = form.secret;
       if (form.remove_secret && !form.secret) body.remove_secret = true;
-      return apiJson<Connector>(
-        `/api/v1/integrations/connectors/${current.id}`,
-        json("PATCH", body),
-      );
+      return api.patch("/api/v1/integrations/connectors/{connector_id}", {
+        path: { connector_id: current.id },
+        body,
+      });
     },
     onSuccess: async (item) => {
       const created = !current;
@@ -155,19 +154,18 @@ export default function IntegrationsPage() {
   });
   const toggle = useMutation({
     mutationFn: (item: Connector) =>
-      apiJson<Connector>(
-        `/api/v1/integrations/connectors/${item.id}`,
-        json("PATCH", { enabled: item.status !== "enabled" }),
-      ),
+      api.patch("/api/v1/integrations/connectors/{connector_id}", {
+        path: { connector_id: item.id },
+        body: { enabled: item.status !== "enabled" },
+      }),
     onSuccess: refresh,
     onError: fail,
   });
   const test = useMutation({
     mutationFn: (item: Connector) =>
-      apiJson<SendResult>(
-        `/api/v1/integrations/connectors/${item.id}/test`,
-        json("POST"),
-      ),
+      api.post("/api/v1/integrations/connectors/{connector_id}/test", {
+        path: { connector_id: item.id },
+      }),
     onSuccess: async (result, item) => {
       setNotice(undefined);
       setTested({ name: item.name, result });
@@ -177,18 +175,16 @@ export default function IntegrationsPage() {
   });
   const retry = useMutation({
     mutationFn: (item: Delivery) =>
-      apiJson<SendResult>(
-        `/api/v1/integrations/deliveries/${item.id}/retry`,
-        json("POST"),
-      ),
+      api.post("/api/v1/integrations/deliveries/{delivery_id}/retry", {
+        path: { delivery_id: item.id },
+      }),
     onSettled: refresh,
   });
   const remove = useMutation({
     mutationFn: (item: Connector) =>
-      apiJson<void>(
-        `/api/v1/integrations/connectors/${item.id}`,
-        json("DELETE"),
-      ),
+      api.delete("/api/v1/integrations/connectors/{connector_id}", {
+        path: { connector_id: item.id },
+      }),
     onSuccess: async (_, item) => {
       setRemoving(undefined);
       setNotice({

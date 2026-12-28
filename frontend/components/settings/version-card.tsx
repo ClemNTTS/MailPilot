@@ -1,11 +1,17 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowUpCircle, ExternalLink } from "lucide-react";
+import {
+  ArrowUpCircle,
+  Circle,
+  CircleCheck,
+  CircleX,
+  ExternalLink,
+} from "lucide-react";
 import { useState } from "react";
 import { useTranslations } from "use-intl";
 
-import { apiJson } from "@/app/api";
+import { api } from "@/app/api";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -16,25 +22,66 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { Progress } from "@/components/ui/progress";
 import { Spinner } from "@/components/ui/spinner";
+import type { components } from "@/lib/api-schema";
 
-type SelfUpdate = {
-  installed: boolean;
-  pinned: boolean;
-  available: boolean;
-  state: "idle" | "running" | "done" | "failed";
-  requested: boolean;
-  log: string[];
-};
-type Version = {
-  current: string;
-  check_enabled: boolean;
-  latest: string | null;
-  update_available: boolean;
-  release_url: string | null;
-  commands: string[];
-  self_update: SelfUpdate;
-};
+type Step = components["schemas"]["UpdateStepOut"];
+
+// The command that starts the container an update from the application needs. It holds
+// the access to Docker, so an installation starts without it.
+const ENABLE = "docker compose --profile self-update up -d";
+
+/** The three steps of an update, and a bar while it runs. */
+function UpdateSteps({ steps }: { steps: Step[] }) {
+  const t = useTranslations();
+  const label = (step: Step) => t(`settings.version.steps.${step.key}`);
+  const current = steps.findIndex((step) => step.status === "running");
+  const done = steps.filter((step) => step.status === "done").length;
+  return (
+    <div className="flex flex-col gap-3">
+      {current >= 0 && (
+        <Progress
+          // A step under way counts for half: the bar moves when it starts.
+          value={Math.round(((done + 0.5) / steps.length) * 100)}
+          aria-label={t("settings.version.stepOf", {
+            index: current + 1,
+            total: steps.length,
+            step: label(steps[current]),
+          })}
+        />
+      )}
+      <ol
+        aria-label={t("settings.version.stepsLabel")}
+        className="flex flex-col gap-2 text-sm"
+      >
+        {steps.map((step) => (
+          <li key={step.key} className="flex items-center gap-2">
+            {step.status === "done" ? (
+              <CircleCheck className="size-4 text-primary" aria-hidden />
+            ) : step.status === "running" ? (
+              <Spinner />
+            ) : step.status === "failed" ? (
+              <CircleX className="size-4 text-destructive" aria-hidden />
+            ) : (
+              <Circle className="size-4 text-muted-foreground" aria-hidden />
+            )}
+            <span
+              className={
+                step.status === "pending" ? "text-muted-foreground" : undefined
+              }
+            >
+              {label(step)}
+            </span>
+            <span className="sr-only">
+              {t(`settings.version.stepStatus.${step.status}`)}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
 
 export function VersionCard() {
   const t = useTranslations();
@@ -43,7 +90,7 @@ export function VersionCard() {
   const [confirming, setConfirming] = useState(false);
   const version = useQuery({
     queryKey: ["system", "version"],
-    queryFn: () => apiJson<Version>("/api/v1/system/version"),
+    queryFn: () => api.get("/api/v1/system/version"),
     // The API restarts during an update: keep asking instead of giving up.
     retry: 20,
     retryDelay: 3000,
@@ -53,10 +100,7 @@ export function VersionCard() {
     },
   });
   const update = useMutation({
-    mutationFn: () =>
-      apiJson<{ self_update: SelfUpdate }>("/api/v1/system/update", {
-        method: "POST",
-      }),
+    mutationFn: () => api.post("/api/v1/system/update"),
     onSuccess: async () => {
       setError(undefined);
       setConfirming(false);
@@ -99,7 +143,8 @@ export function VersionCard() {
           {busy && (
             <Alert>
               <AlertDescription className="flex items-center gap-2">
-                <Spinner /> {t("settings.version.running")}
+                {self.steps.length === 0 && <Spinner />}
+                {t("settings.version.running")}
               </AlertDescription>
             </Alert>
           )}
@@ -117,7 +162,10 @@ export function VersionCard() {
               </AlertDescription>
             </Alert>
           )}
-          {self.log.length > 0 && (busy || self.state === "failed") && (
+          {self.steps.length > 0 && (busy || self.state === "failed") && (
+            <UpdateSteps steps={self.steps} />
+          )}
+          {self.log.length > 0 && self.state === "failed" && !busy && (
             <pre className="max-h-48 overflow-auto rounded-lg bg-muted p-3 text-xs">
               {self.log.join("\n")}
             </pre>
@@ -156,10 +204,21 @@ export function VersionCard() {
           )}
           {data.update_available && !busy && !self.available && (
             <>
+              {!self.pinned && (
+                <>
+                  <p className="text-sm">{t("settings.version.enable")}</p>
+                  <pre className="overflow-x-auto rounded-lg bg-muted p-3 text-sm">
+                    {ENABLE}
+                  </pre>
+                  <p className="text-sm text-muted-foreground">
+                    {t("settings.version.enableNote")}
+                  </p>
+                </>
+              )}
               <p className="text-sm text-muted-foreground">
                 {self.pinned
                   ? t("settings.version.pinned")
-                  : t("settings.version.notEnabled")}
+                  : t("settings.version.manual")}
               </p>
               <pre className="overflow-x-auto rounded-lg bg-muted p-3 text-sm">
                 {data.commands.join("\n")}

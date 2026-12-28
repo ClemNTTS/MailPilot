@@ -3,13 +3,13 @@ from typing import Any
 import httpx
 import pytest
 from cryptography.fernet import Fernet
-from sqlalchemy import create_engine
+from sqlalchemy import Engine
 from sqlalchemy.orm import Session
 
 from app import ai, ai_config, llm, models
 from app.config import ai_service
 from app.config.ai_router import AIChoice, AIProbe, _probe, read_ai_settings, save_ai_settings
-from app.database import Base, settings
+from app.database import settings
 
 
 class Reply:
@@ -37,13 +37,11 @@ def completion(content: str) -> Reply:
 
 
 @pytest.fixture
-def db(monkeypatch: pytest.MonkeyPatch):
+def db(monkeypatch: pytest.MonkeyPatch, database_engine: Engine):
     monkeypatch.setattr(settings, "fernet_key", Fernet.generate_key().decode())
     monkeypatch.setattr(settings, "extraction_provider", "auto")
     monkeypatch.setattr(settings, "mistral_api_key", "")
-    engine = create_engine("sqlite://")
-    Base.metadata.create_all(engine)
-    with Session(engine) as session:
+    with Session(database_engine) as session:
         yield session
 
 

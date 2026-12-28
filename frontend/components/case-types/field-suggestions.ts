@@ -1,30 +1,13 @@
+import type { components } from "@/lib/api-schema";
 import type { T } from "@/lib/i18n";
 
-import { type Rules, withoutDanglingChecks } from "./validation-rules";
+import { withoutDanglingChecks } from "./validation-rules";
 
-export type FieldSuggestionOrigin = {
-  kind: "case_type" | "template";
-  id: string;
-  name: string;
-  version: number;
-  status: string;
-};
+export type FieldSuggestionOrigin =
+  components["schemas"]["FieldSuggestionOrigin"];
 
 /** One field this case type could reuse (GET /case-types/{id}/field-suggestions). */
-export type FieldSuggestion = {
-  key: string;
-  label: string;
-  description: string;
-  ai_optimized_description?: string | null;
-  field_type: string;
-  required: boolean;
-  validation_rules: Rules;
-  accepted_sources: string[];
-  allowed_document_types: string[];
-  origins: FieldSuggestionOrigin[];
-  from_template_only: boolean;
-  already_added: boolean;
-};
+export type FieldSuggestion = components["schemas"]["FieldSuggestion"];
 
 // The types that have a text in `messages/*/caseTypeEditor.json`.
 const fieldTypes = [
@@ -96,7 +79,7 @@ export function fieldFromSuggestion(
   fieldKeys: string[],
 ) {
   const { rules, dropped } = withoutDanglingChecks(
-    suggestion.validation_rules ?? {},
+    suggestion.validation_rules,
     fieldKeys,
   );
   return {
@@ -104,15 +87,15 @@ export function fieldFromSuggestion(
     field: {
       key: suggestion.key,
       label: suggestion.label,
-      description: suggestion.description ?? "",
+      description: suggestion.description,
       ai_optimized_description: suggestion.ai_optimized_description ?? "",
       field_type: suggestion.field_type,
       required: suggestion.required,
       validation_rules: rules,
       accepted_sources: suggestion.from_template_only
         ? ["email_body", "attachment"]
-        : (suggestion.accepted_sources ?? []),
-      allowed_document_types: suggestion.allowed_document_types ?? [],
+        : suggestion.accepted_sources,
+      allowed_document_types: suggestion.allowed_document_types,
       is_active: true,
       order_index: fieldKeys.length,
     },

@@ -11,8 +11,10 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     event,
+    false,
+    select,
 )
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, object_session
 from uuid import uuid4
 from sqlalchemy.types import JSON
 from pgvector.sqlalchemy import Vector
@@ -47,6 +49,23 @@ class OrganizationSettings(Timestamped, Base):
     ai_api_key_encrypted: Mapped[str | None] = mapped_column(Text)
     # Analyses started per minute with a hosted engine, to stay under its quota; 0 = no limit.
     ai_max_cases_per_minute: Mapped[int] = mapped_column(Integer, default=5, server_default="5")
+    # The account the application itself writes from (app/sender.py); empty until set.
+    sender_host: Mapped[str | None] = mapped_column(String(253))
+    sender_port: Mapped[int | None] = mapped_column(Integer)
+    sender_security: Mapped[str | None] = mapped_column(String(20))
+    sender_username: Mapped[str | None] = mapped_column(String(320))
+    sender_password_encrypted: Mapped[str | None] = mapped_column(Text)
+    sender_from_address: Mapped[str | None] = mapped_column(String(320))
+    sender_from_name: Mapped[str | None] = mapped_column(String(120))
+    # When a trial message last left with the account as it is saved; empty: not proven.
+    sender_verified_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+
+# In place of a hash for an invited account: no password matches it.
+NO_PASSWORD = "!invited"
+# In place of the hash once an administrator asked for a new password: the old one no
+# longer opens anything, the link sent does.
+PASSWORD_WITHDRAWN = "!withdrawn"
 
 
 class User(Timestamped, Base):
@@ -59,6 +78,14 @@ class User(Timestamped, Base):
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     # Identity behind an API key: never signs in, hidden from user management.
     is_service: Mapped[bool] = mapped_column(Boolean, default=False)
+    # The password was chosen by somebody else (an administrator, the server command):
+    # the person chooses their own before any other screen and any other route.
+    must_change_password: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=false()
+    )
+    # When every session of the account was last closed: an access token written before
+    # is refused, without waiting for its own quarter of an hour to end.
+    sessions_closed_at: Mapped[datetime | None] = mapped_column(DateTime)
     # How the person reads the screens: `theme` is the mode (system, light, dark), and each
     # side keeps its own colour, so that following the system keeps both choices.
     theme: Mapped[str] = mapped_column(String(30), default="system", server_default="system")
@@ -66,6 +93,11 @@ class User(Timestamped, Base):
     theme_dark: Mapped[str] = mapped_column(String(30), default="dark", server_default="dark")
     # Language of the screens: one of `schemas.Language`; empty follows the browser.
     language: Mapped[str | None] = mapped_column(String(5))
+
+    @property
+    def invitation_pending(self) -> bool:
+        """Invited, and no password chosen yet: nobody can sign in to this account."""
+        return self.password_hash == NO_PASSWORD
 
     @property
     def role_name(self) -> str:
@@ -100,6 +132,20 @@ class ApiKey(Timestamped, Base):
     expires_at: Mapped[datetime | None] = mapped_column(DateTime)
     last_used_at: Mapped[datetime | None] = mapped_column(DateTime)
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+
+class PasswordLink(Timestamped, Base):
+    """A link sent by e-mail to choose a password: used once, within its time."""
+
+    __tablename__ = "password_links"
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    # "invitation" (a new account, 72 h) or "reset" (a forgotten password, 1 h).
+    purpose: Mapped[str] = mapped_column(String(20))
+    # The link itself is never kept: only what proves it when it comes back.
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime)
+    used_at: Mapped[datetime | None] = mapped_column(DateTime)
+    created_by_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"))
 
 
 class AuthSession(Timestamped, Base):
@@ -137,7 +183,13 @@ class Mailbox(Timestamped, Base):
     last_sync_error: Mapped[str | None] = mapped_column(Text)
     auto_reply_enabled: Mapped[bool] = mapped_column(Boolean, default=True)
     case_type_id: Mapped[str | None] = mapped_column(ForeignKey("case_types.id"))
+    # The other case types the mailbox may open, and how sure the choice between them has
+    # to be (0.7 when empty). See routing.py.
+    additional_case_type_ids: Mapped[list | None] = mapped_column(JSON)
+    routing_threshold: Mapped[float | None] = mapped_column(Float)
     auth_mode: Mapped[str] = mapped_column(String(20), default="password")
+    # The inbox of the examples: made by the application alone, never by a person.
+    is_example: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
 
 
 class CaseType(Timestamped, Base):
@@ -157,6 +209,30 @@ class CaseType(Timestamped, Base):
     is_active: Mapped[bool] = mapped_column(Boolean, default=False)
     catalog_key: Mapped[str | None] = mapped_column(String(80), index=True)
     catalog_version: Mapped[int | None] = mapped_column(Integer)
+
+    @property
+    def in_force(self) -> "CaseType | None":
+        """The version of this family that new cases use: this one, another, or none yet."""
+        if self.is_active:
+            return self
+        session = object_session(self)
+        if session is None:
+            return None
+        return session.scalar(
+            select(CaseType).where(
+                CaseType.family_id == self.family_id, CaseType.is_active.is_(True)
+            )
+        )
+
+    @property
+    def active_version(self) -> int | None:
+        current = self.in_force
+        return current.version if current else None
+
+    @property
+    def active_version_id(self) -> str | None:
+        current = self.in_force
+        return current.id if current else None
 
 
 @event.listens_for(CaseType, "before_insert")
@@ -208,6 +284,12 @@ class Case(Timestamped, Base):
     auto_reply_count: Mapped[int] = mapped_column(Integer, default=0)
     last_auto_reply_at: Mapped[datetime | None] = mapped_column(DateTime)
     received_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    # "off_topic" while the conversation never held enough of what its case type asks
+    # for; "confirmed" once a person said it is a real request. See off_topic.py.
+    relevance: Mapped[str | None] = mapped_column(String(20))
+    # Where the choice of the case type stands when the mailbox opens several:
+    # "to_choose" by a person, chosen by the "ai" engine, or by a "human".
+    type_choice: Mapped[str | None] = mapped_column(String(20))
 
 
 class EmailMessage(Timestamped, Base):

@@ -10,7 +10,7 @@ import { useForm } from "react-hook-form";
 import { useTranslations } from "use-intl";
 import { z } from "zod";
 
-import { apiJson, apiList } from "../api";
+import { api } from "../api";
 import { PageHeader } from "@/components/page-header";
 import { useCan } from "@/components/session";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -37,15 +37,6 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 
-type CaseType = {
-  id: string;
-  name: string;
-  description: string;
-  version: number;
-  status: "draft" | "published";
-  is_active: boolean;
-};
-
 type FormValues = { name: string; description: string };
 
 export default function CaseTypesPage() {
@@ -70,21 +61,24 @@ export default function CaseTypesPage() {
   });
   const caseTypes = useQuery({
     queryKey: ["case-types"],
-    queryFn: () => apiList<CaseType>("/api/v1/case-types"),
+    queryFn: async () => (await api.get("/api/v1/case-types")).items,
   });
   const create = useMutation({
     mutationFn: (values: FormValues) =>
-      apiJson<CaseType>("/api/v1/case-types", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(values),
-      }),
+      api.post("/api/v1/case-types", { body: values }),
     onSuccess: async (item) => {
       await queryClient.invalidateQueries({ queryKey: ["case-types"] });
       router.push(`/case-types/${item.id}`);
     },
   });
 
+  // The card opens the draft when there is one: its button says so.
+  const openAction = (item: { status: string; version: number }) =>
+    !manage
+      ? t("caseTypes.list.view")
+      : item.status === "draft"
+        ? t("caseTypes.list.openDraft", { version: item.version })
+        : t("caseTypes.list.openConfiguration");
   return (
     <div className="space-y-6">
       <PageHeader
@@ -194,19 +188,26 @@ export default function CaseTypesPage() {
                   <div className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
                     <FileStack className="size-5" />
                   </div>
-                  <Badge
-                    variant={
-                      item.status === "published" ? "default" : "secondary"
-                    }
-                  >
-                    {item.status === "published"
-                      ? t("caseTypes.list.versionPublished", {
-                          version: item.version,
-                        })
-                      : t("caseTypes.list.versionDraft", {
+                  <div className="flex flex-wrap justify-end gap-1.5">
+                    {item.active_version != null ? (
+                      <Badge variant="success">
+                        {t("caseTypes.list.inForce", {
+                          version: item.active_version,
+                        })}
+                      </Badge>
+                    ) : (
+                      <Badge variant="outline">
+                        {t("caseTypes.list.notInForce")}
+                      </Badge>
+                    )}
+                    {item.status === "draft" && (
+                      <Badge variant="secondary">
+                        {t("caseTypes.list.versionDraft", {
                           version: item.version,
                         })}
-                  </Badge>
+                      </Badge>
+                    )}
+                  </div>
                 </div>
                 <CardTitle>{item.name}</CardTitle>
                 <CardDescription className="line-clamp-3 min-h-[3.75rem]">
@@ -219,10 +220,14 @@ export default function CaseTypesPage() {
                   variant="outline"
                   className="w-full justify-between"
                 >
-                  <Link href={`/case-types/${item.id}`}>
-                    {manage
-                      ? t("caseTypes.list.openConfiguration")
-                      : t("caseTypes.list.view")}
+                  <Link
+                    href={`/case-types/${item.id}`}
+                    aria-label={t("caseTypes.list.openLabel", {
+                      action: openAction(item),
+                      name: item.name,
+                    })}
+                  >
+                    {openAction(item)}
                     <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
                   </Link>
                 </Button>

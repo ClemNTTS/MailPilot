@@ -26,6 +26,7 @@ from .credentials import (
     stored,
 )
 from .providers import GOOGLE_SCOPES, MICROSOFT_SCOPES
+from .responses import OAuthAppOut, OAuthAppTestOut
 
 router = APIRouter(prefix="/api/v1/settings/oauth", tags=["settings"])
 
@@ -190,14 +191,16 @@ def _candidate(db: Session, organization_id: str, provider: str, payload: OAuthA
     )
 
 
-@router.get("")
+# exclude_unset, on the three routes answering the card: a step without anything to copy
+# has no « copy » key, and keeps none.
+@router.get("", response_model=list[OAuthAppOut], response_model_exclude_unset=True)
 def list_apps(
     user: models.User = Depends(require("settings.manage")), db: Session = Depends(get_db)
 ) -> list[dict]:
     return [_view(db, user.organization_id, provider) for provider in ("microsoft", "gmail")]
 
 
-@router.post("/{provider}/test")
+@router.post("/{provider}/test", response_model=OAuthAppTestOut)
 def test_app(
     provider: str,
     payload: OAuthAppIn,
@@ -209,7 +212,7 @@ def test_app(
     return {"ok": ok, "message": message}
 
 
-@router.put("/{provider}")
+@router.put("/{provider}", response_model=OAuthAppOut, response_model_exclude_unset=True)
 def save_app(
     provider: str,
     payload: OAuthAppIn,
@@ -246,7 +249,7 @@ def save_app(
     return _view(db, user.organization_id, provider)
 
 
-@router.delete("/{provider}")
+@router.delete("/{provider}", response_model=OAuthAppOut, response_model_exclude_unset=True)
 def remove_app(
     provider: str,
     user: models.User = Depends(require("settings.manage")),

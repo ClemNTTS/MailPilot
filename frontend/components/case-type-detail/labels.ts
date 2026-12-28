@@ -42,6 +42,7 @@ export const replyKinds = [
   "incomplete",
   "complete",
   "warning",
+  "off_topic",
 ] as const;
 export function replyLabel(t: T, kind: string): string {
   const known = replyKinds.find((item) => item === kind);

@@ -146,16 +146,18 @@ def for_case(db: Session, case: Any) -> AIConfig:
     """The organization's engine, or the fixed rules for an example when it has none.
 
     The rules were written for the six example e-mails: they apply to what arrives in the
-    examples' own inbox and to nothing else. A real mailbox without an engine stays unread.
+    inbox the application marked as the examples', whatever it is called, and to nothing
+    else. A real mailbox without an engine stays unread.
     """
     from . import models
-    from .demo import DEMO_MAILBOX
 
     config = for_organization(db, case.organization_id)
     if config.usable or config.kind == "deterministic" or not case.mailbox_id:
         return config
-    name = db.scalar(select(models.Mailbox.name).where(models.Mailbox.id == case.mailbox_id))
-    return AIConfig("deterministic", "deterministic") if name == DEMO_MAILBOX else config
+    example = db.scalar(
+        select(models.Mailbox.is_example).where(models.Mailbox.id == case.mailbox_id)
+    )
+    return AIConfig("deterministic", "deterministic") if example else config
 
 
 _ACTIVE: ContextVar[AIConfig | None] = ContextVar("mailpilot_ai_config", default=None)

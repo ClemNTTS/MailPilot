@@ -23,6 +23,28 @@ class RoleIn(BaseModel):
     permissions: list[str] = Field(max_length=len(PERMISSIONS))
 
 
+class RoleOut(BaseModel):
+    id: str
+    key: str
+    name: str
+    description: str
+    permissions: list[str]
+    system: bool
+    users: int
+
+
+class PermissionOut(BaseModel):
+    key: str
+    group: str
+    label: str
+
+
+class RoleListOut(BaseModel):
+    items: list[RoleOut]
+    permissions: list[PermissionOut]
+    grantable: list[str]
+
+
 def ordered(permissions: object) -> list[str]:
     """In the order of the catalogue, without what the catalogue no longer knows."""
     granted = set(permissions) if isinstance(permissions, (list, set, frozenset)) else set()
@@ -111,7 +133,7 @@ def _checked(db: Session, body: RoleIn, user: models.User, current: models.Role 
     return body
 
 
-@router.get("")
+@router.get("", response_model=RoleListOut)
 def list_roles(
     user: models.User = Depends(require("users.manage")),
     db: Session = Depends(get_db),
@@ -143,7 +165,7 @@ def list_roles(
     }
 
 
-@router.post("", status_code=201)
+@router.post("", status_code=201, response_model=RoleOut)
 def create_role(
     body: RoleIn,
     user: models.User = Depends(require("users.manage")),
@@ -173,7 +195,7 @@ def create_role(
     return _serialize(item, 0)
 
 
-@router.patch("/{role_id}")
+@router.patch("/{role_id}", response_model=RoleOut)
 def update_role(
     role_id: str,
     body: RoleIn,

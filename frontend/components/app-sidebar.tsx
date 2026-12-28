@@ -15,7 +15,7 @@ import {
   Sun,
 } from "lucide-react";
 
-import { apiJson } from "@/app/api";
+import { api } from "@/app/api";
 import { MailPilotMark } from "@/components/mailpilot-mark";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
@@ -60,8 +60,6 @@ import { localeNames, locales } from "@/lib/i18n";
 import { sideThemes } from "@/lib/themes";
 
 export { useCan, useSession, type SessionUser } from "@/components/session";
-
-type Organization = { name: string };
 
 function initials(name: string): string {
   return name
@@ -154,7 +152,7 @@ export function AppSidebar() {
   const user = useSession();
   const organization = useQuery({
     queryKey: ["organization"],
-    queryFn: () => apiJson<Organization>("/api/v1/organization"),
+    queryFn: () => api.get("/api/v1/organization"),
   });
   const can = useCan();
   // Decisions and problems waiting for this user.
@@ -163,7 +161,7 @@ export function AppSidebar() {
 
   async function logout() {
     try {
-      await apiJson("/api/v1/auth/logout", { method: "POST" });
+      await api.post("/api/v1/auth/logout");
     } finally {
       window.location.assign("/login");
     }

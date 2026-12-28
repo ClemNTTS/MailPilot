@@ -57,7 +57,8 @@
     "sync": "Synchroniser",
     "emptyTitle": "Aucune boîte configurée",
     "emptyDescription": "L’assistant vous guide sans jargon technique inutile.",
-    "connectFirst": "Connecter la première boîte"
+    "connectFirst": "Connecter la première boîte",
+    "otherTypes": "{count, plural, one {et # autre type} other {et # autres types}}"
   },
   "form": {
     "editTitle": "Modifier la boîte",
@@ -113,7 +114,19 @@
     "saving": "Enregistrement…",
     "saveAndAuthorise": "Enregistrer et autoriser",
     "saveAndTest": "Enregistrer et tester la connexion",
-    "savedTesting": "Boîte enregistrée. Test de la connexion…"
+    "savedTesting": "Boîte enregistrée. Test de la connexion…",
+    "otherTypes": {
+      "legend": "Autres types de dossier ouverts par cette boîte",
+      "help": "Facultatif. Cochez-en seulement si cette adresse reçoit vraiment plusieurs sortes de demandes.",
+      "warningTitle": "Plusieurs types sur une même boîte",
+      "warningCall": "À chaque nouvelle conversation, MailPilot interroge l’IA une fois de plus pour savoir de quel type il s’agit : un coût et un délai supplémentaires.",
+      "warningPerson": "Quand l’IA n’est pas assez sûre, le message attend dans « À traiter » qu’une personne choisisse le type. Rien n’est lu ni répondu avant.",
+      "warningNoEngine": "Sans IA configurée, tous les nouveaux messages de cette boîte attendent ce choix. Aucun type n’est jamais pris au hasard.",
+      "threshold": "Certitude demandée pour choisir sans personne",
+      "percent": "%",
+      "thresholdHelp": "70 % par défaut. Plus haut : moins d’erreurs de type, plus de messages à choisir à la main.",
+      "thresholdInvalid": "Indiquez un nombre entier entre 0 et 100."
+    }
   },
   "oauth": {
     "title": "Autoriser la boîte avec OAuth",

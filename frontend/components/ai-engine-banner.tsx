@@ -5,9 +5,7 @@ import { TriangleAlert } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "use-intl";
 
-import { apiJson } from "@/app/api";
-
-type AiSettings = { current: { ready?: boolean } };
+import { api } from "@/app/api";
 
 /**
  * Tells administrators, on every page, that no AI engine is set. It cannot be
@@ -17,7 +15,7 @@ export function AiEngineBanner() {
   const t = useTranslations();
   const settings = useQuery({
     queryKey: ["settings", "ai", "banner"],
-    queryFn: () => apiJson<AiSettings>("/api/v1/settings/ai"),
+    queryFn: () => api.get("/api/v1/settings/ai"),
     retry: false,
     staleTime: 60_000,
   });

@@ -1,16 +1,30 @@
 name: CI
-on: [push, pull_request]
+# Once per pull request, and once on main after a merge: a branch pushed with its pull
+# request open is not played twice.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# A new push to a pull request stops the run of the push before it.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   backend:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@v7
+        # With the tags: the contract is compared with the one of the last release.
+        with: {fetch-depth: 0}
+      - uses: astral-sh/setup-uv@v7
         with: {enable-cache: true}
       - run: uv sync --directory backend --all-extras --dev
       - run: uv run --directory backend ruff check app tests
       - run: uv run --directory backend mypy app
+      - name: The API contract the frontend types are generated from is the server's
+        run: uv run --directory backend python -m app.openapi_export | diff - frontend/openapi.json
       - run: uv run --directory backend pytest -q
       - name: Extraction quality floor (deterministic baseline)
         run: uv run --directory backend python scripts/run_evals.py --dataset supplier_onboarding --min-f1 0.65
@@ -39,16 +53,52 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 12
+      # For the one test that needs a real broker and a real mail server.
+      redis:
+        image: redis:7-alpine
+        # Not on 6379: the rest of the suite would find it at its default address, and
+        # its rate limiter would keep its counts from one test to the next.
+        ports: ["6390:6379"]
+      mailpit:
+        image: axllent/mailpit@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
+        ports: ["1025:1025", "8025:8025"]
     env:
       TEST_DATABASE_URL: postgresql+psycopg://postgres:test@localhost:5432/mailpilot_test
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@v7
+        # With the tags: the migrations are undone from the schema the 0.9.0 built, and the
+        # contract is compared with the one of the last release.
+        with: {fetch-depth: 0}
+      - uses: astral-sh/setup-uv@v7
         with: {enable-cache: true}
       - run: uv sync --directory backend --all-extras --dev
       # The whole suite, not a chosen part of it: what SQLite lets through (a reference
-      # to a row that does not exist, a text compared to a number) fails here.
-      - run: uv run --directory backend pytest -q
+      # to a row that does not exist, a text compared to a number) fails here. The schema
+      # is the one the migrations build. The run ends on the number of tests that opened
+      # a PostgreSQL connection and fails if one of those touching a database did not.
+      - name: The whole suite on PostgreSQL, with the count of tests that opened it
+        # « pipefail »: without it the step would end on what « tee » says, and a failing
+        # test, or a count that does not add up, would leave this job green.
+        shell: bash
+        run: |
+          set -o pipefail
+          uv run --directory backend pytest -q | tee suite.log
+      - name: The count is in the summary of the run
+        run: grep "tests opened a PostgreSQL connection" suite.log >> "$GITHUB_STEP_SUMMARY"
+      # Skipped in the suite above, which has no broker: a Celery worker on Redis is
+      # killed while it treats a case — the process running the task, then the whole
+      # worker — and the task must come back from the broker. Two tests, both counted:
+      # a skipped test would leave this step green otherwise.
+      - name: A worker killed for real, with Redis and Celery — the case ends, one e-mail arrives
+        shell: bash
+        env:
+          BROKER_TEST_REDIS_URL: redis://localhost:6390/5
+          BROKER_TEST_SMTP: localhost:1025
+          BROKER_TEST_MAILPIT: http://localhost:8025
+        run: |
+          set -o pipefail
+          uv run --directory backend pytest -q tests/test_worker_death_with_broker.py | tee broker.log
+          grep -q "^2 passed" broker.log
 
   frontend:
     runs-on: ubuntu-latest
@@ -56,16 +106,27 @@ jobs:
       run:
         working-directory: frontend
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with: {node-version: 22, cache: npm, cache-dependency-path: frontend/package-lock.json}
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@v7
         with: {enable-cache: true}
       - run: npm ci
       - run: npm run format:check
+      - name: The generated API types are those of the contract
+        run: npm run api:check
       - run: npm run lint
       - run: npm test
       - run: npm run build
+      # Through the server the image starts, in front of a stand-in API: an ordinary
+      # request, an upgrade sent before anything else and a request waiting for
+      # 100-continue, each claiming an address of its own. The check to look at when a
+      # pull request changes the version of Next.js or of Node.js.
+      - name: The API is told the visitor's address, never the one claimed
+        env:
+          API_INTERNAL_URL: http://127.0.0.1:39001/api/v1
+          NEXT_OUTPUT: standalone
+        run: npm run build && node scripts/peer-address-through-next.mjs
       - run: npm audit --audit-level=high
 
   package:
@@ -76,7 +137,7 @@ jobs:
       MAILPILOT_WEB_IMAGE: mailpilot-web
       MAILPILOT_VERSION: ci
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: docker build -t mailpilot-api:ci backend
       - run: docker build -t mailpilot-web:ci frontend
       - name: No critical or high vulnerability with a fix in the server image
@@ -122,7 +183,7 @@ jobs:
           curl --fail -s $api/setup | grep -q '"needs_setup":true'
           test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' \
             -d '{"email":"admin@demo.mailpilot.fr","password":"ChangeMe123!"}' $api/auth/login)" = 401
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with: {node-version: 22, cache: npm, cache-dependency-path: frontend/package-lock.json}
       - name: First visit in a browser — an account from the form, five example cases, no AI engine
         working-directory: frontend
@@ -147,6 +208,24 @@ jobs:
           test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d "$ACCOUNT" $api/setup)" = 409
           curl --fail -s $api/setup | grep -q '"needs_setup":false'
           curl --fail -s $api/health/ready | grep -q '"storage":{"ok":true}'
+      - name: Once removed, the examples leave no row, no document and no secret
+        working-directory: install
+        run: |
+          docker compose exec -T backend python -m app.fingerprint | tee removed.json
+          python3 - <<'EOF'
+          import json
+          found = json.load(open("removed.json"))
+          gone = ("cases", "mailboxes", "email_messages", "attachments",
+                  "extracted_field_values", "procedure_documents", "procedure_chunks")
+          left = {name: found["rows"][name] for name in gone if found["rows"][name]}
+          assert not left, f"Left behind by the examples: {left}"
+          assert found["documents"]["read"] == 0, found["documents"]
+          assert found["secrets"] == {"opened": 0, "unreadable": 0}, found["secrets"]
+          assert found["rows"]["audit_events"] > 0, "The journal went with the examples"
+          EOF
+          # The storage holds no file of theirs either.
+          test "$(docker compose exec -T backend python -m app.fingerprint --stored-objects)" = 0
+      # Loaded again after a removal: the backup and restore below work on this set.
       - name: Check the business outcome from the command line, on a second set
         working-directory: install
         run: >
@@ -182,6 +261,62 @@ jobs:
           docker compose up -d --wait
           # The account of the wiped installation signs in on the restored one.
           test "$(login)" = 200
+      - name: Scheduled backups — two rounds, two checked archives; the oldest goes, the last one restores
+        working-directory: install
+        run: |
+          # Each check on its own line: under « bash -e », a failing « a && b » does not stop.
+          # Started with the installation, without any access to Docker, its loop alive.
+          docker compose ps --format '{{.Service}} {{.Health}}' | grep -x 'backup-schedule healthy'
+          docker compose exec -T backup-schedule bash /tools/schedule.sh --healthy
+          if docker inspect "$(docker compose ps -q backup-schedule)" --format '{{json .Mounts}}' | grep -q docker.sock; then exit 1; fi
+          auto() { ls backups | grep -E '^auto-mailpilot-.*\.tar$' || true; }
+          once() { docker compose run --rm "$@" backup-schedule --once > round.log 2>&1; }
+          written() { grep -o 'auto-mailpilot-[0-9]*-[0-9]*\.tar' round.log | tail -1; }
+          manifest() { mkdir "$1.d"; sudo tar -xf "backups/$1" -C "$1.d"; (cd "$1.d" && sudo sha256sum -c MANIFEST.sha256); }
+          by_hand="$(ls backups | grep -E '^mailpilot-.*\.tar$' | sort)"
+          test -n "$by_hand"
+          export BACKUP_KEEP=2
+
+          # Two rounds: two archives, each the one its manifest names.
+          once; first="$(written)"; sleep 1
+          manifest "$first"
+          docker compose stop scheduler worker frontend
+          docker compose exec -T backend python -m app.fingerprint > scheduled-before.json
+          once; second="$(written)"; sleep 1
+          manifest "$second"
+          test "$first" != "$second"
+          test "$(auto | wc -l)" = 2
+
+          # A third one: the oldest goes, the archives made by hand stay.
+          once; third="$(written)"
+          test "$(auto | wc -l)" = 2
+          if auto | grep -qx "$first"; then exit 1; fi
+          auto | grep -qx "$second"
+          auto | grep -qx "$third"
+          test "$(ls backups | grep -E '^mailpilot-.*\.tar$' | sort)" = "$by_hand"
+          # What the application will show: the last one, and no failure.
+          docker compose exec -T backup-schedule cat /state/last > last
+          grep -qx "file=$third" last
+          if docker compose exec -T backup-schedule test -e /state/failure; then exit 1; fi
+          # The work folder of each round is gone: the container that stays does not fill up.
+          if docker compose exec -T backup-schedule sh -c 'ls -d /tmp/tmp.* 2> /dev/null' | grep -q .; then exit 1; fi
+
+          # A round that cannot reach the database says so, and removes nothing.
+          docker compose stop backend postgres
+          if once --no-deps; then exit 1; fi
+          test "$(auto | wc -l)" = 2
+          docker compose run --rm --no-deps --entrypoint cat backup-schedule /state/failure > failure
+          grep -q '^at=' failure
+
+          # The one written with the fingerprint is restored on a wiped installation.
+          docker compose down -v
+          docker compose --profile tools run --rm restore "$second"
+          docker compose up -d --wait postgres redis minio backend
+          docker compose exec -T backend python -m app.fingerprint > scheduled-after.json
+          diff scheduled-before.json scheduled-after.json
+          docker compose up -d --wait
+          # A restored installation does not back itself up at once over the archives kept.
+          test "$(auto | wc -l)" = 2
       - name: Break the restore at each step, find the installation as it was
         working-directory: install
         run: |
@@ -205,14 +340,18 @@ jobs:
           state moved-on
           if diff -q before.json moved-on > /dev/null; then echo "The installation did not move on."; exit 1; fi
 
+          # The image's restore, read as a library by a script of this repository that
+          # breaks it at a named point: nothing shipped can be told to fail.
           broken() {
-            if env "$1=$2" docker compose --profile tools run --rm restore "$archive" > restore.log 2>&1; then
+            if docker compose --profile tools run --rm -e BREAK="$1" -e AT="$2" \
+              -v "$GITHUB_WORKSPACE/.github/scripts/broken-restore.sh:/broken-restore.sh:ro" \
+              --entrypoint bash restore /broken-restore.sh "$archive" > restore.log 2>&1; then
               cat restore.log; echo "The restore went through although it was broken at « $2 »."; exit 1
             fi
             cat restore.log
           }
           for step in lecture documents secrets base; do
-            broken MAILPILOT_RESTORE_FAIL_AT "$step"
+            broken fail "$step"
             # Broken where it was asked to, not refused for another reason.
             grep -q "Échec provoqué pour un essai (étape « $step »)" restore.log
             state "after-$step"
@@ -220,9 +359,9 @@ jobs:
           done
           # Cut dead in the middle of the replacement: the next run puts everything back first.
           for step in documents secrets base; do
-            broken MAILPILOT_RESTORE_CUT_AT "$step"
+            broken cut "$step"
             grep -q "Coupure provoquée pour un essai (étape « $step »)" restore.log
-            broken MAILPILOT_RESTORE_FAIL_AT lecture
+            broken fail lecture
             grep -q "Une restauration précédente a été coupée en route" restore.log
             state "after-cut-$step"
             diff moved-on "after-cut-$step"
@@ -233,6 +372,24 @@ jobs:
           docker compose up -d --wait postgres redis minio backend
           docker compose exec -T backend python -m app.fingerprint > after.json
           diff before.json after.json
+      - name: Without the examples' mail catcher, eight healthy services and no examples offered
+        working-directory: install
+        run: |
+          MAIL_CATCHER=0 docker compose up -d --wait
+          docker compose ps --format '{{.Service}} {{.Health}}' | sort | tee services
+          test "$(wc -l < services)" = 8
+          if grep -qE 'mailpit|unhealthy|starting' services; then exit 1; fi
+          api=http://localhost:3000/api/v1
+          curl --fail -s -o /dev/null -c jar -H 'Content-Type: application/json' \
+            -d '{"email":"ci@mailpilot.example","password":"ci-only-passphrase-2026"}' $api/auth/login
+          curl --fail -s -b jar $api/setup/checklist | tee checklist.json
+          grep -q '"examples_available":false' checklist.json
+          # Asked anyway, the load is refused with its reason instead of failing halfway.
+          token="$(awk '$6 == "csrf_token" {print $7}' jar)"
+          code="$(curl -s -o refused.json -w '%{http_code}' -b jar -H "x-csrf-token: $token" -X POST $api/demo/load)"
+          cat refused.json; test "$code" = 409
+          grep -q demo_mail_catcher_absent refused.json
+      # Its first command starts the mail catcher again.
       - name: Update from the application, find a full backup written first
         working-directory: install
         # Last step: what follows the backup replaces the images under test by the
@@ -241,6 +398,11 @@ jobs:
           docker compose up -d --wait
           docker compose --profile self-update up -d updater
           sleep 8
+          # What the update does after pulling, and that its last steps cannot show here:
+          # the scripts are written again from the image, under this installation's name.
+          docker compose exec -T updater sh -c '
+            export COMPOSE_PROJECT_NAME="$(docker inspect "$(hostname)" --format "{{ index .Config.Labels \"com.docker.compose.project\" }}")"
+            docker compose run --rm --no-deps init'
           docker compose exec -T updater touch /state/request
           for attempt in $(seq 1 100); do
             status="$(docker compose exec -T updater cat /state/status 2> /dev/null || true)"
@@ -265,10 +427,15 @@ jobs:
 
   upgrade:
     # Mise à jour d'une installation existante : la version publiée précédente, avec des
-    # données, reçoit le fichier Compose et les images de ce commit.
+    # données, reçoit les images de ce commit — avec le fichier Compose de ce commit, ou
+    # en gardant le sien, comme le fait une mise à jour lancée depuis l'application.
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        compose-file: [this-commit, previous-release]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with: {fetch-depth: 0}
       - run: docker build -t mailpilot-api:ci backend
       - run: docker build -t mailpilot-web:ci frontend
@@ -277,18 +444,59 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           previous="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)"
-          bash .github/scripts/upgrade-from-previous-release.sh "$previous" mailpilot-api:ci mailpilot-web:ci
+          COMPOSE_FILE_OF=${{ matrix.compose-file }} \
+            bash .github/scripts/upgrade-from-previous-release.sh "$previous" mailpilot-api:ci mailpilot-web:ci
       - if: failure()
         run: docker compose --project-directory upgrade logs
+
+  self-update:
+    # La mise à jour lancée depuis l'application, jouée jusqu'au bout : la version publiée
+    # précédente est installée, les images de ce commit sont servies par un registre propre
+    # au job, le bouton est pressé par l'API, puis l'installation est jugée. Ensuite la
+    # même mise à jour avec une image introuvable : échec à l'étape des images,
+    # application toujours en service ; enfin l'image revenue, la mise à jour va au bout.
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with: {fetch-depth: 0}
+      - run: docker build -t mailpilot-api:ci backend
+      - run: docker build -t mailpilot-web:ci frontend
+      - name: Which image store this runner has
+        run: docker info --format '{{.Driver}} {{.DriverStatus}}'
+      - name: Install the previous release, update from the application, judge; then a missing image
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          previous="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)"
+          bash .github/scripts/update-from-application.sh "$previous" mailpilot-api:ci mailpilot-web:ci
+
+  return:
+    # Le retour à la version précédente, tel que docs/installation.md le donne : la
+    # version publiée précédente est installée et sauvegardée, mise à jour vers ce
+    # commit, utilisée, puis ramenée par restauration sous son ancien fichier Compose.
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with: {fetch-depth: 0}
+      - run: docker build -t mailpilot-api:ci backend
+      - run: docker build -t mailpilot-web:ci frontend
+      - name: Install the previous release, back up, update, use, return — the same installation as before
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          previous="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)"
+          bash .github/scripts/return-to-previous-release.sh "$previous" mailpilot-api:ci mailpilot-web:ci
 
   e2e:
     runs-on: ubuntu-latest
     needs: [backend, frontend]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with: {node-version: 22, cache: npm, cache-dependency-path: frontend/package-lock.json}
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@v7
         with: {enable-cache: true}
       - run: cp .env.example .env
       - name: Generate local encryption key

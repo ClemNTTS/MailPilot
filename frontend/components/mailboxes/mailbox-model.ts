@@ -1,61 +1,12 @@
 import { z } from "zod";
 
+import type { components } from "@/lib/api-schema";
 import { type T } from "@/lib/i18n";
 
-export type Mailbox = {
-  id: string;
-  name: string;
-  email_address: string;
-  provider: string;
-  host: string;
-  port: number;
-  smtp_host?: string;
-  smtp_port: number;
-  smtp_security: "auto" | "ssl" | "starttls" | "plain";
-  username: string;
-  use_tls: boolean;
-  sync_enabled: boolean;
-  auto_reply_enabled: boolean;
-  case_type_id?: string;
-  status: string;
-  last_uid_processed?: number;
-  last_sync_at?: string;
-  last_sync_duration_ms?: number;
-  last_sync_message_count?: number;
-  last_sync_error?: string;
-  auth_mode: "password" | "oauth";
-};
-export type CaseType = { id: string; name: string; status?: string };
-export type Diagnostic = {
-  service: string;
-  ok: boolean;
-  message: string;
-  suggestion?: string;
-};
-export type ProviderPreset = {
-  id: string;
-  label: string;
-  description: string;
-  imap_host: string;
-  imap_port: number;
-  imap_tls: boolean;
-  smtp_host: string;
-  smtp_port: number;
-  smtp_security: "auto" | "ssl" | "starttls" | "plain";
-  username_hint: string;
-  credential_hint: string;
-  help_url?: string;
-  requires_app_password: boolean;
-  oauth_ready: boolean;
-  oauth_demo: boolean;
-  oauth_provider?: "gmail" | "microsoft" | null;
-  password_supported: boolean;
-  setup_steps: string[];
-  setup_url?: string | null;
-  notice?: string | null;
-  domains: string[];
-};
-export type Detection = { provider: ProviderPreset; confidence: number };
+export type Mailbox = components["schemas"]["MailboxOut"];
+export type CaseType = components["schemas"]["CaseTypeOut"];
+export type Diagnostic = components["schemas"]["ConnectionCheckOut"];
+export type ProviderPreset = components["schemas"]["MailProviderPreset"];
 
 export function buildSchema(t: T) {
   return z.object({
@@ -73,6 +24,9 @@ export function buildSchema(t: T) {
     sync_enabled: z.boolean(),
     auto_reply_enabled: z.boolean(),
     case_type_id: z.string(),
+    additional_case_type_ids: z.array(z.string()),
+    // In percent on the screen; the server keeps a share between 0 and 1.
+    routing_threshold: z.number().int().min(0).max(100),
   });
 }
 export type FormValues = z.infer<ReturnType<typeof buildSchema>>;
@@ -92,6 +46,8 @@ export const defaults: FormValues = {
   sync_enabled: true,
   auto_reply_enabled: true,
   case_type_id: "",
+  additional_case_type_ids: [],
+  routing_threshold: 70,
 };
 
 /**

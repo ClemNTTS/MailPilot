@@ -5,7 +5,7 @@ import { ExternalLink, FileText, Mail, SearchX } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { useLocale, useTranslations } from "use-intl";
 
-import { apiJson } from "@/app/api";
+import { api } from "@/app/api";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -37,8 +37,6 @@ import { containsExcerpt, highlightExcerpt } from "@/lib/highlight";
 import { intlLocale } from "@/lib/i18n";
 
 import type { CaseAttachment, CaseEmail, CaseValue } from "./types";
-
-type AttachmentText = { id: string; filename: string; pages: string[] };
 
 function Highlighted({ text, excerpt }: { text: string; excerpt?: string }) {
   const mark = useRef<HTMLElement>(null);
@@ -88,7 +86,10 @@ export function SourceViewer({
   const text = useQuery({
     queryKey: ["attachment-text", attachment?.id],
     queryFn: () =>
-      apiJson<AttachmentText>(`/api/v1/attachments/${attachment?.id}/text`),
+      api.get("/api/v1/attachments/{attachment_id}/text", {
+        // Only asked once an attachment is chosen (`enabled` below).
+        path: { attachment_id: attachment?.id ?? "" },
+      }),
     enabled: Boolean(attachment),
     staleTime: Infinity,
   });
