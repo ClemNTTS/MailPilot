@@ -86,6 +86,7 @@ def test_self_update_needs_a_live_updater_and_an_unpinned_version(tmp_path) -> N
         "state": "idle",
         "requested": False,
         "log": [],
+        "steps": [],
     }
     (tmp_path / "heartbeat").write_text("990")
     (tmp_path / "status").write_text("done\n")
@@ -166,3 +167,68 @@ def test_administrators_are_emailed_once_per_version(database_engine) -> None:
         newer = {**RELEASE, "version": "0.4.0"}
         updates.notify_administrators(db, newer, "0.2.1", send, self_update=True)
         assert len(sent) == 2 and "bouton « Mettre à jour »" in sent[1][2]
+
+
+def _steps(tmp_path, status: str, log: str, requested: bool = False) -> list[tuple[str, str]]:
+    (tmp_path / "heartbeat").write_text("1000", encoding="utf-8")
+    (tmp_path / "status").write_text(status, encoding="utf-8")
+    (tmp_path / "log").write_text(log, encoding="utf-8")
+    if requested:
+        (tmp_path / "request").write_text("", encoding="utf-8")
+    state = updates.self_update_state(tmp_path, 1010.0, "latest")
+    return [(step["key"], step["status"]) for step in state["steps"]]
+
+
+def test_an_update_says_which_of_its_three_steps_it_is_at(tmp_path) -> None:
+    # Read from what the updater writes as it goes; the words are those of update.sh.
+    assert _steps(tmp_path, "running", "Sauvegarde complète\n") == [
+        ("backup", "running"),
+        ("images", "pending"),
+        ("restart", "pending"),
+    ]
+    log = "Sauvegarde complète\nArchive : ./backups/x.tar\nTéléchargement des images\n"
+    assert _steps(tmp_path, "running", log) == [
+        ("backup", "done"),
+        ("images", "running"),
+        ("restart", "pending"),
+    ]
+    log += "Redémarrage de l'application\n"
+    assert _steps(tmp_path, "running", log)[2] == ("restart", "running")
+    log += "Mise à jour terminée\n"
+    assert _steps(tmp_path, "done", log) == [
+        ("backup", "done"),
+        ("images", "done"),
+        ("restart", "done"),
+    ]
+
+
+def test_a_failed_update_says_at_which_step(tmp_path) -> None:
+    log = "Sauvegarde complète\nTéléchargement des images\nerror pulling image\n"
+    assert _steps(tmp_path, "failed", log) == [
+        ("backup", "done"),
+        ("images", "failed"),
+        ("restart", "pending"),
+    ]
+
+
+def test_an_update_asked_for_and_not_started_has_done_nothing_yet(tmp_path) -> None:
+    # The log is still the one of the update before: it says nothing of this one.
+    old = "Sauvegarde complète\nTéléchargement des images\nMise à jour terminée\n"
+    assert _steps(tmp_path, "done", old, requested=True) == [
+        ("backup", "pending"),
+        ("images", "pending"),
+        ("restart", "pending"),
+    ]
+
+
+def test_nothing_is_said_of_steps_when_no_update_ran(tmp_path) -> None:
+    (tmp_path / "heartbeat").write_text("1000", encoding="utf-8")
+    assert updates.self_update_state(tmp_path, 1010.0, "latest")["steps"] == []
+
+
+def test_the_steps_are_the_words_the_updater_writes() -> None:
+    from pathlib import Path
+
+    script = (Path(__file__).parents[1] / "tools" / "update.sh").read_text(encoding="utf-8")
+    for _, marker in updates.UPDATE_STEPS:
+        assert f'echo "{marker}"' in script

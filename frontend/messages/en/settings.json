@@ -70,8 +70,43 @@
     "confirm": "Confirm the update",
     "updateTo": "Update to {version}",
     "pinned": "The version is pinned by MAILPILOT_VERSION: change it in .env on the server, then run:",
-    "notEnabled": "Updating from the application is not enabled (“self-update” profile). On the server:",
-    "releaseNotes": "Release notes"
+    "releaseNotes": "Release notes",
+    "enable": "To get an “Update” button here, run this command once on the server, then reload the page:",
+    "enableNote": "It adds a container that holds the access to Docker, which means root on the server: that is why it is not started by default.",
+    "manual": "Or update by hand:",
+    "stepsLabel": "Steps of the update",
+    "stepOf": "Step {index} of {total}: {step}",
+    "steps": {
+      "backup": "Full backup",
+      "images": "Downloading the images",
+      "restart": "Restarting the application"
+    },
+    "stepStatus": {
+      "pending": "To come",
+      "running": "In progress",
+      "done": "Done",
+      "failed": "Failed"
+    }
+  },
+  "backups": {
+    "title": "Backups",
+    "status": {
+      "active": "Active",
+      "failed": "Failing",
+      "off": "Switched off",
+      "stopped": "Stopped",
+      "absent": "Not installed"
+    },
+    "schedule": "Every day at {at} (server time, which may differ from yours), {keep, plural, one {# archive kept} other {# archives kept}}.",
+    "absent": "Scheduled backups are not installed here: they need the installation file (docker-compose.yml) of version 0.12. Manual backups, run on the server, remain available.",
+    "off": "Scheduled backups are switched off in the server configuration (BACKUP_AT=off in .env). Manual backups, run on the server, remain available.",
+    "stopped": "The backup service no longer answers: no backup is being made. Pass this command to whoever manages the server:",
+    "failed": "The backup on {date} failed. No archive was removed; a new attempt is made every hour. If it keeps failing, pass the lines below to whoever manages the server.",
+    "last": "Last backup: {date} · {size}",
+    "none": "No scheduled backup yet: the first one will be made at {at}.",
+    "problem": "A setting cannot be read, the default applies:",
+    "reminder": "Archives are written to ./backups, on the server. Copy that folder elsewhere: a backup that disappears with the machine is not a backup.",
+    "scheduleStopped": "Scheduled every day at {at}, but the service is stopped."
   },
   "ai": {
     "title": "AI engine",
@@ -160,8 +195,14 @@
     "badgeVerified": "Verified",
     "removeTitle": "Remove the sending account?",
     "removeConfirm": "Remove the account",
-    "requiredHelp": "Fields marked * are required. If you change the server or the username, type the password again.",
+    "requiredHelp": "Fields marked * are required. If you change the address, the server or the username, type the password again.",
     "plainHelp": "Without TLS or authentication, no username is sent: only for a local server.",
-    "trialHelp": "The trial e-mail goes to your own address: it is what turns the account to “Verified”."
+    "trialHelp": "The trial e-mail goes to your own address: it is what turns the account to “Verified”.",
+    "searching": "Looking up the service of this address…",
+    "unknownService": "MailPilot did not recognise the service of this address: fill in its sending server below. Your mail host’s help pages give these settings.",
+    "showServer": "Set the server myself",
+    "hideServer": "Hide the server settings",
+    "passwordRefused": "{provider} usually refuses sending with a password. If the trial e-mail fails, use an address from another service for the application.",
+    "passwordAgain": "The address or the server changed: type this account’s password, the former one is not kept."
   }
 }

@@ -11,6 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .. import models
+from ..answer_shapes import ValidationRulesOut
 from ..schemas import ANSWER, FieldType
 
 
@@ -30,7 +31,7 @@ class FieldSuggestion(BaseModel):
     ai_optimized_description: str | None = None
     field_type: FieldType = "text"
     required: bool = False
-    validation_rules: dict = Field(default_factory=dict)
+    validation_rules: ValidationRulesOut = Field(default_factory=dict)
     accepted_sources: list[str] = Field(default_factory=list)
     allowed_document_types: list[str] = Field(default_factory=list)
     origins: list[FieldSuggestionOrigin] = Field(default_factory=list)
