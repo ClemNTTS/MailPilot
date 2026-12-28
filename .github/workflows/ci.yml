@@ -54,7 +54,9 @@ jobs:
       # For the one test that needs a real broker and a real mail server.
       redis:
         image: redis:7-alpine
-        ports: ["6379:6379"]
+        # Not on 6379: the rest of the suite would find it at its default address, and
+        # its rate limiter would keep its counts from one test to the next.
+        ports: ["6390:6379"]
       mailpit:
         image: axllent/mailpit@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
         ports: ["1025:1025", "8025:8025"]
@@ -85,7 +87,7 @@ jobs:
       - name: A worker killed for real, with Redis and Celery — the case ends, one e-mail arrives
         shell: bash
         env:
-          BROKER_TEST_REDIS_URL: redis://localhost:6379/5
+          BROKER_TEST_REDIS_URL: redis://localhost:6390/5
           BROKER_TEST_SMTP: localhost:1025
           BROKER_TEST_MAILPIT: http://localhost:8025
         run: |
