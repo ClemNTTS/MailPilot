@@ -12,7 +12,8 @@
 # at the download, and leave the application in service as it was.
 #
 # Run from the repository root; works in ./selfupdate. REGISTRY_PORT, MAILPILOT_PORT and
-# INSTALL_ENV (lines added to the installation's .env) let it run beside another one.
+# INSTALL_ENV (lines added to the installation's .env) let it run beside another one;
+# PYTHON names the interpreter where « python3 » is not one.
 set -euo pipefail
 
 previous="$1"
@@ -38,8 +39,10 @@ explain() {
   echo "::endgroup::"
 }
 trap explain EXIT
+# Which check stopped the script: without it, a silent « test » leaves no trace.
+trap 'echo "Stopped at line $LINENO: $BASH_COMMAND"' ERR
 
-python="$(command -v python3 || command -v python)"
+python="${PYTHON:-python3}"
 status() { curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' "$@"; }
 # One value of the answer of /system/version, e.g. « self_update.state ».
 version() {
@@ -48,7 +51,7 @@ import json, sys
 value = json.load(sys.stdin)
 for key in sys.argv[1].split("."):
     value = value[key]
-print(json.dumps(value) if isinstance(value, (list, dict)) else value)' "$1" 2> /dev/null || true
+print(json.dumps(value) if isinstance(value, (list, dict)) else value)' "$1" 2> /dev/null | tr -d '\r' || true
 }
 publish() {
   docker tag "$1" "$registry/$2:latest"
@@ -63,7 +66,7 @@ fingerprint() {
 import json, sys
 found = json.load(sys.stdin)
 found["rows"] = {name: count for name, count in found["rows"].items() if "audit" not in name}
-print(json.dumps(found, sort_keys=True))'
+print(json.dumps(found, sort_keys=True))' | tr -d '\r'
 }
 # Press the button, wait for the updater to say how it ended.
 update() {
@@ -106,7 +109,8 @@ test "$(status -c cookies.txt -d "$account" "$address/setup")" = 201
 csrf="$(awk '$6 == "csrf_token" {print $7}' cookies.txt)"
 test "$(status -b cookies.txt -H "x-csrf-token: $csrf" -X POST "$address/demo/load")" = 202
 for attempt in $(seq 1 60); do
-  state="$(curl --fail -s -b cookies.txt "$address/setup/checklist")"
+  # One poll that gets no answer is not an ending: the last one read is judged below.
+  state="$(curl --fail -s -b cookies.txt "$address/setup/checklist" || true)"
   case "$state" in *'"state":"done"'*) break ;; *'"state":"failed"'*) echo "$state"; exit 1 ;; esac
   sleep 3
 done
@@ -137,8 +141,8 @@ test "$(image_of backend)" != "$old_image"
 test "$(image_of worker)" = "$new_image"
 test "$(image_of frontend)" = "$(docker image inspect "$web" --format '{{.Id}}')"
 # The version the application says it runs is this commit's.
-test "$(version current)" = "$(sed -n 's/^version = "\(.*\)"/\1/p' ../backend/pyproject.toml | head -1)"
-docker compose exec -T backend alembic current 2>&1 | tail -1 | tee migration
+test "$(version current)" = "$(sed -n 's/^version = "\(.*\)"/\1/p' ../backend/pyproject.toml | head -1 | tr -d '\r')"
+docker compose exec -T backend python -m app.first_boot run alembic current 2>&1 | tail -1 | tr -d '\r' | tee migration
 grep -q '(head)' migration
 curl --fail -s "$address/health/ready" | grep -q '"storage":{"ok":true}'
 # What the settings card shows: the three steps, all done.
@@ -149,15 +153,30 @@ steps = json.load(open("steps.json"))
 assert [step["key"] for step in steps] == ["backup", "images", "restart"], steps
 assert {step["status"] for step in steps} == {"done"}, steps
 PY
-# A full backup was written before anything changed.
+# A full backup was written before anything changed: read where the updater wrote it.
 archive="$(ls backups | grep -E '^mailpilot-.*\.tar$' | tail -1)"
 test -n "$archive"
+docker compose --profile self-update exec -T updater sh -c '
+  cd "$(mktemp -d)" && tar -xf "/backups/$1" && sha256sum -c MANIFEST.sha256 > /dev/null &&
+  tar -tzf secrets.tar.gz | grep -q postgres_password &&
+  tar -tzf documents.tar.gz | grep -q "/xl.meta$"' sh "$archive"
 fingerprint | tee after.json
 diff before.json after.json
 docker compose up -d --wait
 echo "::endgroup::"
 
 echo "::group::The same update with an image that no longer exists"
+# The first update was run by the script of ${previous}, the one that installation had.
+# Started again, the updater runs the script this commit left in its place.
+test "$(docker compose --profile self-update exec -T updater sha256sum /tools/update.sh | cut -d' ' -f1)" \
+  = "$(sha256sum ../backend/tools/update.sh | cut -d' ' -f1)"
+docker compose --profile self-update restart updater > /dev/null
+for attempt in $(seq 1 20); do
+  [ "$(version self_update.available)" = True ] && break
+  sleep 3
+done
+test "$(version self_update.available)" = True
+before_failure="$(ls backups | grep -cE '^mailpilot-.*\.tar$')"
 running="$(docker compose ps -q backend)"
 digest="$(curl -sI -H 'Accept: application/vnd.docker.distribution.manifest.v2+json, application/vnd.oci.image.manifest.v1+json, application/vnd.oci.image.index.v1+json' \
   "http://$registry/v2/mailpilot-web/manifests/latest" | tr -d '\r' | awk 'tolower($1) == "docker-content-digest:" {print $2}')"
@@ -171,7 +190,8 @@ import json
 steps = {step["key"]: step["status"] for step in json.load(open("steps.json"))}
 assert steps == {"backup": "done", "images": "failed", "restart": "pending"}, steps
 PY
-# Nothing was restarted: the same container answers, on the same image, and one signs in.
+# The backup still came first, and nothing was restarted: the same container answers, on the same image, and one signs in.
+test "$(ls backups | grep -cE '^mailpilot-.*\.tar$')" = "$((before_failure + 1))"
 test "$(docker compose ps -q backend)" = "$running"
 test "$(image_of backend)" = "$new_image"
 login='{"email":"ci@mailpilot.example","password":"ci-only-passphrase-2026"}'
