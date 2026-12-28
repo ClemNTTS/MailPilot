@@ -76,7 +76,7 @@ echo "$state" | grep -q '"state":"done"'
 fingerprint | tee before.json
 grep -q '"cases": 5' before.json
 grep -q '"missing": 0' before.json
-docker compose exec -T backend alembic current 2>&1 | tail -1 | tee migration-before
+docker compose exec -T backend python -m app.first_boot run alembic current 2>&1 | tail -1 | tee migration-before
 echo "::endgroup::"
 
 if [ "${COMPOSE_FILE_OF:-this-commit}" = previous-release ]; then
@@ -88,7 +88,10 @@ fi
 export MAILPILOT_API_IMAGE="${api%:*}" MAILPILOT_WEB_IMAGE="${web%:*}" MAILPILOT_VERSION="${api##*:}"
 # The services that write on their own stay down until the installation is described.
 docker compose up -d --wait postgres redis minio backend
-docker compose exec -T backend alembic current 2>&1 | tail -1 | tee migration-after
+docker compose exec -T backend python -m app.first_boot run alembic current 2>&1 | tail -1 | tee migration-after
+# Read through the image's entry point: without it the command looks at no database
+# and says nothing, which used to pass for an answer.
+grep -q '(head)' migration-after
 fingerprint | tee after.json
 echo "::endgroup::"
 

@@ -187,3 +187,11 @@ def test_the_update_does_not_recreate_the_service_from_its_container() -> None:
     # the host. The loop sees its script change and starts again by itself.
     assert "backup-schedule" not in (TOOLS / "update.sh").read_text(encoding="utf-8")
     assert '!= "$mine" ]; then exit 0; fi' in (TOOLS / "schedule.sh").read_text(encoding="utf-8")
+
+
+def test_the_update_says_it_runs_before_it_takes_the_request() -> None:
+    # Taken first, a reader would find no request and the ending of the update before.
+    script = (TOOLS / "update.sh").read_text(encoding="utf-8")
+    assert script.index("echo running > /state/status") < script.index(
+        "mv /state/request /state/handled"
+    )
