@@ -49,7 +49,9 @@ def test_the_scripts_have_unix_line_endings_and_parse() -> None:
         assert b"\r" not in path.read_bytes(), f"{path.name} would not run in the image"
     try:
         for path in sorted(TOOLS.glob("*.sh")):
-            subprocess.run(["sh", "-n", str(path)], check=True, capture_output=True)
+            # Each one by the shell its first line names: sh cannot read what bash can.
+            shell = "bash" if "bash" in path.read_text(encoding="utf-8").splitlines()[0] else "sh"
+            subprocess.run([shell, "-n", str(path)], check=True, capture_output=True)
     except FileNotFoundError:
         pytest.skip("no sh on this machine")
 

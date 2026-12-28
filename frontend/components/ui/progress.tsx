@@ -16,6 +16,8 @@ function Progress({
         "relative flex h-1 w-full items-center overflow-x-hidden rounded-full bg-muted",
         className,
       )}
+      // Given to the root too: without it the bar is announced as of unknown value.
+      value={value}
       {...props}
     >
       <ProgressPrimitive.Indicator
