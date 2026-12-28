@@ -11,6 +11,7 @@ import { useCan } from "@/components/session";
 import { AIEngineCard } from "@/components/settings/ai-engine-card";
 import { ApiKeysCard } from "@/components/settings/api-keys-card";
 import { OAuthAppsCard } from "@/components/settings/oauth-apps-card";
+import { BackupsCard } from "@/components/settings/backups-card";
 import { SenderCard } from "@/components/settings/sender-card";
 import { VersionCard } from "@/components/settings/version-card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -121,6 +122,7 @@ export default function SettingsPage() {
         </Alert>
       )}
       {can("system.update") && <VersionCard />}
+      {can("system.update") && <BackupsCard />}
       <div className="grid gap-4 lg:grid-cols-2">
         {manages && (
           <Card>
