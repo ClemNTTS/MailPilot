@@ -7,6 +7,19 @@ import {
   formOf,
   withSecurity,
   type Sender,
+  domainOf,
+  knownBy,
+  serviceOf,
+  withProvider,
+  passwordAgain,
+  restored,
+  savedView,
+  stillOf,
+  wellFormed,
+  withService,
+  type View,
+  type Provider,
+  type SenderForm,
 } from "./sender";
 
 const saved: Sender = {
@@ -67,5 +80,180 @@ describe("the form of the application's sending address", () => {
     expect(changed(form, saved)).toBe(false);
     expect(changed({ ...form, port: "465" }, saved)).toBe(true);
     expect(changed({ ...form, password: "nouveau" }, saved)).toBe(true);
+  });
+});
+
+const GMAIL = {
+  id: "gmail",
+  label: "Gmail",
+  domains: ["gmail.com", "googlemail.com"],
+  smtp_host: "smtp.gmail.com",
+  smtp_port: 465,
+  smtp_security: "ssl",
+} as Provider;
+const MAILPIT = { ...GMAIL, id: "mailpit", domains: [], smtp_host: "mailpit" };
+const CUSTOM = { ...GMAIL, id: "custom", domains: [], smtp_host: "" };
+const TYPED: SenderForm = {
+  host: "",
+  port: "587",
+  security: "auto",
+  username: "",
+  password: "typed",
+  from_address: " Facturation@Gmail.com ",
+  from_name: "Martin SAS",
+};
+
+describe("the sending account set from its address alone", () => {
+  it("reads the domain of an address, and nothing from half an address", () => {
+    expect(domainOf(" Facturation@Gmail.com ")).toBe("gmail.com");
+    expect(domainOf("facturation@")).toBeNull();
+    expect(domainOf("facturation@gmail")).toBeNull();
+    expect(domainOf("facturation")).toBeNull();
+  });
+
+  it("finds the service by the domain, and no service for a company's own", () => {
+    expect(knownBy([CUSTOM, GMAIL], "googlemail.com")).toBe(GMAIL);
+    expect(knownBy([CUSTOM, GMAIL], "martin-sas.example")).toBeUndefined();
+  });
+
+  it("fills the server from the service, the address as the identifier", () => {
+    expect(withProvider(TYPED, GMAIL)).toEqual({
+      ...TYPED,
+      host: "smtp.gmail.com",
+      port: "465",
+      security: "ssl",
+      username: "facturation@gmail.com",
+    });
+    // What was typed stays: the password and the name are not the service's.
+    expect(withProvider(TYPED, GMAIL).password).toBe("typed");
+  });
+
+  it("signs in as nobody on the examples' mail server", () => {
+    expect(withProvider(TYPED, MAILPIT).username).toBe("");
+  });
+
+  it("finds back the service of a saved account by its server", () => {
+    expect(serviceOf([CUSTOM, GMAIL], "SMTP.gmail.com")).toBe(GMAIL);
+    // « Another service » has no server of its own: it is never the one found.
+    expect(serviceOf([CUSTOM, GMAIL], "")).toBeUndefined();
+    expect(
+      serviceOf([CUSTOM, GMAIL], "smtp.martin-sas.example"),
+    ).toBeUndefined();
+  });
+});
+
+const ON_GMAIL: Sender = {
+  ...saved,
+  host: "smtp.gmail.com",
+  port: 465,
+  security: "ssl",
+  username: "facturation@gmail.com",
+  from_address: "facturation@gmail.com",
+};
+const NONE: Sender = {
+  ...saved,
+  configured: false,
+  host: "",
+  username: "",
+  has_password: false,
+  from_address: "",
+};
+const ALL = [CUSTOM, GMAIL];
+
+describe("what the card shows and hides of the server", () => {
+  it("hides the server a service explains, shows the one nothing explains", () => {
+    expect(savedView(ON_GMAIL, ALL)).toMatchObject({
+      service: GMAIL,
+      byHand: false,
+    });
+    expect(savedView(saved, ALL)).toMatchObject({
+      service: undefined,
+      byHand: true,
+    });
+    // Nothing saved yet: nothing to show before an address is typed.
+    expect(savedView(NONE, ALL).byHand).toBe(false);
+  });
+
+  it("shows the server when one signs in as somebody else, or services are unread", () => {
+    const alias = { ...ON_GMAIL, username: "compte-principal@gmail.com" };
+    expect(savedView(alias, ALL).byHand).toBe(true);
+    expect(savedView(NONE, undefined, true).byHand).toBe(true);
+  });
+
+  it("fills and hides the server of a recognised address", () => {
+    const view: View = { form: TYPED, byHand: false };
+    expect(withService(view, GMAIL)).toEqual({
+      form: withProvider(TYPED, GMAIL),
+      service: GMAIL,
+      byHand: false,
+    });
+  });
+
+  it("empties what a service had filled when the next address has none", () => {
+    const filled = withService({ form: TYPED, byHand: false }, GMAIL);
+    const after = withService(filled, undefined);
+    // Its port and its security go with it: they were that service's, not this one's.
+    expect(after.form).toMatchObject({
+      host: "",
+      port: "587",
+      security: "auto",
+      username: "",
+    });
+    expect(after).toMatchObject({ service: undefined, byHand: true });
+  });
+
+  it("never replaces nor hides a server typed by hand", () => {
+    const own: View = {
+      form: { ...TYPED, host: "ssl0.ovh.net", username: "moi" },
+      byHand: true,
+    };
+    expect(withService(own, undefined)).toEqual(own);
+    expect(withService(own, GMAIL)).toEqual(own);
+    // Typed over what a service had filled, the server is no longer that service's.
+    const filled = withService({ form: TYPED, byHand: false }, GMAIL);
+    const edited = { ...filled.form, host: "relais.martin-sas.example" };
+    expect(stillOf(filled.service, edited)).toBeUndefined();
+    expect(stillOf(filled.service, filled.form)).toBe(GMAIL);
+  });
+
+  it("comes back to the saved server with the saved address", () => {
+    const elsewhere: View = {
+      form: {
+        ...formOf(ON_GMAIL),
+        host: "",
+        username: "",
+        from_name: "Compta",
+        password: "typed",
+      },
+      byHand: true,
+    };
+    expect(restored(elsewhere, ON_GMAIL, ALL)).toEqual({
+      form: { ...formOf(ON_GMAIL), from_name: "Compta", password: "typed" },
+      service: GMAIL,
+      byHand: false,
+    });
+  });
+
+  it("asks for the password again when the server will have forgotten it", () => {
+    const form = formOf(ON_GMAIL);
+    const other = { ...form, username: "contact@gmail.com" };
+    expect(passwordAgain(form, ON_GMAIL)).toBe(false);
+    expect(passwordAgain(other, ON_GMAIL)).toBe(true);
+    expect(
+      passwordAgain({ ...form, host: "smtp.autre.example" }, ON_GMAIL),
+    ).toBe(true);
+    // Nothing stored, or nobody to sign in as: nothing to type again.
+    expect(passwordAgain(other, { ...ON_GMAIL, has_password: false })).toBe(
+      false,
+    );
+    expect(passwordAgain({ ...other, security: "plain" }, ON_GMAIL)).toBe(
+      false,
+    );
+  });
+
+  it("takes an address whose domain it cannot read for a complete one", () => {
+    expect(wellFormed("contact@société.fr")).toBe(true);
+    expect(domainOf("contact@société.fr")).toBeNull();
+    expect(wellFormed("contact@")).toBe(false);
   });
 });
