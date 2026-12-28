@@ -11005,6 +11005,13 @@
           "state": {
             "title": "State",
             "type": "string"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/UpdateStepOut"
+            },
+            "title": "Steps",
+            "type": "array"
           }
         },
         "required": [
@@ -11013,7 +11020,8 @@
           "available",
           "state",
           "requested",
-          "log"
+          "log",
+          "steps"
         ],
         "title": "SelfUpdateOut",
         "type": "object"
@@ -11562,6 +11570,35 @@
           "self_update"
         ],
         "title": "UpdateRequestedOut",
+        "type": "object"
+      },
+      "UpdateStepOut": {
+        "properties": {
+          "key": {
+            "enum": [
+              "backup",
+              "images",
+              "restart"
+            ],
+            "title": "Key",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "running",
+              "done",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "status"
+        ],
+        "title": "UpdateStepOut",
         "type": "object"
       },
       "UserIn": {

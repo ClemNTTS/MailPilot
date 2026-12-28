@@ -6382,6 +6382,8 @@ export interface components {
             requested: boolean;
             /** State */
             state: string;
+            /** Steps */
+            steps: components["schemas"]["UpdateStepOut"][];
         };
         /** SenderIn */
         SenderIn: {
@@ -6624,6 +6626,19 @@ export interface components {
         /** UpdateRequestedOut */
         UpdateRequestedOut: {
             self_update: components["schemas"]["SelfUpdateOut"];
+        };
+        /** UpdateStepOut */
+        UpdateStepOut: {
+            /**
+             * Key
+             * @enum {string}
+             */
+            key: "backup" | "images" | "restart";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "running" | "done" | "failed";
         };
         /** UserIn */
         UserIn: {

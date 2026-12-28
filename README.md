@@ -99,7 +99,7 @@ IMAP / SMTP / OAuth ────┘      │
 
 ## Qualité
 
-- 1 291 tests du serveur, lancés sur SQLite puis en entier sur PostgreSQL ; 233 tests
+- 1 296 tests du serveur, lancés sur SQLite puis en entier sur PostgreSQL ; 237 tests
   unitaires de l’interface ; 21 scénarios Playwright, dont le premier lancement sur une
   installation neuve. Ces chiffres se retrouvent ainsi :
 

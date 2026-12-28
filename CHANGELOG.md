@@ -5,6 +5,22 @@ Les versions antérieures à la 0.9.0 sont décrites sur la page
 
 ## À venir
 
+### Mise à jour depuis l'application
+
+- **On voit où en est une mise à jour** : pendant qu'elle tourne, la carte de version de
+  Paramètres montre ses trois étapes (sauvegarde complète, téléchargement des images,
+  redémarrage de l'application), celle en cours, et une barre qui avance d'étape en
+  étape. Après un échec, elle dit à quelle étape il s'est produit. L'état est lu dans le
+  journal que l'outil de mise à jour écrit déjà : rien ne change dans ce qu'il fait.
+- **Comment obtenir le bouton** : sans le conteneur de mise à jour, la carte montrait
+  trois commandes à taper. Elle dit maintenant la commande à lancer une fois pour avoir
+  le bouton « Mettre à jour », pourquoi elle n'est pas lancée d'office (ce conteneur
+  détient l'accès à Docker), puis la mise à jour à la main.
+- **Corrigé** : les barres de progression de l'interface n'annonçaient pas leur valeur
+  aux lecteurs d'écran.
+- **API** : `self_update.steps` dans `GET /api/v1/system/version` (`key` : `backup`,
+  `images`, `restart` ; `status` : `pending`, `running`, `done`, `failed`).
+
 ## 0.11.0
 
 Les défauts relevés en essayant la 0.10.0 à la main : versions d'un type de dossier,
