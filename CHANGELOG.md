@@ -24,6 +24,9 @@ Les versions antérieures à la 0.9.0 sont décrites sur la page
 - **Réglages** : `BACKUP_AT` (heure, `03:00` par défaut, `off` pour l'arrêter),
   `BACKUP_KEEP`, `TZ`. Une sauvegarde tout de suite :
   `docker compose run --rm backup-schedule --once`.
+- **Visible dans Paramètres** : une carte « Sauvegardes » donne la date, la taille et le
+  nom de la dernière archive, l'heure réglée, et dit en clair si la sauvegarde a échoué,
+  si le service s'est arrêté, s'il est désactivé ou absent de l'installation.
 - **Administrateurs prévenus** : un échec, ou un service arrêté, leur est écrit par
   e-mail depuis le compte d'envoi de l'application (à défaut, une boîte connectée), une
   fois par jour tant que le problème dure. Ce que `tar` écrit n'est ni affiché ni

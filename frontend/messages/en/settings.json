@@ -73,6 +73,26 @@
     "notEnabled": "Updating from the application is not enabled (“self-update” profile). On the server:",
     "releaseNotes": "Release notes"
   },
+  "backups": {
+    "title": "Backups",
+    "status": {
+      "active": "Active",
+      "failed": "Failing",
+      "off": "Switched off",
+      "stopped": "Stopped",
+      "absent": "Not installed"
+    },
+    "schedule": "Every day at {at} (server time, which may differ from yours), {keep, plural, one {# archive kept} other {# archives kept}}.",
+    "absent": "Scheduled backups are not installed here: they need the installation file (docker-compose.yml) of version 0.12. Manual backups, run on the server, remain available.",
+    "off": "Scheduled backups are switched off in the server configuration (BACKUP_AT=off in .env). Manual backups, run on the server, remain available.",
+    "stopped": "The backup service no longer answers: no backup is being made. Pass this command to whoever manages the server:",
+    "failed": "The backup on {date} failed. No archive was removed; a new attempt is made every hour. If it keeps failing, pass the lines below to whoever manages the server.",
+    "last": "Last backup: {date} · {size}",
+    "none": "No scheduled backup yet: the first one will be made at {at}.",
+    "problem": "A setting cannot be read, the default applies:",
+    "reminder": "Archives are written to ./backups, on the server. Copy that folder elsewhere: a backup that disappears with the machine is not a backup.",
+    "scheduleStopped": "Scheduled every day at {at}, but the service is stopped."
+  },
   "ai": {
     "title": "AI engine",
     "description": "The AI engine reads your emails and their attachments. Choose a service, paste its access key, then save. The key is encrypted and never sent back to the browser.",
