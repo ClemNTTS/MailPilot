@@ -115,11 +115,13 @@ Les versions antérieures à la 0.9.0 sont décrites sur la page
   lit encore ce champ.
 - **Chaque ouverture et chaque clôture d'une décision est journalisée sur la décision** :
   sept endroits ouvraient ou fermaient une décision sans rien écrire sur elle, d'où un
-  historique à trous. Sont maintenant écrits : « Décision demandée » quand un contrôle,
-  l'étape de revue, le choix du type de dossier ou la reprise en main après cinq e-mails
-  en ouvre une ; « Décision retirée : … » quand le type est choisi ou qu'une personne
-  est intervenue ; « Décision prise depuis le dossier » quand on approuve ou rejette
-  depuis la fiche du dossier. Ces lignes apparaissent aussi dans le journal du dossier
+  historique à trous. Sont maintenant écrits : « Décision demandée. », suivi de sa
+  raison, quand un contrôle, l'étape de revue, le choix du type de dossier ou la reprise
+  en main après cinq e-mails en ouvre une ; « Décision retirée. », suivi de sa raison,
+  quand le type est choisi (par une personne, dont le nom est gardé, ou par le moteur
+  d'IA), que la boîte n'ouvre plus qu'un type, ou qu'une personne est intervenue ;
+  « Décision close par l'approbation (ou le rejet) du dossier » quand on tranche depuis
+  la fiche du dossier. Ces lignes apparaissent aussi dans le journal du dossier
   et dans le journal d'audit. **Seulement à partir de cette version** : les décisions
   ouvertes ou closes avant gardent leur trou, rien n'est reconstruit.
 

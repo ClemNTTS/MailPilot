@@ -198,7 +198,7 @@ def route(db: Session, case: models.Case, text: str, chat: StructuredChat | None
     }
 
 
-def withdraw_request(db: Session, case: models.Case, why: str) -> None:
+def withdraw_request(db: Session, case: models.Case, why: str, user_id: str | None = None) -> None:
     """Take back the request to choose, once the choice is made."""
     for review in db.scalars(
         select(models.HumanReview).where(
@@ -207,7 +207,7 @@ def withdraw_request(db: Session, case: models.Case, why: str) -> None:
             models.HumanReview.reason == REASON,
         )
     ):
-        withdraw_review(db, case, review, why)
+        withdraw_review(db, case, review, why, user_id)
 
 
 def refuse_unchosen(case: models.Case) -> None:

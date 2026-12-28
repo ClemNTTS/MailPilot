@@ -172,7 +172,7 @@ def test_the_request_and_its_withdrawal_are_written_on_the_request(
     case = conversation(db, 5)
     treat(db, case)
     (review,) = reviews(db, case)
-    assert journal(db, review) == [("review_created", "Décision demandée")]
+    assert journal(db, review) == [("review_created", f"Décision demandée. {handover.REASON}")]
 
     # A sixth mail asks nothing more, and writes nothing more.
     message_from(db, case=case)
@@ -183,6 +183,6 @@ def test_the_request_and_its_withdrawal_are_written_on_the_request(
     treat(db, case)
     # `acts` moves every event already written one minute ahead: the order is not judged.
     assert sorted(journal(db, review)) == [
-        ("review_created", "Décision demandée"),
-        ("review_withdrawn", f"Décision retirée : {handover.SETTLED}"),
+        ("review_created", f"Décision demandée. {handover.REASON}"),
+        ("review_withdrawn", f"Décision retirée. {handover.SETTLED}"),
     ]

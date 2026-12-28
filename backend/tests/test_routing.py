@@ -292,15 +292,21 @@ def test_the_request_to_choose_and_its_withdrawal_are_written_on_the_request(
     case = received(db, two_types)
     treat(db, case, None, monkeypatch)
     (review,) = reviews(db, case)
-    assert journal(db, review) == [("review_created", "Décision demandée")]
+    assert journal(db, review) == [("review_created", f"Décision demandée. {routing.REASON}")]
     # Treated again, the request is not doubled, and neither is its event.
     treat(db, case, None, monkeypatch)
     assert len(journal(db, review)) == 1
 
     routing.withdraw_request(db, case, "Type choisi : Factures")
     assert journal(db, review)[1:] == [
-        ("review_withdrawn", "Décision retirée : Type choisi : Factures")
+        ("review_withdrawn", "Décision retirée. Type choisi : Factures")
     ]
+    (withdrawn,) = db.scalars(
+        select(models.AuditEvent).where(models.AuditEvent.event_type == "review_withdrawn")
+    )
+    assert (withdrawn.organization_id, withdrawn.case_id) == (case.organization_id, case.id)
+    assert withdrawn.previous_value == {"status": "open"}
+    assert withdrawn.new_value == {"status": "resolved", "decision": "withdrawn"}
     # Nothing left to take back: nothing more is written.
     routing.withdraw_request(db, case, "Type choisi : Factures")
     assert len(journal(db, review)) == 2

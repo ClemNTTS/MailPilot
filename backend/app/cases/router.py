@@ -814,7 +814,9 @@ def decide_case(
             "review_decided",
             "review",
             review.id,
-            "Décision prise depuis le dossier",
+            "Décision close par l’approbation du dossier"
+            if decision == "approved"
+            else "Décision close par le rejet du dossier",
             case_id=case.id,
             user_id=user.id,
             before={"status": review.status},
@@ -936,7 +938,7 @@ def choose_case_type(
     # A person vouched for the request by naming its type: it is not judged off topic.
     case.relevance = "confirmed"
     case.status = "processing"
-    routing.withdraw_request(db, case, f"Type choisi : {chosen.name}")
+    routing.withdraw_request(db, case, f"Type choisi : {chosen.name}", user.id)
     execution = create_execution(
         db,
         case,

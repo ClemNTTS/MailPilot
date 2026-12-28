@@ -68,15 +68,23 @@ def open_review(
         "review_created",
         "review",
         review.id,
-        "Décision demandée",
+        # The reason is a whole sentence: the journal of the case shows this line alone.
+        f"Décision demandée. {reason}",
         case_id=case.id,
         after={"priority": priority, "origin": origin, "reason": reason},
     )
     return review
 
 
-def withdraw_review(db: Session, case: models.Case, review: models.HumanReview, why: str) -> None:
-    """Take a request back because it no longer needs an answer, and say so on the review."""
+def withdraw_review(
+    db: Session,
+    case: models.Case,
+    review: models.HumanReview,
+    why: str,
+    user_id: str | None = None,
+) -> None:
+    """Take a request back because it no longer needs an answer, and say so on the review.
+    `user_id` is the person whose act made it pointless, when there is one."""
     before = {"status": review.status}
     review.status = "resolved"
     review.decision = "withdrawn"
@@ -88,8 +96,9 @@ def withdraw_review(db: Session, case: models.Case, review: models.HumanReview, 
         "review_withdrawn",
         "review",
         review.id,
-        f"Décision retirée : {why}",
+        f"Décision retirée. {why}",
         case_id=case.id,
+        user_id=user_id,
         before=before,
         after={"status": "resolved", "decision": "withdrawn"},
     )
