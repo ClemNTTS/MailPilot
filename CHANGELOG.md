@@ -34,6 +34,19 @@ Les versions antérieures à la 0.9.0 sont décrites sur la page
 - **À savoir à la mise à jour** : le service vient avec le nouveau `docker-compose.yml`.
   Une installation qui garde son ancien fichier continue de fonctionner, sans sauvegarde
   planifiée. Le nouveau fichier demande des images 0.12 ou plus. Une installation compte un service de plus (huit sans la boîte des exemples).
+### Compte d'envoi de l'application
+
+- **L'adresse suffit** : dans Paramètres, le compte d'envoi se règle comme une boîte
+  e-mail. On saisit l'adresse ; le service (Gmail, OVH, Infomaniak…) est reconnu, son
+  serveur d'envoi est rempli, ses étapes et le lien vers le mot de passe d'application
+  sont affichés. Serveur, port, sécurité et identifiant restent à un bouton
+  (« Régler le serveur moi-même ») et s'ouvrent seuls quand le service n'est pas reconnu.
+- Un serveur saisi à la main n'est jamais remplacé ni masqué ; revenir à l'adresse
+  enregistrée rétablit le serveur enregistré.
+- **Corrigé** : après un changement d'adresse ou de serveur, le formulaire promettait de
+  conserver le mot de passe alors que le serveur l'oublie. Il le redemande désormais.
+- Aucun changement d'API ni de données.
+
 ### Mise à jour depuis l'application
 
 - **On voit où en est une mise à jour** : pendant qu'elle tourne, la carte de version de
