@@ -227,3 +227,18 @@ def test_a_mailbox_without_a_case_type_is_not_read(db, monkeypatch) -> None:
     # Nothing was skipped: the messages wait until a type is chosen.
     assert mailbox.last_uid_processed in (None, 0)
     assert "Aucun type de dossier" in mailbox.last_sync_error
+
+
+def test_a_subject_typed_in_raw_accents_is_kept(db) -> None:
+    # Old software writes « é » as one byte in the header, with no encoding declared.
+    mailbox = setup(db)
+    letter = (
+        b"From: lea@fournisseur.example\r\nSubject: Cr\xe9ation de compte\r\n"
+        b"X-Note: re\xe7u\r\n\r\nBonjour"
+    )
+    case, created = ingest_raw_message(db, mailbox, letter)
+    db.commit()
+    assert created and case is not None
+    kept = db.scalars(select(models.EmailMessage)).one()
+    assert kept.subject.startswith("Cr") and kept.subject.endswith("ation de compte")
+    assert all(isinstance(value, str) for value in kept.raw_headers.values())

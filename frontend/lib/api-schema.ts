@@ -146,6 +146,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Options */
+        get: operations["options_api_v1_auth_options_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/password": {
         parameters: {
             query?: never;
@@ -157,6 +174,68 @@ export interface paths {
         put?: never;
         /** Change Password */
         post: operations["change_password_api_v1_auth_password_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/password/forgot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Forgot Password
+         * @description Ask for a reset link. The answer is always the same, and is given before anything
+         *     is looked up.
+         */
+        post: operations["forgot_password_api_v1_auth_password_forgot_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/password/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read Link
+         * @description Whose password the link lets choose, while it still opens something.
+         */
+        post: operations["read_link_api_v1_auth_password_link_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/password/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Choose Password
+         * @description Choose the password the link was sent for. The link then opens nothing, and every
+         *     session of the account is closed: the person signs in with the new password.
+         */
+        post: operations["choose_password_api_v1_auth_password_reset_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -309,6 +388,26 @@ export interface paths {
         head?: never;
         /** Update Type */
         patch: operations["update_type_api_v1_case_types__case_type_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/case-types/{case_type_id}/activate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Activate
+         * @description Put an earlier published version back in force: new cases use it from now on.
+         */
+        post: operations["activate_api_v1_case_types__case_type_id__activate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/case-types/{case_type_id}/duplicate": {
@@ -557,6 +656,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cases/{case_id}/case-type": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Choose Case Type
+         * @description Say which case type a case is: chosen where the AI engine was not sure, or corrected
+         *     where it was wrong. What was read with the fields of the other type is dropped, and the
+         *     case is treated again from its e-mails and documents.
+         */
+        put: operations["choose_case_type_api_v1_cases__case_id__case_type_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cases/{case_id}/case-type-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Case Type Options
+         * @description The case types this case may be: those its mailbox opens.
+         */
+        get: operations["case_type_options_api_v1_cases__case_id__case_type_options_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cases/{case_id}/generate/{template_id}": {
         parameters: {
             query?: never;
@@ -638,6 +779,28 @@ export interface paths {
         put?: never;
         /** Retry Pipeline */
         post: operations["retry_pipeline_api_v1_cases__case_id__reprocess_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cases/{case_id}/requalify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Requalify Case
+         * @description Say that a message filed as off topic is a real request: it becomes a case like any
+         *     other, judged on what it holds and what it lacks. The automatic judgement no longer
+         *     applies to it.
+         */
+        post: operations["requalify_case_api_v1_cases__case_id__requalify_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2073,6 +2236,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/settings/sender": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Sender */
+        get: operations["get_sender_api_v1_settings_sender_get"];
+        /** Save Sender */
+        put: operations["save_sender_api_v1_settings_sender_put"];
+        post?: never;
+        /** Remove Sender */
+        delete: operations["remove_sender_api_v1_settings_sender_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/sender/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test Sender
+         * @description Send a trial message from the stored account to the account that asks for it.
+         *
+         *     To nobody else: the trial proves the account works, it is not a way to write to
+         *     anyone from the organization's address.
+         */
+        post: operations["test_sender_api_v1_settings_sender_test_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/setup": {
         parameters: {
             query?: never;
@@ -2103,6 +2308,23 @@ export interface paths {
          * @description What a new installation still needs before it processes its first real e-mail.
          */
         get: operations["checklist_api_v1_setup_checklist_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/system/backups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Backups */
+        get: operations["backups_api_v1_system_backups_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2272,6 +2494,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/users/password-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Password Options */
+        get: operations["password_options_api_v1_users_password_options_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/users/{user_id}": {
         parameters: {
             query?: never;
@@ -2287,6 +2526,27 @@ export interface paths {
         head?: never;
         /** Update User */
         patch: operations["update_user_api_v1_users__user_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/users/{user_id}/password-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send Password Link
+         * @description E-mail the account a single-use link to choose a new password, and close its
+         *     sessions. An account still waiting for its invitation receives a new invitation.
+         */
+        post: operations["send_password_link_api_v1_users__user_id__password_link_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/work/summary": {
@@ -2634,6 +2894,39 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** BackupDone */
+        BackupDone: {
+            /** At */
+            at: string;
+            /** File */
+            file: string;
+            /** Size */
+            size: number;
+        };
+        /** BackupFailure */
+        BackupFailure: {
+            /** At */
+            at: string;
+            /** Detail */
+            detail: string[];
+        };
+        /** BackupsOut */
+        BackupsOut: {
+            /** Alive */
+            alive: boolean;
+            /** At */
+            at: string | null;
+            /** Enabled */
+            enabled: boolean;
+            failure: components["schemas"]["BackupFailure"] | null;
+            /** Installed */
+            installed: boolean;
+            /** Keep */
+            keep: number | null;
+            last: components["schemas"]["BackupDone"] | null;
+            /** Problem */
+            problem: string;
+        };
         /** Body_import_email_file_api_v1_emails_import_post */
         Body_import_email_file_api_v1_emails_import_post: {
             /** File */
@@ -2707,6 +3000,7 @@ export interface components {
             /** Audit */
             audit: components["schemas"]["AuditEventOut"][];
             case: components["schemas"]["CaseDetailCase"];
+            case_type?: components["schemas"]["CaseTypeApplied"] | null;
             /** Documents */
             documents: components["schemas"]["GeneratedDocument"][];
             /** Emails */
@@ -2779,6 +3073,8 @@ export interface components {
             status: string;
             /** Title */
             title: string;
+            /** Type Choice */
+            type_choice?: string | null;
             /**
              * Updated At
              * Format: date-time
@@ -2792,7 +3088,7 @@ export interface components {
         CaseExportOut: {
             /** Items */
             items: {
-                [key: string]: unknown;
+                [key: string]: string | number | null;
             }[];
             /** Schema Version */
             schema_version: string;
@@ -2838,10 +3134,7 @@ export interface components {
             mapping?: components["schemas"]["PayloadMappingOut"] | null;
             /** Schema Version */
             schema_version: string;
-            /** Target */
-            target?: {
-                [key: string]: unknown;
-            } | null;
+            target?: components["schemas"]["MappingTarget"] | null;
             /** Values */
             values: {
                 [key: string]: components["schemas"]["PayloadValueOut"];
@@ -2899,6 +3192,27 @@ export interface components {
              */
             updated_at: string;
         };
+        /**
+         * CaseTypeApplied
+         * @description The type a case was handled with: a case keeps its version when the type moves on.
+         */
+        CaseTypeApplied: {
+            /** Active Version */
+            active_version?: number | null;
+            /** Id */
+            id: string;
+            /** Is Active */
+            is_active: boolean;
+            /** Name */
+            name: string;
+            /** Version */
+            version: number;
+        };
+        /** CaseTypeChoice */
+        CaseTypeChoice: {
+            /** Case Type Id */
+            case_type_id: string;
+        };
         /** CaseTypeDuplicate */
         CaseTypeDuplicate: {
             /** Name */
@@ -2935,8 +3249,23 @@ export interface components {
                 [key: string]: components["schemas"]["ResponseTemplate"];
             };
         };
+        /** CaseTypeOption */
+        CaseTypeOption: {
+            /** Current */
+            current: boolean;
+            /** Description */
+            description: string;
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+        };
         /** CaseTypeOut */
         CaseTypeOut: {
+            /** Active Version */
+            active_version?: number | null;
+            /** Active Version Id */
+            active_version_id?: string | null;
             /** Catalog Key */
             catalog_key?: string | null;
             /** Catalog Version */
@@ -2946,8 +3275,28 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
-            /** Decision Rules */
+            /**
+             * DecisionRules
+             * @description Checked on the way in by ``CaseTypeIn.valid_decision_rules``.
+             */
             decision_rules?: {
+                /** Blocked Risk */
+                blocked_risk?: string;
+                /** Minimum Completeness */
+                minimum_completeness?: number;
+                /** Off Topic Reply */
+                off_topic_reply?: boolean;
+                /** Off Topic Threshold */
+                off_topic_threshold?: number;
+                /** Review Risk */
+                review_risk?: string;
+                /** Rule Outcomes */
+                rule_outcomes?: {
+                    [key: string]: string;
+                };
+                /** Warning Risk */
+                warning_risk?: string;
+            } & {
                 [key: string]: unknown;
             };
             /** Description */
@@ -3031,10 +3380,7 @@ export interface components {
             label: string;
             /** Required */
             required: boolean;
-            /** Validation Rules */
-            validation_rules: {
-                [key: string]: unknown;
-            };
+            validation_rules: components["schemas"]["ValidationRules"];
         };
         /** CatalogPage */
         CatalogPage: {
@@ -3156,10 +3502,7 @@ export interface components {
         };
         /** ConnectorExampleOut */
         ConnectorExampleOut: {
-            /** Body */
-            body: {
-                [key: string]: unknown;
-            };
+            body: components["schemas"]["DeliveryBody"];
             /** Headers */
             headers: {
                 [key: string]: string;
@@ -3301,6 +3644,18 @@ export interface components {
             /** Template Id */
             template_id?: string | null;
         };
+        /** CrossCheck */
+        CrossCheck: {
+            /** On Failure */
+            on_failure?: string;
+            /** Operator */
+            operator?: string;
+            title?: components["schemas"]["JsonValue"];
+            /** With */
+            with?: string;
+        } & {
+            [key: string]: unknown;
+        };
         /** DailyActivityOut */
         DailyActivityOut: {
             /** Date */
@@ -3319,6 +3674,26 @@ export interface components {
              * @default true
              */
             notify_sender?: boolean;
+        };
+        /**
+         * DeliveryBody
+         * @description What a connector receives. ``document`` is only there for a document connector.
+         */
+        DeliveryBody: {
+            /** Data */
+            data?: {
+                [key: string]: components["schemas"]["JsonValue"];
+            };
+            /** Document */
+            document?: {
+                [key: string]: components["schemas"]["JsonValue"];
+            };
+            /** Event */
+            event?: string;
+            /** Test */
+            test?: boolean;
+        } & {
+            [key: string]: unknown;
         };
         /** DeliveryOut */
         DeliveryOut: {
@@ -3395,9 +3770,8 @@ export interface components {
             } | null;
             /** Template Version */
             template_version?: number | null;
-            /** Values */
             values?: {
-                [key: string]: unknown;
+                [key: string]: string | null;
             } | null;
         };
         /** EmailImportedOut */
@@ -3892,10 +4266,7 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
-            /** Validation Rules */
-            validation_rules: {
-                [key: string]: unknown;
-            };
+            validation_rules: components["schemas"]["ValidationRules"];
         };
         /** FieldPage */
         FieldPage: {
@@ -3970,10 +4341,7 @@ export interface components {
              * @default false
              */
             required: boolean;
-            /** Validation Rules */
-            validation_rules: {
-                [key: string]: unknown;
-            };
+            validation_rules: components["schemas"]["ValidationRules"];
         };
         /** FieldSuggestionList */
         FieldSuggestionList: {
@@ -4050,6 +4418,14 @@ export interface components {
             /** Validation Type */
             validation_type: string;
         };
+        /** ForgotIn */
+        ForgotIn: {
+            /**
+             * Email
+             * Format: email
+             */
+            email: string;
+        };
         /** GeneratedDocument */
         GeneratedDocument: {
             /** Case Id */
@@ -4061,8 +4437,16 @@ export interface components {
             created_at: string;
             /** Download Url */
             download_url?: string | null;
-            /** Errors */
+            /**
+             * DocumentErrors
+             * @description Why a document was not generated, and when the retention removed its file.
+             */
             errors?: {
+                /** Message */
+                message?: string;
+                /** Retention Deleted At */
+                retention_deleted_at?: string;
+            } & {
                 [key: string]: unknown;
             };
             /** Filename */
@@ -4180,6 +4564,24 @@ export interface components {
             /** Task Id */
             task_id: string;
         };
+        JsonValue: unknown;
+        /** LinkIn */
+        LinkIn: {
+            /** Token */
+            token: string;
+        };
+        /** LinkOut */
+        LinkOut: {
+            /** Email */
+            email: string;
+            /** Full Name */
+            full_name: string;
+            /**
+             * Purpose
+             * @enum {string}
+             */
+            purpose: "invitation" | "reset";
+        };
         /** LivenessOut */
         LivenessOut: {
             /** Service */
@@ -4277,6 +4679,8 @@ export interface components {
         };
         /** MailboxIn */
         MailboxIn: {
+            /** Additional Case Type Ids */
+            additional_case_type_ids?: string[];
             /**
              * Auth Mode
              * @default password
@@ -4316,6 +4720,11 @@ export interface components {
              * @default custom
              */
             provider?: string;
+            /**
+             * Routing Threshold
+             * @default 0.7
+             */
+            routing_threshold?: number;
             /** Smtp Host */
             smtp_host?: string | null;
             /**
@@ -4352,6 +4761,8 @@ export interface components {
         };
         /** MailboxOut */
         MailboxOut: {
+            /** Additional Case Type Ids */
+            additional_case_type_ids: string[];
             /** Auth Mode */
             auth_mode: string;
             /** Auto Reply Enabled */
@@ -4395,6 +4806,11 @@ export interface components {
             port: number;
             /** Provider */
             provider: string;
+            /**
+             * Routing Threshold
+             * @default 0.7
+             */
+            routing_threshold: number;
             /** Smtp Host */
             smtp_host: string | null;
             /** Smtp Port */
@@ -4468,6 +4884,8 @@ export interface components {
         };
         /** MailboxUpdate */
         MailboxUpdate: {
+            /** Additional Case Type Ids */
+            additional_case_type_ids?: string[] | null;
             /** Auth Mode */
             auth_mode?: ("password" | "oauth") | null;
             /** Auto Reply Enabled */
@@ -4488,6 +4906,8 @@ export interface components {
             port?: number | null;
             /** Provider */
             provider?: string | null;
+            /** Routing Threshold */
+            routing_threshold?: number | null;
             /** Smtp Host */
             smtp_host?: string | null;
             /** Smtp Port */
@@ -4550,6 +4970,9 @@ export interface components {
             updated_at: string;
             /** Version */
             version: number;
+        };
+        MappingTarget: {
+            [key: string]: string | components["schemas"]["MappingTarget"] | null;
         };
         /** MetricsOut */
         MetricsOut: {
@@ -4787,6 +5210,11 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** OptionsOut */
+        OptionsOut: {
+            /** Password Reset */
+            password_reset: boolean;
+        };
         /** OrganizationOut */
         OrganizationOut: {
             /**
@@ -4903,6 +5331,21 @@ export interface components {
             ok: boolean;
             /** Reauthentication Required */
             reauthentication_required: boolean;
+        };
+        /** PasswordLinkSent */
+        PasswordLinkSent: {
+            /**
+             * Purpose
+             * @enum {string}
+             */
+            purpose: "invitation" | "reset";
+            /** Valid Hours */
+            valid_hours: number;
+        };
+        /** PasswordOptions */
+        PasswordOptions: {
+            /** Links */
+            links: boolean;
         };
         /** PayloadCaseOut */
         PayloadCaseOut: {
@@ -5390,6 +5833,13 @@ export interface components {
             /** Status */
             status: string;
         };
+        /** ResetIn */
+        ResetIn: {
+            /** New Password */
+            new_password: string;
+            /** Token */
+            token: string;
+        };
         /** ResolveReview */
         ResolveReview: {
             /** Comment */
@@ -5874,8 +6324,28 @@ export interface components {
             created_at: string;
             /** Id */
             id: string;
-            /** Input Snapshot */
+            /**
+             * TrialInput
+             * @description What a trial was run on: the request, as it was sent.
+             */
             input_snapshot: {
+                /** Attachments */
+                attachments?: components["schemas"]["TrialAttachment"][];
+                /** Body */
+                body?: string;
+                /** Case Type Id */
+                case_type_id?: string;
+                /** Name */
+                name?: string;
+                /** Raw Eml */
+                raw_eml?: string | null;
+                /** Sender */
+                sender?: string;
+                /** Service Mode */
+                service_mode?: string;
+                /** Subject */
+                subject?: string;
+            } & {
                 [key: string]: unknown;
             };
             /** Name */
@@ -6030,6 +6500,72 @@ export interface components {
             requested: boolean;
             /** State */
             state: string;
+            /** Steps */
+            steps: components["schemas"]["UpdateStepOut"][];
+        };
+        /** SenderIn */
+        SenderIn: {
+            /** From Address */
+            from_address: string;
+            /**
+             * From Name
+             * @default
+             */
+            from_name?: string;
+            /** Host */
+            host: string;
+            /** Password */
+            password?: string | null;
+            /** Port */
+            port: number;
+            /**
+             * Security
+             * @default auto
+             * @enum {string}
+             */
+            security?: "auto" | "ssl" | "starttls" | "plain";
+            /**
+             * Username
+             * @default
+             */
+            username?: string;
+        };
+        /**
+         * SenderOut
+         * @description What the screens receive. There is no place here for the password.
+         */
+        SenderOut: {
+            /** Configured */
+            configured: boolean;
+            /** From Address */
+            from_address: string;
+            /** From Name */
+            from_name: string;
+            /** Has Password */
+            has_password: boolean;
+            /** Host */
+            host: string;
+            /** Port */
+            port: number;
+            /**
+             * Security
+             * @enum {string}
+             */
+            security: "auto" | "ssl" | "starttls" | "plain";
+            /** Username */
+            username: string;
+            /** Verified */
+            verified: boolean;
+        };
+        /** SenderTestOut */
+        SenderTestOut: {
+            /** Recipient */
+            recipient: string;
+            /**
+             * Status
+             * @constant
+             */
+            status: "sent";
         };
         /**
          * SessionUser
@@ -6045,10 +6581,20 @@ export interface components {
             full_name: string;
             /** Id */
             id: string;
+            /**
+             * Invitation Pending
+             * @default false
+             */
+            invitation_pending: boolean;
             /** Is Active */
             is_active: boolean;
             /** Language */
             language: string | null;
+            /**
+             * Must Change Password
+             * @default false
+             */
+            must_change_password: boolean;
             /** Permissions */
             permissions: string[];
             /** Role */
@@ -6110,6 +6656,9 @@ export interface components {
             needs_setup: boolean;
             /** Token Required */
             token_required: boolean;
+        };
+        Stored: {
+            [key: string]: unknown;
         };
         /** TemplateDetailOut */
         TemplateDetailOut: {
@@ -6195,9 +6744,33 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** TrialAttachment */
+        TrialAttachment: {
+            /** Extracted Text */
+            extracted_text?: string;
+            /** Filename */
+            filename?: string;
+            /** Mime Type */
+            mime_type?: string;
+        } & {
+            [key: string]: unknown;
+        };
         /** UpdateRequestedOut */
         UpdateRequestedOut: {
             self_update: components["schemas"]["SelfUpdateOut"];
+        };
+        /** UpdateStepOut */
+        UpdateStepOut: {
+            /**
+             * Key
+             * @enum {string}
+             */
+            key: "backup" | "images" | "restart";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "running" | "done" | "failed";
         };
         /** UserIn */
         UserIn: {
@@ -6209,7 +6782,7 @@ export interface components {
             /** Full Name */
             full_name: string;
             /** Password */
-            password: string;
+            password?: string | null;
             /** Role */
             role: string;
         };
@@ -6224,8 +6797,18 @@ export interface components {
             full_name: string;
             /** Id */
             id: string;
+            /**
+             * Invitation Pending
+             * @default false
+             */
+            invitation_pending: boolean;
             /** Is Active */
             is_active: boolean;
+            /**
+             * Must Change Password
+             * @default false
+             */
+            must_change_password: boolean;
             /** Role */
             role: string;
             /**
@@ -6296,6 +6879,28 @@ export interface components {
             title: string;
             /** Validation Type */
             validation_type: string;
+        };
+        /**
+         * ValidationRules
+         * @description The rules of a field. ``FieldIn.valid_rules`` checks the first three; the others
+         *     are read by the validators but typed by hand in the field form, and kept as typed.
+         */
+        ValidationRules: {
+            /** Allowed Values */
+            allowed_values?: components["schemas"]["JsonValue"][];
+            country?: components["schemas"]["JsonValue"];
+            /** Cross Checks */
+            cross_checks?: components["schemas"]["CrossCheck"][];
+            holder_match_threshold?: components["schemas"]["JsonValue"];
+            max_age_days?: components["schemas"]["JsonValue"];
+            max_length?: components["schemas"]["JsonValue"];
+            min_length?: components["schemas"]["JsonValue"];
+            must_be_future?: components["schemas"]["JsonValue"];
+            must_be_past?: components["schemas"]["JsonValue"];
+            on_failure?: components["schemas"]["JsonValue"];
+            regex?: components["schemas"]["JsonValue"];
+        } & {
+            [key: string]: unknown;
         };
         /** ValueCorrection */
         ValueCorrection: {
@@ -6665,6 +7270,26 @@ export interface operations {
             };
         };
     };
+    options_api_v1_auth_options_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OptionsOut"];
+                };
+            };
+        };
+    };
     change_password_api_v1_auth_password_post: {
         parameters: {
             query?: never;
@@ -6689,6 +7314,105 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PasswordChangedOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    forgot_password_api_v1_auth_password_forgot_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ForgotIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OkOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_link_api_v1_auth_password_link_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    choose_password_api_v1_auth_password_reset_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResetIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OkOut"];
                 };
             };
             /** @description Validation Error */
@@ -7073,6 +7797,41 @@ export interface operations {
                 "application/json": components["schemas"]["CaseTypeIn"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaseTypeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    activate_api_v1_case_types__case_type_id__activate_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                case_type_id: string;
+            };
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {
@@ -7732,6 +8491,80 @@ export interface operations {
             };
         };
     };
+    choose_case_type_api_v1_cases__case_id__case_type_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                case_id: string;
+            };
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CaseTypeChoice"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PipelineQueuedOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    case_type_options_api_v1_cases__case_id__case_type_options_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                case_id: string;
+            };
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaseTypeOption"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     generate_api_v1_cases__case_id__generate__template_id__post: {
         parameters: {
             query?: never;
@@ -7961,6 +8794,41 @@ export interface operations {
             query?: {
                 step?: string | null;
             };
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                case_id: string;
+            };
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PipelineQueuedOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    requalify_case_api_v1_cases__case_id__requalify_post: {
+        parameters: {
+            query?: never;
             header?: {
                 authorization?: string | null;
             };
@@ -11494,6 +12362,142 @@ export interface operations {
             };
         };
     };
+    get_sender_api_v1_settings_sender_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SenderOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_sender_api_v1_settings_sender_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SenderIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SenderOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_sender_api_v1_settings_sender_delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SenderOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    test_sender_api_v1_settings_sender_test_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SenderTestOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     setup_status_api_v1_setup_get: {
         parameters: {
             query?: never;
@@ -11567,6 +12571,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChecklistOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    backups_api_v1_system_backups_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupsOut"];
                 };
             };
             /** @description Validation Error */
@@ -12010,6 +13047,39 @@ export interface operations {
             };
         };
     };
+    password_options_api_v1_users_password_options_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasswordOptions"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     update_user_api_v1_users__user_id__patch: {
         parameters: {
             query?: never;
@@ -12036,6 +13106,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UserOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    send_password_link_api_v1_users__user_id__password_link_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                user_id: string;
+            };
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasswordLinkSent"];
                 };
             };
             /** @description Validation Error */

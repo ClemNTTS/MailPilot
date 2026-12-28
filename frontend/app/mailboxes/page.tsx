@@ -64,7 +64,15 @@ export default function MailboxesPage() {
   });
   const caseTypes = useQuery({
     queryKey: ["case-types"],
-    queryFn: () => api.get("/api/v1/case-types").then((page) => page.items),
+    // A mailbox is attached to the version in force, which is not always the latest one
+    // the list returns (a draft in progress, or an earlier version put back in force).
+    queryFn: () =>
+      api.get("/api/v1/case-types").then((page) =>
+        page.items.map((item) => ({
+          ...item,
+          id: item.active_version_id ?? item.id,
+        })),
+      ),
     enabled: can("case_types.view"),
   });
   const providers = useQuery({
@@ -197,6 +205,8 @@ export default function MailboxesPage() {
       sync_enabled: mailbox.sync_enabled ?? true,
       auto_reply_enabled: mailbox.auto_reply_enabled,
       case_type_id: mailbox.case_type_id || "",
+      additional_case_type_ids: mailbox.additional_case_type_ids ?? [],
+      routing_threshold: Math.round((mailbox.routing_threshold ?? 0.7) * 100),
     });
     setShowAdvanced(
       mailbox.provider === "custom" || mailbox.provider === "imap",

@@ -18,7 +18,46 @@
   "welcome": "Bienvenue",
   "intro": "Connectez-vous pour accéder à votre espace de traitement.",
   "email": "Adresse e-mail",
-  "password": "Mot de passe",
+  "password": {
+    "new": "Votre mot de passe",
+    "again": "Confirmez votre mot de passe",
+    "rule": "12 caractères au moins. Une phrase vaut mieux qu’un mot compliqué ; ni votre nom, ni votre adresse.",
+    "problems": {
+      "tooShort": "Il manque des caractères : 12 au moins.",
+      "obvious": "Ce mot de passe reprend le nom ou l’adresse du compte.",
+      "mismatch": "Les deux saisies ne sont pas identiques."
+    }
+  },
   "pending": "Connexion…",
-  "submit": "Se connecter"
+  "submit": "Se connecter",
+  "passwordLabel": "Mot de passe",
+  "forgotLink": "Mot de passe oublié ?",
+  "backToSignIn": "Retour à la connexion",
+  "passwordChanged": "Mot de passe enregistré. Connectez-vous avec votre nouveau mot de passe.",
+  "forgot": {
+    "title": "Mot de passe oublié",
+    "intro": "Indiquez l’adresse e-mail de votre compte : vous recevrez un lien pour choisir un nouveau mot de passe.",
+    "submit": "Recevoir le lien",
+    "sent": "Si un compte existe pour {email}, un lien vient de lui être envoyé. Il est valable une heure. Pensez à regarder vos courriers indésirables.",
+    "otherAddress": "Utiliser une autre adresse"
+  },
+  "reset": {
+    "title": "Choisir un nouveau mot de passe",
+    "welcome": "Bienvenue dans MailPilot",
+    "intro": "Choisissez le nouveau mot de passe du compte {email}.",
+    "introInvited": "Choisissez le mot de passe de votre compte {email} pour vous connecter.",
+    "submit": "Enregistrer le mot de passe",
+    "done": "Votre mot de passe est enregistré. Vous pouvez vous connecter.",
+    "noLink": "Cette page s’ouvre depuis le lien reçu par e-mail.",
+    "askAgain": "Demander un nouveau lien",
+    "askAdministrator": "Un lien ne sert qu’une fois et pendant un temps limité. Demandez-en un nouveau, ou adressez-vous à votre administrateur."
+  },
+  "change": {
+    "title": "Choisissez votre mot de passe",
+    "intro": "Votre mot de passe actuel est provisoire : il vous a été donné par un administrateur. Choisissez le vôtre avant de continuer.",
+    "current": "Mot de passe provisoire (celui que vous venez de saisir)",
+    "submit": "Enregistrer et me reconnecter",
+    "signOut": "Se déconnecter",
+    "same": "Choisissez un mot de passe différent du mot de passe provisoire."
+  }
 }

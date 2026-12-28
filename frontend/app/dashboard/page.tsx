@@ -78,6 +78,8 @@ export default function Dashboard() {
     (byStatus.incomplete ?? 0) + (byStatus.warning_sent ?? 0);
   const inProgress = counts.waiting - awaitingSender;
   const decided = (byStatus.approved ?? 0) + (byStatus.rejected ?? 0);
+  // Messages that opened no case: nothing is expected, but they are not "complete".
+  const offTopic = byStatus.off_topic ?? 0;
   const activity = data?.activity ?? [];
   const receivedOverPeriod = activity.reduce(
     (sum, day) => sum + day.received,
@@ -167,8 +169,9 @@ export default function Dashboard() {
           value={number.format(counts.finished)}
           detail={t("dashboard.kpi.finished.detail", {
             share: shares.finished,
-            complete: counts.finished - decided,
+            complete: counts.finished - decided - offTopic,
             decided,
+            offTopic,
           })}
           icon={Sparkles}
           loading={loading}

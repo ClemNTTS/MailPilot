@@ -24,6 +24,9 @@ export function buildSchema(t: T) {
     sync_enabled: z.boolean(),
     auto_reply_enabled: z.boolean(),
     case_type_id: z.string(),
+    additional_case_type_ids: z.array(z.string()),
+    // In percent on the screen; the server keeps a share between 0 and 1.
+    routing_threshold: z.number().int().min(0).max(100),
   });
 }
 export type FormValues = z.infer<ReturnType<typeof buildSchema>>;
@@ -43,6 +46,8 @@ export const defaults: FormValues = {
   sync_enabled: true,
   auto_reply_enabled: true,
   case_type_id: "",
+  additional_case_type_ids: [],
+  routing_threshold: 70,
 };
 
 /**

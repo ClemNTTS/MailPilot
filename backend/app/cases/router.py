@@ -12,6 +12,7 @@ from ..api.dependencies import error, paginate, require, tenant_item
 from ..case_search import FINISHED_STATUSES, CaseFilters, case_query
 from ..database import get_db, utcnow
 from ..permissions import can
+from ..schemas import is_security_rule
 from ..services import audit, validate_case
 from ..storage import signed_url
 from ..workers import request_missing_information, run_pipeline
@@ -362,6 +363,7 @@ def case_detail(
     ).all()
     return {
         "case": case,
+        "case_type": db.get(models.CaseType, case.case_type_id),
         "emails": emails,
         "attachments": [
             {
@@ -668,6 +670,9 @@ def request_information(
             "mailbox_missing",
             "Ce dossier n'est associé à aucune boîte e-mail",
         )
+    from .. import routing
+
+    routing.refuse_unchosen(case)
     fields = body.fields
     if not fields:
         definitions = db.scalars(
@@ -756,8 +761,11 @@ def decide_case(
     comment: str,
     notify_sender: bool = False,
 ):
+    from .. import routing
     from ..exceptions.router import person
     from ..reviews.router import already_announced
+
+    routing.refuse_unchosen(case)
 
     reviews = list(
         db.scalars(
@@ -799,6 +807,21 @@ def decide_case(
     case.completed_at = (case.completed_at if quiet else None) or utcnow()
     case.current_step = "human_decision"
     for review in reviews:
+        # Said on the review too: its history is read by review, not by case.
+        audit(
+            db,
+            user.organization_id,
+            "review_decided",
+            "review",
+            review.id,
+            "Décision close par l’approbation du dossier"
+            if decision == "approved"
+            else "Décision close par le rejet du dossier",
+            case_id=case.id,
+            user_id=user.id,
+            before={"status": review.status},
+            after={"status": "resolved", "decision": decision, "comment": comment},
+        )
         review.status = "resolved"
         review.decision = decision
         review.comment = comment
@@ -844,6 +867,154 @@ def decide_case(
         "reviews_resolved": len(reviews),
         "sender_notified": notified,
         "already_announced": quiet,
+    }
+
+
+@router.get(
+    "/api/v1/cases/{case_id}/case-type-options", response_model=list[schemas.CaseTypeOption]
+)
+def case_type_options(
+    case_id: str,
+    user: models.User = Depends(require("cases.view")),
+    db: Session = Depends(get_db),
+) -> list[dict]:
+    """The case types this case may be: those its mailbox opens."""
+    from .. import routing
+
+    case = tenant_item(db, models.Case, case_id, user)
+    mailbox = db.get(models.Mailbox, case.mailbox_id) if case.mailbox_id else None
+    current = db.get(models.CaseType, case.case_type_id)
+    family = current.family_id if current else None
+    return [
+        {
+            "id": item.id,
+            "name": item.name,
+            "description": item.description or "",
+            "current": item.family_id == family,
+        }
+        for item in (routing.candidates(db, mailbox) if mailbox else [])
+    ]
+
+
+@router.put("/api/v1/cases/{case_id}/case-type", response_model=responses.PipelineQueuedOut)
+def choose_case_type(
+    case_id: str,
+    body: schemas.CaseTypeChoice,
+    request: Request,
+    user: models.User = Depends(require("decisions.decide")),
+    db: Session = Depends(get_db),
+):
+    """Say which case type a case is: chosen where the AI engine was not sure, or corrected
+    where it was wrong. What was read with the fields of the other type is dropped, and the
+    case is treated again from its e-mails and documents."""
+    from .. import routing
+    from ..pipeline import create_execution
+
+    case = tenant_item(db, models.Case, case_id, user)
+    mailbox = db.get(models.Mailbox, case.mailbox_id) if case.mailbox_id else None
+    allowed = {item.id: item for item in (routing.candidates(db, mailbox) if mailbox else [])}
+    chosen = allowed.get(body.case_type_id)
+    if chosen is None:
+        error(
+            "case_type_not_offered",
+            "Ce type de dossier n’est pas ouvert par la boîte de ce dossier",
+            422,
+        )
+    if case.status in {"approved", "rejected", "completed"}:
+        error("case_already_decided", "Ce dossier est déjà décidé", 409)
+    before = {"case_type_id": case.case_type_id, "type_choice": case.type_choice}
+    if chosen.id != case.case_type_id:
+        # What was read and checked with the fields of the other type goes; what the
+        # security checks found about the documents stays.
+        db.query(models.ExtractedFieldValue).filter_by(case_id=case.id).delete()
+        for result in db.scalars(
+            select(models.ValidationResult).where(models.ValidationResult.case_id == case.id)
+        ):
+            if not is_security_rule(result.rule_key):
+                db.delete(result)
+        case.completeness_score = 0
+    case.case_type_id = chosen.id
+    case.type_choice = "human"
+    # A person vouched for the request by naming its type: it is not judged off topic.
+    case.relevance = "confirmed"
+    case.status = "processing"
+    routing.withdraw_request(db, case, f"Type choisi : {chosen.name}", user.id)
+    execution = create_execution(
+        db,
+        case,
+        trigger="manual",
+        requested_by=user.id,
+        correlation_id=getattr(request.state, "correlation_id", None),
+    )
+    audit(
+        db,
+        user.organization_id,
+        "case_type_changed",
+        "case",
+        case.id,
+        "Type de dossier choisi par une personne",
+        case_id=case.id,
+        user_id=user.id,
+        before=before,
+        after={"case_type_id": chosen.id, "type_choice": "human"},
+    )
+    # Written before the work is handed over: the worker must read the person's choice.
+    db.commit()
+    task = run_pipeline.delay(case.id, execution.id)
+    return {
+        "task_id": task.id,
+        "execution_id": execution.id,
+        "status": "queued",
+        "steps": execution.requested_steps,
+    }
+
+
+@router.post("/api/v1/cases/{case_id}/requalify", response_model=responses.PipelineQueuedOut)
+def requalify_case(
+    case_id: str,
+    request: Request,
+    user: models.User = Depends(require("decisions.decide")),
+    db: Session = Depends(get_db),
+):
+    """Say that a message filed as off topic is a real request: it becomes a case like any
+    other, judged on what it holds and what it lacks. The automatic judgement no longer
+    applies to it."""
+    from .. import off_topic
+    from ..pipeline import create_execution
+
+    case = tenant_item(db, models.Case, case_id, user)
+    if case.status != off_topic.STATUS:
+        error("case_not_off_topic", "Ce dossier n’est pas classé hors sujet", 409)
+    case.relevance = "confirmed"
+    case.status = "processing"
+    execution = create_execution(
+        db,
+        case,
+        trigger="manual",
+        requested_by=user.id,
+        steps=["completeness", "decision", "automatic_response"],
+        correlation_id=getattr(request.state, "correlation_id", None),
+    )
+    audit(
+        db,
+        user.organization_id,
+        "case_requalified",
+        "case",
+        case.id,
+        "Message hors sujet requalifié en dossier",
+        case_id=case.id,
+        user_id=user.id,
+        before={"status": off_topic.STATUS},
+        after={"relevance": "confirmed"},
+    )
+    # Written before the work is handed over: the worker must read the person's word.
+    db.commit()
+    task = run_pipeline.delay(case.id, execution.id)
+    return {
+        "task_id": task.id,
+        "execution_id": execution.id,
+        "status": "queued",
+        "steps": execution.requested_steps,
     }
 
 

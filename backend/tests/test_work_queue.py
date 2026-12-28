@@ -221,6 +221,31 @@ def test_review_detail_follows_the_same_visibility(world: World, login: Login) -
     assert client.get(f"/api/v1/reviews/{world.other_review.id}").status_code == 403
 
 
+def test_review_detail_tells_what_happened_to_this_review_and_to_no_other(
+    world: World, login: Login
+) -> None:
+    """The history was read under a name no event is written with, so it was always empty.
+    It is the history of one review: the same case carries a colleague's review, which this
+    reviewer may not open."""
+    given = login(world.admin.id).post(
+        f"/api/v1/reviews/{world.theirs.id}/assign",
+        json={"assigned_to": world.colleague.id},
+        headers=CSRF,
+    )
+    assert given.status_code == 200, given.text
+    client = login(world.reviewer.id)
+    for step in ("claim", "release"):
+        done = client.post(f"/api/v1/reviews/{world.unassigned.id}/{step}", headers=CSRF)
+        assert done.status_code == 200, done.text
+
+    history = client.get(f"/api/v1/reviews/{world.unassigned.id}").json()["history"]
+
+    assert [event["event_type"] for event in history] == ["review_claimed", "review_released"]
+    assert {event["entity_id"] for event in history} == {world.unassigned.id}
+    assert {event["user_id"] for event in history} == {world.reviewer.id}
+    assert client.get(f"/api/v1/reviews/{world.mine.id}").json()["history"] == []
+
+
 def test_a_reviewer_claims_an_unassigned_review_but_not_a_colleagues(
     world: World, login: Login, factory: sessionmaker[Session]
 ) -> None:
@@ -1284,3 +1309,40 @@ def test_the_journal_is_paged_past_its_first_thousand_lines(
     last = client.get(f"/api/v1/audit?page_size=100&page={first['total'] // 100 + 1}").json()
     assert len(last["items"]) == first["total"] % 100
     assert "Ailleurs" not in {item["message"] for item in first["items"] + last["items"]}
+
+
+@pytest.mark.parametrize(
+    ("action", "decision", "sentence"),
+    [
+        ("approve", "approved", "Décision close par l’approbation du dossier"),
+        ("reject", "rejected", "Décision close par le rejet du dossier"),
+    ],
+)
+def test_a_decision_taken_from_the_case_is_in_the_history_of_its_review(
+    world: World,
+    login: Login,
+    factory: sessionmaker[Session],
+    effects: dict,
+    action: str,
+    decision: str,
+    sentence: str,
+) -> None:
+    case_id, review_id = lone_case(factory, world)
+    client = login(world.reviewer.id)
+    response = client.post(f"/api/v1/cases/{case_id}/{action}", json=DECISION, headers=CSRF)
+    assert response.status_code == 200, response.text
+    # The same line is in the journal of the case, beside « Dossier approuvé / rejeté ».
+    told = [event["message"] for event in client.get(f"/api/v1/cases/{case_id}").json()["audit"]]
+    assert sentence in told
+
+    (event,) = client.get(f"/api/v1/reviews/{review_id}").json()["history"]
+
+    assert event["event_type"] == "review_decided"
+    assert event["message"] == sentence
+    assert event["user_id"] == world.reviewer.id and event["case_id"] == case_id
+    assert event["previous_value"] == {"status": "open"}
+    assert event["new_value"] == {
+        "status": "resolved",
+        "decision": decision,
+        "comment": DECISION["comment"],
+    }

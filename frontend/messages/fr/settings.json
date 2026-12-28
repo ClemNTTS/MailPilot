@@ -70,8 +70,43 @@
     "confirm": "Confirmer la mise à jour",
     "updateTo": "Mettre à jour vers {version}",
     "pinned": "La version est fixée par MAILPILOT_VERSION : changez-la dans .env sur le serveur, puis lancez :",
-    "notEnabled": "La mise à jour depuis l’application n’est pas activée (profil « self-update »). Sur le serveur :",
-    "releaseNotes": "Notes de version"
+    "releaseNotes": "Notes de version",
+    "enable": "Pour avoir ici un bouton « Mettre à jour », lancez une fois cette commande sur le serveur, puis rechargez la page :",
+    "enableNote": "Elle ajoute un conteneur qui détient l’accès à Docker, soit les droits root sur le serveur : c’est pourquoi il n’est pas lancé d’office.",
+    "manual": "Ou mettez à jour à la main :",
+    "stepsLabel": "Étapes de la mise à jour",
+    "stepOf": "Étape {index} sur {total} : {step}",
+    "steps": {
+      "backup": "Sauvegarde complète",
+      "images": "Téléchargement des images",
+      "restart": "Redémarrage de l’application"
+    },
+    "stepStatus": {
+      "pending": "À venir",
+      "running": "En cours",
+      "done": "Terminé",
+      "failed": "Échec"
+    }
+  },
+  "backups": {
+    "title": "Sauvegardes",
+    "status": {
+      "active": "Active",
+      "failed": "En échec",
+      "off": "Désactivée",
+      "stopped": "Arrêtée",
+      "absent": "Non installée"
+    },
+    "schedule": "Chaque jour à {at} (heure du serveur, qui peut différer de la vôtre), {keep, plural, one {# archive gardée} other {# archives gardées}}.",
+    "absent": "La sauvegarde planifiée n’est pas installée ici : elle demande le fichier d’installation (docker-compose.yml) de la version 0.12. La sauvegarde lancée sur le serveur reste disponible.",
+    "off": "La sauvegarde planifiée est désactivée dans la configuration du serveur (BACKUP_AT=off dans .env). La sauvegarde lancée sur le serveur reste disponible.",
+    "stopped": "Le service des sauvegardes ne répond plus : aucune sauvegarde n’est faite. Transmettez cette commande à la personne qui gère le serveur :",
+    "failed": "La sauvegarde du {date} a échoué. Aucune archive n’a été retirée ; un nouvel essai est fait toutes les heures. Si l’échec dure, transmettez les lignes ci-dessous à la personne qui gère le serveur.",
+    "last": "Dernière sauvegarde : {date} · {size}",
+    "none": "Aucune sauvegarde planifiée pour l’instant : la première sera prise à {at}.",
+    "problem": "Un réglage est illisible, la valeur par défaut est appliquée :",
+    "reminder": "Les archives sont écrites dans ./backups, sur le serveur. Copiez ce dossier ailleurs : une sauvegarde qui disparaît avec la machine n’en est pas une.",
+    "scheduleStopped": "Planifiée chaque jour à {at}, mais le service est arrêté."
   },
   "ai": {
     "title": "Moteur d’IA",
@@ -136,5 +171,38 @@
     "saved": "Enregistré. Le bouton de connexion est maintenant proposé dans Boîtes e-mail.",
     "removed": "Application retirée.",
     "confirmRemove": "Retirer l’application {label} ? Les boîtes déjà connectées par ce moyen devront être reconnectées."
+  },
+  "sender": {
+    "title": "Compte d’envoi de l’application",
+    "description": "Le compte e-mail propre à MailPilot, distinct des boîtes e-mail connectées : il sert aux invitations, aux liens de mot de passe et aux alertes adressées aux administrateurs. Sans ce réglage, ces fonctions ne sont pas proposées.",
+    "badgeNotSet": "À préparer",
+    "fields": {
+      "from_address": "Adresse d’expédition",
+      "from_name": "Nom affiché",
+      "host": "Serveur d’envoi (SMTP)",
+      "port": "Port",
+      "username": "Identifiant",
+      "password": "Mot de passe"
+    },
+    "passwordKept": "Enregistré — vide pour le conserver",
+    "saved": "Compte d’envoi enregistré. Envoyez un e-mail d’essai pour le vérifier.",
+    "removed": "Compte d’envoi retiré.",
+    "confirmRemove": "Les invitations et les liens de mot de passe ne seront plus proposés, et les alertes aux administrateurs repartiront d’une boîte e-mail connectée.",
+    "trial": "Envoyer un e-mail d’essai",
+    "trialSent": "E-mail d’essai envoyé à {recipient}. Vérifiez qu’il est bien arrivé.",
+    "saveBeforeTrial": "Enregistrez vos changements : l’essai porte sur le réglage enregistré.",
+    "badgeToVerify": "À vérifier",
+    "badgeVerified": "Vérifié",
+    "removeTitle": "Retirer le compte d’envoi ?",
+    "removeConfirm": "Retirer le compte",
+    "requiredHelp": "Les champs marqués * sont obligatoires. Si vous changez d’adresse, de serveur ou d’identifiant, saisissez à nouveau le mot de passe.",
+    "plainHelp": "Sans TLS ni authentification, aucun identifiant n’est envoyé : à réserver à un serveur local.",
+    "trialHelp": "L’e-mail d’essai part vers votre propre adresse : c’est lui qui fait passer le compte à « Vérifié ».",
+    "searching": "Recherche du service de cette adresse…",
+    "unknownService": "MailPilot n’a pas reconnu le service de cette adresse : renseignez son serveur d’envoi ci-dessous. Ces réglages figurent dans l’aide de votre hébergeur de messagerie.",
+    "showServer": "Régler le serveur moi-même",
+    "hideServer": "Masquer les réglages du serveur",
+    "passwordRefused": "{provider} refuse le plus souvent l’envoi par mot de passe. Si l’e-mail d’essai échoue, utilisez pour l’application une adresse d’un autre service.",
+    "passwordAgain": "L’adresse ou le serveur a changé : saisissez le mot de passe de ce compte, l’ancien n’est pas conservé."
   }
 }

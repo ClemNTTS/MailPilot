@@ -131,6 +131,13 @@ export function MailboxListCard({
                       {caseTypes.data?.find(
                         (item) => item.id === mailbox.case_type_id,
                       )?.name || t("mailboxes.list.noCaseType")}
+                      {(mailbox.additional_case_type_ids?.length ?? 0) > 0 && (
+                        <span className="block text-xs text-muted-foreground">
+                          {t("mailboxes.list.otherTypes", {
+                            count: mailbox.additional_case_type_ids.length,
+                          })}
+                        </span>
+                      )}
                     </TableCell>
                     <TableCell>
                       <div className="space-y-1.5">

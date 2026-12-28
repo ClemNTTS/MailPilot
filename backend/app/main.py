@@ -8,6 +8,7 @@ from importlib import metadata
 from uuid import uuid4
 
 from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -21,14 +22,17 @@ from .ai import real_provider
 from .api.dependencies import bearer_api_key
 from .api_keys.router import router as api_keys_router
 from .audit.router import router as audit_router
+from .auth.password_router import router as password_router
 from .auth.router import router as auth_router
 from .case_types.router import router as case_types_router
 from .catalog.router import router as catalog_router
 from .cases.router import router as cases_router
 from .config.ai_router import router as ai_settings_router
 from .oauth.setup_router import router as oauth_setup_router
+from .backups import router as backups_router
 from .updates import router as updates_router
 from .config.router import router as config_router
+from .config.sender_router import router as sender_router
 from .database import get_db, settings, unsafe_production_settings, utcnow
 from .emails.router import router as emails_router
 from .exceptions.router import router as exceptions_router
@@ -155,6 +159,7 @@ app.add_middleware(
 
 for router in (
     auth_router,
+    password_router,
     organizations_router,
     users_router,
     roles_router,
@@ -162,10 +167,12 @@ for router in (
     catalog_router,
     mailboxes_router,
     config_router,
+    sender_router,
     oauth_setup_router,
     ai_settings_router,
     api_keys_router,
     updates_router,
+    backups_router,
     reviews_router,
     work_router,
     audit_router,
@@ -184,7 +191,15 @@ for router in (
     app.include_router(router)
 
 logger = logging.getLogger("mailpilot.api")
-CSRF_EXEMPT = {"/api/v1/auth/login", "/api/v1/auth/refresh", "/api/v1/setup"}
+# Reached before any cookie exists: sign-in, first run, and the password links.
+CSRF_EXEMPT = {
+    "/api/v1/auth/login",
+    "/api/v1/auth/refresh",
+    "/api/v1/setup",
+    "/api/v1/auth/password/forgot",
+    "/api/v1/auth/password/link",
+    "/api/v1/auth/password/reset",
+}
 rate_limiter = FixedWindowRateLimiter(RedisCounterStore(settings.redis_url))
 RATE_LIMITS = {
     # Per visitor address (app/visitor.py). Where that address is hidden (Docker Desktop,
@@ -195,6 +210,12 @@ RATE_LIMITS = {
     "/api/v1/auth/refresh": (30, 60),
     "/api/v1/setup": (10, 60),
     "/api/v1/emails/import": (20, 60),
+    # Each trial is a message sent to an address typed on the screen.
+    "/api/v1/settings/sender/test": (5, 60),
+    # Each request may send a message to somebody; each link tried is a guess.
+    "/api/v1/auth/password/forgot": (5, 60),
+    "/api/v1/auth/password/link": (20, 60),
+    "/api/v1/auth/password/reset": (10, 60),
 }
 
 
@@ -210,7 +231,7 @@ account_delay = FailureDelay(
     lambda: rate_limiter.store, "login-account", free=30, first=30, longest=600, memory=600
 )
 # Reached before anyone is signed in: a cookie or a key sent here proves nothing.
-PRE_AUTH_SCOPES = {"login", "refresh", "public-portal", "setup"}
+PRE_AUTH_SCOPES = {"login", "refresh", "public-portal", "setup", "forgot", "link", "reset"}
 
 
 def client_address(request: Request) -> str:
@@ -399,6 +420,18 @@ async def normalized_error(request: Request, exc: HTTPException):
     )
 
 
+def validation_details(exc: RequestValidationError) -> list[dict]:
+    """Where each refused value is and why. Never the value itself: what was typed may be
+    a password, and a rule of ours that refuses it carries its exception, said as text."""
+    return [
+        jsonable_encoder(
+            {key: value for key, value in problem.items() if key != "input"},
+            custom_encoder={Exception: str},
+        )
+        for problem in exc.errors()
+    ]
+
+
 @app.exception_handler(RequestValidationError)
 async def normalized_validation_error(
     request: Request,
@@ -409,7 +442,7 @@ async def normalized_validation_error(
         content={
             "code": "validation_error",
             "message": "Les données envoyées sont invalides.",
-            "detail": exc.errors(),
+            "detail": validation_details(exc),
             "correlation_id": getattr(
                 request.state,
                 "correlation_id",

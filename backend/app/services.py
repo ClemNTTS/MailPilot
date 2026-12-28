@@ -7,6 +7,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from . import models
+from .database import utcnow
 from .schemas import LLMExtraction
 
 IBAN_RE = re.compile(r"^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$")
@@ -50,6 +51,56 @@ def audit(
             previous_value=before,
             new_value=after,
         )
+    )
+
+
+def open_review(
+    db: Session, case: models.Case, reason: str, priority: str, origin: str
+) -> models.HumanReview:
+    """Ask a person for a decision, and say so on the review: its history is read from
+    the journal, by review."""
+    review = models.HumanReview(case_id=case.id, reason=reason, priority=priority)
+    db.add(review)
+    db.flush()
+    audit(
+        db,
+        case.organization_id,
+        "review_created",
+        "review",
+        review.id,
+        # The reason is a whole sentence: the journal of the case shows this line alone.
+        f"Décision demandée. {reason}",
+        case_id=case.id,
+        after={"priority": priority, "origin": origin, "reason": reason},
+    )
+    return review
+
+
+def withdraw_review(
+    db: Session,
+    case: models.Case,
+    review: models.HumanReview,
+    why: str,
+    user_id: str | None = None,
+) -> None:
+    """Take a request back because it no longer needs an answer, and say so on the review.
+    `user_id` is the person whose act made it pointless, when there is one."""
+    before = {"status": review.status}
+    review.status = "resolved"
+    review.decision = "withdrawn"
+    review.comment = why
+    review.resolved_at = utcnow()
+    audit(
+        db,
+        case.organization_id,
+        "review_withdrawn",
+        "review",
+        review.id,
+        f"Décision retirée. {why}",
+        case_id=case.id,
+        user_id=user_id,
+        before=before,
+        after={"status": "resolved", "decision": "withdrawn"},
     )
 
 
@@ -372,12 +423,12 @@ def validate_case(db: Session, case: models.Case) -> list[str]:
                 models.HumanReview.status.in_(["open", "in_progress"]),
             )
         ):
-            db.add(
-                models.HumanReview(
-                    case_id=case.id,
-                    reason="Une ou plusieurs valeurs nécessitent une vérification.",
-                    priority="high" if case.risk_level == "high" else "normal",
-                )
+            open_review(
+                db,
+                case,
+                "Une ou plusieurs valeurs nécessitent une vérification.",
+                "high" if case.risk_level == "high" else "normal",
+                "validation",
             )
     elif missing:
         case.status = "incomplete"
@@ -395,12 +446,8 @@ def validate_case(db: Session, case: models.Case) -> list[str]:
                 models.HumanReview.status.in_(["open", "in_progress"]),
             )
         ):
-            db.add(
-                models.HumanReview(
-                    case_id=case.id,
-                    reason="Un avertissement demande votre décision.",
-                    priority="normal",
-                )
+            open_review(
+                db, case, "Un avertissement demande votre décision.", "normal", "validation"
             )
     else:
         case.status = "complete"

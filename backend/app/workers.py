@@ -1,3 +1,5 @@
+import sys
+
 from celery import Celery
 from .database import settings
 
@@ -10,8 +12,16 @@ celery_app.conf.update(
     worker_prefetch_multiplier=1,
     # A task acknowledged only once done (REPLAYED below) and lost with its worker is
     # handed out again after this long.
-    broker_transport_options={"visibility_timeout": settings.task_redelivery_seconds},
+    broker_transport_options={"visibility_timeout": settings.task_redelivery_after_seconds},
 )
+if settings.task_redelivery_after_seconds != settings.task_redelivery_seconds:
+    print(
+        f"TASK_REDELIVERY_SECONDS={settings.task_redelivery_seconds} est plus court qu'une "
+        f"tâche ne peut durer (TASK_TIME_LIMIT_SECONDS={settings.task_time_limit_seconds}) : "
+        f"{settings.task_redelivery_after_seconds} secondes sont appliquées, pour qu'un "
+        "travail encore en cours ne soit pas lancé une seconde fois.",
+        file=sys.stderr,
+    )
 # For the tasks that find what they already did and go on: acknowledged once done, so a
 # worker that dies gives them back. The treatment of a case is one of them: its steps are
 # recorded, and the answer it sends is written down before it leaves, so it leaves once
@@ -26,6 +36,7 @@ celery_app.conf.beat_schedule = {
     },
     "apply-retention": {"task": "app.workers.apply_retention_policy", "schedule": 86400.0},
     "announce-new-version": {"task": "app.workers.announce_new_version", "schedule": 21600.0},
+    "report-backup-failure": {"task": "app.workers.report_backup_failure", "schedule": 3600.0},
     "deliver-integration-events": {
         "task": "app.workers.deliver_pending_integration_events",
         "schedule": 60.0,
@@ -51,6 +62,30 @@ def announce_new_version():
                 send_system_message,
                 self_update=updates._self_update()["available"],
             )
+        }
+    finally:
+        db.close()
+
+
+@celery_app.task
+def report_backup_failure():
+    import time
+    from pathlib import Path
+
+    from . import backups
+    from .database import SessionLocal, settings
+    from .mail import send_system_message
+
+    state = backups.backup_state(Path(settings.backup_state_directory), time.time())
+    stopped = state["installed"] and state["enabled"] and not state["alive"]
+    if not state["failure"] and not stopped:
+        return {"status": "nothing"}
+    db = SessionLocal()
+    try:
+        today = time.strftime("%Y-%m-%d", time.gmtime())
+        return {
+            "notified": backups.notify_failure(db, state, send_system_message)
+            + backups.notify_stopped(db, state, today, send_system_message)
         }
     finally:
         db.close()

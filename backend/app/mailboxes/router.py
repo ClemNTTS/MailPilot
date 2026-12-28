@@ -3,7 +3,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import models, schemas
+from .. import models, routing, schemas
 from ..api.dependencies import require, error, paginate, tenant_item
 from ..database import get_db
 from ..demo import is_reserved_name, keep_the_examples_inbox_as_it_is
@@ -129,6 +129,9 @@ def create_mailbox(
     except RuntimeError:
         error("configuration_error", "FERNET_KEY doit être configurée", 503)
     data = body.model_dump(exclude={"password"})
+    data["additional_case_type_ids"] = routing.validated(
+        db, user.organization_id, body.case_type_id, body.additional_case_type_ids
+    )
     item = models.Mailbox(
         organization_id=user.organization_id,
         encrypted_password=encrypted,
@@ -173,6 +176,10 @@ def update_mailbox(
         item.encrypted_password = cipher().encrypt(changes.pop("password").encode()).decode()
     for key, value in changes.items():
         setattr(item, key, value)
+    if {"case_type_id", "additional_case_type_ids"} & set(changes):
+        item.additional_case_type_ids = routing.validated(
+            db, user.organization_id, item.case_type_id, item.additional_case_type_ids or []
+        )
     item.status = "pending"
     audit(
         db,

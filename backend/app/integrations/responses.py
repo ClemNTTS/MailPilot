@@ -3,6 +3,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel
 
+from ..answer_shapes import DeliveryBodyOut, ExportLineOut, MappingTargetOut
+
 
 class MappingOut(BaseModel):
     id: str
@@ -97,7 +99,7 @@ class DeliveryOut(DeliveryResultOut):
 class ConnectorExampleOut(BaseModel):
     headers: dict[str, str]
     # The delivery body as the receiver gets it: its values follow the organization's fields.
-    body: dict[str, Any]
+    body: DeliveryBodyOut
     signed: bool
     max_document_bytes: int
 
@@ -107,7 +109,7 @@ class CaseExportOut(BaseModel):
 
     schema_version: str
     # One row per case: fixed columns, then one column per field of the organization.
-    items: list[dict[str, Any]]
+    items: list[ExportLineOut]
     total: int
 
 
@@ -154,4 +156,4 @@ class CasePayloadOut(BaseModel):
     values: dict[str, PayloadValueOut]
     mapping: PayloadMappingOut | None = None
     # Nested as the mapping's target paths say.
-    target: dict[str, Any] | None = None
+    target: MappingTargetOut | None = None

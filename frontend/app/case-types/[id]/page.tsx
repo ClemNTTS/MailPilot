@@ -36,6 +36,7 @@ export default function CaseTypeDetailPage({
   const [deleteDialog, setDeleteDialog] = useState(false);
   const [testDialog, setTestDialog] = useState(false);
   const [message, setMessage] = useState<string>();
+  const [unsaved, setUnsaved] = useState(false);
 
   const caseType = useQuery({
     queryKey: ["case-type", id],
@@ -59,6 +60,7 @@ export default function CaseTypeDetailPage({
       (
         await api.get("/api/v1/case-types/{case_type_id}/versions", {
           path: { case_type_id: id },
+          query: { page_size: 100 },
         })
       ).items,
   });
@@ -111,8 +113,8 @@ export default function CaseTypeDetailPage({
         current={current}
         editable={editable}
         manage={manage}
-        draftVersion={draftVersion}
         actions={actions}
+        unsaved={unsaved}
         setDeleteDialog={setDeleteDialog}
         setTestDialog={setTestDialog}
       />
@@ -125,7 +127,12 @@ export default function CaseTypeDetailPage({
         </Alert>
       )}
 
-      <VersionsCard id={id} versions={versions} />
+      <VersionsCard
+        id={id}
+        versions={versions}
+        manage={manage}
+        onChanged={refresh}
+      />
 
       <GeneralInformation
         current={current}
@@ -135,6 +142,7 @@ export default function CaseTypeDetailPage({
           label: item.label,
         }))}
         onSaved={refresh}
+        onUnsavedChange={setUnsaved}
       />
 
       <FieldsCard

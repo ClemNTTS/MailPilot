@@ -3,6 +3,14 @@ import re
 from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
+from .answer_shapes import (
+    DecisionRulesOut,
+    DocumentErrorsOut,
+    TextsOut,
+    TrialInputOut,
+    ValidationRulesOut,
+)
+
 # An answer always carries its fields, the defaulted ones too: its contract lists them as
 # required, so the screens do not read as « maybe absent » what the server always sends.
 # Not for a route that answers with response_model_exclude_unset.
@@ -36,7 +44,7 @@ class LoginIn(BaseModel):
 
 class PasswordChange(BaseModel):
     current_password: str = Field(min_length=8)
-    new_password: str = Field(min_length=12)
+    new_password: str = Field(min_length=12, max_length=200)
 
 
 class OrganizationUpdate(BaseModel):
@@ -79,6 +87,10 @@ class UserOut(BaseModel):
     # The role as people read it; `role` is its key.
     role_name: str = ""
     is_active: bool
+    # The password was chosen by somebody else: the person must choose their own.
+    must_change_password: bool = False
+    # Invited, no password chosen yet: nobody can sign in to this account.
+    invitation_pending: bool = False
     model_config = ANSWER_FROM_ROW
 
 
@@ -103,14 +115,16 @@ class UserIn(BaseModel):
     email: EmailStr
     full_name: str
     role: str = Field(min_length=1, max_length=30)
-    password: str = Field(min_length=12)
+    # Left out: the person receives a link to choose it (needs the application's sending
+    # account). Given: a provisional password, to be changed at the first sign-in.
+    password: str | None = Field(default=None, min_length=12, max_length=200)
 
 
 class UserUpdate(BaseModel):
     full_name: str | None = None
     role: str | None = Field(default=None, min_length=1, max_length=30)
     is_active: bool | None = None
-    password: str | None = Field(default=None, min_length=12)
+    password: str | None = Field(default=None, min_length=12, max_length=200)
 
 
 class ResponseTemplate(BaseModel):
@@ -157,7 +171,7 @@ class CaseTypeIn(BaseModel):
     ) -> dict[str, ResponseTemplate]:
         import re
 
-        allowed_kinds = {"acknowledgement", "incomplete", "complete", "warning"}
+        allowed_kinds = {"acknowledgement", "incomplete", "complete", "warning", "off_topic"}
         unknown_kinds = set(value) - allowed_kinds
         if unknown_kinds:
             raise ValueError(f"Types de réponse inconnus : {', '.join(sorted(unknown_kinds))}")
@@ -188,6 +202,8 @@ class CaseTypeIn(BaseModel):
             "warning_risk",
             "review_risk",
             "blocked_risk",
+            "off_topic_threshold",
+            "off_topic_reply",
         }
         unknown = set(value) - allowed
         if unknown:
@@ -195,6 +211,11 @@ class CaseTypeIn(BaseModel):
         minimum = value.get("minimum_completeness", 100)
         if not isinstance(minimum, (int, float)) or not 0 <= minimum <= 100:
             raise ValueError("minimum_completeness doit être compris entre 0 et 100")
+        share = value.get("off_topic_threshold", 40)
+        if isinstance(share, bool) or not isinstance(share, (int, float)) or not 0 <= share <= 100:
+            raise ValueError("off_topic_threshold doit être compris entre 0 et 100")
+        if not isinstance(value.get("off_topic_reply", True), bool):
+            raise ValueError("off_topic_reply doit valoir vrai ou faux")
         outcomes = value.get("rule_outcomes", {})
         protected = sorted(key for key in outcomes if is_security_rule(key))
         if isinstance(outcomes, dict) and protected:
@@ -227,11 +248,14 @@ class CaseTypeOut(BaseModel):
     name: str
     description: str
     response_templates: dict[str, ResponseTemplateOut] = Field(default_factory=dict)
-    decision_rules: dict = Field(default_factory=dict)
+    decision_rules: DecisionRulesOut = Field(default_factory=dict)
     version: int
     status: str
     published_at: datetime | None = None
     is_active: bool
+    # The version of this type that new cases use; none before the first publication.
+    active_version: int | None = None
+    active_version_id: str | None = None
     catalog_key: str | None = None
     catalog_version: int | None = None
     created_at: datetime
@@ -255,7 +279,7 @@ class CatalogFieldOut(BaseModel):
     accepted_sources: list[str]
     allowed_document_types: list[str]
     # Rules by name, each with its own kind of value: the field form reads them.
-    validation_rules: dict[str, Any]
+    validation_rules: ValidationRulesOut
 
 
 class CatalogTemplateOut(BaseModel):
@@ -432,6 +456,8 @@ class FieldIn(BaseModel):
 
 class FieldOut(FieldIn):
     id: str
+    # The same rules as on the way in, now with their names: see answer_shapes.
+    validation_rules: ValidationRulesOut = Field(default_factory=dict)
     case_type_id: str
     created_at: datetime
     updated_at: datetime
@@ -462,6 +488,10 @@ class MailboxIn(BaseModel):
     sync_enabled: bool = True
     auto_reply_enabled: bool = True
     case_type_id: str | None = None
+    # The other case types this mailbox may open, and how sure the automatic choice
+    # between them has to be.
+    additional_case_type_ids: list[str] = Field(default_factory=list, max_length=9)
+    routing_threshold: float = Field(default=0.7, ge=0, le=1)
     auth_mode: Literal["password", "oauth"] = "password"
 
 
@@ -482,6 +512,8 @@ class MailboxUpdate(BaseModel):
     sync_enabled: bool | None = None
     auto_reply_enabled: bool | None = None
     case_type_id: str | None = None
+    additional_case_type_ids: list[str] | None = Field(default=None, max_length=9)
+    routing_threshold: float | None = Field(default=None, ge=0, le=1)
     auth_mode: Literal["password", "oauth"] | None = None
 
 
@@ -508,8 +540,21 @@ class MailboxOut(BaseModel):
     last_sync_error: str | None
     auto_reply_enabled: bool
     case_type_id: str | None
+    additional_case_type_ids: list[str] = Field(default_factory=list)
+    routing_threshold: float = 0.7
     auth_mode: str
     is_example: bool = False
+
+    @field_validator("additional_case_type_ids", mode="before")
+    @classmethod
+    def no_list_is_an_empty_one(cls, value: list[str] | None) -> list[str]:
+        return value or []
+
+    @field_validator("routing_threshold", mode="before")
+    @classmethod
+    def no_threshold_is_the_usual_one(cls, value: float | None) -> float:
+        return 0.7 if value is None else value
+
     created_at: datetime
     updated_at: datetime
     model_config = ANSWER_FROM_ROW
@@ -841,7 +886,7 @@ class DocumentInputSnapshot(BaseModel):
     template_version: int | None = None
     # Template variable → field it is filled from, then → the value written.
     mapping: dict[str, str] | None = None
-    values: dict[str, Any] | None = None
+    values: TextsOut | None = None
 
 
 class GeneratedDocument(BaseModel):
@@ -851,7 +896,7 @@ class GeneratedDocument(BaseModel):
     filename: str
     generation_status: str
     input_snapshot: DocumentInputSnapshot = Field(default_factory=DocumentInputSnapshot)
-    errors: dict = Field(default_factory=dict)
+    errors: DocumentErrorsOut = Field(default_factory=dict)
     status: str | None = None
     download_url: str | None = None
     created_at: datetime
@@ -869,6 +914,9 @@ class CaseDetailCase(BaseModel):
     completeness_score: float
     risk_level: str
     current_step: str | None = None
+    # "to_choose" while a person has to say which case type this is; "ai" or "human"
+    # once chosen; empty when the mailbox opens one type only.
+    type_choice: str | None = None
     received_at: datetime
     completed_at: datetime | None = None
     created_at: datetime
@@ -932,8 +980,21 @@ class CaseDetailAttachment(BaseModel):
     download_url: str
 
 
+class CaseTypeApplied(BaseModel):
+    """The type a case was handled with: a case keeps its version when the type moves on."""
+
+    id: str
+    name: str
+    version: int
+    is_active: bool
+    # The version new cases use now, when it is not this one.
+    active_version: int | None = None
+    model_config = {"from_attributes": True}
+
+
 class CaseDetail(BaseModel):
     case: CaseDetailCase
+    case_type: CaseTypeApplied | None = None
     emails: list[EmailMessageOut]
     attachments: list[CaseDetailAttachment]
     values: list[CaseFieldValue]
@@ -1043,7 +1104,7 @@ class SandboxRunOut(BaseModel):
     name: str
     service_mode: str
     status: str
-    input_snapshot: dict
+    input_snapshot: TrialInputOut
     result_snapshot: SandboxResult
     created_at: datetime
     model_config = {"from_attributes": True}
@@ -1265,3 +1326,14 @@ class WorkSummary(BaseModel):
 
 class ReviewPriorityIn(BaseModel):
     priority: Literal["low", "normal", "high", "urgent"]
+
+
+class CaseTypeChoice(BaseModel):
+    case_type_id: str
+
+
+class CaseTypeOption(BaseModel):
+    id: str
+    name: str
+    description: str
+    current: bool
