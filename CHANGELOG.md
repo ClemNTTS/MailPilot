@@ -34,6 +34,17 @@ Les versions antérieures à la 0.9.0 sont décrites sur la page
 - **À savoir à la mise à jour** : le service vient avec le nouveau `docker-compose.yml`.
   Une installation qui garde son ancien fichier continue de fonctionner, sans sauvegarde
   planifiée. Le nouveau fichier demande des images 0.12 ou plus. Une installation compte un service de plus (huit sans la boîte des exemples).
+### Travaux d'arrière-plan
+
+- **Reprise prouvée avec un vrai broker** : la CI lance un vrai worker Celery sur un vrai
+  Redis, lui donne un dossier à traiter et le tue en cours d'étape. Deux cas : le
+  processus qui exécute la tâche est tué (le worker la reprend aussitôt) ; le worker
+  entier est tué (Redis redonne la tâche à un second worker une fois le délai de
+  redistribution écoulé). Dans les deux, le dossier est terminé, l'étape interrompue a
+  tourné deux fois, et un seul e-mail arrive au serveur de messagerie
+  (`backend/tests/test_worker_death_with_broker.py`, job `postgres`). Aucun changement
+  dans l'application.
+
 ### Mise à jour depuis l'application
 
 - **On voit où en est une mise à jour** : pendant qu'elle tourne, la carte de version de
@@ -407,9 +418,9 @@ un traitement qui survit à la mort de son worker. Aucune nouvelle fonction mét
 
 ### À savoir
 
-- La reprise après la mort d'un worker est prouvée en tuant un vrai processus, mais sans
-  broker : la redistribution par Celery et Redis n'est vérifiée que sur les options des
-  tâches. Un message interrompu en plein envoi n'est pas renvoyé : le dossier le signale.
+- La reprise après la mort d'un worker est prouvée en tuant un vrai processus ; la
+  redistribution de la tâche par Redis et Celery l'est depuis la 0.12.0. Un message
+  interrompu en plein envoi n'est pas renvoyé : le dossier le signale.
 - La mise à jour depuis l'application n'est jugée en CI que jusqu'à sa sauvegarde ; la
   suite télécharge des images publiées.
 - 31 champs des réponses de l'API restent des dictionnaires libres.
