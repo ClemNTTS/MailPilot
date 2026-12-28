@@ -1,6 +1,7 @@
 {
   "title": "Mise en route",
   "description": "Deux étapes pour traiter votre premier e-mail, et un essai facultatif. Tout se fait depuis l’application.",
+  "descriptionWithoutDemo": "Deux étapes pour traiter votre premier e-mail. Tout se fait depuis l’application.",
   "progress": "{done} sur {total}",
   "done": "Fait",
   "optional": "Facultatif",
@@ -43,5 +44,12 @@
     "title": "MailPilot est prêt",
     "description": "Il relève votre boîte e-mail toutes les cinq minutes et ouvre un dossier pour chaque message reçu.",
     "close": "Fermer"
+  },
+  "remove": {
+    "action": "Retirer les exemples",
+    "title": "Retirer les exemples ?",
+    "description": "Le retrait est définitif. Les dossiers d’exemple, leurs e-mails et leurs pièces jointes sont supprimés, ainsi que la boîte de démonstration, la procédure et les modèles de documents d’exemple. Vos propres dossiers, boîtes et documents restent intacts. Le journal d’activité garde la trace des exemples.",
+    "confirm": "Retirer les exemples",
+    "removed": "{count, plural, =0 {Exemples retirés.} one {Exemples retirés : # dossier supprimé.} other {Exemples retirés : # dossiers supprimés.}}"
   }
 }

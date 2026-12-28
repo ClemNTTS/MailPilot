@@ -8,18 +8,21 @@ theirs for the taking. Once an account exists these routes refuse for good.
 
 import secrets
 from datetime import timedelta
+from typing import Literal
 
 from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from .. import ai_config, models, schemas
-from ..api.dependencies import error, require
+from ..api.dependencies import error, require, tenant_item
 from ..auth.router import issue_tokens
 from ..database import get_db, settings, utcnow
-from ..demo import DEMO_MAILBOX
-from ..security import hash_password
+from .. import demo
+from ..demo import EXAMPLE_MAILBOX, removal
+from ..security import cipher, hash_password
 from ..services import audit
 from ..visitor import from_the_owners_network
 
@@ -27,11 +30,12 @@ router = APIRouter(prefix="/api/v1", tags=["setup"])
 
 # A load whose worker died is taken again by another one (see app/workers.py). Past that
 # moment and still silent, it is lost.
-DEMO_STALE_AFTER = timedelta(seconds=settings.task_redelivery_seconds + 600)
+DEMO_STALE_AFTER = timedelta(seconds=settings.task_redelivery_after_seconds + 600)
 DEMO_EVENTS = {
     "demo_load_requested": "running",
     "demo_loaded": "done",
     "demo_load_failed": "failed",
+    "demo_removed": "removed",
 }
 
 
@@ -41,6 +45,25 @@ class SetupIn(BaseModel):
     email: EmailStr
     password: str = Field(min_length=12, max_length=200)
     setup_token: str = ""
+
+
+class SetupStatusOut(BaseModel):
+    needs_setup: bool
+    token_required: bool
+    locked: bool
+
+
+class DemoStateOut(BaseModel):
+    state: Literal["idle", "running", "done", "failed", "removed"]
+    detail: str | None
+
+
+class ChecklistOut(BaseModel):
+    ai_engine: bool
+    mailbox: bool
+    cases: int
+    demo: DemoStateOut
+    examples_available: bool
 
 
 def needs_setup(db: Session) -> bool:
@@ -53,7 +76,7 @@ def closed_to(request: Request) -> bool:
     return not settings.setup_token and not from_the_owners_network(request)
 
 
-@router.get("/setup")
+@router.get("/setup", response_model=SetupStatusOut)
 def setup_status(request: Request, db: Session = Depends(get_db)) -> dict:
     waiting = needs_setup(db)
     return {
@@ -118,18 +141,19 @@ def demo_state(db: Session, organization_id: str) -> dict:
         .order_by(models.AuditEvent.created_at.desc(), models.AuditEvent.id.desc())
         .limit(1)
     )
-    if event is None:
-        # Loaded from the command line, which leaves no such event.
+    state = DEMO_EVENTS[event.event_type] if event else "idle"
+    if state in {"idle", "removed"}:
+        # Loaded from the command line, which leaves no such event: the inbox says it.
         loaded = db.scalar(
             select(models.Mailbox.id)
             .where(
                 models.Mailbox.organization_id == organization_id,
-                models.Mailbox.name == DEMO_MAILBOX,
+                models.Mailbox.is_example.is_(True),
             )
             .limit(1)
         )
-        return {"state": "done" if loaded else "idle", "detail": None}
-    state = DEMO_EVENTS[event.event_type]
+        return {"state": "done" if loaded else state, "detail": None}
+    assert event is not None
     if state == "running":
         started = event.created_at
         if started.tzinfo is None:
@@ -144,7 +168,7 @@ def engine_ready(db: Session, organization_id: str) -> bool:
     return bool(config.usable or config.kind == "deterministic")
 
 
-@router.get("/setup/checklist")
+@router.get("/setup/checklist", response_model=ChecklistOut)
 def checklist(
     user: models.User = Depends(require("settings.manage")), db: Session = Depends(get_db)
 ) -> dict:
@@ -153,7 +177,7 @@ def checklist(
     mailboxes = db.scalar(
         select(func.count(models.Mailbox.id)).where(
             models.Mailbox.organization_id == organization_id,
-            models.Mailbox.name != DEMO_MAILBOX,
+            models.Mailbox.is_example.is_(False),
         )
     )
     cases = db.scalar(
@@ -164,14 +188,65 @@ def checklist(
         "mailbox": bool(mailboxes),
         "cases": cases or 0,
         "demo": demo_state(db, organization_id),
+        "examples_available": demo.mail_catcher_reachable(),
     }
 
 
-@router.post("/demo/load", status_code=202)
+class ExampleMailboxIn(BaseModel):
+    case_type_id: str
+
+
+@router.post("/demo/mailbox", response_model=schemas.MailboxOut)
+def example_mailbox(
+    body: ExampleMailboxIn,
+    user: models.User = Depends(require("settings.manage")),
+    db: Session = Depends(get_db),
+) -> models.Mailbox:
+    """The examples' inbox, made or put back as it must be. The only way to get one:
+    its settings are fixed here, so that it never fetches nor writes to a real server."""
+    demo.refuse_without_mail_catcher()
+    case_type = tenant_item(db, models.CaseType, body.case_type_id, user)
+    item = db.scalar(
+        select(models.Mailbox)
+        .where(
+            models.Mailbox.organization_id == user.organization_id,
+            models.Mailbox.is_example.is_(True),
+        )
+        .order_by(models.Mailbox.created_at, models.Mailbox.id)
+        .limit(1)
+    )
+    if item is None:
+        try:
+            password = cipher().encrypt(b"demo-local-only").decode()
+        except RuntimeError:
+            error("configuration_error", "FERNET_KEY doit être configurée", 503)
+        item = models.Mailbox(
+            organization_id=user.organization_id, is_example=True, encrypted_password=password
+        )
+        db.add(item)
+    for key, value in EXAMPLE_MAILBOX.items():
+        setattr(item, key, value)
+    item.case_type_id = case_type.id
+    db.flush()
+    audit(
+        db,
+        user.organization_id,
+        "example_mailbox_prepared",
+        "mailbox",
+        item.id,
+        "Boîte des exemples préparée",
+        user_id=user.id,
+    )
+    db.commit()
+    return item
+
+
+@router.post("/demo/load", status_code=202, response_model=DemoStateOut)
 def load_demo(
     user: models.User = Depends(require("settings.manage")), db: Session = Depends(get_db)
 ) -> dict:
     # Without an AI engine the examples are read by fixed rules: see ai_config.for_case.
+    demo.refuse_without_mail_catcher()
     if demo_state(db, user.organization_id)["state"] == "running":
         error("demo_load_running", "Les exemples sont déjà en cours de chargement.", 409)
     audit(
@@ -188,3 +263,38 @@ def load_demo(
 
     load_demonstration.delay(user.id)
     return {"state": "running", "detail": None}
+
+
+class ExamplesRemoved(BaseModel):
+    state: str
+    detail: str | None
+    removed: dict[str, int]
+
+
+@router.post("/demo/remove", response_model=ExamplesRemoved)
+def remove_demo(
+    user: models.User = Depends(require("settings.manage")), db: Session = Depends(get_db)
+) -> dict:
+    """Take the examples away: their inbox, their cases, what the loader imported."""
+    if demo_state(db, user.organization_id)["state"] == "running":
+        error("demo_load_running", "Les exemples sont déjà en cours de chargement.", 409)
+    try:
+        removed, documents = removal.remove_examples(db, user.organization_id)
+    except IntegrityError:
+        # A pipeline wrote on an example case meanwhile: nothing was removed.
+        db.rollback()
+        error("demo_busy", "Un exemple est encore en cours de traitement. Réessayez.", 409)
+    audit(
+        db,
+        user.organization_id,
+        "demo_removed",
+        "organization",
+        user.organization_id,
+        f"Exemples retirés : {removed['cases']} dossiers, {removed['emails']} e-mails, "
+        f"{removed['documents']} pièces jointes",
+        user_id=user.id,
+        after=removed,
+    )
+    db.commit()
+    removal.forget_documents(documents)
+    return {"state": "removed", "detail": None, "removed": removed}

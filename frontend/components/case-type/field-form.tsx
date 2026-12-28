@@ -13,6 +13,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { RuleControls } from "@/components/case-types/rule-controls";
 import { RulesEditor } from "@/components/case-types/rules-editor";
 import { readRules } from "@/components/case-types/validation-rules";
+import type { components } from "@/lib/api-schema";
 import { fieldKey } from "@/lib/field-key";
 
 export type FieldFormDraft = {
@@ -20,7 +21,7 @@ export type FieldFormDraft = {
   label: string;
   description: string;
   ai_optimized_description?: string;
-  field_type: string;
+  field_type: components["schemas"]["FieldOut"]["field_type"];
   required: boolean;
   accepted_sources: string[];
   allowed_document_types: string[];
@@ -209,9 +210,10 @@ export function FieldForm<Draft extends FieldFormDraft>({
           id="field-kind"
           aria-label={t("kindAriaLabel")}
           value={draft.field_type}
-          onChange={(event) =>
-            setDraft({ ...draft, field_type: event.target.value })
-          }
+          onChange={(event) => {
+            const kind = kinds.find((value) => value === event.target.value);
+            if (kind) setDraft({ ...draft, field_type: kind });
+          }}
         >
           {kinds.map((value) => (
             <option key={value} value={value}>

@@ -3,11 +3,10 @@
 import { useMutation, type QueryClient } from "@tanstack/react-query";
 import { type UseFormReturn } from "react-hook-form";
 
-import { apiJson } from "@/app/api";
+import { api } from "@/app/api";
 import { type T } from "@/lib/i18n";
 import {
   defaults,
-  type Diagnostic,
   type DiagnosticState,
   type FormValues,
   type Mailbox,
@@ -43,22 +42,28 @@ export function useMailboxMutations({
         !values.password
       )
         throw new Error(t("mailboxes.validation.passwordRequired"));
-      const payload: Record<string, unknown> = {
-        ...values,
+      const { password, ...rest } = values;
+      const payload = {
+        ...rest,
         name: values.name || values.email_address,
         username: values.username || values.email_address,
         case_type_id: values.case_type_id || null,
+        // The first type is never also an additional one.
+        additional_case_type_ids: values.case_type_id
+          ? values.additional_case_type_ids.filter(
+              (id) => id !== values.case_type_id,
+            )
+          : [],
+        routing_threshold: values.routing_threshold / 100,
         auth_mode: connectionMethod,
       };
-      if (editing && !values.password) delete payload.password;
-      return apiJson<Mailbox>(
-        editing ? `/api/v1/mailboxes/${editing.id}` : "/api/v1/mailboxes",
-        {
-          method: editing ? "PATCH" : "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify(payload),
-        },
-      );
+      // An empty password leaves the stored one as it is.
+      return editing
+        ? api.patch("/api/v1/mailboxes/{mailbox_id}", {
+            path: { mailbox_id: editing.id },
+            body: password ? { ...payload, password } : payload,
+          })
+        : api.post("/api/v1/mailboxes", { body: { ...payload, password } });
     },
     onSuccess: async (mailbox) => {
       await queryClient.invalidateQueries({ queryKey: ["mailboxes"] });
@@ -81,10 +86,9 @@ export function useMailboxMutations({
   });
   const test = useMutation({
     mutationFn: async (mailbox: Mailbox) => {
-      const result = await apiJson<{ message: string; checks: Diagnostic[] }>(
-        `/api/v1/mailboxes/${mailbox.id}/test`,
-        { method: "POST" },
-      );
+      const result = await api.post("/api/v1/mailboxes/{mailbox_id}/test", {
+        path: { mailbox_id: mailbox.id },
+      });
       return { mailbox, message: result.message, checks: result.checks ?? [] };
     },
     onSuccess: async (result) => {
@@ -94,7 +98,9 @@ export function useMailboxMutations({
   });
   const sync = useMutation({
     mutationFn: (id: string) =>
-      apiJson(`/api/v1/mailboxes/${id}/sync`, { method: "POST" }),
+      api.post("/api/v1/mailboxes/{mailbox_id}/sync", {
+        path: { mailbox_id: id },
+      }),
     onSuccess: async () =>
       queryClient.invalidateQueries({ queryKey: ["mailboxes"] }),
   });
@@ -111,14 +117,13 @@ export function useMailboxMutations({
           ? "gmail"
           : "microsoft";
       if (simulated) {
-        return apiJson<unknown>(
-          `/api/v1/oauth/${provider}/simulate/${mailbox.id}`,
-          { method: "POST" },
-        );
+        return api.post("/api/v1/oauth/{provider_id}/simulate/{mailbox_id}", {
+          path: { provider_id: provider, mailbox_id: mailbox.id },
+        });
       }
-      const result = await apiJson<{ authorization_url: string }>(
-        `/api/v1/oauth/${provider}/authorize/${mailbox.id}`,
-        { method: "POST" },
+      const result = await api.post(
+        "/api/v1/oauth/{provider_id}/authorize/{mailbox_id}",
+        { path: { provider_id: provider, mailbox_id: mailbox.id } },
       );
       window.location.assign(result.authorization_url);
     },
@@ -129,7 +134,9 @@ export function useMailboxMutations({
   });
   const oauthDisconnect = useMutation({
     mutationFn: (mailbox: Mailbox) =>
-      apiJson<void>(`/api/v1/oauth/${mailbox.id}`, { method: "DELETE" }),
+      api.delete("/api/v1/oauth/{mailbox_id}", {
+        path: { mailbox_id: mailbox.id },
+      }),
     onSuccess: async () =>
       queryClient.invalidateQueries({ queryKey: ["mailboxes"] }),
   });

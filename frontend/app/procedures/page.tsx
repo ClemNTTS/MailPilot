@@ -4,14 +4,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FormEvent, useState } from "react";
 import { useTranslations } from "use-intl";
 
-import { apiJson, apiList } from "../api";
+import { api } from "../api";
 import { PageHeader } from "@/components/page-header";
 import { ProcedureListCard } from "@/components/procedures/procedure-list-card";
-import type {
-  Chunk,
-  Citation,
-  Procedure,
-} from "@/components/procedures/procedure-model";
+import type { Procedure } from "@/components/procedures/procedure-model";
 import { ProcedurePassagesDialog } from "@/components/procedures/procedure-passages-dialog";
 import { ProcedureSearchCard } from "@/components/procedures/procedure-search-card";
 import { ProcedureUploadCard } from "@/components/procedures/procedure-upload-card";
@@ -30,18 +26,20 @@ export default function ProceduresPage() {
   const [howOpen, setHowOpen] = useState(false);
   const procedures = useQuery({
     queryKey: ["procedures"],
-    queryFn: () => apiList<Procedure>("/api/v1/procedures"),
+    queryFn: () => api.get("/api/v1/procedures").then((page) => page.items),
     refetchInterval: 3000,
   });
   const chunks = useQuery({
     queryKey: ["procedure", selected?.id],
     queryFn: () =>
-      apiJson<{ chunks: Chunk[] }>(`/api/v1/procedures/${selected?.id}`),
+      api.get("/api/v1/procedures/{procedure_id}", {
+        path: { procedure_id: selected?.id ?? "" },
+      }),
     enabled: Boolean(selected),
   });
   const upload = useMutation({
     mutationFn: (data: FormData) =>
-      apiJson("/api/v1/procedures", { method: "POST", body: data }),
+      api.post("/api/v1/procedures", { body: data }),
     onSuccess: async () => {
       setMessage(t("procedures.upload.received"));
       await queryClient.invalidateQueries({ queryKey: ["procedures"] });
@@ -49,18 +47,13 @@ export default function ProceduresPage() {
   });
   const search = useMutation({
     mutationFn: () =>
-      apiJson<{
-        answer: string;
-        citations: Citation[];
-      }>("/api/v1/procedures/search", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ query }),
-      }),
+      api.post("/api/v1/procedures/search", { body: { query } }),
   });
   const reindex = useMutation({
     mutationFn: (id: string) =>
-      apiJson(`/api/v1/procedures/${id}/reindex`, { method: "POST" }),
+      api.post("/api/v1/procedures/{procedure_id}/reindex", {
+        path: { procedure_id: id },
+      }),
     onSuccess: async () => {
       setMessage(t("procedures.list.rereadRequested"));
       await queryClient.invalidateQueries({ queryKey: ["procedures"] });
@@ -68,7 +61,9 @@ export default function ProceduresPage() {
   });
   const remove = useMutation({
     mutationFn: (id: string) =>
-      apiJson(`/api/v1/procedures/${id}`, { method: "DELETE" }),
+      api.delete("/api/v1/procedures/{procedure_id}", {
+        path: { procedure_id: id },
+      }),
     onSuccess: async () => {
       setSelected(undefined);
       await queryClient.invalidateQueries({ queryKey: ["procedures"] });

@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 
 import { useTranslations } from "use-intl";
-import { apiJson, apiList } from "../api";
+import { api } from "../api";
 import { PageHeader } from "@/components/page-header";
 import { useCan } from "@/components/session";
 import { IgnoredEmailsCard } from "@/components/mailboxes/ignored-emails-card";
@@ -18,7 +18,6 @@ import {
   buildSchema,
   defaults,
   type CaseType,
-  type Detection,
   type Diagnostic,
   type FormValues,
   type Mailbox,
@@ -60,17 +59,25 @@ export default function MailboxesPage() {
 
   const mailboxes = useQuery({
     queryKey: ["mailboxes"],
-    queryFn: () => apiList<Mailbox>("/api/v1/mailboxes"),
+    queryFn: async () => (await api.get("/api/v1/mailboxes")).items,
     refetchInterval: 30_000,
   });
   const caseTypes = useQuery({
     queryKey: ["case-types"],
-    queryFn: () => apiList<CaseType>("/api/v1/case-types"),
+    // A mailbox is attached to the version in force, which is not always the latest one
+    // the list returns (a draft in progress, or an earlier version put back in force).
+    queryFn: () =>
+      api.get("/api/v1/case-types").then((page) =>
+        page.items.map((item) => ({
+          ...item,
+          id: item.active_version_id ?? item.id,
+        })),
+      ),
     enabled: can("case_types.view"),
   });
   const providers = useQuery({
     queryKey: ["mail-providers"],
-    queryFn: () => apiJson<ProviderPreset[]>("/api/v1/mailboxes/providers"),
+    queryFn: () => api.get("/api/v1/mailboxes/providers"),
   });
   const emailAddress = form.watch("email_address");
   const selectedProviderId = form.watch("provider");
@@ -94,9 +101,9 @@ export default function MailboxesPage() {
     setDetecting(true);
     const timer = setTimeout(async () => {
       try {
-        const found = await apiJson<Detection>(
-          `/api/v1/mailboxes/providers/detect?domain=${encodeURIComponent(domain)}`,
-        );
+        const found = await api.get("/api/v1/mailboxes/providers/detect", {
+          query: { domain },
+        });
         if (cancelled) return;
         if (found.confidence > 0)
           fillFrom(
@@ -198,6 +205,8 @@ export default function MailboxesPage() {
       sync_enabled: mailbox.sync_enabled ?? true,
       auto_reply_enabled: mailbox.auto_reply_enabled,
       case_type_id: mailbox.case_type_id || "",
+      additional_case_type_ids: mailbox.additional_case_type_ids ?? [],
+      routing_threshold: Math.round((mailbox.routing_threshold ?? 0.7) * 100),
     });
     setShowAdvanced(
       mailbox.provider === "custom" || mailbox.provider === "imap",

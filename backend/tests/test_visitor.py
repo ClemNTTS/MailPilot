@@ -2,12 +2,11 @@
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, func, select
+from sqlalchemy import func, select
 from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
 
 from app import main, models, visitor
-from app.database import Base, get_db, settings
+from app.database import get_db, settings
 from app.rate_limit import FixedWindowRateLimiter
 
 ACCOUNT = {
@@ -29,13 +28,9 @@ class MemoryCounter:
 
 
 @pytest.fixture
-def packaged(monkeypatch):
+def packaged(monkeypatch, database_engine):
     """A packaged installation at its first start, reached through its web front."""
-    engine = create_engine(
-        "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
-    )
-    Base.metadata.create_all(engine)
-    made = sessionmaker(engine, expire_on_commit=False)
+    made = sessionmaker(database_engine, expire_on_commit=False)
     monkeypatch.setattr(main, "get_db", lambda: iter([made()]))
     monkeypatch.setattr(
         main, "rate_limiter", FixedWindowRateLimiter(MemoryCounter(), clock=lambda: 1_000)

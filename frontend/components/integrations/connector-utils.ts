@@ -89,11 +89,6 @@ export const moment = (locale: string, value: string | null) =>
         timeStyle: "short",
       })
     : "—";
-export const json = (method: string, body?: unknown): RequestInit => ({
-  method,
-  headers: { "content-type": "application/json" },
-  body: body === undefined ? undefined : JSON.stringify(body),
-});
 export function randomSecret() {
   const bytes = crypto.getRandomValues(new Uint8Array(24));
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join(

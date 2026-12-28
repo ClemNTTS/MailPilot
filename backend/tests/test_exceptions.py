@@ -1,10 +1,10 @@
 from datetime import timedelta
 
-from sqlalchemy import create_engine, select
+from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session
 
 from app import models
-from app.database import Base, utcnow
+from app.database import utcnow
 from app.exceptions.service import RECOMMENDATIONS, refresh_organization, upsert_exception
 
 
@@ -30,10 +30,8 @@ def test_exception_center_covers_every_required_category() -> None:
     assert all(RECOMMENDATIONS[kind] for kind in EXPECTED_EXCEPTION_TYPES)
 
 
-def test_exception_upsert_is_idempotent() -> None:
-    engine = create_engine("sqlite://")
-    Base.metadata.create_all(engine)
-    with Session(engine) as db:
+def test_exception_upsert_is_idempotent(database_engine: Engine) -> None:
+    with Session(database_engine) as db:
         organization = models.Organization(name="Org", slug="exception-upsert")
         db.add(organization)
         db.flush()
@@ -59,10 +57,10 @@ def test_exception_upsert_is_idempotent() -> None:
         assert len(db.scalars(select(models.OperationalException)).all()) == 1
 
 
-def test_refresh_creates_exceptions_from_evidence_and_sla_only_once() -> None:
-    engine = create_engine("sqlite://")
-    Base.metadata.create_all(engine)
-    with Session(engine) as db:
+def test_refresh_creates_exceptions_from_evidence_and_sla_only_once(
+    database_engine: Engine,
+) -> None:
+    with Session(database_engine) as db:
         organization = models.Organization(name="Org", slug="exception-refresh")
         db.add(organization)
         db.flush()
@@ -109,10 +107,10 @@ def test_refresh_creates_exceptions_from_evidence_and_sla_only_once() -> None:
         assert all(item.organization_id == organization.id for item in items)
 
 
-def test_an_incident_closes_itself_once_its_control_no_longer_alerts() -> None:
-    engine = create_engine("sqlite://")
-    Base.metadata.create_all(engine)
-    with Session(engine) as db:
+def test_an_incident_closes_itself_once_its_control_no_longer_alerts(
+    database_engine: Engine,
+) -> None:
+    with Session(database_engine) as db:
         organization = models.Organization(name="Org", slug="exception-stale")
         db.add(organization)
         db.flush()

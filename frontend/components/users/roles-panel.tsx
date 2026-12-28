@@ -8,7 +8,7 @@ import { useForm } from "react-hook-form";
 import { useTranslations } from "use-intl";
 import { z } from "zod";
 
-import { apiJson } from "@/app/api";
+import { api } from "@/app/api";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -128,7 +128,7 @@ export function RolesPanel({
     ]);
   const remove = useMutation({
     mutationFn: (role: Role) =>
-      apiJson<void>(`/api/v1/roles/${role.id}`, { method: "DELETE" }),
+      api.delete("/api/v1/roles/{role_id}", { path: { role_id: role.id } }),
     onSuccess: async (_, role) => {
       setDeleting(undefined);
       onChanged(t("roles.deleted", { name: role.name }));
@@ -365,21 +365,21 @@ function RoleForm({
       ? editor.from.permissions.filter((key) => !grantable.has(key)).length
       : 0;
   const save = useMutation({
-    mutationFn: (values: FormValues) =>
-      apiJson<Role>(
-        existing ? `/api/v1/roles/${existing.id}` : "/api/v1/roles",
-        {
-          method: existing ? "PATCH" : "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({
-            ...values,
-            // Sent in the order of the catalogue.
-            permissions: roles.permissions
-              .map((entry) => entry.key)
-              .filter((key) => selected.has(key)),
-          }),
-        },
-      ),
+    mutationFn: (values: FormValues) => {
+      const body = {
+        ...values,
+        // Sent in the order of the catalogue.
+        permissions: roles.permissions
+          .map((entry) => entry.key)
+          .filter((key) => selected.has(key)),
+      };
+      return existing
+        ? api.patch("/api/v1/roles/{role_id}", {
+            path: { role_id: existing.id },
+            body,
+          })
+        : api.post("/api/v1/roles", { body });
+    },
     onSuccess: (role) =>
       onSaved(
         existing
