@@ -24,6 +24,10 @@ Les versions antérieures à la 0.9.0 sont décrites sur la page
 - **Réglages** : `BACKUP_AT` (heure, `03:00` par défaut, `off` pour l'arrêter),
   `BACKUP_KEEP`, `TZ`. Une sauvegarde tout de suite :
   `docker compose run --rm backup-schedule --once`.
+- **Administrateurs prévenus** : un échec, ou un service arrêté, leur est écrit par
+  e-mail depuis le compte d'envoi de l'application (à défaut, une boîte connectée), une
+  fois par jour tant que le problème dure. Ce que `tar` écrit n'est ni affiché ni
+  envoyé : ces lignes peuvent nommer les documents d'une organisation.
 - **À savoir à la mise à jour** : le service vient avec le nouveau `docker-compose.yml`.
   Une installation qui garde son ancien fichier continue de fonctionner, sans sauvegarde
   planifiée. Le nouveau fichier demande des images 0.12 ou plus. Une installation compte un service de plus (huit sans la boîte des exemples).
