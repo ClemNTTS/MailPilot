@@ -105,6 +105,18 @@ Les versions antérieures à la 0.9.0 sont décrites sur la page
   avec sa raison, dans `backend/tests/accepted_api_changes.json`. Ce fichier est vide :
   rien n'a été retiré depuis la 0.11.0. Hors contrôle : ce qu'une requête doit envoyer,
   et le corps des erreurs.
+- **L'historique d'une décision n'est plus vide** : `GET /api/v1/reviews/{id}` renvoyait
+  toujours `history: []`, parce que les événements étaient lus sous un autre nom
+  (`human_review`) que celui sous lequel ils sont écrits (`review`). La réponse porte
+  maintenant les événements journalisés sur cette décision, et sur elle seule : pas ceux
+  des autres décisions du même dossier, qu'un relecteur n'a pas toujours le droit
+  d'ouvrir. Sont journalisés : affectation, prise en charge, remise, changement de
+  priorité, décision prise depuis « À traiter » (avec son commentaire et le message
+  écrit au correspondant), ouverture et retrait d'une décision née d'un avertissement.
+  **Ne le sont pas**, donc absents de l'historique : l'ouverture d'une décision par le
+  traitement, le routage ou la reprise en main, la décision prise depuis la fiche du
+  dossier (journalisée sur le dossier), et le retrait par le routage ou la reprise en
+  main. La forme de la réponse ne change pas. Aucun écran ne lit encore ce champ.
 
 ### Mise à jour depuis l'application
 

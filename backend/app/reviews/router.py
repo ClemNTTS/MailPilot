@@ -176,13 +176,16 @@ def review_detail(
         )
         .order_by(models.ValidationResult.created_at.desc())
     ).all()
+    # Read under the name `audit` is given below, and of this review only: the case may
+    # carry another one, which this person may not open.
     history = db.scalars(
         select(models.AuditEvent)
         .where(
-            models.AuditEvent.case_id == case.id,
-            models.AuditEvent.entity_type == "human_review",
+            models.AuditEvent.organization_id == user.organization_id,
+            models.AuditEvent.entity_type == "review",
+            models.AuditEvent.entity_id == review.id,
         )
-        .order_by(models.AuditEvent.created_at)
+        .order_by(models.AuditEvent.created_at, models.AuditEvent.id)
     ).all()
     return {
         "review": review,
