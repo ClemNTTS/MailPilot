@@ -34,6 +34,28 @@ Les versions antérieures à la 0.9.0 sont décrites sur la page
 - **À savoir à la mise à jour** : le service vient avec le nouveau `docker-compose.yml`.
   Une installation qui garde son ancien fichier continue de fonctionner, sans sauvegarde
   planifiée. Le nouveau fichier demande des images 0.12 ou plus. Une installation compte un service de plus (huit sans la boîte des exemples).
+### Compte d'envoi de l'application
+
+- **L'adresse suffit** : dans Paramètres, le compte d'envoi se règle comme une boîte
+  e-mail. On saisit l'adresse ; le service (Gmail, OVH, Infomaniak…) est reconnu, son
+  serveur d'envoi est rempli, ses étapes et le lien vers le mot de passe d'application
+  sont affichés. Serveur, port, sécurité et identifiant restent à un bouton
+  (« Régler le serveur moi-même ») et s'ouvrent seuls quand le service n'est pas reconnu.
+- Un serveur saisi à la main n'est jamais remplacé ni masqué ; revenir à l'adresse
+  enregistrée rétablit le serveur enregistré.
+- **Corrigé** : après un changement d'adresse ou de serveur, le formulaire promettait de
+  conserver le mot de passe alors que le serveur l'oublie. Il le redemande désormais.
+- Aucun changement d'API ni de données.
+### Travaux d'arrière-plan
+
+- **Reprise prouvée avec un vrai broker** : la CI lance un vrai worker Celery sur un vrai
+  Redis, lui donne un dossier à traiter et le tue en cours d'étape. Deux cas : le
+  processus qui exécute la tâche est tué (le worker la reprend aussitôt) ; le worker
+  entier est tué (Redis redonne la tâche à un second worker une fois le délai de
+  redistribution écoulé). Dans les deux, le dossier est terminé, l'étape interrompue a
+  tourné deux fois, et un seul e-mail arrive au serveur de messagerie
+  (`backend/tests/test_worker_death_with_broker.py`, job `postgres`). Aucun changement
+  dans l'application.
 ### Retour à la version précédente
 
 - **Procédure écrite** : `docs/installation.md` dit comment revenir d'une version à la
@@ -442,9 +464,9 @@ un traitement qui survit à la mort de son worker. Aucune nouvelle fonction mét
 
 ### À savoir
 
-- La reprise après la mort d'un worker est prouvée en tuant un vrai processus, mais sans
-  broker : la redistribution par Celery et Redis n'est vérifiée que sur les options des
-  tâches. Un message interrompu en plein envoi n'est pas renvoyé : le dossier le signale.
+- La reprise après la mort d'un worker est prouvée en tuant un vrai processus ; la
+  redistribution de la tâche par Redis et Celery l'est depuis la 0.12.0. Un message
+  interrompu en plein envoi n'est pas renvoyé : le dossier le signale.
 - La mise à jour depuis l'application n'est jugée en CI que jusqu'à sa sauvegarde ; la
   suite télécharge des images publiées.
 - 31 champs des réponses de l'API restent des dictionnaires libres.

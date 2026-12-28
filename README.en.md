@@ -103,7 +103,7 @@ Three design decisions, with what was set aside and what each costs:
 
 ## Quality
 
-- 1,330 server tests, run on SQLite then all of them on PostgreSQL; 255 interface unit
+- 1,334 server tests, run on SQLite then all of them on PostgreSQL; 260 interface unit
   tests; 21 Playwright scenarios, one of them the first launch of a fresh install. These
   figures come from:
 
