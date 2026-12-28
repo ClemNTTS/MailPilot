@@ -475,7 +475,7 @@ anciennes sont alors retirées.
 - Une sauvegarde tout de suite, sans attendre l’heure :
   `docker compose run --rm backup-schedule --once`.
 - Le service `backup-schedule` n’a pas accès à Docker. Il lit les volumes en lecture
-  seule et n’écrit que dans `./backups`.
+  seule et n’écrit que dans `./backups` et dans son volume d’état.
 - Dans MailPilot, **Paramètres → Sauvegardes** montre la dernière archive et l’état du
   service. Un échec ou un service arrêté est aussi écrit par e-mail aux administrateurs,
   une fois par jour tant qu’il dure. Le détail complet se lit sur le serveur :
