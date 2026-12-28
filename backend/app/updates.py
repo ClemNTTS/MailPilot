@@ -12,7 +12,7 @@ import time
 from collections.abc import Callable
 from importlib import metadata
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import httpx
 from fastapi import APIRouter, Depends
@@ -37,6 +37,20 @@ UPDATE_COMMANDS = [
 ]
 
 
+# The three things an update does, in order, and the line the updater writes when it
+# starts each one (backend/tools/update.sh): how far it went is read from its log.
+UPDATE_STEPS = (
+    ("backup", "Sauvegarde complète"),
+    ("images", "Téléchargement des images"),
+    ("restart", "Redémarrage de l'application"),
+)
+
+
+class UpdateStepOut(BaseModel):
+    key: Literal["backup", "images", "restart"]
+    status: Literal["pending", "running", "done", "failed"]
+
+
 class SelfUpdateOut(BaseModel):
     installed: bool
     pinned: bool
@@ -44,6 +58,8 @@ class SelfUpdateOut(BaseModel):
     state: str  # what the updater wrote: idle, running, done or failed
     requested: bool
     log: list[str]
+    # Empty when no update ever ran here; otherwise where the last one is, or stopped.
+    steps: list[UpdateStepOut]
 
 
 class VersionOut(BaseModel):
@@ -233,6 +249,24 @@ def notify_administrators(
     return results
 
 
+def update_steps(state: str, requested: bool, lines: list[str]) -> list[dict[str, str]]:
+    """Where an update is among its three steps, from the state and the log it wrote."""
+    keys = [key for key, _ in UPDATE_STEPS]
+    if requested:
+        # Asked for and not started: the log on disk is the one of the update before.
+        return [{"key": key, "status": "pending"} for key in keys]
+    if state not in {"running", "done", "failed"}:
+        return []
+    if state == "done":
+        return [{"key": key, "status": "done"} for key in keys]
+    written = {line.strip() for line in lines}
+    reached = max((i for i, (_, marker) in enumerate(UPDATE_STEPS) if marker in written), default=0)
+    return [
+        {"key": key, "status": "done" if i < reached else state if i == reached else "pending"}
+        for i, key in enumerate(keys)
+    ]
+
+
 def self_update_state(directory: Path, now: float, image_tag: str) -> dict[str, Any]:
     """What the optional updater container reports through the folder it shares.
 
@@ -250,14 +284,18 @@ def self_update_state(directory: Path, now: float, image_tag: str) -> dict[str, 
     heartbeat = read("heartbeat")
     installed = heartbeat.isdigit() and now - int(heartbeat) < 60
     pinned = image_tag != "latest"
+    state = read("status") or "idle"
+    requested = (directory / "request").exists()
+    lines = read("log").splitlines()
     return {
         "installed": installed,
         # A pinned version would be pulled again unchanged: the pin is edited in .env.
         "pinned": pinned,
         "available": installed and not pinned,
-        "state": read("status") or "idle",
-        "requested": (directory / "request").exists(),
-        "log": read("log").splitlines()[-15:],
+        "state": state,
+        "requested": requested,
+        "log": lines[-15:],
+        "steps": update_steps(state, requested, lines),
     }
 
 

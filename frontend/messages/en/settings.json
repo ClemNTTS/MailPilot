@@ -70,8 +70,23 @@
     "confirm": "Confirm the update",
     "updateTo": "Update to {version}",
     "pinned": "The version is pinned by MAILPILOT_VERSION: change it in .env on the server, then run:",
-    "notEnabled": "Updating from the application is not enabled (“self-update” profile). On the server:",
-    "releaseNotes": "Release notes"
+    "releaseNotes": "Release notes",
+    "enable": "To get an “Update” button here, run this command once on the server, then reload the page:",
+    "enableNote": "It adds a container that holds the access to Docker, which means root on the server: that is why it is not started by default.",
+    "manual": "Or update by hand:",
+    "stepsLabel": "Steps of the update",
+    "stepOf": "Step {index} of {total}: {step}",
+    "steps": {
+      "backup": "Full backup",
+      "images": "Downloading the images",
+      "restart": "Restarting the application"
+    },
+    "stepStatus": {
+      "pending": "To come",
+      "running": "In progress",
+      "done": "Done",
+      "failed": "Failed"
+    }
   },
   "ai": {
     "title": "AI engine",
