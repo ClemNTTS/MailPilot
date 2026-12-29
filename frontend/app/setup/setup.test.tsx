@@ -26,7 +26,12 @@ function answer(status: number, body: unknown = {}) {
 /** Serve the first-run state, then whatever the creation should answer. */
 function server(
   state:
-    | { needs_setup: boolean; token_required: boolean; locked?: boolean }
+    | {
+        needs_setup: boolean;
+        token_required: boolean;
+        locked?: boolean;
+        open_at?: string[];
+      }
     | "down",
   created: () => Promise<Response> = () => answer(201),
 ) {
@@ -117,6 +122,90 @@ describe("first run", () => {
     fireEvent.click(screen.getByRole("button", { name: "Recharger la page" }));
     expect(location.reload).toHaveBeenCalled();
     expect(calls).toHaveLength(1);
+  });
+
+  it("says where to open MailPilot when this address is not the declared one", async () => {
+    vi.stubGlobal("location", {
+      ...location,
+      origin: "http://127.0.0.1:3000",
+      hostname: "127.0.0.1",
+      port: "3000",
+    });
+    const calls = server({
+      needs_setup: true,
+      token_required: false,
+      open_at: ["http://localhost:3000"],
+    });
+    open();
+    expect(
+      await screen.findByRole("heading", {
+        name: "Le premier compte ne se crée pas depuis cette adresse",
+      }),
+    ).toBeTruthy();
+    // Same machine, same port: the declared address opens from here.
+    const link = screen.getByRole("link", { name: "http://localhost:3000" });
+    expect(link.getAttribute("href")).toBe("http://localhost:3000/setup");
+    expect(screen.getByText("http://127.0.0.1:3000")).toBeTruthy();
+    expect(
+      screen.getByText("FRONTEND_ORIGIN=http://127.0.0.1:3000"),
+    ).toBeTruthy();
+    // Whoever did not install MailPilot is released first.
+    expect(screen.getByText(/Vous n’avez rien à faire/)).toBeTruthy();
+    // No form to fill in for nothing.
+    expect(
+      screen.queryByRole("button", { name: /Créer mon compte/ }),
+    ).toBeNull();
+    expect(screen.queryByLabelText(/^Mot de passe/)).toBeNull();
+    expect(calls).toHaveLength(1);
+  });
+
+  it.each([
+    ["another port", "http://localhost:3310", "localhost", "3310"],
+    ["another computer", "http://192.168.1.5:3000", "192.168.1.5", "3000"],
+  ])(
+    "names the declared address without a link that leads nowhere (%s)",
+    async (_case, origin, hostname, port) => {
+      vi.stubGlobal("location", { ...location, origin, hostname, port });
+      server({
+        needs_setup: true,
+        token_required: false,
+        open_at: ["http://localhost:3000"],
+      });
+      open();
+      expect(await screen.findByText("http://localhost:3000")).toBeTruthy();
+      expect(screen.queryByRole("link")).toBeNull();
+      expect(screen.getByText(`FRONTEND_ORIGIN=${origin}`)).toBeTruthy();
+    },
+  );
+
+  it("offers the form at the declared address", async () => {
+    vi.stubGlobal("location", { ...location, origin: "http://localhost:3000" });
+    server({
+      needs_setup: true,
+      token_required: false,
+      open_at: ["http://localhost:3000"],
+    });
+    open();
+    expect(
+      await screen.findByRole("button", { name: /Créer mon compte/ }),
+    ).toBeTruthy();
+  });
+
+  it("explains a refusal for the address instead of reloading for ever", async () => {
+    // An older server, or a page the server judges otherwise: nothing said beforehand.
+    server({ needs_setup: true, token_required: false }, () =>
+      answer(403, { code: "setup_wrong_address" }),
+    );
+    open();
+    await fillAccount();
+    fireEvent.click(screen.getByRole("button", { name: /Créer mon compte/ }));
+    expect(
+      await screen.findByRole("heading", {
+        name: "Le premier compte ne se crée pas depuis cette adresse",
+      }),
+    ).toBeTruthy();
+    expect(location.reload).not.toHaveBeenCalled();
+    expect(screen.queryByLabelText(/^Mot de passe/)).toBeNull();
   });
 
   it("sends an installed MailPilot to the sign-in", async () => {

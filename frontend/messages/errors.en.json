@@ -107,6 +107,7 @@
   "self_update_unavailable": "Updating from the application isn’t enabled on this installation (“self-update” profile).",
   "setup_already_done": "MailPilot is already installed. Sign in.",
   "setup_needs_token": "The first account cannot be created from this address without an installation code (SETUP_TOKEN).",
+  "setup_wrong_address": "The first account is created from the declared address of MailPilot, not from this one.",
   "system_role_locked|Les rôles fournis ne sont pas modifiables": "Built-in roles can’t be changed",
   "system_role_locked|Les rôles fournis ne sont pas supprimables": "Built-in roles can’t be deleted",
   "template_field_unknown": "The template uses fields that don’t exist",

@@ -58,6 +58,33 @@ type SetupValues = z.infer<ReturnType<typeof setupSchema>>;
 
 type SetupState = components["schemas"]["SetupStatusOut"];
 
+/** A file name, a line to write, a command: said as such. An address may be long. */
+const code = (chunks: ReactNode) => (
+  <code className="break-all rounded bg-muted px-1 py-0.5 text-xs">
+    {chunks}
+  </code>
+);
+
+const LOOPBACK = ["localhost", "127.0.0.1", "[::1]"];
+
+/**
+ * Whether a declared address can be opened from this page's browser: same port, and both
+ * on the machine itself. Anything else may lead nowhere (another port than the one
+ * published, « localhost » read on another computer), so it is shown, not linked.
+ */
+function opensFromHere(address: string): boolean {
+  try {
+    const declared = new URL(address);
+    return (
+      declared.port === window.location.port &&
+      LOOPBACK.includes(declared.hostname) &&
+      LOOPBACK.includes(window.location.hostname)
+    );
+  } catch {
+    return false;
+  }
+}
+
 /**
  * First run: the visitor who opens a brand-new installation creates its administrator
  * here. Once an account exists this page sends everyone to the sign-in.
@@ -66,6 +93,7 @@ export default function Setup() {
   const t = useTranslations();
   const [state, setState] = useState<SetupState | "unreachable" | null>(null);
   const [visible, setVisible] = useState(false);
+  const [refusedHere, setRefusedHere] = useState(false);
   const tokenRequired = typeof state === "object" && !!state?.token_required;
   const schema = useMemo(
     () => setupSchema(t, tokenRequired),
@@ -117,6 +145,11 @@ export default function Setup() {
         return;
       }
       const body = await response.json().catch(() => ({}));
+      // Not a reload: the page would come back the same, and say nothing again.
+      if (body.code === "setup_wrong_address") {
+        setRefusedHere(true);
+        return;
+      }
       if (body.code === "setup_needs_token") {
         window.location.reload();
         return;
@@ -164,9 +197,6 @@ export default function Setup() {
   // creates the account from here. Most readers did not install MailPilot, so the page
   // releases them first, then tells the person who did what to do.
   if (state.locked) {
-    const code = (chunks: ReactNode) => (
-      <code className="rounded bg-muted px-1 py-0.5 text-xs">{chunks}</code>
-    );
     return (
       <AuthScreen>
         <Card className="w-full max-w-md border-border/80 shadow-xl shadow-slate-900/8">
@@ -193,6 +223,78 @@ export default function Setup() {
                 <li>{t.rich("setup.locked.step1", { code })}</li>
                 <li>{t.rich("setup.locked.step2", { code })}</li>
                 <li>{t.rich("setup.locked.step3", { code })}</li>
+              </ol>
+            </div>
+            <Button
+              className="self-start"
+              variant="outline"
+              onClick={() => window.location.reload()}
+            >
+              {t("setup.locked.retry")}
+            </Button>
+          </CardContent>
+        </Card>
+      </AuthScreen>
+    );
+  }
+  // The owner, on a page opened at an address MailPilot was not declared at (127.0.0.1
+  // for localhost, another port, the machine's address on its network): the account is
+  // refused there. Said before anything is typed, with the two ways out.
+  const declared = state.open_at ?? [];
+  const here = window.location.origin;
+  if (refusedHere || (declared.length > 0 && !declared.includes(here))) {
+    return (
+      <AuthScreen>
+        <Card className="w-full max-w-md border-border/80 shadow-xl shadow-slate-900/8">
+          <CardHeader className="pb-5">
+            <p className="text-xs font-semibold uppercase tracking-[.14em] text-primary">
+              {t("setup.eyebrow")}
+            </p>
+            <CardTitle
+              className="text-2xl outline-none"
+              role="heading"
+              aria-level={1}
+              tabIndex={-1}
+              ref={(title) => title?.focus()}
+            >
+              {t("setup.elsewhere.title")}
+            </CardTitle>
+            <CardDescription>
+              {t.rich("setup.elsewhere.why", { code, here })}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-4 text-sm">
+            <p>{t("setup.locked.notYou")}</p>
+            {declared.length > 0 && (
+              <div className="flex flex-col gap-2">
+                <p className="font-medium">{t("setup.elsewhere.open")}</p>
+                <ul className="flex flex-col gap-1.5">
+                  {declared.map((address) => (
+                    <li key={address}>
+                      {opensFromHere(address) ? (
+                        <a
+                          className="rounded-sm font-medium text-primary underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          href={`${address}/setup`}
+                        >
+                          {address}
+                        </a>
+                      ) : (
+                        code(address)
+                      )}
+                    </li>
+                  ))}
+                </ul>
+                <p className="text-muted-foreground">
+                  {t("setup.elsewhere.nothing")}
+                </p>
+              </div>
+            )}
+            <div className="flex flex-col gap-2">
+              <p className="font-medium">{t("setup.elsewhere.keep")}</p>
+              <ol className="flex list-decimal flex-col gap-1.5 pl-5 text-muted-foreground">
+                <li>{t.rich("setup.locked.step1", { code })}</li>
+                <li>{t.rich("setup.elsewhere.step2", { code, here })}</li>
+                <li>{t.rich("setup.elsewhere.step3", { code })}</li>
               </ol>
             </div>
             <Button

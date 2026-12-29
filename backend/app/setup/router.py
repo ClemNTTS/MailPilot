@@ -24,7 +24,12 @@ from .. import demo
 from ..demo import EXAMPLE_MAILBOX, removal
 from ..security import cipher, hash_password
 from ..services import audit
-from ..visitor import from_the_owners_network
+from ..visitor import (
+    declared_origins,
+    from_the_owners_network,
+    only_the_address_is_wrong,
+    served_locally,
+)
 
 router = APIRouter(prefix="/api/v1", tags=["setup"])
 
@@ -51,6 +56,8 @@ class SetupStatusOut(BaseModel):
     needs_setup: bool
     token_required: bool
     locked: bool
+    # The addresses the first account is created from ; empty when any will do.
+    open_at: list[str]
 
 
 class DemoStateOut(BaseModel):
@@ -76,6 +83,16 @@ def closed_to(request: Request) -> bool:
     return not settings.setup_token and not from_the_owners_network(request)
 
 
+def addresses_to_open(request: Request) -> list[str]:
+    """Where the first account is created from, when the address of the page is judged.
+
+    Told to a visitor of the installation's own network only: to anyone else they are
+    names and addresses of a network that is not theirs.
+    """
+    judged = not settings.setup_token and settings.frontend_reports_peer and served_locally()
+    return declared_origins() if judged and not closed_to(request) else []
+
+
 @router.get("/setup", response_model=SetupStatusOut)
 def setup_status(request: Request, db: Session = Depends(get_db)) -> dict:
     waiting = needs_setup(db)
@@ -83,6 +100,7 @@ def setup_status(request: Request, db: Session = Depends(get_db)) -> dict:
         "needs_setup": waiting,
         "token_required": waiting and bool(settings.setup_token),
         "locked": waiting and closed_to(request),
+        "open_at": addresses_to_open(request) if waiting else [],
     }
 
 
@@ -94,6 +112,13 @@ def create_first_account(
     organization = db.scalar(select(models.Organization).limit(1).with_for_update())
     if organization is None or not needs_setup(db):
         error("setup_already_done", "MailPilot est déjà installé. Connectez-vous.", 409)
+    if closed_to(request) and only_the_address_is_wrong(request):
+        error(
+            "setup_wrong_address",
+            "Le premier compte se crée depuis l’adresse déclarée de MailPilot, pas depuis "
+            "celle-ci.",
+            403,
+        )
     if closed_to(request):
         error(
             "setup_needs_token",

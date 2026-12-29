@@ -5,6 +5,22 @@ Les versions antérieures à la 0.9.0 sont décrites sur la page
 
 ## À venir
 
+### Premier lancement
+
+- **Corrigé** : ouvert à une autre adresse que celle déclarée (`http://127.0.0.1:3000`
+  au lieu de `http://localhost:3000`, un autre port sans `FRONTEND_ORIGIN`), l'écran de
+  création du premier compte refusait et se vidait sans rien dire, autant de fois qu'on
+  essayait. Il dit maintenant, avant toute saisie, à quelle adresse ouvrir MailPilot, et
+  la ligne `FRONTEND_ORIGIN=…` à écrire pour garder l'adresse de la page. La règle ne
+  change pas : le compte ne se crée toujours que depuis l'adresse déclarée.
+- **API** : `GET /api/v1/setup` renvoie un champ de plus, `open_at`, la liste des
+  adresses d'où le premier compte se crée (vide quand toute adresse convient, qu'un
+  compte existe, ou pour un visiteur extérieur au réseau de l'installation). La création refusée pour cette raison répond `403` avec le code
+  `setup_wrong_address` au lieu de `setup_needs_token`.
+- `docs/installation.md` disait que le compte se crée « depuis la machine ou son réseau
+  local » sans dire à quelle adresse ; c'est écrit, et `MAILPILOT_PORT` renvoie à
+  `FRONTEND_ORIGIN`.
+
 ### Intégration continue
 
 - **Corrigé** : le job `return` échouait depuis la publication de la 0.12.0. Il refusait

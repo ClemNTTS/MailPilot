@@ -43,6 +43,15 @@
     "step3": "Relancez MailPilot avec <code>docker compose up -d</code>, puis rechargez cette page : elle vous demandera ce code.",
     "retry": "Recharger la page"
   },
+  "elsewhere": {
+    "title": "Le premier compte ne se crée pas depuis cette adresse",
+    "why": "MailPilot vient d’être installé et n’a pas encore de compte. Par précaution, le premier compte se crée seulement depuis l’adresse prévue à l’installation. Cette page est ouverte à une autre : <code>{here}</code>",
+    "open": "Vous l’avez installé ? Sur la machine où il tourne, ouvrez MailPilot à cette adresse :",
+    "nothing": "Rien ne s’ouvre à cette adresse ? Suivez les étapes ci-dessous.",
+    "keep": "Vous préférez l’adresse de cette page, ou vous êtes sur un autre poste ? Sur le serveur :",
+    "step2": "Mettez-y cette ligne ; si une ligne commence déjà par <code>FRONTEND_ORIGIN=</code>, remplacez-la : <code>FRONTEND_ORIGIN={here}</code> MailPilot s’ouvrira désormais à cette adresse, et plus à l’ancienne.",
+    "step3": "Relancez MailPilot avec <code>docker compose up -d</code>, puis rechargez cette page. Si elle demande alors un code d’installation, suivez ce qu’elle indique."
+  },
   "starting": {
     "title": "MailPilot démarre encore",
     "description": "Le premier démarrage prend une à deux minutes. La page n’a pas pu joindre l’application.",

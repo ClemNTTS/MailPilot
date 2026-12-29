@@ -60,6 +60,8 @@ def test_a_stranger_cannot_take_a_fresh_installation(packaged) -> None:
         "needs_setup": True,
         "token_required": False,
         "locked": True,
+        # Not the names of a network that is not theirs.
+        "open_at": [],
     }
     refused = packaged.post("/api/v1/setup", json=ACCOUNT, headers=STRANGER)
     assert refused.status_code == 403 and refused.json()["code"] == "setup_needs_token"
@@ -120,6 +122,7 @@ def test_the_screen_is_no_longer_locked_once_an_account_exists(packaged) -> None
         "needs_setup": False,
         "token_required": False,
         "locked": False,
+        "open_at": [],
     }
 
 
@@ -236,3 +239,76 @@ def test_an_origin_that_is_not_plainly_local_is_public(monkeypatch, origin) -> N
 def test_a_local_origin_written_another_way_stays_local(monkeypatch, origin) -> None:
     monkeypatch.setattr(settings, "frontend_origin", origin)
     assert visitor.served_locally() is True
+
+
+def test_opened_at_another_address_the_refusal_says_so(packaged) -> None:
+    # The owner, on the machine itself, at 127.0.0.1 or another port than the declared one.
+    here = {**NEIGHBOUR, "origin": "http://127.0.0.1:3310"}
+    refused = packaged.post("/api/v1/setup", json=ACCOUNT, headers=here)
+    assert refused.status_code == 403 and refused.json()["code"] == "setup_wrong_address"
+    assert packaged.people() == 0
+    # The screen is told beforehand where the account is created from.
+    assert packaged.get("/api/v1/setup", headers=NEIGHBOUR).json()["open_at"] == [
+        "http://localhost:3000"
+    ]
+
+
+def test_a_stranger_at_another_address_is_told_nothing_more(packaged) -> None:
+    elsewhere = {**STRANGER, "origin": "http://93.184.216.34:3000"}
+    refused = packaged.post("/api/v1/setup", json=ACCOUNT, headers=elsewhere)
+    assert refused.status_code == 403 and refused.json()["code"] == "setup_needs_token"
+
+
+def test_every_declared_address_is_named(packaged, monkeypatch) -> None:
+    monkeypatch.setattr(
+        settings, "frontend_origin", "http://serveur:3000/, http://192.168.1.5:3000"
+    )
+    assert packaged.get("/api/v1/setup", headers=NEIGHBOUR).json()["open_at"] == [
+        "http://192.168.1.5:3000",
+        "http://serveur:3000",
+    ]
+
+
+def test_no_address_is_named_when_any_will_do(packaged, monkeypatch) -> None:
+    # With a code, the address the screen is opened at is not judged.
+    monkeypatch.setattr(settings, "setup_token", "let-me-in")
+    assert packaged.get("/api/v1/setup", headers=NEIGHBOUR).json()["open_at"] == []
+    monkeypatch.setattr(settings, "setup_token", "")
+    # Run from the sources, nothing is refused.
+    monkeypatch.setattr(settings, "frontend_reports_peer", False)
+    assert packaged.get("/api/v1/setup", headers=NEIGHBOUR).json()["open_at"] == []
+    monkeypatch.setattr(settings, "frontend_reports_peer", True)
+    # A public address asks for a code whatever the page: naming it would not help.
+    monkeypatch.setattr(settings, "frontend_origin", "https://mailpilot.example.fr")
+    assert packaged.get("/api/v1/setup", headers=NEIGHBOUR).json()["open_at"] == []
+
+
+def test_the_rule_itself_is_the_one_of_before(packaged, monkeypatch) -> None:
+    # A page whose origin the browser hides is not MailPilot's own.
+    hidden = packaged.post("/api/v1/setup", json=ACCOUNT, headers={**NEIGHBOUR, "origin": "null"})
+    assert hidden.status_code == 403 and packaged.people() == 0
+    # Behind a proxy nobody trusts, the address alone is not what is wrong.
+    proxied = {**NEIGHBOUR, "origin": "http://127.0.0.1:3310", "x-forwarded-for": "10.0.0.4"}
+    refused = packaged.post("/api/v1/setup", json=ACCOUNT, headers=proxied)
+    assert refused.status_code == 403 and refused.json()["code"] == "setup_needs_token"
+    # An entry that is no address does not vanish: the installation stays closed.
+    monkeypatch.setattr(settings, "frontend_origin", "http://localhost:3000,/")
+    assert packaged.post("/api/v1/setup", json=ACCOUNT, headers=NEIGHBOUR).status_code == 403
+    assert packaged.people() == 0
+
+
+def test_with_a_code_the_address_of_the_page_is_not_judged(packaged, monkeypatch) -> None:
+    monkeypatch.setattr(settings, "setup_token", "let-me-in")
+    here = {**NEIGHBOUR, "origin": "http://127.0.0.1:3310"}
+    wrong = packaged.post("/api/v1/setup", json={**ACCOUNT, "setup_token": "no"}, headers=here)
+    assert wrong.status_code == 403 and wrong.json()["code"] == "invalid_setup_token"
+    right = {**ACCOUNT, "setup_token": "let-me-in"}
+    assert packaged.post("/api/v1/setup", json=right, headers=here).status_code == 201
+
+
+def test_the_second_declared_address_creates_the_account(packaged, monkeypatch) -> None:
+    monkeypatch.setattr(
+        settings, "frontend_origin", "http://localhost:3000, http://192.168.1.5:3000/"
+    )
+    there = {**NEIGHBOUR, "origin": "http://192.168.1.5:3000"}
+    assert packaged.post("/api/v1/setup", json=ACCOUNT, headers=there).status_code == 201
