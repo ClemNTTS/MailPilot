@@ -21,6 +21,17 @@ Les versions antérieures à la 0.9.0 sont décrites sur la page
   local » sans dire à quelle adresse ; c'est écrit, et `MAILPILOT_PORT` renvoie à
   `FRONTEND_ORIGIN`.
 
+### Types de dossier
+
+- **Corrigé, et l'API refuse ce qu'elle acceptait** : le seuil de complétude d'un type
+  de dossier (`minimum_completeness`) acceptait `true` ou `false`, lus comme 1 ou 0
+  sur 100. Il n'accepte plus qu'un nombre de 0 à 100, comme le réglage voisin
+  `off_topic_threshold` ; un booléen est refusé avec la même phrase qu'une valeur hors
+  bornes. Le curseur de l'écran n'envoie que des nombres : seuls le cadre de texte
+  codé et un appel direct à l'API pouvaient porter un booléen. Un type déjà
+  enregistré avec un booléen continue de fonctionner comme avant, et demandera un
+  nombre à sa prochaine modification.
+
 ### Intégration continue
 
 - **Corrigé** : le job `return` échouait depuis la publication de la 0.12.0. Il refusait
