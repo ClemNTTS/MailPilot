@@ -3,7 +3,13 @@
 Les versions antérieures à la 0.9.0 sont décrites sur la page
 [Releases](https://github.com/ClemNTTS/MailPilot/releases).
 
-## À venir
+## 0.12.1
+
+Corrections seulement. L'écran de première ouverture dit à quelle adresse ouvrir
+MailPilot au lieu de refuser sans rien dire, et le seuil de complétude d'un type de
+dossier n'accepte plus un booléen. Deux effets sur l'API, détaillés plus bas : un
+champ de plus dans `GET /api/v1/setup`, et un booléen refusé là où il passait.
+Aucune migration.
 
 ### Premier lancement
 
