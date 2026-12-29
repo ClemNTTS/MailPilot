@@ -176,8 +176,16 @@ diff objects-before objects-returned
 migration | tee migration-returned
 diff migration-before migration-returned
 docker compose up -d --wait --remove-orphans
-# No container of this commit is left: neither its image, nor the service it added.
-if docker compose ps -a --format '{{.Image}} {{.Service}}' | grep -E 'return-trial|backup-schedule'; then exit 1; fi
+# No container of this commit is left: neither its image, nor a service the file of
+# before does not name. Which services that is depends on the release returned to: the
+# 0.11.0 had no « backup-schedule », the 0.12.0 has one.
+if docker compose ps -a --format '{{.Image}}' | grep 'return-trial'; then exit 1; fi
+docker compose --profile '*' config --services | tr -d '\r' | sort > services-of-before
+docker compose ps -a --format '{{.Service}}' | tr -d '\r' | sort -u > services-left
+if [ -n "$(comm -13 services-of-before services-left)" ]; then
+  comm -13 services-of-before services-left
+  exit 1
+fi
 signed_in
 served | tee version-returned
 diff version-before version-returned

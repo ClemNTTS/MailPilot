@@ -3,6 +3,15 @@
 Les versions antérieures à la 0.9.0 sont décrites sur la page
 [Releases](https://github.com/ClemNTTS/MailPilot/releases).
 
+## À venir
+
+### Intégration continue
+
+- **Corrigé** : le job `return` échouait depuis la publication de la 0.12.0. Il refusait
+  tout conteneur `backup-schedule` après le retour, ce qui n'était juste que pour un
+  retour vers la 0.11.0, qui n'avait pas ce service. Il refuse maintenant tout service
+  que le fichier Compose de la version précédente ne nomme pas.
+
 ## 0.12.0
 
 Fiabilité d'abord : sauvegarde planifiée, mise à jour depuis
