@@ -46,14 +46,6 @@ chaque modification.
 - Nouvelles fonctions métier : chaque version jusqu'à la 1.0.0 porte d'abord sur les
   critères ci-dessus.
 
-## Défaut connu, laissé en l'état
-
-- Le contrôle des règles de décision accepte `true` ou `false` pour
-  `minimum_completeness` (`backend/app/schemas.py`) : un booléen passe pour un nombre,
-  et vaut alors 1 ou 0 sur 100. Le réglage voisin `off_topic_threshold` le refuse.
-  Le refuser change ce que l'API accepte : ce sera fait dans une version qui
-  l'annonce, pas en passant.
-
 ## Découpages proposés, non faits
 
 Aucun fichier n'a été découpé dans la 0.12.0 : elle porte sur la fiabilité, et un

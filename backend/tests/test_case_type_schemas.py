@@ -36,6 +36,8 @@ def test_case_type_accepts_versioned_automation_configuration() -> None:
             }
         },
         {"decision_rules": {"minimum_completeness": 101}},
+        {"decision_rules": {"minimum_completeness": True}},
+        {"decision_rules": {"minimum_completeness": False}},
         {"decision_rules": {"rule_outcomes": {"rule": "auto_approve"}}},
     ],
 )

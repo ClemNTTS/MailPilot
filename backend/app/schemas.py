@@ -209,7 +209,11 @@ class CaseTypeIn(BaseModel):
         if unknown:
             raise ValueError(f"Règles de décision inconnues : {', '.join(sorted(unknown))}")
         minimum = value.get("minimum_completeness", 100)
-        if not isinstance(minimum, (int, float)) or not 0 <= minimum <= 100:
+        if (
+            isinstance(minimum, bool)
+            or not isinstance(minimum, (int, float))
+            or not 0 <= minimum <= 100
+        ):
             raise ValueError("minimum_completeness doit être compris entre 0 et 100")
         share = value.get("off_topic_threshold", 40)
         if isinstance(share, bool) or not isinstance(share, (int, float)) or not 0 <= share <= 100:
