@@ -3,7 +3,13 @@
 Les versions antérieures à la 0.9.0 sont décrites sur la page
 [Releases](https://github.com/ClemNTTS/MailPilot/releases).
 
-## À venir
+## 0.12.0
+
+Fiabilité, aucune fonction métier : sauvegarde planifiée, mise à jour depuis
+l'application et retour à la version précédente joués en CI, reprise après la mort
+d'un worker avec un vrai broker, contrat d'API comparé à la version publiée. Les
+critères d'une 1.0.0 et ce qui prouve chacun sont dans `docs/feuille-de-route.md`.
+Aucune migration.
 
 ### Feuille de route
 
@@ -159,6 +165,14 @@ Les versions antérieures à la 0.9.0 sont décrites sur la page
   tête.
 - **API** : `self_update.steps` dans `GET /api/v1/system/version` (`key` : `backup`,
   `images`, `restart` ; `status` : `pending`, `running`, `done`, `failed`).
+
+### Intégration continue
+
+- **Corrigé** : le job `package` pouvait échouer s'il tournait à 03:00 UTC.
+  L'installation d'essai gardait l'heure de sauvegarde par défaut ; sa boucle
+  écrivait alors une archive de plus, que l'étape « Scheduled backups » ne
+  compte pas. Le job règle désormais `BACKUP_AT` à douze heures de son départ.
+  L'échec n'a pas été reproduit : le correctif écarte la cause par construction.
 
 ## 0.11.0
 
