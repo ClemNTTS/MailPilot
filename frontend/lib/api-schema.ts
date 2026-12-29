@@ -6654,6 +6654,8 @@ export interface components {
             locked: boolean;
             /** Needs Setup */
             needs_setup: boolean;
+            /** Open At */
+            open_at: string[];
             /** Token Required */
             token_required: boolean;
         };

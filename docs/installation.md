@@ -42,6 +42,15 @@ Le terminal ne sert donc qu’à la commande de démarrage.
 Tant qu’aucun compte n’existe, la première personne qui ouvre l’application depuis la
 machine ou son réseau local le crée ; ensuite cet écran se ferme définitivement.
 
+L’écran doit être ouvert à l’adresse déclarée de l’installation : `FRONTEND_ORIGIN`,
+`http://localhost:3000` par défaut. À une autre adresse (`http://127.0.0.1:3000`, un
+autre port, l’adresse de la machine sur le réseau, par exemple
+`http://192.168.1.5:3000`), le compte n’est pas créé : l’écran le dit, donne l’adresse à
+ouvrir sur la machine elle-même et la ligne `FRONTEND_ORIGIN=…` à mettre dans `.env` pour
+ouvrir MailPilot à l’adresse de la page. `FRONTEND_ORIGIN` porte une seule adresse :
+c’est aussi celle des liens envoyés par e-mail et du retour des connexions Google et
+Microsoft.
+
 Depuis un autre réseau, l’écran refuse et explique quoi faire : un serveur joignable
 par d’autres avant vous n’est pas à prendre. Il en va de même dès que `FRONTEND_ORIGIN`
 est une adresse publique (HTTPS avec un nom de domaine). Choisissez alors l’une de ces
@@ -158,7 +167,7 @@ Tous les réglages sont optionnels. Télécharger `env.example` depuis la public
 | Modèle local | profil `local-ai` |
 | HTTPS | profil `https`, `MAILPILOT_DOMAIN` |
 | Antivirus des pièces jointes | `CLAMAV_ENABLED=true`, profil `security` |
-| Autres ports | `MAILPILOT_PORT`, `STORAGE_PORT` |
+| Autres ports | `MAILPILOT_PORT`, `STORAGE_PORT` ; `FRONTEND_ORIGIN` doit suivre le port de l’application (ce n’est pas automatique), par exemple `http://localhost:3310` |
 | Version précise | `MAILPILOT_VERSION` |
 | Site sans accès à Internet | `UPDATE_CHECK_ENABLED=false` |
 | Mise à jour depuis l’application | profil `self-update` |

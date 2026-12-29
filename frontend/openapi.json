@@ -11628,6 +11628,13 @@
             "title": "Needs Setup",
             "type": "boolean"
           },
+          "open_at": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Open At",
+            "type": "array"
+          },
           "token_required": {
             "title": "Token Required",
             "type": "boolean"
@@ -11636,7 +11643,8 @@
         "required": [
           "needs_setup",
           "token_required",
-          "locked"
+          "locked",
+          "open_at"
         ],
         "title": "SetupStatusOut",
         "type": "object"

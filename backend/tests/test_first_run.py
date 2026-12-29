@@ -74,6 +74,7 @@ def test_a_fresh_installation_has_no_account_and_says_so(fresh, factory) -> None
         "needs_setup": True,
         "token_required": False,
         "locked": False,
+        "open_at": [],
     }
     with factory() as db:
         assert db.scalar(select(models.User)) is None

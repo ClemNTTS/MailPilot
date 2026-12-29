@@ -43,6 +43,15 @@
     "step3": "Restart MailPilot with <code>docker compose up -d</code>, then reload this page: it will ask you for that code.",
     "retry": "Reload the page"
   },
+  "elsewhere": {
+    "title": "The first account cannot be created from this address",
+    "why": "MailPilot has just been installed and has no account yet. As a precaution, the first account is only created from the address set at installation. This page is open at another one: <code>{here}</code>",
+    "open": "You installed it? On the machine it runs on, open MailPilot at this address:",
+    "nothing": "Nothing opens at that address? Follow the steps below.",
+    "keep": "Would you rather keep this page’s address, or are you on another computer? On the server:",
+    "step2": "Put this line there; if a line already starts with <code>FRONTEND_ORIGIN=</code>, replace it: <code>FRONTEND_ORIGIN={here}</code> MailPilot will open at this address from now on, and no longer at the old one.",
+    "step3": "Restart MailPilot with <code>docker compose up -d</code>, then reload this page. If it then asks for an installation code, follow what it says."
+  },
   "starting": {
     "title": "MailPilot is still starting",
     "description": "The first start takes one to two minutes. The page could not reach the application.",

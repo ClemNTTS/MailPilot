@@ -97,6 +97,44 @@ def served_locally() -> bool:
     return bool(origins) and all(local_origin(origin) for origin in origins)
 
 
+def allowed_origins() -> set[str]:
+    """What the ``Origin`` of a page of MailPilot's own is compared with."""
+    return {allowed.strip().rstrip("/") for allowed in settings.frontend_origin.split(",")}
+
+
+def declared_origins() -> list[str]:
+    """The addresses MailPilot is declared to be opened at, to be shown to a person."""
+    return sorted(allowed_origins() - {""})
+
+
+def from_another_page(request: Request) -> bool:
+    """Sent by a page that is not one of MailPilot's own, as far as the browser says."""
+    origin = request.headers.get("origin") or ""
+    return bool(origin) and origin.rstrip("/") not in allowed_origins()
+
+
+def on_the_owners_network(request: Request) -> bool:
+    """Whether the visitor's address is one of the installation's own network."""
+    # Behind a proxy the peer is the proxy: only an address it is trusted to give counts.
+    if through_a_proxy(request) and not settings.trust_forwarded_for:
+        return False
+    return on_a_private_network(visitor_address(request))
+
+
+def only_the_address_is_wrong(request: Request) -> bool:
+    """The owner, by every other sign, on a page opened at an address that is not declared.
+
+    Said apart from a plain refusal: this person can do something about it, and a page of
+    another site learns nothing it did not know, the declared address being the public one.
+    """
+    return (
+        settings.frontend_reports_peer
+        and served_locally()
+        and from_another_page(request)
+        and on_the_owners_network(request)
+    )
+
+
 def from_the_owners_network(request: Request) -> bool:
     """Whether this visitor can be taken for the person who installed MailPilot.
 
@@ -107,12 +145,6 @@ def from_the_owners_network(request: Request) -> bool:
     if not served_locally():
         return False
     # A page of another site, open in the owner's browser and pointed at this address.
-    origin = request.headers.get("origin")
-    if origin and origin.rstrip("/") not in {
-        allowed.strip().rstrip("/") for allowed in settings.frontend_origin.split(",")
-    }:
+    if from_another_page(request):
         return False
-    # Behind a proxy the peer is the proxy: only an address it is trusted to give counts.
-    if through_a_proxy(request) and not settings.trust_forwarded_for:
-        return False
-    return on_a_private_network(visitor_address(request))
+    return on_the_owners_network(request)
