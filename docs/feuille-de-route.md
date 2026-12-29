@@ -46,6 +46,36 @@ chaque modification.
 - Nouvelles fonctions métier : chaque version jusqu'à la 1.0.0 porte d'abord sur les
   critères ci-dessus.
 
+## Défaut connu, laissé en l'état
+
+- Le contrôle des règles de décision accepte `true` ou `false` pour
+  `minimum_completeness` (`backend/app/schemas.py`) : un booléen passe pour un nombre,
+  et vaut alors 1 ou 0 sur 100. Le réglage voisin `off_topic_threshold` le refuse.
+  Le refuser change ce que l'API accepte : ce sera fait dans une version qui
+  l'annonce, pas en passant.
+
+## Découpages proposés, non faits
+
+Aucun fichier n'a été découpé dans la 0.12.0 : elle porte sur la fiabilité, et un
+découpage ne prouve aucun des sept critères. Les fichiers qui dépassent le seuil retenu
+(600 lignes côté serveur, 400 pour un composant) sont notés ici, dans l'ordre proposé.
+Chaque découpage aura sa propre modification, sans changement de comportement.
+
+| Ordre | Fichier | Lignes | Pourquoi à ce rang |
+|---|---|---|---|
+| 1 | `frontend/app/users/page.tsx` | 507 | Une page qui porte sa logique : le plus petit découpage, pour roder la méthode |
+| 2 | `frontend/components/work/problems-panel.tsx` | 1 011 | Le plus gros composant |
+| 3 | `backend/app/cases/router.py` | 1 087 | Routes et règles métier mêlées |
+| 4 | `backend/app/mail.py` | 1 080 | Réception, envoi et connexion dans un seul module |
+| 5 | `backend/app/pipeline.py` | 1 006 | Étapes du traitement |
+
+Notés sans rang : `backend/app/catalog/presets.py` (1 542, des données),
+`backend/app/schemas.py` (1 339), `backend/app/models.py` (720),
+`backend/app/exceptions/service.py` (665), `backend/app/case_types/router.py` (644),
+`frontend/components/ui/sidebar.tsx` (706), `work/decisions-panel.tsx` (646),
+`users/roles-panel.tsx` (563), `settings/ai-engine-card.tsx` (435),
+`case-type/field-form.tsx` (416), `onboarding/getting-started.tsx` (401).
+
 ## Ce que la CI garde, et quand
 
 Les jobs `postgres`, `package`, `upgrade`, `self-update` et `return` — qui portent les
