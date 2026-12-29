@@ -156,6 +156,10 @@ jobs:
           severity: CRITICAL,HIGH
           ignore-unfixed: true
           exit-code: "1"
+      - name: The scheduled backup is twelve hours away, so this run never meets its hour
+        # At the default 03:00, an installation started just before it writes an
+        # archive of its own in the middle of the steps below, which count them.
+        run: echo "BACKUP_AT=$(date -u -d '+12 hours' +%H:%M)" >> "$GITHUB_ENV"
       - name: Start from the distribution file alone
         run: |
           mkdir install && cp deploy/docker-compose.yml install/
