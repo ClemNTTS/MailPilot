@@ -9,6 +9,9 @@ Les versions antérieures à la 0.9.0 sont décrites sur la page
 
 - `docs/feuille-de-route.md` : les sept critères d'une 1.0.0, l'état de chacun et le test
   qui le prouve, ou « non prouvé ». Cette version et les suivantes portent sur eux.
+- La feuille de route note un défaut connu laissé en l'état (`minimum_completeness`
+  accepte un booléen) et les découpages de fichiers proposés, dont aucun n'est fait
+  dans cette version.
 ### Sauvegarde planifiée
 
 - **Une sauvegarde complète par jour, sans rien régler** : un service `backup-schedule`,
@@ -105,6 +108,25 @@ Les versions antérieures à la 0.9.0 sont décrites sur la page
   avec sa raison, dans `backend/tests/accepted_api_changes.json`. Ce fichier est vide :
   rien n'a été retiré depuis la 0.11.0. Hors contrôle : ce qu'une requête doit envoyer,
   et le corps des erreurs.
+- **L'historique d'une décision n'est plus vide** : `GET /api/v1/reviews/{id}` renvoyait
+  toujours `history: []`, parce que les événements étaient lus sous un autre nom
+  (`human_review`) que celui sous lequel ils sont écrits (`review`). La réponse porte
+  maintenant les événements journalisés sur cette décision, et sur elle seule : pas ceux
+  des autres décisions du même dossier, qu'un relecteur n'a pas toujours le droit
+  d'ouvrir. La décision prise depuis « À traiter » y figure avec son commentaire et le
+  message écrit au correspondant. La forme de la réponse ne change pas. Aucun écran ne
+  lit encore ce champ.
+- **Chaque ouverture et chaque clôture d'une décision est journalisée sur la décision** :
+  sept endroits ouvraient ou fermaient une décision sans rien écrire sur elle, d'où un
+  historique à trous. Sont maintenant écrits : « Décision demandée. », suivi de sa
+  raison, quand un contrôle, l'étape de revue, le choix du type de dossier ou la reprise
+  en main après cinq e-mails en ouvre une ; « Décision retirée. », suivi de sa raison,
+  quand le type est choisi (par une personne, dont le nom est gardé, ou par le moteur
+  d'IA), que la boîte n'ouvre plus qu'un type, ou qu'une personne est intervenue ;
+  « Décision close par l'approbation (ou le rejet) du dossier » quand on tranche depuis
+  la fiche du dossier. Ces lignes apparaissent aussi dans le journal du dossier
+  et dans le journal d'audit. **Seulement à partir de cette version** : les décisions
+  ouvertes ou closes avant gardent leur trou, rien n'est reconstruit.
 
 ### Mise à jour depuis l'application
 
