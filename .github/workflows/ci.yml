@@ -196,7 +196,7 @@ jobs:
           npm ci
           npx playwright install --with-deps chromium
           npm run test:first-run
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: first-run-report
@@ -526,7 +526,7 @@ jobs:
       - if: always()
         run: docker compose logs > docker-compose.log
       - if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: e2e-artifacts
           path: |
